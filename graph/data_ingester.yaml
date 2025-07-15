@@ -1,0 +1,130 @@
+nodes:
+  - id: livekit_subscriber
+    custom:
+      build: cargo build -p livekit-dora-bridge -r
+      source: ../../../target/release/livekit-bridge-subscriber
+      inputs:
+        stop: teleop/Fun_exit
+      outputs:
+        - video_right_eye
+        - video_chest
+        - video_left_wrist
+        - video_right_wrist
+        - data_obs_buffer
+        - teleop
+      envs:
+        RUST_LOG: info
+        FPS: 30
+        TOKIO_WORKER_THREADS: 4
+        LIVEKIT_SERVER_IP: 192.168.10.13
+        LIVEKIT_SERVER_PORT: 7880
+        LIVEKIT_TOKEN_PORT: 5000
+        LIVEKIT_ROOM_NAME: cc-room
+        LIVEKIT_IDENTITY: xarm_mobile_subscriber
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+
+  - id: teleop
+    custom:
+      source: ../../data_collection_dora/node/teleop/teleop_livekit_node.py
+      inputs:
+        tick: dora/timer/millis/5
+        stop: teleop/Fun_exit
+        teleop_raw_data: livekit_subscriber/teleop
+      outputs:
+      # Actions: pose + quat + gripper =  3 + 4 + 1
+        - Action_R
+        - Action_L
+        - Action_Head
+      # Buttons: Boolean
+        - Button_A
+        - Button_B
+        - Button_X
+        - Button_Y
+        - Button_RJS
+        - Button_LJS
+      # Pressed to switch the gripper pose (true, false)
+        - Button_Trigger_R
+        - Button_Trigger_L
+      # Touch Buttons: Boolean
+        - Button_Touch_A
+        - Button_Touch_B
+        - Button_Touch_X
+        - Button_Touch_Y
+        - Button_Touch_RJS
+        - Button_Touch_LJS
+        - Button_Touch_IndexTrigger_R
+        - Button_Touch_IndexTrigger_L
+      # Axes: Float
+        - Axis_IndexTrigger_R
+        - Axis_IndexTrigger_L
+        - Axis_HandTrigger_R
+        - Axis_HandTrigger_L
+        - Axis_RJS
+        - Axis_LJS
+      # Safety and Status
+        - isSafe_R
+        - isSafe_L
+      # Pose to Calibration Base
+        - Pose_to_CalibrationBase_R
+        - Pose_to_CalibrationBase_L
+        - Pose_to_CalibrationBase_Head
+      # Function States
+        - Function_Calibrate
+        - Function_CurrentMode
+
+        - Fun_status_recovered
+        - Fun_status_abort
+        - Fun_status_success
+        - Fun_status_fail
+        - Fun_exit
+
+  - id: remote_obs_syncer
+    custom:
+      source: ../../dora_node/data_buffer/obs_buffer_remote_synchronizer_node.py
+      inputs:
+        obs_buffer: livekit_subscriber/data_obs_buffer
+        observation_images_right_eye: livekit_subscriber/video_right_eye
+        observation_images_chest: livekit_subscriber/video_chest
+        observation_images_left_wrist: livekit_subscriber/video_left_wrist
+        observation_images_right_wrist: livekit_subscriber/video_right_wrist
+      outputs:
+        - obs_buffer
+      envs:
+        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_base_green_bowl.yaml
+
+  - id: recorder
+    custom:
+      source: ../../data_collection_dora/node/recorders/recorder_node.py
+      inputs:
+        #tick: dora/timer/millis/67 # gather data at 30Hz. Must be aligned with the dataset frequency in the config.
+        obs_dict: remote_obs_syncer/obs_buffer
+        # Keyboard control. TODO: use teleop instead.
+        record_toggle: teleop/Button_A
+        # Save status control.
+        status_abort: teleop/Fun_status_abort
+        status_success: teleop/Fun_status_success
+        status_fail: teleop/Fun_status_fail
+        status_recovered: teleop/Fun_status_recovered
+        # Terminate the program.
+        terminate: teleop/Fun_exit
+        # reset: teleop/Button_B
+        # Breakpoints regarding the tasks.
+        breakpoints: teleop/Button_X
+
+      outputs:
+        - episode_status
+        - initial_condition
+        - terminal_condition
+        - instruction
+      envs:
+        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_base_green_bowl.yaml
+        ## TODO: change this to the name of the collector.
+        COLLECTOR_NAME: jinhong
+        VIDEO_ENCODE_METHOD: cv2
+        IMAGE_WRITER_THREADS: 20
+        GROUNDED_SKILL_PATH: ../../planning/skill/skill_library/xarm_mobile_dual/
+        #USE_AUDIO: 0
+        # # resume from the previous dataset
+        #RESUME_PATH: /home/qtus-szx/code/projects/robot_learning/robot_learning/data_collection_dora/graph/data/serve_pasta_task_skill
+        
+        ROBOT_NAME: xarm_mobile_dual
