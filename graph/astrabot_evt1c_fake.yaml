@@ -1,0 +1,151 @@
+nodes:
+  # ==========Control Node==========
+  - id: control_astrabot
+    custom:
+      source: ../../robot/ros2_bridge/astrabot_ros2_bridge_node.py
+      inputs:
+        action_l: action_buffer/action_left_exec # teleop/Action_L #pos+quat+gripper=3+4+1
+        action_r: action_buffer/action_right_exec #teleop/Action_R #pos+quat+gripper=3+4+1
+        state_tick: dora/timer/millis/10 # Publish state at 100Hz.
+        pub_tick: dora/timer/millis/5 # Publish state at 200Hz.
+        time_tick: dora/timer/millis/100 # Publish state at 10Hz
+        # reset: teleop/Button_B # robot go home pose
+        stop: keyboard/esc
+      outputs:
+        - joint_angle_l # state_joint_angle: 7
+        - ee_pose_l     # state_ee_pose: pos + euler = 3 + 3
+        - action_l      # action_ee_pose: pos + euler = 3 + 3
+        - joint_angle_r # state_joint_angle: 7
+        - ee_pose_r     # state_ee_pose: pos + euler = 3 + 3
+        - action_r      # action_ee_pose: pos + euler = 3 + 3
+        - gripper_l     # state_gripper: 1
+        - gripper_r     # state_gripper: 1
+      envs:
+        TELEOP_MODE: 0
+
+  - id: dataset_send
+    custom:
+      source: ../../dora_node/replay/dataset_replay_astrabot_observation.py
+      inputs:
+        tick: dora/timer/millis/67
+        record_toggle: keyboard/page_up
+
+      outputs:
+        - head_images
+        - left_wrist_images
+        - right_wrist_images
+        - chest_images
+        - ee_pose_left
+        - joint_angle_left
+        - gripper_left
+        - ee_pose_right
+        - joint_angle_right
+        - gripper_right
+        - action_left
+        - action_right
+      envs:
+        DATASET_ROOT_PATH: "/home/connor/work/dataset/dataset_2025-04-22_11-14-47"  
+
+  # ================Keyboard Node===============
+  - id: keyboard
+    custom:
+      source: ../../dora_node/keyboard/keyboard_r_node.py
+      inputs:
+        tick: dora/timer/millis/5
+      outputs:
+        - space
+        - delete
+        - backspace
+        - ctrl_r
+        - shift_r
+        - esc
+        - alt_r
+        - shift_l # for fail
+        - ctrl_l
+        - enter
+        - page_up
+
+  # ================Robot status value===============
+
+  - id: obs_buffer
+    custom:
+      source: ../../dora_node/data_buffer/obs_buffer_node.py
+      inputs:
+        observation_images_head: dataset_send/head_images
+        observation_images_left_wrist: dataset_send/left_wrist_images
+        observation_images_right_wrist: dataset_send/right_wrist_images
+        observation_images_chest: dataset_send/chest_images
+        observation_states_joint_angle_left: dataset_send/joint_angle_left
+        observation_states_joint_angle_right: dataset_send/joint_angle_right
+        observation_states_ee_pose_left: dataset_send/ee_pose_left
+        observation_states_ee_pose_right: dataset_send/ee_pose_right
+        observation_states_gripper_left: dataset_send/gripper_left
+        observation_states_gripper_right: dataset_send/gripper_right
+        # action_left: dataset_send/action_left
+        # action_right: dataset_send/action_right
+        replan_trigger: action_buffer/replan_trigger
+        reset: keyboard/shift_r
+        stop: keyboard/esc
+      outputs:
+        - obs_dict
+      envs:
+        DATASET_CONFIG: ../config/astrabot_evt1c/features.yaml
+        OBS_STEP: 2
+        SAMPLE_FPS: 15
+        DATA_RETRIVAL_LATENCY: '0.01' # Must be specified for deployment.
+
+
+  # ================Model Inference===============
+  - id: policy
+    custom:
+      source: ../node/policy/policy_node.py
+      inputs:
+          obs_dict: obs_buffer/obs_dict
+          stop: keyboard/esc
+      outputs:
+        - action_pred
+      envs:
+        CKPT_PATH: /home/connor/work/model/epoch=0150-train_loss=0.011.ckpt
+        
+        INFERENCE_WRAPPER: robot_learning.robot.xarm.xarm_dual_inference_wrapper.XarmInferenceWrapper
+        DATASET_CONFIG: ../config/astrabot_evt1c/features.yaml # ../config/xarm_dual_features.yaml
+
+
+  # ================Action Publish===============
+  - id: action_buffer
+    custom:
+      source: ../node/action/dual_action_buffer_node.py
+      inputs:
+        action_pred: policy/action_pred
+        action_popping_tick: dora/timer/millis/5
+        rollout_toggle: keyboard/space
+        stop: keyboard/esc
+        reset: keyboard/shift_r
+      outputs:
+        - action_left_exec
+        - action_right_exec
+        - replan_trigger
+      envs:
+        INTERPOLATION_NUM: 100
+
+
+  # ================Data recorder===============
+  - id: deployment_recorder
+    custom:
+      source: ../node/deployment_recorder/deployment_recorder_node.py
+      inputs:
+        obs_dict: obs_buffer/obs_dict
+        tick: dora/timer/millis/33
+        record_toggle: keyboard/alt_r
+        status_abort: keyboard/backspace
+        status_smooth: keyboard/enter
+        status_fail: keyboard/shift_l
+        status_corrected: keyboard/ctrl_r
+        terminate: keyboard/esc
+        stop: keyboard/esc
+      envs:
+        ROBOT_NAME: astrabot_evt1c
+        DATASET_CONFIG: ../config/astrabot_evt1c/features.yaml
+        CKPT_PATH: /home/ubuntu/wyjun/astrabot_ws/weights/0417/checkpoints/epoch=0030-train_loss=0.014.ckpt
+        DATASET_SAVE_PATH: /home/ubuntu/wyjun/astrabot_ws/0314/code/policy_learning_pipline/dataset_save
+        # RESUME_PATH: /home/zhexin/deployment/temp/xarm_dual_deployment/2025-03-07_16-24-34
