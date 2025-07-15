@@ -1,0 +1,138 @@
+defaults:
+  - _self_
+  - task: evt1c_rel # TODO: Specify your task yaml file here
+
+name: flowpo_evt1c
+_target_: robot_learning.workspace.train_diffpo_unet_workspace.TrainDiffPoUnetWorkspace
+
+task_name: ${task.name}
+shape_meta: ${task.shape_meta}
+exp_name: flowpo_unet
+
+# resume_dir: /scratch/hsy/code/policy_learning_pipline/data/outputs/2025.02.19/14.47_flowpo_unetl_xarmwsg_coffee_0218_rel/
+
+horizon: 16
+n_obs_steps: 2
+n_action_steps: 8
+
+policy:
+  _target_: robot_learning.policy.diffusion.flow_unet_timm_policy.FlowUnetPolicy
+  shape_meta: ${shape_meta}
+  noise_scheduler:
+    _target_: robot_learning.policy.diffusion.scheduler.scheduling_flow_matching.FlowMatchingBetaScheduler
+    num_train_timesteps: 10
+    alpha: 1.5
+    beta: 1.0
+    s: 0.999
+    flow_sig_min: 0.001
+    clip_sample: false
+    prediction_type: velocity # or sample
+    sampling_path: euler
+  obs_encoder:
+    _target_: robot_learning.policy.observation_encoders.timm_obs_encoder.TimmObsEncoder
+    shape_meta: ${shape_meta}
+    n_obs_steps: ${n_obs_steps}
+    model_name: resnet34
+    pretrained: false
+    use_group_norm: true
+    vision_aggregation: attention_pool_2d
+    feature_aggregation: all
+    downsample_ratio: 16
+    share_rgb_model: false
+    feature_projection: false
+    image_embed_dims: null
+    lowdim_embed_dims: [128, 32] # Map states to 32 dims thru a 2-layer MLP.
+  # task params
+  t_emb_scale: 100.0
+  num_inference_steps: 10
+  obs_as_global_cond: true
+  diffusion_step_embed_dim: 128
+  down_dims: [512, 1024, 2048]
+  horizon: 16
+  kernel_size: 5
+  n_groups: 8
+  cond_predict_scale: true
+  input_pertub: 0.1
+  inpaint_fixed_action_prefix: false
+  train_diffusion_n_samples: 1
+
+ema:
+  _target_: robot_learning.policy.common.ema_model.EMAModel
+  update_after_step: 0
+  inv_gamma: 1.0
+  power: 0.75
+  min_value: 0.0
+  max_value: 0.9999
+
+dataloader:
+  batch_size: 256
+  num_workers: 16
+  shuffle: True
+  pin_memory: True
+  persistent_workers: True
+
+optimizer:
+  _target_: torch.optim.AdamW
+  lr: 3.0e-4 # TODO: Specify your learning rate here
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  weight_decay: 1.0e-6
+
+training:
+  device: "cuda:0"
+  seed: 42
+  debug: False
+  resume: False
+  # optimization
+  lr_scheduler: cosine
+  lr_warmup_steps: 500
+  num_epochs: 200 # TODO: Specify your number of epochs here
+  gradient_accumulate_every: 1
+  # EMA destroys performance when used with BatchNorm
+  # replace BatchNorm with GroupNorm.
+  use_ema: True
+  # training loop control
+  # in epochs
+  rollout_every: 50
+  checkpoint_every: 30
+  val_every: 1
+  sample_every: 5
+  # steps per epoch
+  max_train_steps: null
+  max_val_steps: null
+  # misc
+  tqdm_interval_sec: 1.0
+
+logging:
+  project: ${name}
+  resume: False
+  mode: online
+  name: ${now:%Y.%m.%d-%H.%M}_${exp_name}_${task_name}
+  tags: ["${name}", "${task_name}", "${exp_name}"]
+  id: null
+  group: null
+
+checkpoint:
+  topk:
+    monitor_key: train_loss
+    mode: min
+    k: 10
+    format_str: 'epoch={epoch:04d}-train_loss={train_loss:.3f}.ckpt'
+  save_last_ckpt: True
+  save_last_snapshot: False
+
+save_dir: data/outputs/${now:%Y.%m.%d}/${now:%H.%M}_${exp_name}_${task_name}
+
+multi_run:
+  run_dir: ${save_dir}
+  wandb_name_base: ${now:%Y.%m.%d-%H.%M}_${exp_name}_${task_name}
+
+hydra:
+  job:
+    override_dirname: ${name}
+  run:
+    dir: ${save_dir}
+  sweep:
+    dir: ${save_dir}
+    subdir: ${hydra.job.num}
+
