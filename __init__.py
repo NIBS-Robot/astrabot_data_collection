@@ -8,8 +8,8 @@ Description:
 
 """
 
-from robot_learning.data_collection_dora.record_configs import RecordPipelineConfig
+# from robot_data_collection.record_configs import RecordPipelineConfig
 
-__all__ = [
-    "RecordPipelineConfig",
-]
+# __all__ = [
+#     "RecordPipelineConfig",
+# ]

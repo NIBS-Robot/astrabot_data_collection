@@ -9,12 +9,12 @@ Description:
 """
 
 from dora import Node
-from robot_learning.data_collection_dora.node.teleop.streaming.livekit_streaming.livekit_teleop_handler import (
+from robot_data_collection.node.teleop.streaming.livekit_streaming.livekit_teleop_handler import (
     LivekitTeleopHandler,
 )
 
-# from robot_learning.dora_node.node_struct.dora_node import DoraNode
-# from robot_learning.common.constants import LIB_DIR
+# from common.dora_nodes.node_struct.dora_node import DoraNode
+# from common.constants import LIB_DIR
 import pyarrow as pa
 from multiprocessing import Queue, Event
 import threading

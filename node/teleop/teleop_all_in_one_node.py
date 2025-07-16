@@ -9,8 +9,8 @@ Description:
 """
 
 from dora import Node
-from robot_learning.data_collection_dora.node.teleop.teleop_new import TeleopProcessor
-from robot_learning.data_collection_dora.node.teleop.udp_server_new import (
+from robot_data_collection.node.teleop.teleop_new import TeleopProcessor
+from robot_data_collection.node.teleop.udp_server_new import (
     OculusTeleopUDPServer,
 )
 import yaml

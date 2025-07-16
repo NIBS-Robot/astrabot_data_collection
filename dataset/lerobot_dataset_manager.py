@@ -23,16 +23,16 @@ import torch
 from datasets import load_dataset
 import warnings
 import zarr
-from common.datasets.base_dataset import BaseDataset
+from common.dataset.base_dataset import BaseDataset
 
 # from common.dataset_meta.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
 # )
-from robot_learning.dataset.dataset_utils.image_writer import (
+from common.dataset.dataset_utils.image_writer import (
     AsyncImageWriter,
     write_image,
 )
-from robot_learning.dataset.dataset_utils.utils import (
+from common.dataset.dataset_utils.utils import (
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     check_timestamps_sync,
@@ -44,13 +44,13 @@ from robot_learning.dataset.dataset_utils.utils import (
     write_json,
     write_parquet,
 )
-from robot_learning.dataset.dataset_utils.video_utils import (
+from common.dataset.dataset_utils.video_utils import (
     decode_video_frames_torchvision,
     encode_video_frames_cv2,
     encode_video_frames,
     decode_all_video_frames_torchvision,
 )
-from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import LeRobotDatasetMetadata
+from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 import concurrent.futures
 from tqdm import tqdm
 

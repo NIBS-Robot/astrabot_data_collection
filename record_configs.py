@@ -4,13 +4,13 @@ Date: 2025-04-15 11:03:43
 LastEditors: Si-Yuan Huang
 LastEditTime: 2025-05-02 02:49:49
 FilePath: /robot_learning/robot_learning/data_collection_dora/record_configs.py
-Description: 
+Description: TODO: not in use.
 
 '''
 
 from dataclasses import dataclass, field
-from robot_learning.planning.task import RobotSetupConfig
-from robot_learning.dataset.dataset_configs import RecordLeRobotDatasetConfig
+from common.robot_setups import RobotSetupConfig
+from common.dataset.dataset_configs import RecordLeRobotDatasetConfig
 
 
 @dataclass

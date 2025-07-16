@@ -8,7 +8,7 @@ Description:
 
 '''
 from dora import Node
-from robot_learning.data_collection_dora.node.teleop.teleop_wpause import TeleopProcessor
+from robot_data_collection.node.teleop.teleop_wpause import TeleopProcessor
 import pyarrow as pa
 import yaml
 import os

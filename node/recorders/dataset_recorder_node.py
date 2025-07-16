@@ -10,15 +10,15 @@ Description:
 import os
 import dora
 import pyarrow as pa
-from robot_learning.data_collection_dora.dataset_recorders import LeRobotDatasetRecorder
-from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from robot_data_collection.dataset_recorders import LeRobotDatasetRecorder
+from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 
 
 @safe_stop_image_writer  # Wait for the image writer to finish before terminating.
 def main():
     # Initialize recorder with environment variables
     recorder = LeRobotDatasetRecorder(
-        robot_name=os.getenv("ROBOT_TYPE"),
+        robot_type=os.getenv("ROBOT_TYPE"),
         use_videos=bool(int(os.getenv("USE_VIDEOS", 1))),
         image_writer_threads=int(os.getenv("IMAGE_WRITER_THREADS", 16)),
         video_encode_method=os.getenv("VIDEO_ENCODE_METHOD", "cv2"),
@@ -36,7 +36,7 @@ def main():
 
     # Initialize Dora node
     node = dora.Node()
-    print(f"[{recorder.robot_name}_recorder] Spinning...")
+    print(f"[{recorder.robot_type}_recorder] Spinning...")
 
     # Main event loop
     for event in node:

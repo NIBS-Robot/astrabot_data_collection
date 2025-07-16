@@ -7,25 +7,15 @@ FilePath: /code/projects/robot_learning/robot_learning/data_collection_dora/reco
 Description:
 TODO: deprecate this. Left here for backward compatibility.
 """
-
-from robot_learning.common.data_transform_fn import DataTransform
-from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-# from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
-
-# from robot_learning.dora_node.data_buffer.shared_memory.data_ring_buffer import MultiDataRingBuffer
-# from robot_learning.common.transform import Transform
-# import pyarrow as pa
-# import dora
 import time
 import os
 import yaml
 from pathlib import Path
-
-# import numpy as np
 from common.utils.utils_fn import log_say
-import os.path
-from robot_learning.dora_node.sensors.microphone.mic_usb_node import AudioRecorder
-from robot_learning.planning.skill.skill_metadata import SkillMetadata
+from common.skill.skill_metadata import SkillMetadata
+from common.data_transform_fn import DataTransform
+from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
+from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 
 
 class LeRobotDatasetRecorder:

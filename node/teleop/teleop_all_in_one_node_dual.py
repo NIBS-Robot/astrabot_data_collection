@@ -9,11 +9,11 @@ Description:
 """
 
 from dora import Node
-from robot_learning.data_collection_dora.node.teleop.teleop_new import TeleopProcessor
-from robot_learning.data_collection_dora.node.teleop.udp_server_new import (
+from robot_data_collection.node.teleop.teleop_new import TeleopProcessor
+from robot_data_collection.node.teleop.udp_server_new import (
     OculusTeleopUDPServer,
 )
-from robot_learning.common.transform_util import Transform, Rotation
+from common.utils.transform_util import Transform, Rotation
 import numpy as np
 import yaml
 import time

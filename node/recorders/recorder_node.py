@@ -10,8 +10,8 @@ Description:  TODO: Deprecate this file. Left for backward compatibility.
 import os
 import dora
 import pyarrow as pa
-from robot_learning.data_collection_dora.recorders import LeRobotDatasetRecorder
-from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from robot_data_collection.recorders import LeRobotDatasetRecorder
+from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 
 
 @safe_stop_image_writer  # Wait for the image writer to finish before terminating.
@@ -25,9 +25,9 @@ def main():
         grounded_skill_path=os.getenv("GROUNDED_SKILL_PATH"),
         resume_path=os.getenv("RESUME_PATH"),
         collector_name=os.getenv("COLLECTOR_NAME", "N/A"),
-        use_audio=os.getenv("USE_AUDIO", False),
-        use_logging_say=os.getenv("USE_SAY", False),
-        send_instruction=os.getenv("SEND_INSTRUCTION", False),
+        use_audio=bool(int(os.getenv("USE_AUDIO", 0))),
+        use_logging_say=bool(int(os.getenv("USE_SAY", 0))),
+        send_instruction=bool(int(os.getenv("SEND_INSTRUCTION", 0))),
     )
 
     # Initialize Dora node

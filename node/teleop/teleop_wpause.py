@@ -11,8 +11,8 @@ Description: Teleop node for xarm-gripper pause.
 #import json, time, zmq
 import numpy as np
 from scipy.spatial.transform import Rotation
-from robot_learning.data_collection_dora.node.teleop.utils.transform import Transform
-from robot_learning.data_collection_dora.node.teleop.smoother import Smoother
+from robot_data_collection.node.teleop.utils.transform import Transform
+from robot_data_collection.node.teleop.smoother import Smoother
 import logging
 
 # Set up logging

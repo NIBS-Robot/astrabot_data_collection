@@ -9,7 +9,7 @@ Description:
 """
 
 from dora import Node
-from robot_learning.data_collection_dora.node.teleop.streaming.livekit_streaming.livekit_teleop_handler import (
+from robot_data_collection.node.teleop.streaming.livekit_streaming.livekit_teleop_handler import (
     TeleopFrame,
 )
 import pyarrow as pa

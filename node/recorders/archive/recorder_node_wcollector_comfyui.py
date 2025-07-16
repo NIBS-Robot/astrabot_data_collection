@@ -9,10 +9,10 @@ Description:
 
 from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
-from robot_learning.dora_node.node_struct.dora_node import DoraNode
-from robot_learning.common.constants import LIB_DIR
+from common.dora_nodes.node_struct.dora_node import DoraNode
+from common.constants import LIB_DIR
 
-# from robot_learning.dora_node.data_buffer.shared_memory.data_ring_buffer import MultiDataRingBuffer
+# from common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import MultiDataRingBuffer
 # from robot_learning.common.transform import Transform
 import pyarrow as pa
 import dora

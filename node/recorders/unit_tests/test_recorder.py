@@ -3,7 +3,7 @@ import os
 import shutil
 import logging
 from pathlib import Path
-from robot_learning.data_collection_dora.recorders import LeRobotDatasetRecorder
+from robot_data_collection.recorders import LeRobotDatasetRecorder
 from robot_learning.planning.bt import SkillNode
 from robot_learning.planning.skill.skill_metadata import SkillMetadata
 import torch
