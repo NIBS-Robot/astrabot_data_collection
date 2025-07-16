@@ -1,7 +1,7 @@
 from typing import Optional, Callable, Generator
 import numpy as np
 import av
-from robot_learning.utils.timestamp_accumulator import get_accumulate_timestamp_idxs
+from policy_learning.utils.timestamp_accumulator import get_accumulate_timestamp_idxs
 
 
 def read_video(

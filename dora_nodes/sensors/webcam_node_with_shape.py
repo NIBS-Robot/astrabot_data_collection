@@ -14,7 +14,7 @@ import cv2
 import pyarrow as pa
 
 from dora import Node
-from robot_learning.utils.dora import DoraImageCodec, RGB8
+from policy_learning.utils.dora import DoraImageCodec, RGB8
 # =============Initialize Camera=============
 CAMERA_ID = os.getenv("CAMERA_ID", "/dev/video0")
 # If CAMERA_ID starts with /dev/, use it as is, otherwise convert to int

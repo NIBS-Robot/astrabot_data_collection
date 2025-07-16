@@ -28,7 +28,7 @@ import draccus
 from typing import Dict, List
 import copy
 
-# from robot_learning.common.constants import (
+# from common.constants import (
 #     IMAGE_DEFAULT_RAW_SHAPE,
 #     IMAGE_DEFAULT_SHAPE
 # )

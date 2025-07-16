@@ -22,7 +22,7 @@ from collections import deque
 # from statistics import mean
 import cv2
 from datetime import datetime
-from robot_learning.utils.dora import DoraImageCodec, RGB8
+from policy_learning.utils.dora import DoraImageCodec, RGB8
 
 numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
 sys.path.insert(0, numpy_path_in_mamba)

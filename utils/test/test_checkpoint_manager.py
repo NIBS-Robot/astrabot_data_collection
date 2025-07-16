@@ -1,4 +1,4 @@
-from robot_learning.utils.train_utils import CheckpointManager
+from common.utils.train_utils import CheckpointManager
 
 
 def test_checkpoint_manager():

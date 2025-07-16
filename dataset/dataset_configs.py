@@ -140,7 +140,7 @@ class TrainMimicDatasetConfig(BaseDatasetConfig):
     #     action_relative_to_pose: Dict[str, str] | None = None,
     # ):
     #     from robot_learning.dataset.mimic_dataset import MimicDataset
-    #     from robot_learning.utils.torchvision_util import ImageTransforms
+    #     from policy_learning.utils.torchvision_util import ImageTransforms
 
     #     image_augmentation = ImageTransforms(self.image_transforms)
 

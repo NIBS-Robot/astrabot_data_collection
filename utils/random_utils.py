@@ -8,7 +8,7 @@ import torch
 from safetensors.torch import load_file, save_file
 
 from common.constants import RNG_STATE
-from robot_learning.dataset.dataset_utils.utils import flatten_dict, unflatten_dict
+from common.dataset.dataset_utils.utils import flatten_dict, unflatten_dict
 
 
 def serialize_python_rng_state() -> dict[str, torch.Tensor]:

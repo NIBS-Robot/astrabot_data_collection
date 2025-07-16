@@ -37,7 +37,7 @@ from common.data_types import FeatureType, ActionType
 from common.data_structs import PolicyFeatureMeta
 from robot_planning.skill.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
 
-# from robot_learning.planning.task import RobotSetupConfig
+# from common.robot_setups import RobotSetupConfig
 from common.data_transform_fn import (
     DataTransform,
 )
@@ -788,7 +788,7 @@ def task_config_to_dataset_features(
     for key, meta in processed_obs_dict.items():
         if tuple(features[key]["shape"]) != meta.shape:
             features[key]["shape"] = meta.shape
-    from robot_learning.common.data_transform_fn import resolve_output_repr
+    from common.data_transform_fn import resolve_output_repr
 
     last_pose_repr, last_action_repr = resolve_output_repr(
         sensor_preprocessor, features
@@ -824,8 +824,8 @@ def dataset_to_policy_features(
         steps=1,
     )
 
-    from robot_learning.common.data_transform_fn import resolve_output_repr
-    from robot_learning.common.data_transform_fn import resolve_composed_keys
+    from common.data_transform_fn import resolve_output_repr
+    from common.data_transform_fn import resolve_composed_keys
 
     # Update the repr:
     pose_repr, action_repr = resolve_output_repr(

@@ -9,8 +9,8 @@ Description: Evt series robot configs.
 """
 
 from dataclasses import dataclass, field
-from robot_learning.common.data_structs import PolicyFeatureMeta
-from robot_learning.common.data_types import FeatureType, RotationRepr, PoseControlRepr
+from common.data_structs import PolicyFeatureMeta
+from common.data_types import FeatureType, RotationRepr, PoseControlRepr
 from common.constants import (
     OBS_IMAGE_PREFIX,
     # OBS_STATE_PREFIX,
@@ -22,7 +22,7 @@ from common.constants import (
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
 )
-from robot_learning.common.data_structs import ActionType
+from common.data_structs import ActionType
 from robot_learning.robot.robot_configs import RobotConfig
 
 

@@ -7,9 +7,9 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/evt/evt_data_config
 Description: EVT data transform configs.
 
 '''
-from robot_learning.common.data_types import PoseControlRepr, RotationRepr
+from common.data_types import PoseControlRepr, RotationRepr
 from dataclasses import dataclass, field
-from robot_learning.common.data_transform_fn import (
+from common.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     # DictMatchedTransform,

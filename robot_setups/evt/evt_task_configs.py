@@ -8,7 +8,7 @@ Description: EVT series task configs.
 
 '''
 
-from robot_learning.planning.task import RobotSetupConfig
+from common.robot_setups import RobotSetupConfig
 from robot_learning.robot import (
     RobotConfig,
     EVT1CArmConfig

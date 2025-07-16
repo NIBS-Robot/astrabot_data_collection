@@ -19,7 +19,7 @@ from robot_learning.workspace.base_workspace import BaseWorkspace
 from common.utils.transform_util import Transform
 from robot_learning.common.action_util import PoseGripperAction
 from robot_learning.robot.base_inference_wrapper import BaseInferenceWrapper
-from robot_learning.common.constants import OBS_PREFIX
+from common.constants import OBS_PREFIX
 
 # from policy_learning.common.pytorch_util import dict_apply
 # import matplotlib.pyplot as plt

@@ -13,7 +13,7 @@ import numpy as np
 from dora import Node
 import pyarrow as pa
 import os
-from robot_learning.utils.dora import DoraImageCodec, RGB8
+from policy_learning.utils.dora import DoraImageCodec, RGB8
 
 # import time
 import json
