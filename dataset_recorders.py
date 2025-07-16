@@ -11,12 +11,12 @@ Description:
 import time
 import os
 import yaml
-from pathlib import Path
-from robot_learning.utils.utils import log_say
+# from pathlib import Path
+from common.utils.utils_fn import log_say
 
 # from robot_learning.common.data_transform_fn import DataTransform
-from robot_learning.planning.task import TaskSetupConfig
-from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
+from common.robot_setups import RobotSetupConfig
+from common.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from robot_learning.dora_node.sensors.microphone.mic_usb_node import AudioRecorder
 from robot_learning.planning.skill.skill_metadata import SkillMetadata
 from robot_learning.common.constants import SKILL_LIBRARY_DIR
@@ -105,7 +105,7 @@ class LeRobotDatasetRecorder:
         self.task_id = task_id
 
         # Initialize task setup config from the robot type used.
-        self.task_setup_config = TaskSetupConfig.get_task_config(robot_type)
+        self.task_setup_config = RobotSetupConfig.get_task_config(robot_type)
         print(f"[dataset_recorder] Using task setup from {robot_type}.")
 
         self.raw_features = {

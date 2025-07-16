@@ -21,7 +21,7 @@ from robot_learning.planning.bt import (
     SkillNode,
 )
 from PIL import Image
-from robot_learning.utils.utils import force_getenv
+from common.utils.utils_fn import force_getenv
 from robot_learning.utils.dora import DoraImageCodec
 from typing import Optional
 import threading

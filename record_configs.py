@@ -9,7 +9,7 @@ Description:
 '''
 
 from dataclasses import dataclass, field
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 from robot_learning.dataset.dataset_configs import RecordLeRobotDatasetConfig
 
 
@@ -22,8 +22,8 @@ class RecordPipelineConfig:
     # If specified, the dataset will be resumed from the given path, ignoring the create_dir.
     resume_dir: str | None = None  
     output_root: str = "./data"
-    task: TaskSetupConfig = field(
-        default_factory=TaskSetupConfig
+    task: RobotSetupConfig = field(
+        default_factory=RobotSetupConfig
     )  # Includes the task description and the robot / sensor configs.
     dataset: RecordLeRobotDatasetConfig = field(
         default_factory=RecordLeRobotDatasetConfig
