@@ -1,17 +1,17 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2024-12-30 12:08:54
-LastEditors: Si-Yuan siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-25 17:08:18
-FilePath: /code/policy_learning_pipline/robot_learning/deployment/node/policy/policy_node_v2.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 12:24:31
+FilePath: /code_new/projects/robot_policy_deploy/node/policy/policy_node_v2.py
 Description: Dora-based xarm-wsg action buffered control.
 '''
 
 import os
 import dora
 import pyarrow as pa
-from robot_learning.deployment.deploy_configs import DeployPipelineConfig
-from robot_learning.deployment.common.deploy_policy import DeployPolicyWrapper
+from robot_policy_deploy.deploy_configs import DeployPipelineConfig
+from robot_policy_deploy.common.deploy_policy import DeployPolicyWrapper
 
 
 def main():

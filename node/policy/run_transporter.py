@@ -18,16 +18,16 @@ import pyrealsense2 as rs
 from typing import Optional, Tuple, List
 
 from robot_learning.robot.xarm.control.xarm_dual_new_origin import XarmDualRobot
-from robot_learning.policy.transporter_net.non_equi_transporter import (
+from policy_learning.transporter_net.non_equi_transporter import (
     TransporterAgent as non_equi_agent,
 )
-from robot_learning.policy.transporter_net.equivariant_transporter import (
+from policy_learning.transporter_net.equivariant_transporter import (
     TransporterAgent as equ_agent,
 )
 from robot_learning.utils.fused_heightmap import get_fused_heightmap
-import robot_learning.policy.transporter_net.utils.utils as utils
+import policy_learning.transporter_net.utils.utils as utils
 import matplotlib.pyplot as plt
-from robot_learning.policy.transporter_net.utils.dataset_stats import load_stats
+from policy_learning.transporter_net.utils.dataset_stats import load_stats
 import argparse
 
 # Add project paths

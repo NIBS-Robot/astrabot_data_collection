@@ -11,7 +11,7 @@ import os
 import dora
 import pyarrow as pa
 import numpy as np
-from robot_learning.policy.transporter_net.non_equi_transporter import (
+from policy_learning.transporter_net.non_equi_transporter import (
     TransporterAgent as non_equi_agent,
 )
 

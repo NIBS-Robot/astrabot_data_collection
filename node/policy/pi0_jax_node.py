@@ -17,7 +17,7 @@ from openpi.policies import policy_config as _policy_config
 from openpi.training import config as _config
 import dora
 import pyarrow as pa
-from robot_learning.common.transform_util import Transform
+from common.utils.transform_util import Transform
 logger = logging.getLogger(__name__)
 
 def initialize_policy(ckpt_path, config_name, default_prompt):

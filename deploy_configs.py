@@ -14,7 +14,7 @@ import torch
 from dataclasses import dataclass
 # from robot_learning.planning.task.task_configs import RobotSetupConfig
 from robot_learning.training.train_configs import TrainPipelineConfig
-from robot_learning.policy import PreTrainedConfig
+from policy_learning import PreTrainedConfig
 from robot_learning.training.train_configs import TRAIN_CONFIG_NAME
 from robot_learning.common.data_structs import PolicyFeatureMeta
 from common.utils.utils_fn import (
