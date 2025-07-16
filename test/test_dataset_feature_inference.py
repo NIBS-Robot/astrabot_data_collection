@@ -8,7 +8,7 @@ Description:
 """
 from robot_learning.deployment.deploy_configs import DeployPipelineConfig
 from robot_learning.deployment.common.deploy_policy import DeployPolicyWrapper
-from robot_learning.utils.utils import init_logging
+from common.utils.utils_fn import init_logging
 # from robot_learning.utils.test_utils import init_dummy_features
 # from robot_learning.utils.pytorch_util import dict_apply
 # import draccus

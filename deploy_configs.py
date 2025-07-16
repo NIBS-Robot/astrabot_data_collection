@@ -12,12 +12,12 @@ import draccus
 import os
 import torch
 from dataclasses import dataclass
-# from robot_learning.planning.task.task_configs import TaskSetupConfig
+# from robot_learning.planning.task.task_configs import RobotSetupConfig
 from robot_learning.training.train_configs import TrainPipelineConfig
 from robot_learning.policy import PreTrainedConfig
 from robot_learning.training.train_configs import TRAIN_CONFIG_NAME
 from robot_learning.common.data_structs import PolicyFeatureMeta
-from robot_learning.utils.utils import (
+from common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,
     # is_amp_available,

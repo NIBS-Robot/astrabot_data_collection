@@ -6,7 +6,7 @@ LastEditTime: 2025-03-19 17:51:47
 FilePath: /code/policy_learning_pipline/robot_learning/deployment/node/deployment_recorder/deployment_recorder_node.py
 Description: Simple deployment recorder that saves observation dictionaries and episode statuses
 '''
-from robot_learning.dataset.lerobot_utils.image_writer import safe_stop_image_writer
+from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
 import numpy as np
 import dora
 import time 
