@@ -11,7 +11,7 @@ import os
 import dora
 import pyarrow as pa
 from robot_data_collection.recorders import LeRobotDatasetRecorder
-from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 
 
 def send_skill_conditions(node, recorder):

@@ -22,7 +22,7 @@ from robot_learning.planning.bt import (
 )
 from PIL import Image
 from common.utils.utils_fn import force_getenv
-from robot_learning.utils.dora import DoraImageCodec
+from policy_learning.utils.dora import DoraImageCodec
 from typing import Optional
 import threading
 import atexit

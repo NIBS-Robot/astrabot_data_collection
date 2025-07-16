@@ -25,7 +25,7 @@ import warnings
 import zarr
 from common.dataset.base_dataset import BaseDataset
 
-# from common.dataset_meta.dataset_utils.normalize_util import (
+# from common.dataset.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
 # )
 from common.dataset.dataset_utils.image_writer import (
@@ -904,8 +904,8 @@ class LeRobotDatasetManager(BaseDataset):
         print(f"Inconsistent episodes: {inconsistent_episodes}")
         # TODO: label these episodes as invalid.
         if update_meta:
-            from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import EPISODES_PATH
-            from robot_learning.dataset.dataset_utils.utils import write_jsonlines
+            from common.dataset.lerobot_dataset_meta import EPISODES_PATH
+            from common.dataset.dataset_utils.utils import write_jsonlines
 
             for ep_idx in inconsistent_episodes:
                 # Exclude these episodes from training.

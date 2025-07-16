@@ -8,7 +8,7 @@ Description:
 """
 
 from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 from robot_learning.dataset.test.test_dataset_w_rerun import visualize_multiple_episodes
 from robot_learning.dataset.test.data_loader_test import test_compute_stats
 

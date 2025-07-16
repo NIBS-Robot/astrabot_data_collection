@@ -40,7 +40,7 @@ from multiprocessing import Process, Event
 from aioprocessing import AioQueue
 import requests
 from loguru import logger
-from robot_learning.utils.dora import DoraImageCodec
+from policy_learning.utils.dora import DoraImageCodec
 import numpy as np
 from PIL import Image
 import io
