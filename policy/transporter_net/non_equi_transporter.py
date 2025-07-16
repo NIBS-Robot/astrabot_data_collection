@@ -10,9 +10,9 @@ Description:
 import time
 import numpy as np
 import torch
-from robot_learning.policy.transporter_net.non_equi_transport import Transport
-from robot_learning.policy.transporter_net.utils import utils
-from robot_learning.policy.transporter_net.non_equi_attention import Attention
+from policy_learning.transporter_net.non_equi_transport import Transport
+from policy_learning.transporter_net.utils import utils
+from policy_learning.transporter_net.non_equi_attention import Attention
 # from robot_learning.utils.fused_heightmap import get_fused_heightmap
 
 import os

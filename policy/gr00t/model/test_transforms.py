@@ -1,4 +1,4 @@
-from robot_learning.policy.gr00t.model.gr00t_transforms import GR00TDataProcessingTransform
+from policy_learning.gr00t.model.gr00t_transforms import GR00TDataProcessingTransform
 import torch
 import numpy as np
 import time

@@ -21,7 +21,7 @@ import draccus
 import torch
 from safetensors.torch import load_file, save_file
 
-from robot_learning.common.constants import (
+from common.constants import (
     OPTIMIZER_PARAM_GROUPS,
     OPTIMIZER_STATE,
 )

@@ -24,11 +24,11 @@ import logging
 # from common.utils.utils_fn import init_logging
 
 from robot_learning.training.train_configs import TrainPipelineConfig
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
 from robot_learning.dataset.factory import make_training_dataset
 from robot_learning.utils.wandb_utils import WandBLogger
 from robot_learning.utils.random_utils import set_seed
-from robot_learning.policy.factory import make_policy
+from policy_learning.factory import make_policy
 from robot_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (
@@ -37,7 +37,7 @@ from common.utils.utils_fn import (
     # has_method,
     init_logging,
 )
-# from robot_learning.policy.common.utils import get_device_from_parameters
+# from policy_learning.common.utils import get_device_from_parameters
 from robot_learning.utils.train_utils import (
     get_step_checkpoint_dir,
     # get_step_identifier,
@@ -48,7 +48,7 @@ from robot_learning.utils.train_utils import (
 from robot_learning.dataset.dataset_utils.utils import cycle
 from robot_learning.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
-from robot_learning.policy.modules.ema.ema_model import EMAModel
+from policy_learning.modules.ema.ema_model import EMAModel
 
 
 def step_training(

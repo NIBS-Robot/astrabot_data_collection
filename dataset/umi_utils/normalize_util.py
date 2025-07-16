@@ -1,4 +1,4 @@
-from robot_learning.policy.common.normalizer import SingleFieldLinearNormalizer
+from policy_learning.common.normalizer import SingleFieldLinearNormalizer
 from robot_learning.utils.pytorch_util import (
     # dict_apply,
     dict_apply_reduce,

@@ -18,7 +18,7 @@ import draccus
 from huggingface_hub import hf_hub_download
 from huggingface_hub.errors import HfHubHTTPError
 from termcolor import colored
-from simulation import EnvRunnerConfig
+from simulation.env_configs import EnvRunnerConfig
 from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin

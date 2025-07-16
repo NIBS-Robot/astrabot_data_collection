@@ -8,11 +8,11 @@ import jax
 import jax.numpy as jnp
 from typing_extensions import override
 
-from robot_learning.policy.pi0_jax.models import model as _model
-import robot_learning.policy.pi0_jax.models.gemma as _gemma
-import robot_learning.policy.pi0_jax.models.siglip as _siglip
-from robot_learning.policy.pi0_jax.shared import array_typing as at
-import robot_learning.policy.pi0_jax.shared.nnx_utils as nnx_utils
+from policy_learning.pi0_jax.models import model as _model
+import policy_learning.pi0_jax.models.gemma as _gemma
+import policy_learning.pi0_jax.models.siglip as _siglip
+from policy_learning.pi0_jax.shared import array_typing as at
+import policy_learning.pi0_jax.shared.nnx_utils as nnx_utils
 
 logger = logging.getLogger("openpi")
 

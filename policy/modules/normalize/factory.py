@@ -17,12 +17,12 @@ from common.dataset_meta.dataset_utils.normalize_util import (
     action_normalizer_from_stat,
     action3pts_normalizer_from_stat,
 )
-from robot_learning.policy.modules.normalize.normalizer import (
+from policy_learning.modules.normalize.normalizer import (
     SingleFieldLinearNormalizer,
     LinearNormalizer,
 )
 import numpy as np
-from robot_learning.common.constants import (
+from common.constants import (
     OBS_NORMALIZER_KEY_PREFIX,
     ACTION_NORMALIZER_KEY_PREFIX,
 )
@@ -37,7 +37,7 @@ from robot_learning.utils.pytorch_util import (
     dict_apply_reduce,
 )
 import torch
-# from robot_learning.common.constants import ACTION_REL_KEY_IN_STATS
+# from common.constants import ACTION_REL_KEY_IN_STATS
 from robot_learning.common.data_types import NormalizationMode
 
 

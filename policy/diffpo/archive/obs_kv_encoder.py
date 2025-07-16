@@ -4,8 +4,8 @@ import torch
 import torch.nn as nn
 from transformers import PretrainedConfig
 from transformers.models.gemma.modeling_gemma import GemmaForCausalLM
-from robot_learning.policy.pi0_refact.model.transformer.transformer import run_transformer_forward
-from robot_learning.policy.pi0_refact.utils.flex_attention import flex_attention_forward
+from policy_learning.pi0_refact.model.transformer.transformer import run_transformer_forward
+from policy_learning.pi0_refact.utils.flex_attention import flex_attention_forward
 from transformers.models.auto import CONFIG_MAPPING
 
 

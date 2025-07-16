@@ -6,7 +6,7 @@ import e2cnn.nn as enn
 import kornia as K
 import torchvision
 from matplotlib import pyplot as plt
-from robot_learning.policy.transporter_net.equ_res_3 import dian_res
+from policy_learning.transporter_net.equ_res_3 import dian_res
 
 import os
 import sys

@@ -17,25 +17,25 @@ import torch.nn as nn
 import logging
 # from huggingface_hub import snapshot_download
 # from huggingface_hub.errors import HFValidationError, RepositoryNotFoundError
-from robot_learning.policy.gr00t.model.gr00t_transforms import vlm_processor
-from robot_learning.policy.gr00t.model.action_head import (
+from policy_learning.gr00t.model.gr00t_transforms import vlm_processor
+from policy_learning.gr00t.model.action_head import (
     FlowmatchingActionHead,
 )
-from robot_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackbone
-from robot_learning.policy.gr00t.gr00t_config import GR00TN1Config
-from robot_learning.common.constants import ACTION
+from policy_learning.modules.vlm.eagle.eagle_backbone import EagleBackbone
+from policy_learning.gr00t.gr00t_config import GR00TN1Config
+from common.constants import ACTION
 from robot_learning.common.data_structs import ActionPredictionOutput
 from transformers.feature_extraction_utils import BatchFeature
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,
 )
 from robot_learning.utils.pytorch_util import dict_apply
 # BACKBONE_FEATURE_KEY = "backbone_features"
-from robot_learning.policy.common.utils import get_device_from_parameters
-from robot_learning.common.constants import OBS_STATE_PREFIX
+from policy_learning.common.utils import get_device_from_parameters
+from common.constants import OBS_STATE_PREFIX
 
 
 def map_dtype(dtype: str) -> torch.dtype:

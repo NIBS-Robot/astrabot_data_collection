@@ -13,12 +13,12 @@ from robot_learning.dataset.transporter_net_dataset import Dataset
 import argparse
 import torch
 import torch.backends.cudnn as cudnn
-from robot_learning.policy.transporter_net.utils import utils
-from robot_learning.policy.transporter_net.utils.dataset_stats import load_stats
-from robot_learning.policy.transporter_net.equivariant_transporter import (
+from policy_learning.transporter_net.utils import utils
+from policy_learning.transporter_net.utils.dataset_stats import load_stats
+from policy_learning.transporter_net.equivariant_transporter import (
     TransporterAgent as equ_agent,
 )
-from robot_learning.policy.transporter_net.non_equi_transporter import (
+from policy_learning.transporter_net.non_equi_transporter import (
     TransporterAgent as non_equi_agent,
 )
 import cv2

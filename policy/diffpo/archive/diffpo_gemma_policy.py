@@ -13,12 +13,12 @@ Description:
 
 import torch
 import logging
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from robot_learning.common.constants import ACTION
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.diffpo.diffpo_config import DiffPoGemmaConfig
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from common.constants import ACTION
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.diffpo.diffpo_config import DiffPoGemmaConfig
 from robot_learning.common.data_structs import ActionPredictionOutput
-from robot_learning.policy.diffpo.model.diffpo_gemma_model import DiffPoGemmaModel
+from policy_learning.diffpo.model.diffpo_gemma_model import DiffPoGemmaModel
 
 
 class DiffPoGemmaPolicy(PreTrainedPolicy):

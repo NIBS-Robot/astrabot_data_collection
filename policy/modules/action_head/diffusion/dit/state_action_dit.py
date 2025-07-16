@@ -10,21 +10,21 @@ import logging
 from dataclasses import dataclass, field, asdict
 import torch
 from torch import nn
-from robot_learning.policy.modules.module_config import ModuleConfig
-from robot_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import (
+from policy_learning.modules.module_config import ModuleConfig
+from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import (
     ActionDiTConfig,
     ActionDiT,
     # ActionEncoder
 )
-from robot_learning.policy.modules.action_head.diffusion.scheduler import (
+from policy_learning.modules.action_head.diffusion.scheduler import (
     SchedulerConfig,
     FlowMatchingBetaDistSchedulerConfig,
 )
-from robot_learning.policy.modules.observation_encoders.state_action_encoders import (
+from policy_learning.modules.observation_encoders.state_action_encoders import (
     SingleEmbodimentMLP,
     ActionEncoder
 )
-from robot_learning.common.constants import ACTION, OBS_STATE_PREFIX
+from common.constants import ACTION, OBS_STATE_PREFIX
 import torch.nn.functional as F
 
 

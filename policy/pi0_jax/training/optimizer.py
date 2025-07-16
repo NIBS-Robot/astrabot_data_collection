@@ -4,7 +4,7 @@ from typing import Protocol, runtime_checkable
 import jax.numpy as jnp
 import optax
 
-import robot_learning.policy.pi0_jax.shared.array_typing as at
+import policy_learning.pi0_jax.shared.array_typing as at
 
 
 @runtime_checkable

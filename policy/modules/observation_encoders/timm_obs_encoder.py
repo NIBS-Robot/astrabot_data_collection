@@ -21,11 +21,11 @@ from dataclasses import dataclass
 import logging
 from typing import Optional
 
-from robot_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
-from robot_learning.policy.modules.observation_encoders.state_action_encoders import StateMlpEncoder
+from policy_learning.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
+from policy_learning.modules.observation_encoders.state_action_encoders import StateMlpEncoder
 from robot_learning.utils.pytorch_util import replace_submodules
-# from robot_learning.policy.modules.observation_encoders.vision_modules import AttentionPool2d
-from robot_learning.common.constants import OBS_PREFIX
+# from policy_learning.modules.observation_encoders.vision_modules import AttentionPool2d
+from common.constants import OBS_PREFIX
 
 
 @dataclass

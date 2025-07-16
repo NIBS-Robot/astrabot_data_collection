@@ -15,8 +15,8 @@ import jax.numpy as jnp
 import numpy as np
 import orbax.checkpoint as ocp
 
-from robot_learning.policy.pi0_jax.shared import image_tools
-import robot_learning.policy.pi0_jax.shared.array_typing as at
+from policy_learning.pi0_jax.shared import image_tools
+import policy_learning.pi0_jax.shared.array_typing as at
 
 logger = logging.getLogger("openpi")
 

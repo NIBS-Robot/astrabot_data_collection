@@ -20,7 +20,7 @@ from transformers.models.paligemma.configuration_paligemma import (
 # from typing import List
 import logging
 from transformers import AutoTokenizer
-from robot_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.modules.module_config import ModuleConfig
 
 
 MODEL_NAME_TO_HIDDEN_SIZE = {

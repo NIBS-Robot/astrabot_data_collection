@@ -13,11 +13,11 @@ from robot_learning.training.optim.optim_configs import AdamWConfig
 from robot_learning.training.optim.schedulers import (
     CosineDecayWithWarmupSchedulerConfig,
 )
-from robot_learning.common.constants import OBS_IMAGE_PREFIX
-from robot_learning.policy.common.policy_configs import PreTrainedConfig
+from common.constants import OBS_IMAGE_PREFIX
+from policy_learning.common.policy_configs import PreTrainedConfig
 from robot_learning.common.data_types import FeatureType, NormalizationMode
 from robot_learning.common.data_structs import PolicyFeatureMeta
-from robot_learning.policy.modules.action_head.diffusion.scheduler.configs import (
+from policy_learning.modules.action_head.diffusion.scheduler.configs import (
     SchedulerConfig,
     FmBetaSchedulerConfig,
 )

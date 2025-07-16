@@ -5,7 +5,7 @@ from torch import nn
 from transformers.models.paligemma.modeling_paligemma import (
     PaliGemmaForConditionalGeneration,
 )
-from robot_learning.policy.pi0_refact.model.transformer.transformer import (
+from policy_learning.pi0_refact.model.transformer.transformer import (
     run_transformer_forward,
 )
 

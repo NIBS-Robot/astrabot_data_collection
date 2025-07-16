@@ -1,6 +1,6 @@
 import numpy as np
 import torch
-from robot_learning.policy.transporter_net.pytorch_resnet import ResNet43
+from policy_learning.transporter_net.pytorch_resnet import ResNet43
 import torch.nn.functional as F
 import kornia as K
 import torchvision

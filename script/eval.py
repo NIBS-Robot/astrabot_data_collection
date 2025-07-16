@@ -8,12 +8,12 @@ Description:
 
 """
 import torch
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
 from pathlib import Path
 from matplotlib import pyplot as plt
 from robot_learning.utils.wandb_utils import WandBLogger
 from robot_learning.utils.pytorch_util import dict_apply
-from robot_learning.common.constants import ACTION
+from common.constants import ACTION
 from robot_learning.utils.plot_utils import plot_2d_translation
 
 

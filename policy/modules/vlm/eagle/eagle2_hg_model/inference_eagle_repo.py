@@ -28,7 +28,7 @@ from transformers import AutoConfig, AutoTokenizer
 from transformers.feature_extraction_utils import BatchFeature
 import logging
 # import robot_learning
-from robot_learning.policy.modules.vlm.eagle.eagle2_hg_model.conversation_repo import get_conv_template
+from policy_learning.modules.vlm.eagle.eagle2_hg_model.conversation_repo import get_conv_template
 
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)

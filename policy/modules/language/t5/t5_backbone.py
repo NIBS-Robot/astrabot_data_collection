@@ -7,16 +7,16 @@ FilePath: /code/projects/robot_learning/robot_learning/policy/modules/language/t
 Description: 
 
 '''
-from robot_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.modules.module_config import ModuleConfig
 from dataclasses import dataclass
 import torch
 import torch.nn as nn
 from transformers import AutoTokenizer, T5EncoderModel
-from robot_learning.policy.modules.language.utils.embedding_cache import (
+from policy_learning.modules.language.utils.embedding_cache import (
     EmbedCache
 )
 from typing import Dict, List, Tuple
-from robot_learning.common.constants import PROMPT_PREFIX
+from common.constants import PROMPT_PREFIX
 
 
 MODEL_NAME_TO_HIDDEN_SIZE = {

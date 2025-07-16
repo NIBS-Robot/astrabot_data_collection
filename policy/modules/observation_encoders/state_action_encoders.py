@@ -11,12 +11,12 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 from typing import Tuple
-from robot_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
+from policy_learning.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
 # from torch.distributions import Beta
 # from transformers import PretrainedConfig
 # from transformers.feature_extraction_utils import BatchFeature
 
-# from robot_learning.policy.action_head.diffusion.dit.cross_attention_dit import ActionDiT
+# from policy_learning.action_head.diffusion.dit.cross_attention_dit import ActionDiT
 
 
 def swish(x):

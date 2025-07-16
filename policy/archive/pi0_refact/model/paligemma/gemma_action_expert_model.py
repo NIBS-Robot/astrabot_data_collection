@@ -3,7 +3,7 @@
 import torch
 from torch import nn
 from transformers.models.gemma.modeling_gemma import GemmaForCausalLM
-from robot_learning.policy.pi0_refact.model.transformer.transformer import (
+from policy_learning.pi0_refact.model.transformer.transformer import (
     run_transformer_forward,
 )
 

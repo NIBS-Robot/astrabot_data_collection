@@ -1,4 +1,4 @@
-from robot_learning.policy.pi0.pi0_flow_policy import PI0Policy
+from policy_learning.pi0.pi0_flow_policy import PI0Policy
 from common.utils.utils_fn import get_safe_torch_device
 from torch import nn
 import argparse

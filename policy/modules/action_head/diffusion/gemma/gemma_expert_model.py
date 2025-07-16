@@ -12,11 +12,11 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 from transformers.models.gemma.modeling_gemma import GemmaForCausalLM
-from robot_learning.policy.pi0_refact.utils.flex_attention import flex_attention_forward
+from policy_learning.pi0_refact.utils.flex_attention import flex_attention_forward
 from transformers import GemmaConfig
 from transformers.models.gemma.modeling_gemma import GemmaDecoderLayer
 from typing import Dict
-from robot_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.modules.module_config import ModuleConfig
 # import logging
 
 

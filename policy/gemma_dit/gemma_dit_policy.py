@@ -13,21 +13,21 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch import Tensor
-from robot_learning.common.constants import (
+from common.constants import (
     ACTION,
     OBS_STATE_PREFIX,
     PROMPT_PREFIX,
 )
-from robot_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.gemma_dit.gemma_dit_config import GemmaDiTConfig
+from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.gemma_dit.gemma_dit_config import GemmaDiTConfig
 from robot_learning.common.data_structs import ActionPredictionOutput
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from robot_learning.policy.modules.observation_encoders.state_action_encoders import (
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.modules.observation_encoders.state_action_encoders import (
     ActionEncoder,
     SingleEmbodimentMLP,
 )
-from robot_learning.policy.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackbone
+from policy_learning.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackbone
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,

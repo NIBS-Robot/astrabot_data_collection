@@ -10,8 +10,8 @@ TODO: Deprecate this file.
 
 from typing import Dict
 import torch
-from robot_learning.policy.common.module_attr_mixin import ModuleAttrMixin
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.common.module_attr_mixin import ModuleAttrMixin
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
 
 
 class BasePolicy(ModuleAttrMixin):

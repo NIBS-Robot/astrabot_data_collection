@@ -8,7 +8,7 @@ Description:
 
 """
 
-from robot_learning.policy.common.module_attr_mixin import ModuleAttrMixin
+from policy_learning.common.module_attr_mixin import ModuleAttrMixin
 
 
 class BaseObsEncoder(ModuleAttrMixin):

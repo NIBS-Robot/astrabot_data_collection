@@ -9,11 +9,11 @@ following the Isaac-GR00T pipeline and our data transform interface.
 '''
 from dataclasses import dataclass, field
 from typing import Dict, List, Any
-from robot_learning.policy.modules.vlm.eagle.eagle_backbone import EagleProcessor
+from policy_learning.modules.vlm.eagle.eagle_backbone import EagleProcessor
 from robot_learning.common.data_transform_fn import DataTransform
 import random
 import numpy as np
-from robot_learning.common.constants import (
+from common.constants import (
     PROMPT_PREFIX,
 )
 import torch

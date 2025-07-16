@@ -7,7 +7,7 @@ FilePath: /code/projects/robot_learning/robot_learning/policy/modules/language/t
 Description: Test of the T5 large language model.
 
 '''
-from robot_learning.policy.modules.language import T5EncoderConfig
+from policy_learning.modules.language import T5EncoderConfig
 from transformers import T5EncoderModel, AutoTokenizer
 import torch
 

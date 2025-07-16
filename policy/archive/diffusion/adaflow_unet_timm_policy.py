@@ -16,21 +16,21 @@ import numpy as np
 # from einops import rearrange, reduce
 
 # from diffusers.schedulers.scheduling_ddpm import DDPMScheduler
-from robot_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
+from policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
     FlowMatchingBetaScheduler,
 )
-from robot_learning.policy.common.normalizer import LinearNormalizer
-from robot_learning.policy.base_policy import BasePolicy
-from robot_learning.policy.modules.action_head.diffusion.unet.conditional_unet1d import (
+from policy_learning.common.normalizer import LinearNormalizer
+from policy_learning.base_policy import BasePolicy
+from policy_learning.modules.action_head.diffusion.unet.conditional_unet1d import (
     ConditionalUnet1DwithVarianceEstimation,
 )
 
-# from robot_learning.policy.diffusion.model.mask_generator import LowdimMaskGenerator
-from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import (
+# from policy_learning.diffusion.model.mask_generator import LowdimMaskGenerator
+from policy_learning.modules.observation_encoders.timm_obs_encoder import (
     TimmObsEncoder,
 )
 
-# from robot_learning.policy.common.pytorch_util import dict_apply
+# from policy_learning.common.pytorch_util import dict_apply
 
 
 class AdaFlowUnetPolicy(BasePolicy):

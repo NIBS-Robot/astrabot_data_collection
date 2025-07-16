@@ -21,11 +21,11 @@ from torch import nn
 from transformers import PretrainedConfig
 from transformers.feature_extraction_utils import BatchFeature
 
-from robot_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import (
+from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import (
     ActionDiT,
     ActionDiTConfig,
 )
-from robot_learning.policy.modules.action_head.diffusion.scheduler.configs import (
+from policy_learning.modules.action_head.diffusion.scheduler.configs import (
     SchedulerConfig,
     FmBetaSchedulerConfig,
 )

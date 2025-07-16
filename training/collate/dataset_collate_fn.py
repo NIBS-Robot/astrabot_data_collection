@@ -11,7 +11,7 @@ Description:
 # import torch
 from typing import Dict, List, Any
 from torch.utils.data import default_collate
-from robot_learning.common.constants import PROMPT_PREFIX
+from common.constants import PROMPT_PREFIX
 from dataclasses import dataclass
 import draccus
 import abc

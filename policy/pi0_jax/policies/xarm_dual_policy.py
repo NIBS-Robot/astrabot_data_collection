@@ -11,8 +11,8 @@ import dataclasses
 import einops
 import numpy as np
 
-from robot_learning.policy.pi0_jax import transforms
-from robot_learning.policy.pi0_jax.models import model as _model
+from policy_learning.pi0_jax import transforms
+from policy_learning.pi0_jax.models import model as _model
 
 def make_xarm_example() -> dict:
     """Creates a random input example for the Xarm policy."""

@@ -14,22 +14,22 @@ import torch.nn.functional as F
 import numpy as np
 from dataclasses import asdict
 from typing import Dict
-from robot_learning.policy.modules.action_head.diffusion.unet.conditional_unet1d import (
+from policy_learning.modules.action_head.diffusion.unet.conditional_unet1d import (
     ConditionalUnet1D,
 )
-from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
+from policy_learning.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
 import logging
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from robot_learning.common.constants import ACTION
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.diffpo.diffpo_config import DiffPoUnetConfig
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from common.constants import ACTION
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.diffpo.diffpo_config import DiffPoUnetConfig
 from robot_learning.common.data_structs import ActionPredictionOutput
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,
 )
 from common.utils.utils_fn import format_big_number
-from robot_learning.policy.common.utils import (
+from policy_learning.common.utils import (
     get_device_from_parameters,
     get_dtype_from_parameters,
 )

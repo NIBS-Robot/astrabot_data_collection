@@ -19,11 +19,11 @@ from transformers.models.paligemma.modeling_paligemma import (
 import logging
 from transformers import AutoTokenizer
 import math
-from robot_learning.policy.modules.vlm.paligemma.paligemma_utils import (
+from policy_learning.modules.vlm.paligemma.paligemma_utils import (
     apply_rope,
     make_att_2d_masks,
 )
-from robot_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.modules.module_config import ModuleConfig
 
 
 @ModuleConfig.register_subclass("vlm_paligemma_pi0")

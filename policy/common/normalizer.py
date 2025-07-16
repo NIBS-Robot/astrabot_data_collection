@@ -10,7 +10,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from robot_learning.utils.pytorch_util import dict_apply
-from robot_learning.policy.common.dict_of_tensor_mixin import DictOfTensorMixin
+from policy_learning.common.dict_of_tensor_mixin import DictOfTensorMixin
 
 import logging
 

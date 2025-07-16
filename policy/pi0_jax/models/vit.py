@@ -20,7 +20,7 @@ import flax.linen as nn
 import jax
 import jax.numpy as jnp
 
-from robot_learning.policy.pi0_jax.models import resnet as models_resnet
+from policy_learning.pi0_jax.models import resnet as models_resnet
 
 Array = Any
 PRNGKey = Any

@@ -5,16 +5,16 @@ import torch
 import torch.version
 from pytest import Cache
 from torch import nn
-from robot_learning.policy.pi0_refact.model.paligemma.paligemma_model import (
+from policy_learning.pi0_refact.model.paligemma.paligemma_model import (
     PaliGemmaWithExpertConfig,
 )
-from robot_learning.policy.pi0_refact.model.paligemma.paligemma_vlm_model import (
+from policy_learning.pi0_refact.model.paligemma.paligemma_vlm_model import (
     PaliGemmaVLMModel,
 )
-from robot_learning.policy.pi0_refact.model.paligemma.gemma_action_expert_model import (
+from policy_learning.pi0_refact.model.paligemma.gemma_action_expert_model import (
     GemmaActionExpertModel,
 )
-from robot_learning.policy.pi0_refact.utils.flex_attention import flex_attention_forward
+from policy_learning.pi0_refact.utils.flex_attention import flex_attention_forward
 
 
 class PaliGemmaWithExpertModel(nn.Module):

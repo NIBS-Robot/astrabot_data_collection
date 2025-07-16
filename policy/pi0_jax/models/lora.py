@@ -5,7 +5,7 @@ import flax.linen as nn
 import flax.struct as struct
 import jax.numpy as jnp
 
-import robot_learning.policy.pi0_jax.shared.array_typing as at
+import policy_learning.pi0_jax.shared.array_typing as at
 
 
 @struct.dataclass

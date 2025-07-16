@@ -20,23 +20,23 @@ import jax.numpy as jnp
 import numpy as np
 from typing_extensions import override
 
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from robot_learning.policy.pi0_jax import transforms as _transforms
-from robot_learning.policy.pi0_jax.models import model as _model
-from robot_learning.policy.pi0_jax.shared import array_typing as at
-from robot_learning.policy.pi0_jax.shared import nnx_utils
-from robot_learning.policy.pi0_jax.training import weight_loaders
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.pi0_jax import transforms as _transforms
+from policy_learning.pi0_jax.models import model as _model
+from policy_learning.pi0_jax.shared import array_typing as at
+from policy_learning.pi0_jax.shared import nnx_utils
+from policy_learning.pi0_jax.training import weight_loaders
 from robot_learning.planning.task import RobotSetupConfig
-import robot_learning.policy.pi0_jax.models.model as _model
-import robot_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
+import policy_learning.pi0_jax.models.model as _model
+import policy_learning.pi0_jax.pi0_jax_config as _pi0_jax_config
 import orbax.checkpoint as ocp
 import tyro
 import dataclasses
 import abc
 from typing import Dict
 
-from robot_learning.common.transform_util import Transform
+from common.utils.transform_util import Transform
 
 Filter: TypeAlias = nnx.filterlib.Filter
 
@@ -100,7 +100,7 @@ class Pi0JaxPolicy(PreTrainedPolicy):
 
     def create(self, rng: at.KeyArrayLike) -> "Pi0":
         # Use a dynamic import to avoid circular dependency
-        from robot_learning.policy.pi0_jax.models.pi0_jax_rtc import Pi0
+        from policy_learning.pi0_jax.models.pi0_jax_rtc import Pi0
 
         return Pi0(self, nnx.Rngs(rng))
 

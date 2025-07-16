@@ -13,10 +13,10 @@ import torch.version
 from pytest import Cache
 from torch import nn
 from transformers import PreTrainedModel
-from robot_learning.policy.pi0.model.paligemma.paligemma_model import (
+from policy_learning.pi0.model.paligemma.paligemma_model import (
     PaliGemmaWithExpertConfig,
 )
-from robot_learning.policy.pi0.utils.flex_attention import flex_attention_forward
+from policy_learning.pi0.utils.flex_attention import flex_attention_forward
 from transformers.models.paligemma.modeling_paligemma import (
     PaliGemmaForConditionalGeneration,
 )

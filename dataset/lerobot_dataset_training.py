@@ -59,7 +59,7 @@ from robot_learning.common.constants import (
     PROMPT_PREFIX,
 )
 from robot_learning.common.data_structs import PoseGripperAction
-from robot_learning.common.transform_util import Transform
+from common.utils.transform_util import Transform
 
 # For maintainers, see lerobot/common/datasets/push_dataset_to_hub/CODEBASE_VERSION.md
 CODEBASE_VERSION = "v2.0"

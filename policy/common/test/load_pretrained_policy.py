@@ -1,6 +1,6 @@
-from robot_learning.policy.factory import make_policy
+from policy_learning.factory import make_policy
 import argparse
-from robot_learning.policy.common.policy_configs import PreTrainedConfig
+from policy_learning.common.policy_configs import PreTrainedConfig
 from common.utils.utils_fn import init_logging
 import logging
 from robot_learning.dataset.dataset_utils.utils import init_dummy_features

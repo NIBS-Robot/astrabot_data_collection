@@ -23,7 +23,7 @@ from threadpoolctl import threadpool_limits
 from tqdm.auto import tqdm
 
 from common.datasets.base_dataset import BaseDataset
-from robot_learning.policy.common.normalizer import LinearNormalizer
+from policy_learning.common.normalizer import LinearNormalizer
 from robot_learning.dataset.umi_utils.replay_buffer import ReplayBuffer
 from robot_learning.dataset.umi_utils.sampler import SequenceSampler, get_val_mask
 from robot_learning.dataset.umi_utils.normalize_util import (

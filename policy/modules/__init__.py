@@ -8,6 +8,6 @@ Description:
 ChangeLog: 
 
 '''
-from robot_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.modules.module_config import ModuleConfig
 
 __all__ = ["ModuleConfig"]

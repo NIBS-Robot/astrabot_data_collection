@@ -17,8 +17,8 @@ from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import LeRobotDat
 # from robot_learning.simulation import EnvRunnerConfig
 
 import logging
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.common.policy_configs import PreTrainedConfig
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.common.policy_configs import PreTrainedConfig
 # from robot_learning.common.data_types import FeatureType
 from robot_learning.planning.task import RobotSetupConfig
 from termcolor import colored
@@ -30,43 +30,43 @@ def get_policy_class(name: str) -> PreTrainedPolicy:
     Get the policy's class and config class given a name (matching the policy class' `name` attribute).
     """
     if name == "diffpo_unet":
-        from robot_learning.policy.diffpo.diffpo_unet_policy import DiffPoUnetPolicy
+        from policy_learning.diffpo.diffpo_unet_policy import DiffPoUnetPolicy
 
         return DiffPoUnetPolicy
     elif name == "pi0":
-        from robot_learning.policy.pi0.pi0_flow_policy import PI0Policy
+        from policy_learning.pi0.pi0_flow_policy import PI0Policy
         return PI0Policy
     # elif name == "pi0_lora":
-    #     from robot_learning.policy.pi0.pi0_flow_policy import PI0PolicyLoRA
+    #     from policy_learning.pi0.pi0_flow_policy import PI0PolicyLoRA
     #     return PI0PolicyLoRA
     # elif name == "pi0_fast":
     #     raise NotImplementedError(f"Policy with name {name} is not implemented.")
     # elif name == "diffpo_gemma":
-    #     from robot_learning.policy.diffpo.diffpo_gemma_policy import DiffPoGemmaPolicy
+    #     from policy_learning.diffpo.diffpo_gemma_policy import DiffPoGemmaPolicy
     #     return DiffPoGemmaPolicy
     # elif name == "diffpo_gemma_expert":
-    #     from robot_learning.policy.diffpo.diffpo_gemma_expert_policy import DiffPoGemmaExpertPolicy
+    #     from policy_learning.diffpo.diffpo_gemma_expert_policy import DiffPoGemmaExpertPolicy
     #     return DiffPoGemmaExpertPolicy
     elif name == "diffpo_dit":
-        from robot_learning.policy.diffpo.vit_dit_policy import DiffPoDiTPolicy
+        from policy_learning.diffpo.vit_dit_policy import DiffPoDiTPolicy
         return DiffPoDiTPolicy
     elif name == "vit_lang_dit":
-        from robot_learning.policy.diffpo.vit_lang_dit_policy import ViTLanguageDiTPolicy
+        from policy_learning.diffpo.vit_lang_dit_policy import ViTLanguageDiTPolicy
         return ViTLanguageDiTPolicy
     elif name == "diffpo_dit_mask":
-        from robot_learning.policy.diffpo.vit_mask_dit_policy import DiffPoDiTMaskPolicy
+        from policy_learning.diffpo.vit_mask_dit_policy import DiffPoDiTMaskPolicy
         return DiffPoDiTMaskPolicy
     elif name == "gr00t_n1":
-        from robot_learning.policy.gr00t.gr00t_policy import GR00TN1Policy
+        from policy_learning.gr00t.gr00t_policy import GR00TN1Policy
         return GR00TN1Policy
     # elif name == "gemma_dit":
-    #     from robot_learning.policy.gemma_dit.gemma_dit_policy import GemmaDiTPolicy
+    #     from policy_learning.gemma_dit.gemma_dit_policy import GemmaDiTPolicy
     #     return GemmaDiTPolicy
     elif name == "paligemma_dit":
-        from robot_learning.policy.vla_encdec.vla_encdec_policy import VLAEncoderDecoderPolicy
+        from policy_learning.vla_encdec.vla_encdec_policy import VLAEncoderDecoderPolicy
         return VLAEncoderDecoderPolicy
     # elif name == "pi0_jax":
-    #     from robot_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+    #     from policy_learning.pi0_jax.pi0_base_policy import Pi0JaxPolicy
     #     return Pi0JaxPolicy
     else:
         raise NotImplementedError(
@@ -76,40 +76,40 @@ def get_policy_class(name: str) -> PreTrainedPolicy:
 
 def make_policy_config(policy_type: str, **kwargs) -> PreTrainedConfig:
     if policy_type == "diffpo_unet":
-        from robot_learning.policy import DiffPoUnetConfig
+        from policy_learning import DiffPoUnetConfig
         return DiffPoUnetConfig(**kwargs)
     elif policy_type == "pi0":
         # TODO: Untested.
-        from robot_learning.policy.pi0.pi0_config import PI0FlowConfig
+        from policy_learning.pi0.pi0_config import PI0FlowConfig
         return PI0FlowConfig(**kwargs)
     # elif policy_type == "pi0_lora":
-    #     from robot_learning.policy.pi0.pi0_config import PI0FlowLoRAConfig
+    #     from policy_learning.pi0.pi0_config import PI0FlowLoRAConfig
     #     return PI0FlowLoRAConfig(**kwargs)
     # elif policy_type == "pi0_fast":
     #     raise NotImplementedError(f"Policy with name {policy_type} is not implemented.")
     # elif policy_type == "diffpo_gemma":
-    #     from robot_learning.policy.diffpo.diffpo_gemma_config import DiffPoGemmaConfig
+    #     from policy_learning.diffpo.diffpo_gemma_config import DiffPoGemmaConfig
     #     return DiffPoGemmaConfig(**kwargs)
     # elif policy_type == "diffpo_gemma_expert":
-    #     from robot_learning.policy.diffpo.diffpo_gemma_expert_policy import DiffPoGemmaExpertConfig
+    #     from policy_learning.diffpo.diffpo_gemma_expert_policy import DiffPoGemmaExpertConfig
     #     return DiffPoGemmaExpertConfig(**kwargs)
     elif policy_type == "diffpo_dit":
-        from robot_learning.policy.diffpo.dit_policy_config import DiffPoDiTConfig
+        from policy_learning.diffpo.dit_policy_config import DiffPoDiTConfig
         return DiffPoDiTConfig(**kwargs)
     elif policy_type == "vit_lang_dit":
-        from robot_learning.policy.diffpo.dit_policy_config import VitLanguageDiTConfig
+        from policy_learning.diffpo.dit_policy_config import VitLanguageDiTConfig
         return VitLanguageDiTConfig(**kwargs)
     elif policy_type == "diffpo_dit_mask":
-        from robot_learning.policy.diffpo.dit_policy_config import DiffPoDiTMaskConfig
+        from policy_learning.diffpo.dit_policy_config import DiffPoDiTMaskConfig
         return DiffPoDiTMaskConfig(**kwargs)
     elif policy_type == "gr00t_n1":
-        from robot_learning.policy.gr00t.gr00t_config import GR00TN1Config
+        from policy_learning.gr00t.gr00t_config import GR00TN1Config
         return GR00TN1Config(**kwargs)
     elif policy_type == "paligemma_dit":
-        from robot_learning.policy.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig
+        from policy_learning.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig
         return PaliGemmaDiTConfig(**kwargs)
     elif policy_type == "pi0_jax":
-        from robot_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
+        from policy_learning.pi0_jax.pi0_jax_config import Pi0JaxConfig
         return Pi0JaxConfig(**kwargs)   
     else:
         raise NotImplementedError(

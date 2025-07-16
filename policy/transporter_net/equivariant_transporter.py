@@ -2,9 +2,9 @@ import time
 import numpy as np
 import torch
 
-from robot_learning.policy.transporter_net.equ_transport import Transport
-from robot_learning.policy.transporter_net.utils import utils
-from robot_learning.policy.transporter_net.equ_attention import Attention
+from policy_learning.transporter_net.equ_transport import Transport
+from policy_learning.transporter_net.utils import utils
+from policy_learning.transporter_net.equ_attention import Attention
 
 import os
 import sys

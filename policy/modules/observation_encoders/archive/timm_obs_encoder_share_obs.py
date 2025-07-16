@@ -21,11 +21,11 @@ from typing import Optional, List
 
 # import torchvision.transforms.v2
 # Model utilities
-from robot_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
-from robot_learning.policy.modules.observation_encoders.state_action_encoders import StateMlpEncoder
+from policy_learning.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
+from policy_learning.modules.observation_encoders.state_action_encoders import StateMlpEncoder
 from robot_learning.utils.pytorch_util import replace_submodules
-from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import AttentionPool2d
-from robot_learning.common.constants import OBS_PREFIX
+from policy_learning.modules.observation_encoders.timm_obs_encoder import AttentionPool2d
+from common.constants import OBS_PREFIX
 
 logger = logging.getLogger(__name__)
 

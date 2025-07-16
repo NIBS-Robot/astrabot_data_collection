@@ -6,11 +6,11 @@ import torch
 from e2cnn import gspaces
 import torch.nn.functional as F
 import e2cnn.nn as enn
-from robot_learning.policy.transporter_net.equ_res_3 import dian_res
-from robot_learning.policy.transporter_net.pick_angle_model import (
+from policy_learning.transporter_net.equ_res_3 import dian_res
+from policy_learning.transporter_net.pick_angle_model import (
     EquRes as lite_pick_angle,
 )
-from robot_learning.policy.transporter_net.pick_angle_model_2 import (
+from policy_learning.transporter_net.pick_angle_model_2 import (
     EquRes as pick_angle,
 )
 

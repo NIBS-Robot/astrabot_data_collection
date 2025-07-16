@@ -37,11 +37,11 @@ from termcolor import colored
 from robot_learning.utils.pytorch_util import dict_apply
 import logging
 from robot_learning.training.train_configs import TrainPipelineConfig
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
 from robot_learning.dataset.factory import make_training_dataset
 from robot_learning.utils.wandb_utils import WandBLogger
 from robot_learning.utils.random_utils import set_seed
-from robot_learning.policy.factory import make_policy
+from policy_learning.factory import make_policy
 from robot_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (
@@ -49,7 +49,7 @@ from common.utils.utils_fn import (
     get_safe_torch_device,
     init_logging,
 )
-from robot_learning.policy.common.utils import get_device_from_parameters
+from policy_learning.common.utils import get_device_from_parameters
 from robot_learning.utils.train_utils import (
     get_step_checkpoint_dir,
     load_training_state,

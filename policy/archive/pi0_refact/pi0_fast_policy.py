@@ -39,23 +39,23 @@
 # from torch import Tensor, nn
 # from transformers import AutoTokenizer
 
-# from robot_learning.common.constants import (
+# from common.constants import (
 #     ACTION,
 #     OBS_STATE_PREFIX,
 #     PROMPT_PREFIX
 # )
-# # from robot_learning.policy.common.normalize import Normalize, Unnormalize
-# from robot_learning.policy.pi0.pi0_config import PI0FastConfig
-# from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-# from robot_learning.policy.pi0.model.pi0_flow_model import PI0FlowMatching
-# from robot_learning.policy.pi0.utils import (
+# # from policy_learning.common.normalize import Normalize, Unnormalize
+# from policy_learning.pi0.pi0_config import PI0FastConfig
+# from policy_learning.common.pretrained_policy import PreTrainedPolicy
+# from policy_learning.pi0.model.pi0_flow_model import PI0FlowMatching
+# from policy_learning.pi0.utils import (
 #     pad_vector,
 #     resize_with_pad,
 #     # aloha_gripper_from_angular,
 #     # aloha_gripper_from_angular_inv,
 #     # aloha_gripper_to_angular
 # )
-# from robot_learning.policy.normalize.factory import make_normalizer
+# from policy_learning.normalize.factory import make_normalizer
 
 
 # class PI0FastPolicy(PreTrainedPolicy):

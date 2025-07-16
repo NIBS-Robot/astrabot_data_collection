@@ -9,11 +9,11 @@ import jax
 import jax.numpy as jnp
 from typing_extensions import override
 import functools
-from robot_learning.policy.pi0_jax.models import model as _model
-import robot_learning.policy.pi0_jax.models.gemma as _gemma
-import robot_learning.policy.pi0_jax.models.siglip as _siglip
-from robot_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from robot_learning.policy.pi0_jax.shared import array_typing as at
+from policy_learning.pi0_jax.models import model as _model
+import policy_learning.pi0_jax.models.gemma as _gemma
+import policy_learning.pi0_jax.models.siglip as _siglip
+from policy_learning.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+from policy_learning.pi0_jax.shared import array_typing as at
 
 PrefixAttentionSchedule: TypeAlias = Literal["linear", "exp", "ones", "zeros"]
 logger = logging.getLogger("openpi")

@@ -3,7 +3,7 @@ from typing import Tuple, Optional
 
 import torch
 from torch import nn
-from robot_learning.policy.pi0_refact.utils.pi0_utils import apply_rope
+from policy_learning.pi0_refact.utils.pi0_utils import apply_rope
 
 
 def run_transformer_forward(

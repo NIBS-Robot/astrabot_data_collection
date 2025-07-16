@@ -14,10 +14,10 @@ import random
 import logging
 
 from robot_learning.common.data_transform_fn import DataTransform
-from robot_learning.common.constants import (
+from common.constants import (
     PROMPT_PREFIX,
 )
-from robot_learning.policy.pi0_jax.transforms import (
+from policy_learning.pi0_jax.transforms import (
     Normalize, 
     InjectDefaultPrompt,
     RepackTransform,
@@ -27,8 +27,8 @@ from robot_learning.policy.pi0_jax.transforms import (
     make_bool_mask,
     pad_to_dim,
 )
-from robot_learning.policy.pi0_jax.shared.normalize import NormStats
-from robot_learning.policy.pi0_jax.shared import array_typing as at
+from policy_learning.pi0_jax.shared.normalize import NormStats
+from policy_learning.pi0_jax.shared import array_typing as at
 import einops
 DataDict: TypeAlias = at.PyTree
 

@@ -12,18 +12,18 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 from einops import reduce
-from robot_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
+from policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
     FlowMatchingBetaScheduler,
 )
-from robot_learning.policy.common.normalizer import LinearNormalizer
-from robot_learning.policy.base_policy import BasePolicy
-from robot_learning.policy.modules.action_head.diffusion.unet.conditional_unet1d import (
+from policy_learning.common.normalizer import LinearNormalizer
+from policy_learning.base_policy import BasePolicy
+from policy_learning.modules.action_head.diffusion.unet.conditional_unet1d import (
     ConditionalUnet1D,
 )
-from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import (
+from policy_learning.modules.observation_encoders.timm_obs_encoder import (
     TimmObsEncoder,
 )
-from robot_learning.common.constants import ACTION
+from common.constants import ACTION
 
 
 class FlowUnetPolicy(BasePolicy):

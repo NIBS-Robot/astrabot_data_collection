@@ -18,7 +18,7 @@ import draccus
 from huggingface_hub import hf_hub_download
 from huggingface_hub.constants import CONFIG_NAME
 from huggingface_hub.errors import HfHubHTTPError
-from robot_learning.common.constants import (
+from common.constants import (
     OBS_IMAGE_PREFIX,
     OBS_STATE_PREFIX,
     ACTION_PREFIX,
@@ -27,7 +27,7 @@ from robot_learning.common.constants import (
 )
 from robot_learning.training.optim import OptimizerConfig
 from robot_learning.training.optim.schedulers import LRSchedulerConfig
-from robot_learning.policy.common.hub import HubMixin
+from policy_learning.common.hub import HubMixin
 from robot_learning.common.data_types import FeatureType, NormalizationMode
 from robot_learning.common.data_structs import PolicyFeatureMeta
 from common.utils.utils_fn import (

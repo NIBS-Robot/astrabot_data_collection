@@ -29,22 +29,22 @@ import logging
 import numpy as np
 from typing import Dict, Any
 
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from robot_learning.common.constants import ACTION
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.diffpo.dit_policy_config import DiffPoDiTMaskConfig
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from common.constants import ACTION
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.diffpo.dit_policy_config import DiffPoDiTMaskConfig
 from robot_learning.common.data_structs import ActionPredictionOutput
-from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import (
+from policy_learning.modules.observation_encoders.timm_obs_encoder import (
     TimmObsEncoder,
 )
-from robot_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import (
+from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import (
     ActionDiT,
 )
-from robot_learning.policy.modules.observation_encoders.state_action_encoders import (
+from policy_learning.modules.observation_encoders.state_action_encoders import (
     ActionEncoder,
     SingleEmbodimentMLP,
 )
-from robot_learning.common.constants import OBS_STATE_PREFIX
+from common.constants import OBS_STATE_PREFIX
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,

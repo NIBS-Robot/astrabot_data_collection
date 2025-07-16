@@ -12,7 +12,7 @@ import concurrent.futures
 import multiprocessing
 # from omegaconf import OmegaConf
 from robot_learning.utils.pytorch_util import dict_apply
-from robot_learning.policy.common.normalizer import (
+from policy_learning.common.normalizer import (
     LinearNormalizer,
     SingleFieldLinearNormalizer,
 )
@@ -21,7 +21,7 @@ from robot_learning.dataset.dataset_utils.imagecodecs_numcodecs import register_
 from common.datasets.base_dataset import BaseDataset
 from robot_learning.dataset.dataset_utils.zarr_wrapper import ZarrWrapper
 from robot_learning.dataset.dataset_utils.sampler import SequenceSampler, get_val_mask
-from robot_learning.policy.common.normalize_util import (
+from common.dataset.dataset_utils.normalize_util import (
     robomimic_abs_action_only_normalizer_from_stat,
     robomimic_abs_action_only_dual_arm_normalizer_from_stat,
     get_range_normalizer_from_stat,

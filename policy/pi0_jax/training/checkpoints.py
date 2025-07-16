@@ -7,10 +7,10 @@ from etils import epath
 import jax
 import orbax.checkpoint as ocp
 
-from robot_learning.policy.pi0_jax.shared import array_typing as at
-import robot_learning.policy.pi0_jax.shared.normalize as _normalize
-import robot_learning.policy.pi0_jax.training.data_loader as _data_loader
-import robot_learning.policy.pi0_jax.training.utils as training_utils
+from policy_learning.pi0_jax.shared import array_typing as at
+import policy_learning.pi0_jax.shared.normalize as _normalize
+import policy_learning.pi0_jax.training.data_loader as _data_loader
+import policy_learning.pi0_jax.training.utils as training_utils
 
 
 def initialize_checkpoint_dir(

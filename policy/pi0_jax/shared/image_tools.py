@@ -3,7 +3,7 @@ import functools
 import jax
 import jax.numpy as jnp
 
-import robot_learning.policy.pi0_jax.shared.array_typing as at
+import policy_learning.pi0_jax.shared.array_typing as at
 
 import numpy as np
 from PIL import Image

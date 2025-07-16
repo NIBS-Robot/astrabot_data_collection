@@ -14,15 +14,15 @@ from typing_extensions import override
 import tyro
 import numpy as np
 
-import robot_learning.policy.pi0_jax.models.model as _model
-import robot_learning.policy.pi0_jax.models.pi0 as pi0
-import robot_learning.policy.pi0_jax.models.tokenizer as _tokenizer
-import robot_learning.policy.pi0_jax.policies.xarm_dual_policy as xarm_dual_policy
-import robot_learning.policy.pi0_jax.shared.download as _download
-import robot_learning.policy.pi0_jax.shared.normalize as _normalize
-import robot_learning.policy.pi0_jax.training.optimizer as _optimizer
-import robot_learning.policy.pi0_jax.training.weight_loaders as weight_loaders
-import robot_learning.policy.pi0_jax.transforms as _transforms
+import policy_learning.pi0_jax.models.model as _model
+import policy_learning.pi0_jax.models.pi0 as pi0
+import policy_learning.pi0_jax.models.tokenizer as _tokenizer
+import policy_learning.pi0_jax.policies.xarm_dual_policy as xarm_dual_policy
+import policy_learning.pi0_jax.shared.download as _download
+import policy_learning.pi0_jax.shared.normalize as _normalize
+import policy_learning.pi0_jax.training.optimizer as _optimizer
+import policy_learning.pi0_jax.training.weight_loaders as weight_loaders
+import policy_learning.pi0_jax.transforms as _transforms
 
 ModelType: TypeAlias = _model.ModelType
 # Work around a tyro issue with using nnx.filterlib.Filter directly.

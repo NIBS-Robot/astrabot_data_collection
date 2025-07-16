@@ -16,18 +16,18 @@ import torch
 from torch import Tensor
 from transformers import AutoTokenizer
 
-from robot_learning.common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
+from common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 
-# from robot_learning.policy.common.normalize import Normalize, Unnormalize
-from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.policy.pi0.utils import pad_vector
-from robot_learning.policy.modules.normalize.factory import make_normalizer
-from robot_learning.policy.pi0.pi0_config import PI0FlowConfig
-from robot_learning.policy.pi0.model.pi0_flow_model import PI0FlowMatching
-from robot_learning.policy.pi0.pi0_config import PI0FlowLoRAConfig
-from robot_learning.policy.pi0.model.pi0_flow_model_lora import PI0FlowMatchingLoRA
+# from policy_learning.common.normalize import Normalize, Unnormalize
+from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.pi0.utils import pad_vector
+from policy_learning.modules.normalize.factory import make_normalizer
+from policy_learning.pi0.pi0_config import PI0FlowConfig
+from policy_learning.pi0.model.pi0_flow_model import PI0FlowMatching
+from policy_learning.pi0.pi0_config import PI0FlowLoRAConfig
+from policy_learning.pi0.model.pi0_flow_model_lora import PI0FlowMatchingLoRA
 from robot_learning.common.data_structs import ActionPredictionOutput
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.modules.normalize.normalizer import LinearNormalizer
 import logging
 
 

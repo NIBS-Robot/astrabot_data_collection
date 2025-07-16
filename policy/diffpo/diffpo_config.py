@@ -8,11 +8,11 @@ Description:
 
 """
 
-from robot_learning.policy.common.policy_configs import PreTrainedConfig
+from policy_learning.common.policy_configs import PreTrainedConfig
 from robot_learning.common.data_types import NormalizationMode
 from robot_learning.common.data_types import FeatureType
 from dataclasses import dataclass, field
-from robot_learning.policy.modules.action_head.diffusion.scheduler.configs import (
+from policy_learning.modules.action_head.diffusion.scheduler.configs import (
     SchedulerConfig,
     FmBetaSchedulerConfig,
 )
@@ -20,9 +20,9 @@ from typing import Optional
 from robot_learning.training.optim.schedulers import DiffuserSchedulerConfig
 from robot_learning.training.optim import AdamWConfig
 from robot_learning.common.data_types import ActionType
-# from robot_learning.policy.modules.action_head.diffusion.gemma.gemma_expert_model import GemmaExpertConfig
-from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoderConfig
-# from robot_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiTConfig
+# from policy_learning.modules.action_head.diffusion.gemma.gemma_expert_model import GemmaExpertConfig
+from policy_learning.modules.observation_encoders.timm_obs_encoder import TimmObsEncoderConfig
+# from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiTConfig
 
 
 @PreTrainedConfig.register_subclass("diffpo_unet")
