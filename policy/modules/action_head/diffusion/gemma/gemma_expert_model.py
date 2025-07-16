@@ -16,7 +16,7 @@ from policy_learning.pi0_refact.utils.flex_attention import flex_attention_forwa
 from transformers import GemmaConfig
 from transformers.models.gemma.modeling_gemma import GemmaDecoderLayer
 from typing import Dict
-from policy_learning.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.module_config import ModuleConfig
 # import logging
 
 

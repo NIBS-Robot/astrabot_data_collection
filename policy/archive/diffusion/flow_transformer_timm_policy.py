@@ -12,15 +12,15 @@ from typing import Dict, Tuple
 import torch
 import torch.nn.functional as F
 from einops import reduce
-from policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
+from policy_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
     FlowMatchingBetaScheduler,
 )
 from policy_learning.common.normalizer import LinearNormalizer
 from policy_learning.base_policy import BasePolicy
-from policy_learning.modules.action_head.diffusion.dp_transforemer.transformer_for_action_diffusion import (
+from policy_learning.policy.modules.action_head.diffusion.dp_transforemer.transformer_for_action_diffusion import (
     TransformerForActionDiffusion,
 )
-from policy_learning.modules.observation_encoders.base_obs_encoder import (
+from policy_learning.policy.modules.observation_encoders.base_obs_encoder import (
     BaseObsEncoder,
 )
 from common.constants import ACTION

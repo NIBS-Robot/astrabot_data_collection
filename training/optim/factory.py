@@ -12,8 +12,8 @@ ChangeLog:
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
 
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.training.train_configs import TrainPipelineConfig
 
 
 def make_optimizer_and_scheduler(

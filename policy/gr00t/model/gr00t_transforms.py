@@ -1,16 +1,16 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-04 10:03:12
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-14 23:12:10
-FilePath: /code/policy_learning_pipline/robot_learning/policy/gr00t/model/gr00t_transforms.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:25:47
+FilePath: /code_new/projects/policy_learning/policy/gr00t/model/gr00t_transforms.py
 Description: GR00T batch pre-processing transform
 following the Isaac-GR00T pipeline and our data transform interface.
 '''
 from dataclasses import dataclass, field
 from typing import Dict, List, Any
-from policy_learning.modules.vlm.eagle.eagle_backbone import EagleProcessor
-from robot_learning.common.data_transform_fn import DataTransform
+from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleProcessor
+from common.data_transform_fn import DataTransform
 import random
 import numpy as np
 from common.constants import (

@@ -1,10 +1,10 @@
 from policy_learning.factory import make_policy
 import argparse
-from policy_learning.common.policy_configs import PreTrainedConfig
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from common.utils.utils_fn import init_logging
 import logging
-from robot_learning.dataset.dataset_utils.utils import init_dummy_features
-from robot_learning.utils.pytorch_util import dict_apply
+from common.dataset.dataset_utils.utils import init_dummy_features
+from common.utils.pytorch_util import dict_apply
 
 
 def test_load_pretrained_policy(ckpt_path: str):

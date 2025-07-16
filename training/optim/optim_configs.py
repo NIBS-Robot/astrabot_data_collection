@@ -25,12 +25,12 @@ from common.constants import (
     OPTIMIZER_PARAM_GROUPS,
     OPTIMIZER_STATE,
 )
-from robot_learning.dataset.dataset_utils.utils import (
+from common.dataset.dataset_utils.utils import (
     flatten_dict,
     unflatten_dict,
     write_json,
 )
-from robot_learning.utils.io_utils import deserialize_json_into_object
+from common.utils.io_utils import deserialize_json_into_object
 
 
 @dataclass

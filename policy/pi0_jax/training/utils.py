@@ -6,8 +6,8 @@ from flax import struct
 import jax
 import optax
 
-from policy_learning.pi0_jax.models import model as _model
-from policy_learning.pi0_jax.shared import array_typing as at
+from policy_learning.policy.pi0_jax.models import model as _model
+from policy_learning.policy.pi0_jax.shared import array_typing as at
 
 
 @at.typecheck

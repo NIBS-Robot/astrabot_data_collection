@@ -10,14 +10,14 @@ Description:
 
 import logging
 # from typing import Any
-from common.dataset_meta.dataset_utils.normalize_util import (
+from common.dataset.dataset_utils.normalize_util import (
     get_image_range_normalizer,
     get_range_normalizer_from_stat,
     pose_normalizer_from_stat,
     action_normalizer_from_stat,
     action3pts_normalizer_from_stat,
 )
-from policy_learning.modules.normalize.normalizer import (
+from policy_learning.policy.modules.normalize.normalizer import (
     SingleFieldLinearNormalizer,
     LinearNormalizer,
 )
@@ -26,19 +26,19 @@ from common.constants import (
     OBS_NORMALIZER_KEY_PREFIX,
     ACTION_NORMALIZER_KEY_PREFIX,
 )
-from robot_learning.common.data_structs import (
+from common.data_structs import (
     FeatureType,
     PoseControlRepr,
     RotationRepr,
     PolicyFeatureMeta,
 )
-from robot_learning.utils.pytorch_util import (
+from common.utils.pytorch_util import (
     dict_apply,
     dict_apply_reduce,
 )
 import torch
 # from common.constants import ACTION_REL_KEY_IN_STATS
-from robot_learning.common.data_types import NormalizationMode
+from common.data_types import NormalizationMode
 
 
 NORMALIZER_MAP = {

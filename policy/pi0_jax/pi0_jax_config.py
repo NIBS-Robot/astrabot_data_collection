@@ -8,13 +8,13 @@ Description: PI0-JAX policy configuration
 '''
 from dataclasses import dataclass, field
 from common.constants import OBS_IMAGE_PREFIX
-from policy_learning.common.policy_configs import PreTrainedConfig
-from robot_learning.common.data_types import FeatureType
-from robot_learning.common.data_types import NormalizationMode
-from robot_learning.common.data_types import ActionType
-from robot_learning.common.data_structs import PolicyFeatureMeta
-import policy_learning.pi0_jax.models.gemma as _gemma
-import policy_learning.pi0_jax.training.optimizer as _optimizer
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
+from common.data_types import FeatureType
+from common.data_types import NormalizationMode
+from common.data_types import ActionType
+from common.data_structs import PolicyFeatureMeta
+import policy_learning.policy.pi0_jax.models.gemma as _gemma
+import policy_learning.policy.pi0_jax.training.optimizer as _optimizer
 
 @PreTrainedConfig.register_subclass("pi0_jax")
 @dataclass

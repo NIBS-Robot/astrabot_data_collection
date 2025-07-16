@@ -1,22 +1,22 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-20
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-20
-FilePath: /code/projects/robot_learning/robot_learning/policy/modules/language/llama/llama_backbone.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:29:18
+FilePath: /code_new/projects/policy_learning/policy/modules/language/llama/llama_backbone.py
 Description: LLAMA backbone wrapper.
 '''
 
-from policy_learning.modules.module_config import ModuleConfig
-from dataclasses import dataclass
 import torch
 import torch.nn as nn
-from transformers import AutoTokenizer, LlamaModel
-from policy_learning.modules.language.utils.embedding_cache import (
-    EmbedCache
-)
+from dataclasses import dataclass
 from typing import Dict, List, Tuple
 from common.constants import PROMPT_PREFIX
+from transformers import AutoTokenizer, LlamaModel
+from policy_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.language.utils.embedding_cache import (
+    EmbedCache
+)
 
 
 # specify the hidden size of the model.

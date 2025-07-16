@@ -4,7 +4,7 @@ from transformers import (
 )
 from transformers.image_utils import load_image
 import torch
-from policy_learning.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackboneConfig
+from policy_learning.policy.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackboneConfig
 from common.utils.utils_fn import init_logging
 
 

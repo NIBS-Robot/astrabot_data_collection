@@ -9,20 +9,20 @@ Description:
 """
 
 from dataclasses import dataclass, field
-from robot_learning.training.optim.optim_configs import AdamWConfig
-from robot_learning.training.optim.schedulers import (
+from policy_learning.training.optim.optim_configs import AdamWConfig
+from policy_learning.training.optim.schedulers import (
     CosineDecayWithWarmupSchedulerConfig,
 )
 from common.constants import OBS_IMAGE_PREFIX
-from policy_learning.common.policy_configs import PreTrainedConfig
-from robot_learning.common.data_types import FeatureType, NormalizationMode
-from robot_learning.common.data_structs import PolicyFeatureMeta
-from policy_learning.modules.action_head.diffusion.scheduler.configs import (
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
+from common.data_types import FeatureType, NormalizationMode
+from common.data_structs import PolicyFeatureMeta
+from policy_learning.policy.modules.action_head.diffusion.scheduler.configs import (
     SchedulerConfig,
     FmBetaSchedulerConfig,
 )
 # from peft import LoraConfig
-from robot_learning.common.data_types import ActionType
+from common.data_types import ActionType
 
 
 @PreTrainedConfig.register_subclass("pi0")

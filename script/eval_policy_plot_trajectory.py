@@ -11,16 +11,16 @@ import torch
 from tqdm import tqdm
 from contextlib import nullcontext
 import logging
-from robot_learning.training.train_configs import TrainPipelineConfig
-from robot_learning.dataset.factory import make_training_dataset
-from robot_learning.utils.random_utils import set_seed
+from policy_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.dataset.factory import make_training_dataset
+from policy_learning.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
 from robot_learning.config import parser
 from common.utils.utils_fn import (
     get_safe_torch_device,
     init_logging,
 )
-from robot_learning.dataset.dataset_utils.utils import cycle
+from common.dataset.dataset_utils.utils import cycle
 from robot_learning.script.eval import eval_policy_trajectory_plot
 
 

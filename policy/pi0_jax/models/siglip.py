@@ -21,7 +21,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-import policy_learning.pi0_jax.training.sharding as sharding
+import policy_learning.policy.pi0_jax.training.sharding as sharding
 
 
 def posemb_sincos_2d(h, w, width, temperature=10_000.0, dtype=jnp.float32):

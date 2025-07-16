@@ -42,30 +42,30 @@ import optax
 import wandb
 
 # Local imports
-from robot_learning.training.train_configs import TrainPipelineConfig
-from policy_learning.common.policy_configs import PreTrainedConfig
-from robot_learning.dataset.factory import make_training_dataset
+from policy_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
+from policy_learning.dataset.factory import make_training_dataset
 from robot_learning.dataset.dataset_sampler import TaskLabeledSegmentSampler
 from robot_learning.config import parser
 from common.constants import PROMPT_PREFIX
 import robot_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
 
 # Pi0-JAX imports
-import policy_learning.pi0_jax.models.model as _model
-import policy_learning.pi0_jax.shared.nnx_utils as nnx_utils
-import policy_learning.pi0_jax.shared.array_typing as at
-import policy_learning.pi0_jax.training.checkpoints as _checkpoints
-import policy_learning.pi0_jax.training.optimizer as _optimizers
-import policy_learning.pi0_jax.shared.download as _download
-import policy_learning.pi0_jax.models.tokenizer as _tokenizer
-import policy_learning.pi0_jax.training.sharding as sharding
-import policy_learning.pi0_jax.training.utils as training_utils
-import policy_learning.pi0_jax.training.weight_loaders as _weight_loaders
-from policy_learning.pi0_jax.models.pi0_transforms import pad_to_dim
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.shared.nnx_utils as nnx_utils
+import policy_learning.policy.pi0_jax.shared.array_typing as at
+import policy_learning.policy.pi0_jax.training.checkpoints as _checkpoints
+import policy_learning.policy.pi0_jax.training.optimizer as _optimizers
+import policy_learning.policy.pi0_jax.shared.download as _download
+import policy_learning.policy.pi0_jax.models.tokenizer as _tokenizer
+import policy_learning.policy.pi0_jax.training.sharding as sharding
+import policy_learning.policy.pi0_jax.training.utils as training_utils
+import policy_learning.policy.pi0_jax.training.weight_loaders as _weight_loaders
+from policy_learning.policy.pi0_jax.models.pi0_transforms import pad_to_dim
 
 # Initialize the model and its parameters
-from policy_learning.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.pi0_jax.pi0_jax_config import Pi0JaxConfig
+from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
 
 import os
 
@@ -583,8 +583,8 @@ def main(cfg: TrainPipelineConfig):
     # TODO (Jihai): need refactor this part.
     # This part is used to load the normalization stats.
     # This part need to convert to our pipeline's implementation.
-    import policy_learning.pi0_jax.shared.normalize as _normalize
-    from policy_learning.pi0_jax.transforms import Normalize
+    import policy_learning.policy.pi0_jax.shared.normalize as _normalize
+    from policy_learning.policy.pi0_jax.transforms import Normalize
 
     data_assets_dir = str(Path(cfg.dataset.root) / "rel_pose")
     norm_stats = _normalize.load(_download.maybe_download(data_assets_dir))
@@ -856,7 +856,7 @@ def main(cfg: TrainPipelineConfig):
                     gt_actions = actions[..., :20]
 
                     # Apply denormalization to both predicted and ground truth actions
-                    from policy_learning.pi0_jax.transforms import Unnormalize
+                    from policy_learning.policy.pi0_jax.transforms import Unnormalize
 
                     denormalizer = Unnormalize(norm_stats, use_quantiles=False)
 

@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-02 05:48:13
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-03 03:31:39
-FilePath: /code/policy_learning_pipline/robot_learning/policy/action_head/diffusion/dit/state_action_encoders.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:32:17
+FilePath: /code_new/projects/policy_learning/policy/modules/observation_encoders/state_action_encoders.py
 Description: Encoders for single embodiment actions and states.
 
 '''
@@ -11,12 +11,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 from typing import Tuple
-from policy_learning.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
-# from torch.distributions import Beta
-# from transformers import PretrainedConfig
-# from transformers.feature_extraction_utils import BatchFeature
-
-# from policy_learning.action_head.diffusion.dit.cross_attention_dit import ActionDiT
+from policy_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
 
 
 def swish(x):

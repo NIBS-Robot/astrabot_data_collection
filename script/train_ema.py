@@ -18,15 +18,15 @@ import copy
 from contextlib import nullcontext
 from typing import Any
 from termcolor import colored
-from robot_learning.utils.pytorch_util import dict_apply, optimizer_to
+from common.utils.pytorch_util import dict_apply, optimizer_to
 import logging
-from robot_learning.training.train_configs import TrainPipelineConfig
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.dataset.factory import make_training_dataset
-from robot_learning.utils.wandb_utils import WandBLogger
-from robot_learning.utils.random_utils import set_seed
+from policy_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.dataset.factory import make_training_dataset
+from policy_learning.utils.wandb_utils import WandBLogger
+from policy_learning.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
-from robot_learning.training.optim.factory import make_optimizer_and_scheduler
+from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (
     format_big_number,
@@ -34,18 +34,18 @@ from common.utils.utils_fn import (
     init_logging,
 )
 
-from robot_learning.utils.train_utils import (
+from common.utils.train_utils import (
     get_step_checkpoint_dir,
     load_training_state,
     save_checkpoint,
     update_last_checkpoint,
 )
-from robot_learning.dataset.dataset_utils.utils import cycle
-from robot_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.dataset.dataset_utils.utils import cycle
+from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
-# from policy_learning.modules.ema.ema_model import EMAModel
-from policy_learning.modules.ema.ema_model import EMAAveragedModel
-# from robot_learning.training.collate.dataset_collate_fn import BaseCollator
+# from policy_learning.policy.modules.ema.ema_model import EMAModel
+from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
+# from policy_learning.training.collate.dataset_collate_fn import BaseCollator
 # from safetensors.torch import save_model
 
 

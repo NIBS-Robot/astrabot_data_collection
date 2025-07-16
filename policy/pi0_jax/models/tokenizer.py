@@ -4,7 +4,7 @@ import numpy as np
 import sentencepiece
 from transformers import AutoProcessor
 
-import policy_learning.pi0_jax.shared.download as download
+import policy_learning.policy.pi0_jax.shared.download as download
 
 
 class PaligemmaTokenizer:

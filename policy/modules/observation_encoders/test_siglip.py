@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from policy_learning.modules.observation_encoders.siglip import SigLIPVisionEncoder
+from policy_learning.policy.modules.observation_encoders.siglip import SigLIPVisionEncoder
 
 def test_siglip():
     # Initialize encoder

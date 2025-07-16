@@ -33,10 +33,10 @@ from robot_learning.dataset.umi_utils.normalize_util import (
     array_to_stats,
     concatenate_normalizer
 )
-from robot_learning.utils.pytorch_util import dict_apply
+from common.utils.pytorch_util import dict_apply
 from robot_learning.dataset.umi_utils.pose_util import pose_to_mat, mat_to_pose10d
 from robot_learning.dataset.umi_utils.pose_repr_util import convert_pose_mat_rep
-from robot_learning.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs
+from common.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs
 register_codecs()
 
 

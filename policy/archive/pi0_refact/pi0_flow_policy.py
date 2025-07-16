@@ -18,15 +18,15 @@ from transformers import AutoTokenizer
 from common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 
 # from policy_learning.common.normalize import Normalize, Unnormalize
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.pi0.utils import pad_vector
-from policy_learning.modules.normalize.factory import make_normalizer
+from policy_learning.policy.modules.normalize.factory import make_normalizer
 from policy_learning.pi0.pi0_config import PI0FlowConfig
 from policy_learning.pi0.model.pi0_flow_model import PI0FlowMatching
 from policy_learning.pi0.pi0_config import PI0FlowLoRAConfig
 from policy_learning.pi0.model.pi0_flow_model_lora import PI0FlowMatchingLoRA
-from robot_learning.common.data_structs import ActionPredictionOutput
-from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from common.data_structs import ActionPredictionOutput
+from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 import logging
 
 

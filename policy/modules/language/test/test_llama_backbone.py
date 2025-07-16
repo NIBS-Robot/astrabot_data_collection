@@ -7,7 +7,7 @@ FilePath: /code/projects/robot_learning/robot_learning/policy/modules/language/t
 Description: Test of the LLAMA large language model.
 '''
 
-from policy_learning.modules.language import LlamaEncoderConfig
+from policy_learning.policy.modules.language import LlamaEncoderConfig
 from transformers import LlamaModel, AutoTokenizer
 import torch
 

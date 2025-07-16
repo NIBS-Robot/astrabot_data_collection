@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-03-31 09:39:29
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-05-01 10:31:27
-FilePath: /robot_learning/robot_learning/policy/gr00t/gr00t_policy.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:27:38
+FilePath: /code_new/projects/policy_learning/policy/gr00t/gr00t_policy.py
 Description: Bridging Isaac-GR00T model to our policy structure.
 '''
 
@@ -17,24 +17,23 @@ import torch.nn as nn
 import logging
 # from huggingface_hub import snapshot_download
 # from huggingface_hub.errors import HFValidationError, RepositoryNotFoundError
-from policy_learning.gr00t.model.gr00t_transforms import vlm_processor
-from policy_learning.gr00t.model.action_head import (
+from policy_learning.policy.gr00t.model.gr00t_transforms import vlm_processor
+from policy_learning.policy.gr00t.model.action_head import (
     FlowmatchingActionHead,
 )
-from policy_learning.modules.vlm.eagle.eagle_backbone import EagleBackbone
-from policy_learning.gr00t.gr00t_config import GR00TN1Config
+from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackbone
+from policy_learning.policy.gr00t.gr00t_config import GR00TN1Config
 from common.constants import ACTION
-from robot_learning.common.data_structs import ActionPredictionOutput
+from common.data_structs import ActionPredictionOutput
 from transformers.feature_extraction_utils import BatchFeature
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,
 )
-from robot_learning.utils.pytorch_util import dict_apply
-# BACKBONE_FEATURE_KEY = "backbone_features"
-from policy_learning.common.utils import get_device_from_parameters
+from common.utils.pytorch_util import dict_apply
+from policy_learning.policy.common.utils import get_device_from_parameters
 from common.constants import OBS_STATE_PREFIX
 
 

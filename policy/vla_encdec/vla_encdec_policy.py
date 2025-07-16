@@ -12,29 +12,21 @@ Description: VLA Encoder-Decoder Policy Implementation.
 # from typing import Any
 import torch
 import torch.nn as nn
-
-# import torch.nn.functional as F
 from torch import Tensor
 from common.constants import (
     ACTION,
-    # OBS_STATE_PREFIX,
     PROMPT_PREFIX,
 )
-from robot_learning.common.data_structs import ActionPredictionOutput
-
-# from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig
-
-# import logging
-# from policy_learning.common.policy_configs import PreTrainedConfig
-from robot_learning.common.data_types import FeatureType
 from typing import Any, Dict
-from policy_learning.modules.normalize.normalizer import LinearNormalizer
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,
 )
+from common.data_structs import ActionPredictionOutput
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.policy.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig
+from common.data_types import FeatureType
 
 
 def prepare_images(

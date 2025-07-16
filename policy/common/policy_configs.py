@@ -25,17 +25,17 @@ from common.constants import (
     ACTION,
     PROMPT_PREFIX,
 )
-from robot_learning.training.optim import OptimizerConfig
-from robot_learning.training.optim.schedulers import LRSchedulerConfig
-from policy_learning.common.hub import HubMixin
-from robot_learning.common.data_types import FeatureType, NormalizationMode
-from robot_learning.common.data_structs import PolicyFeatureMeta
+from policy_learning.training.optim import OptimizerConfig
+from policy_learning.training.optim.schedulers import LRSchedulerConfig
+from policy_learning.policy.common.hub import HubMixin
+from common.data_types import FeatureType, NormalizationMode
+from common.data_structs import PolicyFeatureMeta
 from common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,
     is_amp_available,
 )
-# from robot_learning.common.data_types import FeatureType
+# from common.data_types import FeatureType
 
 # Generic variable that is either PreTrainedConfig or a subclass thereof
 T = TypeVar("T", bound="PreTrainedConfig")

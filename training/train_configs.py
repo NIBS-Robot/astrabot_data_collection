@@ -26,7 +26,7 @@ from policy_learning.policy.common.hub import HubMixin
 # from common.utils.utils_fn import auto_select_torch_device, is_amp_available
 from policy_learning.config import parser
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
-from policy_learning.dataset.dataset_configs import (
+from common.dataset.dataset_configs import (
     BaseDatasetConfig,
     TrainLeRobotDatasetConfig,
 )

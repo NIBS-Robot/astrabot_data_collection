@@ -7,7 +7,7 @@ FilePath: /code/projects/robot_learning/robot_learning/dataset/test/test_dataset
 Description: 
 
 '''
-from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import LeRobotDatasetMetadata
+from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 
 
 def test_load_existing_dataset():

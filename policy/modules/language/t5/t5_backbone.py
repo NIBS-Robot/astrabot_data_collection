@@ -7,12 +7,12 @@ FilePath: /code/projects/robot_learning/robot_learning/policy/modules/language/t
 Description: 
 
 '''
-from policy_learning.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.module_config import ModuleConfig
 from dataclasses import dataclass
 import torch
 import torch.nn as nn
 from transformers import AutoTokenizer, T5EncoderModel
-from policy_learning.modules.language.utils.embedding_cache import (
+from policy_learning.policy.modules.language.utils.embedding_cache import (
     EmbedCache
 )
 from typing import Dict, List, Tuple

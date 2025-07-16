@@ -8,7 +8,7 @@ Description: Create a new dataset from selected episodes of an existing dataset
 '''
 import argparse
 from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-#from robot_learning.dataset.dataset_utils.compute_stats import compute_stats
+#from common.dataset.dataset_utils.compute_stats import compute_stats
 
 def parse_index_list(index_str):
     """Parse comma-separated or space-separated index string into list of integers"""

@@ -27,18 +27,18 @@ from common.constants import (
     TRAINING_STATE_DIR,
     TRAINING_STEP,
 )
-from robot_learning.dataset.dataset_utils.utils import load_json, write_json
-from robot_learning.training.optim.optim_configs import (
+from common.dataset.dataset_utils.utils import load_json, write_json
+from policy_learning.training.optim.optim_configs import (
     load_optimizer_state,
     save_optimizer_state,
 )
-from robot_learning.training.optim.schedulers import (
+from policy_learning.training.optim.schedulers import (
     load_scheduler_state,
     save_scheduler_state,
 )
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-from robot_learning.utils.random_utils import load_rng_state, save_rng_state
-from robot_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from common.utils.random_utils import load_rng_state, save_rng_state
+from policy_learning.training.train_configs import TrainPipelineConfig
 
 
 def log_output_dir(out_dir):

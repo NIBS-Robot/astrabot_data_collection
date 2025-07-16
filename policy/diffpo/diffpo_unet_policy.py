@@ -1,35 +1,35 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-01-23 18:05:27
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-05-01 10:31:35
-FilePath: /robot_learning/robot_learning/policy/diffpo/diffpo_unet_policy.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:16:52
+FilePath: /code_new/projects/policy_learning/policy/diffpo/diffpo_unet_policy.py
 Description: Flow matching diffusion policy using U-Net model.
 
 '''
 
 import torch
+import logging
 import torch.nn as nn
 import torch.nn.functional as F
 import numpy as np
 from dataclasses import asdict
 from typing import Dict
-from policy_learning.modules.action_head.diffusion.unet.conditional_unet1d import (
+from common.constants import ACTION
+from policy_learning.policy.modules.action_head.diffusion.unet.conditional_unet1d import (
     ConditionalUnet1D,
 )
-from policy_learning.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
-import logging
-from policy_learning.modules.normalize.normalizer import LinearNormalizer
-from common.constants import ACTION
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.diffpo.diffpo_config import DiffPoUnetConfig
-from robot_learning.common.data_structs import ActionPredictionOutput
+from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
+from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.policy.diffpo.diffpo_config import DiffPoUnetConfig
+from common.data_structs import ActionPredictionOutput
 from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,
 )
 from common.utils.utils_fn import format_big_number
-from policy_learning.common.utils import (
+from policy_learning.policy.common.utils import (
     get_device_from_parameters,
     get_dtype_from_parameters,
 )

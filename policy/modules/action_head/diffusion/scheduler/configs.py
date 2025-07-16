@@ -10,7 +10,7 @@ Description: A collection of scheduler configs for diffusion models.
 from dataclasses import dataclass, asdict
 import draccus
 from abc import ABC, abstractmethod
-from policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
+from policy_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
     FlowMatchingBetaDistScheduler,
 )
 
@@ -101,7 +101,7 @@ class FmBetaSchedulerConfig(SchedulerConfig):
 
 def get_scheduler_class(cfg: SchedulerConfig) -> type:
     if isinstance(cfg, FlowMatchingBetaDistSchedulerConfig):
-        from policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
+        from policy_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
             FlowMatchingBetaDistScheduler,
         )
         return FlowMatchingBetaDistScheduler
@@ -115,7 +115,7 @@ def get_scheduler_class(cfg: SchedulerConfig) -> type:
     #     return DDIMScheduler
     elif isinstance(cfg, FmBetaSchedulerConfig):
         # TODO: Deprecate this.
-        from policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
+        from policy_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching import (
             FlowMatchingBetaScheduler,
         )
         return FlowMatchingBetaScheduler

@@ -9,7 +9,7 @@ python data_loader_test.py --root /path/to/your/dataset
 #import tqdm
 import argparse
 from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-from robot_learning.dataset.dataset_utils.compute_stats import compute_stats
+from common.dataset.dataset_utils.compute_stats import compute_stats
 import random
 
 def test_compute_stats(dataset: LeRobotDatasetManager, index=None):

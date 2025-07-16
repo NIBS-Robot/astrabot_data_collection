@@ -8,7 +8,7 @@
 
 # """
 
-# from policy_learning.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig, PaliGemmaBackboneConfig
+# from policy_learning.policy.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig, PaliGemmaBackboneConfig
 
 
 # PaliGemmaDiTConfig(

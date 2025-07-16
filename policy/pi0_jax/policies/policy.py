@@ -10,10 +10,10 @@ import jax.numpy as jnp
 import numpy as np
 from typing_extensions import override
 
-from policy_learning.pi0_jax import transforms as _transforms
-from policy_learning.pi0_jax.models import model as _model
-from policy_learning.pi0_jax.shared import array_typing as at
-from policy_learning.pi0_jax.shared import nnx_utils
+from policy_learning.policy.pi0_jax import transforms as _transforms
+from policy_learning.policy.pi0_jax.models import model as _model
+from policy_learning.policy.pi0_jax.shared import array_typing as at
+from policy_learning.policy.pi0_jax.shared import nnx_utils
 
 
 import abc

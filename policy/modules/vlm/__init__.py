@@ -7,8 +7,8 @@ FilePath: /code/policy_learning_pipline/robot_learning/policy/modules/vlm/__init
 Description: 
 
 '''
-from policy_learning.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackboneConfig
-from policy_learning.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
+from policy_learning.policy.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackboneConfig
+from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
 
 __all__ = [
     "PaliGemmaBackboneConfig",

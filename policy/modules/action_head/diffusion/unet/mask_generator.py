@@ -1,7 +1,7 @@
 # TODO: Delete this file
 from typing import Sequence, Optional
 import torch
-from policy_learning.common.module_attr_mixin import ModuleAttrMixin
+from policy_learning.policy.common.module_attr_mixin import ModuleAttrMixin
 
 
 def get_intersection_slice_mask(

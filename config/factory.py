@@ -1,4 +1,4 @@
-"""
+'''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-21 13:42:22
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
@@ -7,11 +7,11 @@ FilePath: /code/policy_learning_pipline/robot_learning/config/factory.py
 Description: TODO: This is not used. 
 Get registered policy, robot and task configs.
 
-"""
+'''
 
 import common.robot_setups as robot
 import common.robot_setups as task
-# from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
+from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 
 def get_robot_config(type: str, **kwargs) -> robot.RobotConfig:
     """
@@ -29,11 +29,11 @@ def get_task_config(type: str, **kwargs) -> task.RobotSetupConfig:
     return task_config_cls(**kwargs)
 
 
-def get_policy_config(type: str, **kwargs) -> policy_learning.PreTrainedConfig:
+def get_policy_config(type: str, **kwargs) -> PreTrainedConfig:
     """
     kwargs is to override the default values in the policy config.
     """
-    policy_config_cls = policy_learning.PreTrainedConfig.get_choice_class(type)
+    policy_config_cls = PreTrainedConfig.get_choice_class(type)
     return policy_config_cls(**kwargs)
 
 

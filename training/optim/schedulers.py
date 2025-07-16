@@ -17,14 +17,12 @@ import abc
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
-
 import draccus
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LambdaLR, LRScheduler
-
 from common.constants import SCHEDULER_STATE
-from robot_learning.dataset.dataset_utils.utils import write_json
-from robot_learning.utils.io_utils import deserialize_json_into_object
+from common.dataset.dataset_utils.utils import write_json
+from common.utils.io_utils import deserialize_json_into_object
 
 
 @dataclass

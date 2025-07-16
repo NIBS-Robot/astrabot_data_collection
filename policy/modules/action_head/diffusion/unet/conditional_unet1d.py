@@ -4,15 +4,15 @@ import torch
 import torch.nn as nn
 import einops
 from einops.layers.torch import Rearrange
-
-from policy_learning.modules.action_head.diffusion.unet.conv1d_components import (
+from policy_learning.policy.modules.observation_encoders.positional_embedding import (
+    SinusoidalPosEmb,
+)
+from policy_learning.policy.modules.action_head.diffusion.unet.conv1d_components import (
     Downsample1d,
     Upsample1d,
     Conv1dBlock,
 )
-from policy_learning.modules.observation_encoders.positional_embedding import (
-    SinusoidalPosEmb,
-)
+
 
 logger = logging.getLogger(__name__)
 

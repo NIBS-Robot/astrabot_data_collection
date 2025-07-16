@@ -1,9 +1,9 @@
 '''
 Author: Jihai Zhao
 Date: 2025-05-04 10:03:12
-LastEditors: Jihai Zhao
-LastEditTime: 2025-05-14 16:45:12
-FilePath: /code/policy_learning_pipline/robot_learning/policy/pi0_jax/models/pi0_transforms.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:48:06
+FilePath: /code_new/projects/policy_learning/policy/pi0_jax/models/pi0_transforms.py
 Description: PI0 batch pre-processing transform
 following the PI0-JAX pipeline and our data transform interface.
 '''
@@ -11,24 +11,24 @@ from dataclasses import dataclass, field
 from typing import Dict, Optional, Sequence, TypeAlias
 import numpy as np
 import random
-import logging
+# import logging
 
-from robot_learning.common.data_transform_fn import DataTransform
+from common.data_transform_fn import DataTransform
 from common.constants import (
     PROMPT_PREFIX,
 )
-from policy_learning.pi0_jax.transforms import (
+from policy_learning.policy.pi0_jax.transforms import (
     Normalize, 
     InjectDefaultPrompt,
-    RepackTransform,
-    DeltaActions,
-    flatten_dict,
-    unflatten_dict,
-    make_bool_mask,
+    # RepackTransform,
+    # DeltaActions,
+    # flatten_dict,
+    # unflatten_dict,
+    # make_bool_mask,
     pad_to_dim,
 )
-from policy_learning.pi0_jax.shared.normalize import NormStats
-from policy_learning.pi0_jax.shared import array_typing as at
+from policy_learning.policy.pi0_jax.shared.normalize import NormStats
+from policy_learning.policy.pi0_jax.shared import array_typing as at
 import einops
 DataDict: TypeAlias = at.PyTree
 

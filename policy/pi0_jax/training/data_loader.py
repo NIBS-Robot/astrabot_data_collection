@@ -10,9 +10,9 @@ import jax.numpy as jnp
 import numpy as np
 import torch
 
-import policy_learning.pi0_jax.models.model as _model
-import policy_learning.pi0_jax.training.config as _config
-import policy_learning.pi0_jax.transforms as _transforms
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.training.config as _config
+import policy_learning.policy.pi0_jax.transforms as _transforms
 
 T_co = TypeVar("T_co", covariant=True)
 

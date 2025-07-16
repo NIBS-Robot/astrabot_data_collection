@@ -6,11 +6,11 @@ from typing import Protocol, TypeAlias, TypeVar, runtime_checkable
 import flax.traverse_util as traverse_util
 import jax
 import numpy as np
-from policy_learning.pi0_jax.shared import image_tools
+from policy_learning.policy.pi0_jax.shared import image_tools
 
-from policy_learning.pi0_jax.models import tokenizer as _tokenizer
-from policy_learning.pi0_jax.shared import array_typing as at
-from policy_learning.pi0_jax.shared import normalize as _normalize
+from policy_learning.policy.pi0_jax.models import tokenizer as _tokenizer
+from policy_learning.policy.pi0_jax.shared import array_typing as at
+from policy_learning.policy.pi0_jax.shared import normalize as _normalize
 
 DataDict: TypeAlias = at.PyTree
 NormStats: TypeAlias = _normalize.NormStats

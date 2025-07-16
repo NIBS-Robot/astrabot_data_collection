@@ -7,8 +7,8 @@ FilePath: /code/policy_learning_pipline/robot_learning/training/test/test_train_
 Description: 
 
 '''
-from robot_learning.dataset.factory import make_training_dataset
-from robot_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.dataset.factory import make_training_dataset
+from policy_learning.training.train_configs import TrainPipelineConfig
 
 
 def test_train_dataset():

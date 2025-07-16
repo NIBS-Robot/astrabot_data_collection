@@ -20,13 +20,13 @@ from torch import nn
 from transformers import AutoConfig, AutoModel
 from transformers.feature_extraction_utils import BatchFeature
 # import robot_learning
-from policy_learning.modules.vlm.eagle.eagle2_hg_model.inference_eagle_repo import (
+from policy_learning.policy.modules.vlm.eagle.eagle2_hg_model.inference_eagle_repo import (
     reshape_model_embeddings,
     EagleProcessor,
     ModelSpecificValues
 )
 from dataclasses import dataclass, field
-from policy_learning.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.module_config import ModuleConfig
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 # Point to the eagle2_hg_model directory

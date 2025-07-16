@@ -46,7 +46,7 @@
 # )
 # # from policy_learning.common.normalize import Normalize, Unnormalize
 # from policy_learning.pi0.pi0_config import PI0FastConfig
-# from policy_learning.common.pretrained_policy import PreTrainedPolicy
+# from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 # from policy_learning.pi0.model.pi0_flow_model import PI0FlowMatching
 # from policy_learning.pi0.utils import (
 #     pad_vector,

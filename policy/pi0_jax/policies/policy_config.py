@@ -6,12 +6,12 @@ from typing import Any
 
 import jax.numpy as jnp
 
-import policy_learning.pi0_jax.models.model as _model
-import policy_learning.pi0_jax.policies.policy as _policy
-import policy_learning.pi0_jax.shared.download as download
-from policy_learning.pi0_jax.training import checkpoints as _checkpoints
-from policy_learning.pi0_jax.training import config as _config
-import policy_learning.pi0_jax.transforms as transforms
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.policies.policy as _policy
+import policy_learning.policy.pi0_jax.shared.download as download
+from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
+from policy_learning.policy.pi0_jax.training import config as _config
+import policy_learning.policy.pi0_jax.transforms as transforms
 
 
 @dataclasses.dataclass

@@ -1,8 +1,17 @@
-from typing import Optional, Tuple
+'''
+Author: Si-Yuan Huang siyuan.huang@astrabot.com
+Date: 2025-05-01 18:29:07
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:31:46
+FilePath: /code_new/projects/policy_learning/policy/modules/observation_encoders/siglip.py
+Description: 
+
+'''
+from typing import Optional
 
 import torch
 import torch.nn as nn
-from transformers import SiglipVisionModel, SiglipImageProcessor
+from transformers import SiglipVisionModel
 
 class SigLIPVisionEncoder(nn.Module):
     """Vision encoder from Google's SigLIP model."""

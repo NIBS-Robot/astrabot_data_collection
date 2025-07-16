@@ -482,8 +482,8 @@ The implementation leverages JAX and Flax NNX features:
 ## 6. Usage Example in deployment
 
 ```python
-from policy_learning.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.pi0_jax.pi0_jax_config import Pi0JaxConfig
+from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
 import jax
 
 # Initialize JAX

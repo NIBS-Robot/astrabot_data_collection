@@ -14,7 +14,7 @@ from diffusers.models.embeddings import (
     Timesteps,
 )
 from torch import nn
-# from policy_learning.modules.module_config import ModuleConfig
+# from policy_learning.policy.modules.module_config import ModuleConfig
 # import logging
 
 

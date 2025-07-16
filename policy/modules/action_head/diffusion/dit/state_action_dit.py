@@ -10,17 +10,17 @@ import logging
 from dataclasses import dataclass, field, asdict
 import torch
 from torch import nn
-from policy_learning.modules.module_config import ModuleConfig
-from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import (
+from policy_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import (
     ActionDiTConfig,
     ActionDiT,
     # ActionEncoder
 )
-from policy_learning.modules.action_head.diffusion.scheduler import (
+from policy_learning.policy.modules.action_head.diffusion.scheduler import (
     SchedulerConfig,
     FlowMatchingBetaDistSchedulerConfig,
 )
-from policy_learning.modules.observation_encoders.state_action_encoders import (
+from policy_learning.policy.modules.observation_encoders.state_action_encoders import (
     SingleEmbodimentMLP,
     ActionEncoder
 )

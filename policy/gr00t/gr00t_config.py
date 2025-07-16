@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-03-31 09:39:29
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-29 01:23:28
-FilePath: /robot_learning/robot_learning/policy/gr00t/gr00t_config.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 17:26:36
+FilePath: /code_new/projects/policy_learning/policy/gr00t/gr00t_config.py
 Description: GR00T policy config.
 
 Train on xarm dual datasets:
@@ -27,14 +27,14 @@ CUDA_VISIBLE_DEVICES=4 python robot_learning/script/train_ema.py\
 '''
 
 from dataclasses import dataclass, field
-from robot_learning.training.optim.optim_configs import AdamWConfig
-from policy_learning.common.policy_configs import PreTrainedConfig
-from robot_learning.common.data_types import FeatureType, NormalizationMode
-from policy_learning.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
-from robot_learning.common.data_types import ActionType
-from policy_learning.gr00t.model.action_head import ActionHeadConfig
-from robot_learning.training.optim.schedulers import DiffuserSchedulerConfig
-from policy_learning.modules.module_config import ModuleConfig
+from policy_learning.training.optim.optim_configs import AdamWConfig
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
+from common.data_types import FeatureType, NormalizationMode
+from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
+from common.data_types import ActionType
+from policy_learning.policy.gr00t.model.action_head import ActionHeadConfig
+from policy_learning.training.optim.schedulers import DiffuserSchedulerConfig
+from policy_learning.policy.modules.module_config import ModuleConfig
 
 
 @PreTrainedConfig.register_subclass("gr00t_n1")

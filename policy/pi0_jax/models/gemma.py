@@ -34,9 +34,9 @@ import flax.linen as nn
 import jax
 import jax.numpy as jnp
 
-import policy_learning.pi0_jax.models.lora as lora
-import policy_learning.pi0_jax.shared.array_typing as at
-import policy_learning.pi0_jax.training.sharding as sharding
+import policy_learning.policy.pi0_jax.models.lora as lora
+import policy_learning.policy.pi0_jax.shared.array_typing as at
+import policy_learning.policy.pi0_jax.training.sharding as sharding
 
 PALIGEMMA_VOCAB_SIZE = 257_152
 

@@ -8,7 +8,7 @@ Description:
 
 """
 
-from policy_learning.modules.action_head.diffusion.scheduler.configs import (
+from policy_learning.policy.modules.action_head.diffusion.scheduler.configs import (
     SchedulerConfig,
     FmBetaSchedulerConfig,
     FlowMatchingBetaDistSchedulerConfig,

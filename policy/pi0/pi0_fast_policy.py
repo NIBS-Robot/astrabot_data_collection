@@ -1,5 +1,5 @@
 from policy_learning.pi0.pi0_config import PI0FastConfig
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 
 
 class PI0FastPolicy(PreTrainedPolicy):

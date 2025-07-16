@@ -14,17 +14,18 @@ import torch.nn.functional as F
 import copy
 import timm
 import math
-import numpy as np
 import torch
+import logging
+import numpy as np
 import torch.nn as nn
 from dataclasses import dataclass
-import logging
+
 from typing import Optional
 
-from policy_learning.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
-from policy_learning.modules.observation_encoders.state_action_encoders import StateMlpEncoder
-from robot_learning.utils.pytorch_util import replace_submodules
-# from policy_learning.modules.observation_encoders.vision_modules import AttentionPool2d
+from policy_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
+from policy_learning.policy.modules.observation_encoders.state_action_encoders import StateMlpEncoder
+from common.utils.pytorch_util import replace_submodules
+# from policy_learning.policy.modules.observation_encoders.vision_modules import AttentionPool2d
 from common.constants import OBS_PREFIX
 
 

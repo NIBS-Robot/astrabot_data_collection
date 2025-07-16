@@ -31,15 +31,15 @@ import torch
 import torch.nn as nn
 from dataclasses import asdict
 import logging
-from policy_learning.modules.normalize.normalizer import LinearNormalizer
+from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from common.constants import ACTION
-from policy_learning.common.pretrained_policy import PreTrainedPolicy
-# from policy_learning.diffpo.diffpo_config import DiffPoDiTConfig
-from policy_learning.diffpo.dit_policy_config import VitLanguageDiTConfig
-from robot_learning.common.data_structs import ActionPredictionOutput
-from policy_learning.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
-from policy_learning.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
-from policy_learning.modules.observation_encoders.state_action_encoders import (
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+# from policy_learning.policy.diffpo.diffpo_config import DiffPoDiTConfig
+from policy_learning.policy.diffpo.dit_policy_config import VitLanguageDiTConfig
+from common.data_structs import ActionPredictionOutput
+from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
+from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
+from policy_learning.policy.modules.observation_encoders.state_action_encoders import (
     ActionEncoder,
     SingleEmbodimentMLP,
 )

@@ -6,9 +6,9 @@ from typing import Protocol, runtime_checkable
 import flax.traverse_util
 import numpy as np
 
-import policy_learning.pi0_jax.models.model as _model
-import policy_learning.pi0_jax.shared.array_typing as at
-import policy_learning.pi0_jax.shared.download as download
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.shared.array_typing as at
+import policy_learning.policy.pi0_jax.shared.download as download
 
 logger = logging.getLogger(__name__)
 

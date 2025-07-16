@@ -23,14 +23,14 @@ import h5py
 
 # from numcodecs import Jpeg2k
 from typing import Union, Dict, Optional
-from robot_learning.utils.cv2_util import get_image_transform
-from robot_learning.dataset.dataset_utils.zarr_util import (
+from policy_learning.utils.cv2_util import get_image_transform
+from common.dataset.dataset_utils.zarr_util import (
     resolve_array_chunks,
     resolve_array_compressor,
 )
 import numcodecs
-from robot_learning.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs, Jpeg2k
-from robot_learning.utils.video_recorder import read_video
+from common.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs, Jpeg2k
+from policy_learning.utils.video_recorder import read_video
 
 # from matplotlib import pyplot as plt
 # from dp_learning.dataset.utils.shape_meta_parser import (

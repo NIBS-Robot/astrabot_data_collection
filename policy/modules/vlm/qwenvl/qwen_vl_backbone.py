@@ -13,7 +13,7 @@ import torch.nn as nn
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 from transformers import Qwen2_5_VLForConditionalGeneration, Qwen2_5_VLConfig, AutoImageProcessor, AutoTokenizer
-from policy_learning.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.module_config import ModuleConfig
 from rich.console import Console
 
 
