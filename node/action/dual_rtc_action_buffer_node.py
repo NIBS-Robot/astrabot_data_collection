@@ -13,7 +13,7 @@ import pyarrow as pa
 from robot_learning.deployment.common.action_stamped_buffer import (
     RTCDualBuffer,
 )
-from robot_learning.common.data_transform_fn import (
+from common.data_transform_fn import (
     ActionConversionTransform,
     RotationRepr,
 )

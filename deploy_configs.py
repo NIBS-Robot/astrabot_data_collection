@@ -13,10 +13,10 @@ import os
 import torch
 from dataclasses import dataclass
 # from robot_learning.planning.task.task_configs import RobotSetupConfig
-from robot_learning.training.train_configs import TrainPipelineConfig
+from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning import PreTrainedConfig
-from robot_learning.training.train_configs import TRAIN_CONFIG_NAME
-from robot_learning.common.data_structs import PolicyFeatureMeta
+from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
+from common.data_structs import PolicyFeatureMeta
 from common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,

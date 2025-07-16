@@ -4,12 +4,12 @@ import logging
 import numpy as np
 from typing import Dict
 from robot_learning.deployment.deploy_configs import DeployPipelineConfig
-# from policy_learning.common.pretrained_policy import PreTrainedPolicy
+# from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.factory import make_policy
 from common.utils.transform_util import Transform
 from common.constants import PROMPT_PREFIX
-from robot_learning.utils.pytorch_util import dict_apply
-from robot_learning.common.data_types import FeatureType
+from common.utils.pytorch_util import dict_apply
+from common.data_types import FeatureType
 
 class DeployPolicyWrapper:
     """

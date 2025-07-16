@@ -16,12 +16,12 @@ import numpy as np
 import pathlib
 import json
 
-import policy_learning.pi0_jax.models.model as _model
-import policy_learning.pi0_jax.pi0_jax_config as _pi0_jax_config
-from policy_learning.pi0_jax.training import checkpoints as _checkpoints
-from policy_learning.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.pi0_jax import transforms
-from policy_learning.pi0_jax.models import tokenizer
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
+from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
+from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+from policy_learning.policy.pi0_jax import transforms
+from policy_learning.policy.pi0_jax.models import tokenizer
 from robot_learning.robot.xarm.xarm_task_configs import XarmMobileDualPI0JaxTaskConfig
 import dora
 import pyarrow as pa

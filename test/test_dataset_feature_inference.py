@@ -9,8 +9,8 @@ Description:
 from robot_learning.deployment.deploy_configs import DeployPipelineConfig
 from robot_learning.deployment.common.deploy_policy import DeployPolicyWrapper
 from common.utils.utils_fn import init_logging
-# from robot_learning.utils.test_utils import init_dummy_features
-# from robot_learning.utils.pytorch_util import dict_apply
+# from policy_learning.utils.test_utils import init_dummy_features
+# from common.utils.pytorch_util import dict_apply
 # import draccus
 import torch
 from matplotlib import pyplot as plt

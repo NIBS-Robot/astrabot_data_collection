@@ -24,7 +24,7 @@ from policy_learning.transporter_net.non_equi_transporter import (
 from policy_learning.transporter_net.equivariant_transporter import (
     TransporterAgent as equ_agent,
 )
-from robot_learning.utils.fused_heightmap import get_fused_heightmap
+from policy_learning.utils.fused_heightmap import get_fused_heightmap
 import policy_learning.transporter_net.utils.utils as utils
 import matplotlib.pyplot as plt
 from policy_learning.transporter_net.utils.dataset_stats import load_stats
