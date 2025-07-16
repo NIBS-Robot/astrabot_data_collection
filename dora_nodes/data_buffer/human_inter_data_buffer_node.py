@@ -13,7 +13,7 @@ import yaml
 import os
 import time
 import pyarrow as pa
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 from robot_learning.dora_node.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
 )
@@ -34,7 +34,7 @@ def main():
 
     # ======================Task setup init============================
     # Acquire the task setup config.
-    task_setup_config: TaskSetupConfig = TaskSetupConfig.get_choice_class(robot_type)()
+    task_setup_config: RobotSetupConfig = RobotSetupConfig.get_choice_class(robot_type)()
     # Acquire the sensor features - buffering raw data.
     buffer_features = (
         task_setup_config.sensor_features

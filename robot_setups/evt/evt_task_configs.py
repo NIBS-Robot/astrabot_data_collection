@@ -8,7 +8,7 @@ Description: EVT series task configs.
 
 '''
 
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 from robot_learning.robot import (
     RobotConfig,
     EVT1CArmConfig
@@ -20,9 +20,9 @@ from robot_learning.robot.evt.evt_data_configs import (
 from dataclasses import dataclass, field
 
 
-@TaskSetupConfig.register_subclass("evt1c_arm")
+@RobotSetupConfig.register_subclass("evt1c_arm")
 @dataclass
-class EVT1CArmTaskConfig(TaskSetupConfig):
+class EVT1CArmTaskConfig(RobotSetupConfig):
     """
     The task config for the EVT1C arm.
     """

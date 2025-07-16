@@ -22,7 +22,7 @@ from robot_learning.common.constants import (
     TRAINING_STATE_DIR,
     TRAINING_STEP,
 )
-from robot_learning.dataset.lerobot_utils.utils import load_json, write_json
+from robot_learning.dataset.dataset_utils.utils import load_json, write_json
 from robot_learning.training.optim.optim_configs import (
     load_optimizer_state,
     save_optimizer_state,

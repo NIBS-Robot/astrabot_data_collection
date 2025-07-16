@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-05-10 02:42:03
-FilePath: /code/projects/robot_learning/robot_learning/common/data_types.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-15 20:14:01
+FilePath: /code_new/projects/common/data_types.py
 Description:
 
 '''
@@ -42,10 +42,18 @@ class NormalizationMode(str, Enum):
 
 # ================================ Task Related =================================
 class TaskStatus(str, Enum):
+    # TODO(code): correct this.
     SUCCESS = "success"
     RECOVERED = "recovered"
     FAIL = "fail"
     ABORT = "abort"
+    UNLABELLED = "N/A"
+
+
+class DataQuality(str, Enum):
+    SMOOTH = "smooth"
+    CORRECTED = "corrected"
+    FAILED = "failed"
     UNLABELLED = "N/A"
 
 

@@ -8,7 +8,7 @@ Description:
 
 Avoid hard-coding stuff in the codebase.
 Definition all of the constants used in the project here to maintain consistency.
-For lerobot dataset path related constants, see `robot_learning.dataset.lerobot_utils.utils`
+For lerobot dataset path related constants, see `robot_learning.dataset.dataset_utils.utils`
 """
 
 import os

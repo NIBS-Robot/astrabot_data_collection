@@ -8,7 +8,7 @@ Description:
 """
 
 # from robot_learning.dataset.lerobot_dataset import LeRobotDataset
-# from robot_learning.dataset.lerobot_utils.image_writer import safe_stop_image_writer
+# from robot_learning.dataset.dataset_utils.image_writer import safe_stop_image_writer
 from robot_learning.dora_node.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
 )

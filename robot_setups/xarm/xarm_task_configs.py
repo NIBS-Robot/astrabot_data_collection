@@ -9,7 +9,7 @@ ChangeLog:
 
 """
 
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 from robot_learning.robot import (
     RobotConfig,
     SensorFeaturesConfig,
@@ -37,9 +37,9 @@ from robot_learning.common.constants import OBS_IMAGE_PREFIX
 from dataclasses import dataclass, field
 
 
-@TaskSetupConfig.register_subclass("xarm_wsg")
+@RobotSetupConfig.register_subclass("xarm_wsg")
 @dataclass
-class XarmWsgTaskConfig(TaskSetupConfig):
+class XarmWsgTaskConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -60,9 +60,9 @@ class XarmWsgTaskConfig(TaskSetupConfig):
     data_transform: DataTransformConfig = field(default_factory=XarmDataCfg)
 
 
-@TaskSetupConfig.register_subclass("xarm_wsg_joint")
+@RobotSetupConfig.register_subclass("xarm_wsg_joint")
 @dataclass
-class XarmWsgJointTaskConfig(TaskSetupConfig):
+class XarmWsgJointTaskConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -83,9 +83,9 @@ class XarmWsgJointTaskConfig(TaskSetupConfig):
     data_transform: DataTransformConfig = field(default_factory=XarmJointDataCfg)
 
 
-@TaskSetupConfig.register_subclass("xarm_dual")
+@RobotSetupConfig.register_subclass("xarm_dual")
 @dataclass
-class XarmDualTaskConfig(TaskSetupConfig):
+class XarmDualTaskConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -105,9 +105,9 @@ class XarmDualTaskConfig(TaskSetupConfig):
     data_transform: DataTransformConfig = field(default_factory=XarmDualDataCfg)
 
 
-@TaskSetupConfig.register_subclass("xarm_mobile_dual")
+@RobotSetupConfig.register_subclass("xarm_mobile_dual")
 @dataclass
-class XarmMobileDualTaskConfig(TaskSetupConfig):
+class XarmMobileDualTaskConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -118,9 +118,9 @@ class XarmMobileDualTaskConfig(TaskSetupConfig):
     data_transform: DataTransformConfig = field(default_factory=XarmMobileDualDataCfg)
 
 
-@TaskSetupConfig.register_subclass("xarm_mobile_dual_mask")
+@RobotSetupConfig.register_subclass("xarm_mobile_dual_mask")
 @dataclass
-class XarmMobileDualMaskTaskConfig(TaskSetupConfig):
+class XarmMobileDualMaskTaskConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -133,9 +133,9 @@ class XarmMobileDualMaskTaskConfig(TaskSetupConfig):
     )
 
 
-@TaskSetupConfig.register_subclass("xarm_dual_pi0jax")
+@RobotSetupConfig.register_subclass("xarm_dual_pi0jax")
 @dataclass
-class XarmDualPI0JaxTaskConfig(TaskSetupConfig):
+class XarmDualPI0JaxTaskConfig(RobotSetupConfig):
     """
     The task config for the dual xarm with xarm gripper and pi0jax policy.
     """
@@ -155,9 +155,9 @@ class XarmDualPI0JaxTaskConfig(TaskSetupConfig):
     data_transform: DataTransformConfig = field(default_factory=XarmDualPI0DataCfg)
 
 
-@TaskSetupConfig.register_subclass("xarm_mobile_dual_pi0jax")
+@RobotSetupConfig.register_subclass("xarm_mobile_dual_pi0jax")
 @dataclass
-class XarmMobileDualPI0JaxTaskConfig(TaskSetupConfig):
+class XarmMobileDualPI0JaxTaskConfig(RobotSetupConfig):
     """
     The task config for the mobile dual xarm with xarm gripper and pi0jax policy.
     """

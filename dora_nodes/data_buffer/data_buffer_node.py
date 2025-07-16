@@ -18,7 +18,7 @@ import time
 import pyarrow as pa
 
 # from enum import Enum
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 from robot_learning.dora_node.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
     DataBufferMode,
@@ -43,7 +43,7 @@ def main():
     # ======================Task setup init============================
     # Acquire the task setup config.
     try:
-        task_setup_config: TaskSetupConfig = TaskSetupConfig.get_task_config(robot_type)
+        task_setup_config: RobotSetupConfig = RobotSetupConfig.get_task_config(robot_type)
     except ValueError as e:
         raise ValueError(
             f"Invalid robot type: {robot_type}, is this robot type a valid choice registered in the task setup config?"
