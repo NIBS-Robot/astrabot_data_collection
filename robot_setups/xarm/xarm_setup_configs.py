@@ -9,8 +9,8 @@ ChangeLog:
 
 """
 
-from robot_learning.planning.task import RobotSetupConfig
-from robot_learning.robot import (
+from common.robot_setups import RobotSetupConfig
+from common.robot_setups import (
     RobotConfig,
     SensorFeaturesConfig,
     XarmWsgConfig,
@@ -19,7 +19,7 @@ from robot_learning.robot import (
     XarmMobileDualConfig,
     XarmMobileDualMaskConfig,
 )
-from robot_learning.robot.xarm.xarm_data_configs import (
+from common.robot_setups.xarm.xarm_data_configs import (
     XarmDataCfg,
     XarmDualDataCfg,
     XarmJointDataCfg,
@@ -29,17 +29,17 @@ from robot_learning.robot.xarm.xarm_data_configs import (
     XarmDualPI0DataCfg,
     XarmMobileDualPI0JaxDataCfg,
 )
-from robot_learning.common.data_structs import (
+from common.data_structs import (
     PolicyFeatureMeta,
 )
-from robot_learning.common.data_types import FeatureType
-from robot_learning.common.constants import OBS_IMAGE_PREFIX
+from common.data_types import FeatureType
+from common.constants import OBS_IMAGE_PREFIX
 from dataclasses import dataclass, field
 
 
 @RobotSetupConfig.register_subclass("xarm_wsg")
 @dataclass
-class XarmWsgTaskConfig(RobotSetupConfig):
+class XarmWsgSetupConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -62,7 +62,7 @@ class XarmWsgTaskConfig(RobotSetupConfig):
 
 @RobotSetupConfig.register_subclass("xarm_wsg_joint")
 @dataclass
-class XarmWsgJointTaskConfig(RobotSetupConfig):
+class XarmWsgJointSetupConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -85,7 +85,7 @@ class XarmWsgJointTaskConfig(RobotSetupConfig):
 
 @RobotSetupConfig.register_subclass("xarm_dual")
 @dataclass
-class XarmDualTaskConfig(RobotSetupConfig):
+class XarmDualSetupConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -107,7 +107,7 @@ class XarmDualTaskConfig(RobotSetupConfig):
 
 @RobotSetupConfig.register_subclass("xarm_mobile_dual")
 @dataclass
-class XarmMobileDualTaskConfig(RobotSetupConfig):
+class XarmMobileDualSetupConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -120,7 +120,7 @@ class XarmMobileDualTaskConfig(RobotSetupConfig):
 
 @RobotSetupConfig.register_subclass("xarm_mobile_dual_mask")
 @dataclass
-class XarmMobileDualMaskTaskConfig(RobotSetupConfig):
+class XarmMobileDualMaskSetupConfig(RobotSetupConfig):
     """
     The task config for the xarm with wsg gripper.
     """
@@ -135,7 +135,7 @@ class XarmMobileDualMaskTaskConfig(RobotSetupConfig):
 
 @RobotSetupConfig.register_subclass("xarm_dual_pi0jax")
 @dataclass
-class XarmDualPI0JaxTaskConfig(RobotSetupConfig):
+class XarmDualPI0JaxSetupConfig(RobotSetupConfig):
     """
     The task config for the dual xarm with xarm gripper and pi0jax policy.
     """
@@ -157,7 +157,7 @@ class XarmDualPI0JaxTaskConfig(RobotSetupConfig):
 
 @RobotSetupConfig.register_subclass("xarm_mobile_dual_pi0jax")
 @dataclass
-class XarmMobileDualPI0JaxTaskConfig(RobotSetupConfig):
+class XarmMobileDualPI0JaxSetupConfig(RobotSetupConfig):
     """
     The task config for the mobile dual xarm with xarm gripper and pi0jax policy.
     """

@@ -4,7 +4,7 @@ Date: 2025-01-30 20:49:15
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-02-21 12:39:20
 FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm_wsg/xarm_inference_wrapper.py
-Description:
+Description: TODO: Deprecate this.
 """
 
 import torch
@@ -14,14 +14,14 @@ import dill
 import hydra
 import numpy as np
 from omegaconf import OmegaConf
-from robot_learning.policy.base_policy import BasePolicy
+from policy_learning.policy.base_policy import BasePolicy
 from robot_learning.workspace.base_workspace import BaseWorkspace
-from robot_learning.common.transform_util import Transform
+from common.utils.transform_util import Transform
 # from robot_learning.common.action_util import PoseGripperAction
-from robot_learning.robot.base_inference_wrapper import BaseInferenceWrapper
-from robot_learning.common.constants import OBS_PREFIX
+from common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
+from common.constants import OBS_PREFIX
 
-# from robot_learning.policy.common.pytorch_util import dict_apply
+# from policy_learning.common.pytorch_util import dict_apply
 # import matplotlib.pyplot as plt
 # import time
 
@@ -82,18 +82,18 @@ class XarmInferenceWrapper(BaseInferenceWrapper):
         payload = torch.load(open(ckpt_path, 'rb'), pickle_module=dill)
         cfg = payload['cfg']
         
-        # Fix the path to the noise scheduler if needed
-        if hasattr(cfg, 'policy') and hasattr(cfg.policy, 'noise_scheduler'):
-            if '_target_' in cfg.policy.noise_scheduler:
-                old_target: str = cfg.policy.noise_scheduler._target_
-                if old_target.endswith('FlowMatchingBetaScheduler'):
-                    cfg.policy.noise_scheduler._target_ = \
-                        'robot_learning.policy.modules.action_head.diffusion.scheduler.scheduling_flow_matching.FlowMatchingBetaScheduler'
-            if '_target_' in cfg.policy.obs_encoder:
-                old_target: str = cfg.policy.obs_encoder._target_
-                if old_target.endswith('TimmObsEncoder'):
-                    cfg.policy.obs_encoder._target_ = \
-                    'robot_learning.policy.modules.observation_encoders.timm_obs_encoder.TimmObsEncoder'
+        # # Fix the path to the noise scheduler if needed
+        # if hasattr(cfg, 'policy') and hasattr(cfg.policy, 'noise_scheduler'):
+        #     if '_target_' in cfg.policy.noise_scheduler:
+        #         old_target: str = cfg.policy.noise_scheduler._target_
+        #         if old_target.endswith('FlowMatchingBetaScheduler'):
+        #             cfg.policy.noise_scheduler._target_ = \
+        #                 'policy_learning.modules.action_head.diffusion.scheduler.scheduling_flow_matching.FlowMatchingBetaScheduler'
+        #     if '_target_' in cfg.policy.obs_encoder:
+        #         old_target: str = cfg.policy.obs_encoder._target_
+        #         if old_target.endswith('TimmObsEncoder'):
+        #             cfg.policy.obs_encoder._target_ = \
+        #             'policy_learning.modules.observation_encoders.timm_obs_encoder.TimmObsEncoder'
         
         # Continue with the existing code
         cls = hydra.utils.get_class(cfg._target_)

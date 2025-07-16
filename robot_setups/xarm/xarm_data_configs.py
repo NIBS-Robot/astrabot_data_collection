@@ -7,10 +7,18 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/xarm_data_conf
 Description:
 
 """
-
-from robot_learning.common.data_types import PoseControlRepr, RotationRepr
-from dataclasses import dataclass, field
-from robot_learning.common.data_transform_fn import (
+import numpy as np
+from common.constants import (
+    ACTION,
+    OBS_STATE_PREFIX,
+    OBS_IMAGE_PREFIX,
+    OBS_STATE_POSE,
+    OBS_STATE_JOINT,
+    OBS_STATE_GRIPPER,
+    LEFT_SUFFIX,
+    RIGHT_SUFFIX,
+)
+from common.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     DictMatchedTransform,
@@ -26,21 +34,8 @@ from robot_learning.common.data_transform_fn import (
     MapDictTransform,
     AddFieldsTransform,
 )
-from robot_learning.common.constants import (
-    ACTION,
-    OBS_STATE_PREFIX,
-    OBS_IMAGE_PREFIX,
-    OBS_STATE_POSE,
-    OBS_STATE_JOINT,
-    OBS_STATE_GRIPPER,
-    LEFT_SUFFIX,
-    RIGHT_SUFFIX,
-)
-# from robot_learning.policy.gr00t.model.gr00t_transforms import (
-#     GR00TVLMPreprocessingTransform,
-# )
-
-import numpy as np
+from dataclasses import dataclass, field
+from common.data_types import PoseControlRepr, RotationRepr
 
 
 @DataTransformConfig.register_subclass("xarm")

@@ -5,7 +5,7 @@ from glob import glob
 from pathlib import Path
 from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
 from termcolor import colored
-from robot_learning.common.constants import PRETRAINED_MODEL_DIR
+from common.constants import PRETRAINED_MODEL_DIR
 from robot_learning.training.train_configs import TrainPipelineConfig
 import wandb
 import numpy as np

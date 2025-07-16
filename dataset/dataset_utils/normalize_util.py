@@ -6,22 +6,22 @@ LastEditTime: 2025-03-11 16:25:28
 FilePath: /code/policy_learning_pipline/robot_learning/policy/normalize/normalize_util.py
 Description: Helper functions for constructing normalizers for different types of data.
 """
-
-from robot_learning.policy.common.normalizer import SingleFieldLinearNormalizer
-from robot_learning.utils.pytorch_util import (
-    dict_apply_reduce,
-    dict_apply_split,
-)
-from typing import Dict, Any
+import torch
+import logging
 import numpy as np
 from pathlib import Path
-from robot_learning.common.data_types import (
+from typing import Dict, Any
+from common.data_types import (
     PoseControlRepr,
     NormalizationMode,
 )
-from robot_learning.dataset.dataset_utils.utils import DEFAULT_FEATURES
-import logging
-import torch
+from common.utils.pytorch_util import (
+    dict_apply_reduce,
+    dict_apply_split,
+)
+from common.dataset.dataset_utils.utils import DEFAULT_FEATURES
+from policy_learning.policy.modules.normalize.normalizer import SingleFieldLinearNormalizer
+
 
 # Exclude the keys that are not meant to be normalized.
 STATS_IGNORE_KEYS = [

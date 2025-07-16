@@ -9,9 +9,9 @@ Description:
 """
 
 from dataclasses import dataclass, field
-from robot_learning.common.data_structs import PolicyFeatureMeta
-from robot_learning.common.data_types import FeatureType, RotationRepr, PoseControlRepr
-from robot_learning.common.constants import (
+from common.data_structs import PolicyFeatureMeta
+from common.data_types import FeatureType, RotationRepr, PoseControlRepr
+from common.constants import (
     OBS_IMAGE_PREFIX,
     # OBS_STATE_PREFIX,
     OBS_STATE_JOINT,
@@ -21,8 +21,8 @@ from robot_learning.common.constants import (
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
 )
-from robot_learning.common.data_structs import ActionType
-from robot_learning.robot.robot_configs import RobotConfig
+from common.data_types import ActionType
+from common.robot_setups.robot_configs import RobotConfig
 
 
 @RobotConfig.register_subclass("xarm_wsg")
@@ -122,9 +122,9 @@ class XarmDualConfig(RobotConfig):
     Dual Xarm with stock gripper.
     """
 
-    ip_left: str = "192.168.10.239"
-    ip_right: str = "192.168.10.240"
-    control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
+    # ip_left: str = "192.168.10.239"
+    # ip_right: str = "192.168.10.240"
+    # control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
     # Observations comming out of this robot config.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
@@ -134,11 +134,6 @@ class XarmDualConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
-            # f"{OBS_IMAGE_PREFIX}_{'head'}": PolicyFeatureMeta(
-            #     dtype=FeatureType.VISUAL,
-            #     shape=(480, 640, 3),
-            #     fps=30
-            # ),
             f"{OBS_STATE_JOINT}_{LEFT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(7,), fps=50
             ),

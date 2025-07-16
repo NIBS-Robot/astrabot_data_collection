@@ -1,3 +1,12 @@
+'''
+Author: Si-Yuan Huang siyuan.huang@astrabot.com
+Date: 2025-07-15 18:29:07
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-16 12:22:16
+FilePath: /code_new/projects/common/robot_setups/robot_configs.py
+Description: 
+
+'''
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 00:48:14
@@ -10,7 +19,7 @@ Description:
 """
 
 from dataclasses import dataclass, field, asdict
-from robot_learning.common.data_structs import PolicyFeatureMeta
+from common.data_structs import PolicyFeatureMeta
 from typing import Dict
 import draccus
 

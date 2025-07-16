@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation as R
-from robot_learning.common.transform_util import Transform, RotationRepr
+from common.utils.transform_util import Transform, RotationRepr
 
 def test_transform_conversion_basic():
     # Create a simple transform with known values

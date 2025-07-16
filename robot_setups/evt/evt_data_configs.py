@@ -23,7 +23,7 @@ from robot_learning.common.data_transform_fn import (
     ImageRandomCrop,
     # CompositeDataTransform,
 )
-from robot_learning.common.constants import (
+from common.constants import (
     ACTION,
     OBS_STATE_PREFIX,
     OBS_IMAGE_PREFIX,

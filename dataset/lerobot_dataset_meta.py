@@ -18,10 +18,10 @@ from common.constants import (
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
-from robot_planning.skill.skill_metadata import SkillMetadata  # TODO(code): correct this.
+from common.skill.skill_metadata import SkillMetadata  # TODO(code): correct this.
 from common.data_types import TaskStatus
 from huggingface_hub import snapshot_download
-from robot_learning.dataset.dataset_utils.utils import (
+from common.dataset.dataset_utils.utils import (
     # Rule: define the constants in the utils file.
     DEFAULT_FEATURES,
     ENV_METADATA_PATH,
@@ -47,10 +47,10 @@ from robot_learning.dataset.dataset_utils.utils import (
     load_prompt_augmentations,
     load_action_stats,
 )
-from robot_learning.dataset.dataset_utils.video_utils import (
+from common.dataset.dataset_utils.video_utils import (
     get_video_info,
 )
-from robot_learning.planning.task import RobotSetupConfig
+from common.robot_setups.robot_setup_configs import RobotSetupConfig
 import shutil
 
 

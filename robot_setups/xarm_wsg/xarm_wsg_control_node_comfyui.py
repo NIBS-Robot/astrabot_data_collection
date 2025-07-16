@@ -12,8 +12,8 @@ import time
 import dora
 import pyarrow as pa
 from robot_learning.robot.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
-from robot_learning.dora_node.node_struct.dora_node import DoraNode
-from robot_learning.common.constants import LIB_DIR
+from common.dora_nodes.node_struct.dora_node import DoraNode
+from common.constants import LIB_DIR
 
 class XarmWsgControlNode(DoraNode):
     def __init__(self, robot: XarmWsgRobot):

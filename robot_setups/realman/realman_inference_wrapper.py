@@ -14,11 +14,11 @@ import dill
 import hydra
 import numpy as np
 from omegaconf import OmegaConf
-from robot_learning.policy.base_policy import BasePolicy
+from policy_learning.base_policy import BasePolicy
 from robot_learning.workspace.base_workspace import BaseWorkspace
-from robot_learning.common.transform_util import Transform
+from common.utils.transform_util import Transform
 from robot_learning.robot.base_inference_wrapper import BaseInferenceWrapper
-# from robot_learning.policy.common.pytorch_util import dict_apply
+# from policy_learning.common.pytorch_util import dict_apply
 # import matplotlib.pyplot as plt
 import time
 

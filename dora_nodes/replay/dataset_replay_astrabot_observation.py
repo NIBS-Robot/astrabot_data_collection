@@ -13,7 +13,7 @@ import time
 import os
 import cv2
 import torch
-from robot_learning.common.transform_util import Transform
+from common.utils.transform_util import Transform
 
 
 def main(root_path=None):

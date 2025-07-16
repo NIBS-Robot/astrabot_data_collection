@@ -916,6 +916,52 @@ class ImageRandomCrop(DataTransform):
 #         return v2.functional.resized_crop()
 
 
+@DataTransform.register_subclass("add_fields")
+@dataclass(frozen=True)
+class AddFieldsTransform(DataTransform):
+    """
+    Add new fields to the data dictionary.
+    
+    This transform allows adding constant values or computed values to the data dictionary.
+    
+    Example:
+        # Add constant fields
+        transform = AddFieldsTransform(
+            fields={
+                "image_mask": {
+                    "left_wrist_0_rgb": np.True_,
+                    "right_wrist_0_rgb": np.True_,
+                    "base_0_rgb": np.True_,
+                }
+            }
+        )
+        
+        # Add computed fields using functions
+        transform = AddFieldsTransform(
+            fields={
+                "timestamp": lambda data: time.time(),
+                "image_count": lambda data: len([k for k in data.keys() if "image" in k])
+            }
+        )
+    """
+    fields: Dict[str, Any]
+    
+    def __call__(self, data: Dict, **kwargs) -> Dict:
+        # Create a copy of the data to avoid modifying the original
+        result = copy.copy(data)
+        
+        # Add new fields
+        for key, value in self.fields.items():
+            if callable(value):
+                # If value is a function, call it with the data
+                result[key] = value(data)
+            else:
+                # Otherwise use the value directly
+                result[key] = value
+            
+        return result
+
+
 @dataclass(frozen=True)
 class DataTransformConfig(draccus.ChoiceRegistry):
     """
@@ -975,87 +1021,4 @@ class DataTransformConfig(draccus.ChoiceRegistry):
     # def apply_deploy_postprocess(self, data: Dict[str, Any]) -> Dict[str, Any]:
     #     data = self.output_processor(data)
     #     return data
-        
 
-@DataTransform.register_subclass("add_fields")
-@dataclass(frozen=True)
-class AddFieldsTransform(DataTransform):
-    """
-    Add new fields to the data dictionary.
-    
-    This transform allows adding constant values or computed values to the data dictionary.
-    
-    Example:
-        # Add constant fields
-        transform = AddFieldsTransform(
-            fields={
-                "image_mask": {
-                    "left_wrist_0_rgb": np.True_,
-                    "right_wrist_0_rgb": np.True_,
-                    "base_0_rgb": np.True_,
-                }
-            }
-        )
-        
-        # Add computed fields using functions
-        transform = AddFieldsTransform(
-            fields={
-                "timestamp": lambda data: time.time(),
-                "image_count": lambda data: len([k for k in data.keys() if "image" in k])
-            }
-        )
-    """
-    fields: Dict[str, Any]
-    
-    def __call__(self, data: Dict, **kwargs) -> Dict:
-        # Create a copy of the data to avoid modifying the original
-        result = copy.copy(data)
-        
-        # Add new fields
-        for key, value in self.fields.items():
-            if callable(value):
-                # If value is a function, call it with the data
-                result[key] = value(data)
-            else:
-                # Otherwise use the value directly
-                result[key] = value
-            
-        return result
-
-
-if __name__ == "__main__":
-    from PIL import Image
-    import time
-
-    img_path = "/data/siyuan/pi0/code/policy_learning_pipline/outputs/train/2025-03-17/21-38-47_xarm_coffee_800_reverse/eval/plot_sampled_traj_5000.jpg"
-    img = Image.open(img_path)
-    img_original = v2.functional.to_image(img).to(torch.float32) / 255.0
-    print(img_original.shape)
-    image_random_crop = ImageRandomCrop(output_shape=(224, 224), crop_ratio=0.9)
-    start_time = time.time()
-    img1 = image_random_crop(img_original, eval_mode=True)
-    end_time = time.time()
-    img2 = image_random_crop(img_original)
-    end_time2 = time.time()
-    print(f"Time taken for first crop: {end_time - start_time}")
-    print(f"Time taken for second crop: {end_time2 - end_time}")
-    print(img1.shape)
-    print(img2.shape)
-    # # Convert back and save
-
-    img1 = img1.cpu().permute(1, 2, 0).numpy()
-    img1 = Image.fromarray((img1 * 255.0).astype(np.uint8))
-    img1.save("outputs/image_1.jpg")
-
-    img2 = img2.cpu().permute(1, 2, 0).numpy()
-    img2 = Image.fromarray((img2 * 255.0).astype(np.uint8))
-    img2.save("outputs/image_2.jpg")
-
-    # Test the image padding resize
-    image_padding_resize = ImagePaddingResize(
-        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-    )
-    img3 = image_padding_resize(img_original)
-    img3 = img3.cpu().permute(1, 2, 0).numpy()
-    img3 = Image.fromarray((img3 * 255.0).astype(np.uint8))
-    img3.save("outputs/image_3.jpg")

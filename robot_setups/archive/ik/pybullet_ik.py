@@ -7,7 +7,7 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/common/ik/pybullet_
 Description: 
 '''
 from robot_learning.robot.common.ik.base_ik import BaseIK
-from robot_learning.common.transform_util import Rotation
+from common.utils.transform_util import Rotation
 from robot_learning.robot.base_robot import BaseRobot
 import numpy as np
 import pybullet as p

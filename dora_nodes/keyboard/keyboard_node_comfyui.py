@@ -1,16 +1,16 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2024-12-31 16:23:27
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-04-15 11:30:39
-FilePath: /code/projects/robot_learning/robot_learning/dora_node/keyboard/keyboard_node.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-15 21:53:08
+FilePath: /code_new/projects/common/dora_nodes/keyboard/keyboard_node_comfyui.py
 Description: 
 
 '''
 from pynput import keyboard
 from pynput.keyboard import Key, Events
-from robot_learning.dora_node.node_struct.dora_node import DoraNode
-from robot_learning.common.constants import LIB_DIR
+from common.dora_nodes.node_struct.dora_node import DoraNode
+from common.constants import LIB_DIR
 import pyarrow as pa
 from dora import Node
 import os

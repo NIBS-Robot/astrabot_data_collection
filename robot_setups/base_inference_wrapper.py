@@ -4,7 +4,7 @@ Date: 2025-01-30 20:49:56
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-02-14 13:36:21
 FilePath: /code/policy_learning_pipline/robot_learning/robot/base_inference_wrapper.py
-Description:
+Description:  TODO: Deprecate this.
 """
 
 import torch

@@ -5,24 +5,24 @@ LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-03-11 17:43:30
 FilePath: /code/policy_learning_pipline/robot_learning/common/data_structs.py
 Description:
+# TODO: import of this file is slow. we may need some other way to import this file.
 1. This file includes all the data structures for the policy, including:
     - Observation
     - Action, with multiple representations and action processing methods.
     - PolicyFeatureMeta
 """
-
-import numpy as np
 import torch
-from robot_learning.common.transform_util import Transform
-from typing import Union, Any, Optional, Dict
-from dataclasses import dataclass
-from robot_learning.common.data_types import (
+import numpy as np
+from common.data_types import (
     FeatureType,
     PoseControlRepr,
     RotationRepr,
     ActionType,
     ActionRelativity,
 )
+from dataclasses import dataclass
+from typing import Union, Any, Optional, Dict
+from common.utils.transform_util import Transform
 
 
 @dataclass

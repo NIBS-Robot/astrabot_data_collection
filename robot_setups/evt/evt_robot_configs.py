@@ -11,7 +11,7 @@ Description: Evt series robot configs.
 from dataclasses import dataclass, field
 from robot_learning.common.data_structs import PolicyFeatureMeta
 from robot_learning.common.data_types import FeatureType, RotationRepr, PoseControlRepr
-from robot_learning.common.constants import (
+from common.constants import (
     OBS_IMAGE_PREFIX,
     # OBS_STATE_PREFIX,
     OBS_STATE_JOINT,

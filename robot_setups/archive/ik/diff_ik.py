@@ -8,7 +8,7 @@ Description: from https://isaac-sim.github.io/IsaacLab/main/_modules/isaaclab/co
 """
 
 from robot_learning.robot.common.ik.base_ik import BaseIK
-from robot_learning.common.transform_util import Rotation
+from common.utils.transform_util import Rotation
 from robot_learning.robot.base_robot import BaseRobot
 import numpy as np
 from typing import Dict, Any

@@ -8,7 +8,7 @@ Description:
 """
 
 from robot_learning.robot.common.ik.base_ik import BaseIK
-# from robot_learning.common.transform_util import Rotation
+# from common.utils.transform_util import Rotation
 from robot_learning.robot.base_robot import BaseRobot
 from Robotic_Arm.rm_robot_interface import rm_inverse_kinematics_params_t
 import numpy as np
