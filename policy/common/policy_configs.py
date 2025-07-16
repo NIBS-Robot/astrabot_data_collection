@@ -30,7 +30,7 @@ from robot_learning.training.optim.schedulers import LRSchedulerConfig
 from robot_learning.policy.common.hub import HubMixin
 from robot_learning.common.data_types import FeatureType, NormalizationMode
 from robot_learning.common.data_structs import PolicyFeatureMeta
-from robot_learning.utils.utils import (
+from common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,
     is_amp_available,

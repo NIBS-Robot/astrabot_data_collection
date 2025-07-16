@@ -23,7 +23,7 @@ from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LambdaLR, LRScheduler
 
 from robot_learning.common.constants import SCHEDULER_STATE
-from robot_learning.dataset.lerobot_utils.utils import write_json
+from robot_learning.dataset.dataset_utils.utils import write_json
 from robot_learning.utils.io_utils import deserialize_json_into_object
 
 

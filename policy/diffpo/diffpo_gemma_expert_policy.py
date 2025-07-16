@@ -28,7 +28,7 @@ from robot_learning.common.data_structs import Dict
 from robot_learning.policy.modules.action_head.diffusion.gemma.gemma_expert_model import (
     GemmaActionExpertModel,
 )
-from robot_learning.utils.utils import format_big_number, get_safe_dtype
+from common.utils.utils_fn import format_big_number, get_safe_dtype
 from einops import reduce
 import math
 from dataclasses import asdict

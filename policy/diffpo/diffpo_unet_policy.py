@@ -28,7 +28,7 @@ from transformers.trainer import (
     ALL_LAYERNORM_LAYERS,
     get_parameter_names,
 )
-from robot_learning.utils.utils import format_big_number
+from common.utils.utils_fn import format_big_number
 from robot_learning.policy.common.utils import (
     get_device_from_parameters,
     get_dtype_from_parameters,

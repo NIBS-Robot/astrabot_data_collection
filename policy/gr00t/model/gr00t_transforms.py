@@ -233,7 +233,7 @@ class GR00TVLMPreprocessingTransform(DataTransform):
 
 
 if __name__ == "__main__":
-    from robot_learning.utils.utils import init_logging
+    from common.utils.utils_fn import init_logging
     init_logging()
     data = {
         "observation_images_1": torch.randint(0, 255, (1, 3, 224, 224), dtype=torch.uint8),

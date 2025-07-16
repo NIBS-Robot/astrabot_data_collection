@@ -22,7 +22,7 @@ import copy
 from threadpoolctl import threadpool_limits
 from tqdm.auto import tqdm
 
-from robot_learning.dataset.base_dataset import BaseDataset
+from common.datasets.base_dataset import BaseDataset
 from robot_learning.policy.common.normalizer import LinearNormalizer
 from robot_learning.dataset.umi_utils.replay_buffer import ReplayBuffer
 from robot_learning.dataset.umi_utils.sampler import SequenceSampler, get_val_mask
@@ -36,7 +36,7 @@ from robot_learning.dataset.umi_utils.normalize_util import (
 from robot_learning.utils.pytorch_util import dict_apply
 from robot_learning.dataset.umi_utils.pose_util import pose_to_mat, mat_to_pose10d
 from robot_learning.dataset.umi_utils.pose_repr_util import convert_pose_mat_rep
-from robot_learning.dataset.common.imagecodecs_numcodecs import register_codecs
+from robot_learning.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs
 register_codecs()
 
 

@@ -10,7 +10,7 @@ Description:
 
 import logging
 # from typing import Any
-from robot_learning.policy.modules.normalize.normalize_util import (
+from common.dataset_meta.dataset_utils.normalize_util import (
     get_image_range_normalizer,
     get_range_normalizer_from_stat,
     pose_normalizer_from_stat,

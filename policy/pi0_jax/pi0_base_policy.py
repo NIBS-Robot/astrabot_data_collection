@@ -27,7 +27,7 @@ from robot_learning.policy.pi0_jax.models import model as _model
 from robot_learning.policy.pi0_jax.shared import array_typing as at
 from robot_learning.policy.pi0_jax.shared import nnx_utils
 from robot_learning.policy.pi0_jax.training import weight_loaders
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 import robot_learning.policy.pi0_jax.models.model as _model
 import robot_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 import orbax.checkpoint as ocp
@@ -70,7 +70,7 @@ class Pi0JaxPolicy(PreTrainedPolicy):
         sample_kwargs: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
         # Task setup config.
-        task: TaskSetupConfig | None = None,
+        task: RobotSetupConfig | None = None,
     ):
         super().__init__(config)
         if model is not None:

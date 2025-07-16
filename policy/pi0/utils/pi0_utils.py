@@ -1,6 +1,6 @@
 import torch
 import torch.nn.functional as F  # noqa: N812
-from robot_learning.utils.utils import get_safe_dtype
+from common.utils.utils_fn import get_safe_dtype
 import math
 
 

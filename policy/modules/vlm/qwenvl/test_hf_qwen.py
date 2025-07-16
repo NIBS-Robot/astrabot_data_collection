@@ -9,7 +9,7 @@ Description:
 import torch
 
 from robot_learning.policy.modules.vlm.qwenvl.qwen_vl_backbone import QwenVLBackboneConfig
-from robot_learning.utils.utils import init_logging
+from common.utils.utils_fn import init_logging
 from rich.console import Console
 
 

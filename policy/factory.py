@@ -13,14 +13,14 @@ from typing import Optional, Type
 import torch
 from torch import nn
 
-from robot_learning.dataset.common.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import LeRobotDatasetMetadata
 # from robot_learning.simulation import EnvRunnerConfig
 
 import logging
 from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from robot_learning.policy.common.policy_configs import PreTrainedConfig
 # from robot_learning.common.data_types import FeatureType
-from robot_learning.planning.task import TaskSetupConfig
+from robot_learning.planning.task import RobotSetupConfig
 from termcolor import colored
 
 
@@ -121,7 +121,7 @@ def make_policy(
     cfg: PreTrainedConfig,
     device: str | torch.device,
     ds_meta: Optional[LeRobotDatasetMetadata] = None,
-    task_cfg: Optional[TaskSetupConfig] = None,
+    task_cfg: Optional[RobotSetupConfig] = None,
     # env_cfg: Optional[EnvRunnerConfig] = None,
     use_compile: bool = False,
 ) -> PreTrainedPolicy:
@@ -135,7 +135,7 @@ def make_policy(
         device (str): the device to load the policy onto.
         ds_meta (LeRobotDatasetMetadata | None, optional): Dataset metadata to take input/output shapes and
             statistics to use for (un)normalization of inputs/outputs in the policy. Defaults to None.
-        task_cfg (TaskSetupConfig | None, optional): The config of the task to make the policy for.
+        task_cfg (RobotSetupConfig | None, optional): The config of the task to make the policy for.
 
     Raises:
         ValueError: Either ds_meta or env_cfg must be provided.

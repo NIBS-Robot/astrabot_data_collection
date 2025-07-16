@@ -21,7 +21,7 @@ from typing import Any
 from termcolor import colored
 from robot_learning.utils.pytorch_util import dict_apply, optimizer_to
 import logging
-# from robot_learning.utils.utils import init_logging
+# from common.utils.utils_fn import init_logging
 
 from robot_learning.training.train_configs import TrainPipelineConfig
 from robot_learning.policy.common.pretrained_policy import PreTrainedPolicy
@@ -31,7 +31,7 @@ from robot_learning.utils.random_utils import set_seed
 from robot_learning.policy.factory import make_policy
 from robot_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
-from robot_learning.utils.utils import (
+from common.utils.utils_fn import (
     format_big_number,
     get_safe_torch_device,
     # has_method,
@@ -45,7 +45,7 @@ from robot_learning.utils.train_utils import (
     save_checkpoint,
     update_last_checkpoint,
 )
-from robot_learning.dataset.lerobot_utils.utils import cycle
+from robot_learning.dataset.dataset_utils.utils import cycle
 from robot_learning.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
 from robot_learning.policy.modules.ema.ema_model import EMAModel

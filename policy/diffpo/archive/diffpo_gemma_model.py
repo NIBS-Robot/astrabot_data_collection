@@ -6,7 +6,7 @@ import torch.nn.functional as F
 from robot_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
 from robot_learning.policy.pi0_refact.model.paligemma.gemma_action_expert_model import GemmaActionExpertModel
 from robot_learning.policy.pi0_refact.model.paligemma.paligemma_model import PaliGemmaWithExpertConfig
-from robot_learning.utils.utils import format_big_number
+from common.utils.utils_fn import format_big_number
 from robot_learning.policy.pi0_refact.utils import (
     make_att_2d_masks,
     create_sinusoidal_pos_embedding,

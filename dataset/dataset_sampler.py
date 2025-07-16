@@ -9,20 +9,19 @@ Description:
 """
 
 # import json
-import torch
-from robot_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
-from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-import datasets
-# import numpy as np
 import time
+import torch
 import random
-from typing import List
 import logging
+import datasets
+from typing import List
+from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
+
 
 class EpisodeMetaSampler(torch.utils.data.Sampler):
     def __init__(
         self,
-        dataset: LeRobotDatasetManager,
+        dataset: LeRobotSingleDataset,
         episode_meta_key: str,
         episode_meta_values: List[int | str],
         shuffle: bool = True,
@@ -32,7 +31,7 @@ class EpisodeMetaSampler(torch.utils.data.Sampler):
         This is an episode-level sampler, assuming the episode info shared across the frames.
 
         Args:
-            dataset: LeRobotDatasetManager instance
+            dataset: LeRobotSingleDataset instance
             episode_meta_key: key in episodes.jsonl that defines the meta information, e.g. "task"
             episode_meta_value: value of the meta information to sample.
         """
@@ -68,7 +67,7 @@ class EpisodeMetaSampler(torch.utils.data.Sampler):
 class EpisodeIndexSampler(torch.utils.data.Sampler):
     def __init__(
         self,
-        dataset: LeRobotDatasetManager,
+        dataset: LeRobotSingleDataset,
         episode_id: str,
         episode_value: int,
         termination_value: int,
@@ -78,7 +77,7 @@ class EpisodeIndexSampler(torch.utils.data.Sampler):
         This sampler is used for specific termination values sampling with all the episodes.
 
         Args:
-            dataset: LeRobotDatasetManager instance
+            dataset: L e R o bo t Si n g le D a ta set instance
             termination_value: Which termination value to sample (0 or 1)
         """
         self.valid_indices = []
@@ -113,7 +112,7 @@ class EpisodeIndexSampler(torch.utils.data.Sampler):
 
 
 class FrameSamplerByRate(torch.utils.data.Sampler):
-    def __init__(self, dataset: LeRobotDatasetManager, filter_index: str, filter_value: int, rate: float = 0.1):
+    def __init__(self, dataset: LeRobotSingleDataset, filter_index: str, filter_value: int, rate: float = 0.1):
         '''
         Sample the frame based on frame index on frame level.
         The rate is the ratio of the number of frames with refined = 0 to the total number of frames.

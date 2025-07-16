@@ -1,9 +1,9 @@
 from robot_learning.policy.factory import make_policy
 import argparse
 from robot_learning.policy.common.policy_configs import PreTrainedConfig
-from robot_learning.utils.utils import init_logging
+from common.utils.utils_fn import init_logging
 import logging
-from robot_learning.dataset.lerobot_utils.utils import init_dummy_features
+from robot_learning.dataset.dataset_utils.utils import init_dummy_features
 from robot_learning.utils.pytorch_util import dict_apply
 
 

@@ -16,11 +16,11 @@ from robot_learning.policy.common.normalizer import (
     LinearNormalizer,
     SingleFieldLinearNormalizer,
 )
-from robot_learning.dataset.common.rotation_transformer import RotationTransformer
-from robot_learning.dataset.common.imagecodecs_numcodecs import register_codecs, Jpeg2k
-from robot_learning.dataset.base_dataset import BaseDataset
-from robot_learning.dataset.common.zarr_wrapper import ZarrWrapper
-from robot_learning.dataset.common.sampler import SequenceSampler, get_val_mask
+from robot_learning.dataset.dataset_utils.rotation_transformer import RotationTransformer
+from robot_learning.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs, Jpeg2k
+from common.datasets.base_dataset import BaseDataset
+from robot_learning.dataset.dataset_utils.zarr_wrapper import ZarrWrapper
+from robot_learning.dataset.dataset_utils.sampler import SequenceSampler, get_val_mask
 from robot_learning.policy.common.normalize_util import (
     robomimic_abs_action_only_normalizer_from_stat,
     robomimic_abs_action_only_dual_arm_normalizer_from_stat,

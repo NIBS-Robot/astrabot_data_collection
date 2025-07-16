@@ -25,7 +25,7 @@ from robot_learning.common.constants import (
     OPTIMIZER_PARAM_GROUPS,
     OPTIMIZER_STATE,
 )
-from robot_learning.dataset.lerobot_utils.utils import (
+from robot_learning.dataset.dataset_utils.utils import (
     flatten_dict,
     unflatten_dict,
     write_json,

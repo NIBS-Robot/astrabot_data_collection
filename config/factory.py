@@ -21,11 +21,11 @@ def get_robot_config(type: str, **kwargs) -> robot.RobotConfig:
     return robot_config_cls(**kwargs)
 
 
-def get_task_config(type: str, **kwargs) -> task.TaskSetupConfig:
+def get_task_config(type: str, **kwargs) -> task.RobotSetupConfig:
     """
     kwargs is to override the default values in the task config.
     """
-    task_config_cls = task.TaskSetupConfig.get_choice_class(type)
+    task_config_cls = task.RobotSetupConfig.get_choice_class(type)
     return task_config_cls(**kwargs)
 
 

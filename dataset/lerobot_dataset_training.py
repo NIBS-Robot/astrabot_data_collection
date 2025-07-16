@@ -20,13 +20,13 @@ import torch
 import torch.utils
 from datasets import load_dataset
 from tqdm import tqdm
-from robot_learning.dataset.base_dataset import BaseDataset
+from common.datasets.base_dataset import BaseDataset
 from robot_learning.utils.pytorch_util import dict_apply
-from robot_learning.policy.modules.normalize.normalize_util import (
+from common.dataset_meta.dataset_utils.normalize_util import (
     array_to_stats,
     calculate_dataset_statistics,
 )
-from robot_learning.dataset.lerobot_utils.utils import (
+from robot_learning.dataset.dataset_utils.utils import (
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     ACTION_STATS_PATH,
@@ -42,17 +42,17 @@ from robot_learning.dataset.lerobot_utils.utils import (
     prepare_timestamps,
     serialize_dict,
 )
-from robot_learning.dataset.lerobot_utils.video_utils import (
+from robot_learning.dataset.dataset_utils.video_utils import (
     get_frames_by_indices,
     encode_video_frames_cv2,
 )
-from robot_learning.dataset.lerobot_utils.video_cache import (
+from robot_learning.dataset.dataset_utils.video_cache import (
     VideoSharedCache,
     VideoCache,
     VideoFileCache,
 )
 from robot_learning.utils.torchvision_util import ImageTransforms
-from robot_learning.dataset.common.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import LeRobotDatasetMetadata
 from robot_learning.common.constants import (
     OBS_PREFIX,
     ACTION,

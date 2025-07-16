@@ -45,7 +45,7 @@ from robot_learning.utils.wandb_utils import WandBLogger
 from robot_learning.policy.factory import make_policy
 from robot_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
-from robot_learning.utils.utils import (
+from common.utils.utils_fn import (
     format_big_number,
     init_logging,
 )
@@ -53,7 +53,7 @@ from robot_learning.utils.train_utils import (
     CheckpointManager,
     load_training_state,
 )
-from robot_learning.dataset.lerobot_utils.utils import cycle
+from robot_learning.dataset.dataset_utils.utils import cycle
 from robot_learning.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
 from robot_learning.policy.modules.ema.ema_model import EMAAveragedModel

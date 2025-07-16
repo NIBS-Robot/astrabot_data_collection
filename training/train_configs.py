@@ -18,21 +18,21 @@ import draccus
 from huggingface_hub import hf_hub_download
 from huggingface_hub.errors import HfHubHTTPError
 from termcolor import colored
-from robot_learning.simulation import EnvRunnerConfig
-from robot_learning.training.optim import OptimizerConfig
-from robot_learning.training.optim.schedulers import LRSchedulerConfig
-from robot_learning.policy.common.hub import HubMixin
+from simulation import EnvRunnerConfig
+from policy_learning.training.optim import OptimizerConfig
+from policy_learning.training.optim.schedulers import LRSchedulerConfig
+from policy_learning.policy.common.hub import HubMixin
 
-# from robot_learning.utils.utils import auto_select_torch_device, is_amp_available
-from robot_learning.config import parser
-from robot_learning.policy.common.pretrained_policy import PreTrainedConfig
-from robot_learning.dataset.dataset_configs import (
+# from common.utils.utils_fn import auto_select_torch_device, is_amp_available
+from policy_learning.config import parser
+from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
+from policy_learning.dataset.dataset_configs import (
     BaseDatasetConfig,
     TrainLeRobotDatasetConfig,
 )
-from robot_learning.planning.task import TaskSetupConfig
-from robot_learning.training.collate.dataset_collate_fn import BaseCollator
-from robot_learning.common.constants import OUTPUT_DIR
+from common.robot_setups import RobotSetupConfig
+from policy_learning.training.collate.dataset_collate_fn import BaseCollator
+from common.constants import OUTPUT_DIR
 # from robot_learning.simulation.env.robomimic.robomimic_env_config import MimicEnvRunnerConfig
 
 # The file to save the train config.
@@ -111,7 +111,7 @@ class TrainPipelineConfig(HubMixin):
     # Training dataset config.
     dataset: BaseDatasetConfig = field(default_factory=TrainLeRobotDatasetConfig)
     # Task setup config.
-    task: TaskSetupConfig | None = None
+    task: RobotSetupConfig | None = None
     # Reserved for simulators.
     env: EnvRunnerConfig | None = None
     # Policy config.

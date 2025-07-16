@@ -22,12 +22,12 @@ import torch
 import torch.utils
 from datasets import load_dataset
 import warnings
-from robot_learning.dataset.base_dataset import BaseDataset
-from robot_learning.policy.modules.normalize.normalize_util import (
+from common.datasets.base_dataset import BaseDataset
+from common.dataset_meta.dataset_utils.normalize_util import (
     calculate_dataset_statistics,
 )
-from robot_learning.dataset.lerobot_utils.image_writer import AsyncImageWriter, write_image
-from robot_learning.dataset.lerobot_utils.utils import (
+from robot_learning.dataset.dataset_utils.image_writer import AsyncImageWriter, write_image
+from robot_learning.dataset.dataset_utils.utils import (
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     check_timestamps_sync,
@@ -41,13 +41,13 @@ from robot_learning.dataset.lerobot_utils.utils import (
     DEFAULT_DEPTH_PATH,
     DEFAULT_CHUNK_SIZE,
 )
-from robot_learning.dataset.lerobot_utils.video_utils import (
+from robot_learning.dataset.dataset_utils.video_utils import (
     decode_video_frames_torchvision,
     encode_video_frames_cv2,
     encode_video_frames,
     decode_all_video_frames_torchvision,
 )
-from robot_learning.dataset.common.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import LeRobotDatasetMetadata
 import concurrent.futures
 from tqdm import tqdm
 
@@ -1003,8 +1003,8 @@ class LeRobotDatasetManager(BaseDataset):
         print(f"Inconsistent episodes: {inconsistent_episodes}")
         # TODO: label these episodes as invalid.
         if update_meta:
-            from robot_learning.dataset.common.lerobot_dataset_meta import EPISODES_PATH
-            from robot_learning.dataset.lerobot_utils.utils import write_jsonlines
+            from robot_learning.dataset.dataset_utils.lerobot_dataset_meta import EPISODES_PATH
+            from robot_learning.dataset.dataset_utils.utils import write_jsonlines
             for ep_idx in inconsistent_episodes:
                 # Exclude these episodes from training.
                 self.meta.episodes[ep_idx]["task_status"] = "invalid"

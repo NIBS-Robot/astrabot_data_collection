@@ -16,11 +16,11 @@ from robot_learning.dataset.factory import make_training_dataset
 from robot_learning.utils.random_utils import set_seed
 from robot_learning.policy.factory import make_policy
 from robot_learning.config import parser
-from robot_learning.utils.utils import (
+from common.utils.utils_fn import (
     get_safe_torch_device,
     init_logging,
 )
-from robot_learning.dataset.lerobot_utils.utils import cycle
+from robot_learning.dataset.dataset_utils.utils import cycle
 from robot_learning.script.eval import eval_policy_trajectory_plot
 
 
