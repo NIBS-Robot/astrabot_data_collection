@@ -13,7 +13,7 @@ import yaml
 import shutil
 from pathlib import Path
 from common.utils.utils_fn import log_say
-from common.skill.skill_metadata import SkillMetadata
+from common.skills.skill_metadata import SkillMetadata
 from common.data_transform_fn import DataTransform
 from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
@@ -385,7 +385,7 @@ class LeRobotDatasetRecorder:
                                 
                                 # Copy the file
                                 shutil.copy2(source_path, dest_path)
-                                print(f"[{self.robot_name}_recorder] Copied SVO2 file to {dest_path}")a
+                                print(f"[{self.robot_name}_recorder] Copied SVO2 file to {dest_path}")
                     if self.send_instruction:
                         self.instruction = f"[Episode {self.episode_count - 1} labeled as {episode_status}."
                 self.breakpoints_count = 0
