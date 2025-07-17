@@ -66,30 +66,28 @@ def main():
                 # Create visualization: overlay red mask on original image
                 vis_image = image.copy()
 
-                # Create red mask overlay for visualization
+                # Draw solid colored rectangles for each point
                 if all_points:  # Only if there are points
-                    # Convert grayscale mask to red overlay for visualization
-                    red_overlay = np.zeros_like(vis_image)
-                    # Use first channel of grayscale mask as mask indicator
-                    mask_indicator = mask[:, :, 0]  # Get grayscale values
-                    red_overlay[:, :, 0] = mask_indicator  # Apply to red channel only
-
-                    # Blend with original image (70% original + 30% red overlay)
-                    vis_image = cv2.addWeighted(vis_image, 0.5, red_overlay, 0.5, 0)
-
-                    # Draw green rectangles at click points for better visibility
                     half_size = pixel_size // 2
-                    for px, py in all_points:
-                        # Green center dot
-                        cv2.circle(vis_image, (px, py), 2, (0, 255, 0), -1)
-
-                        # Green rectangle outline showing mask area
+                    for i, (px, py) in enumerate(all_points):
+                        # Calculate rectangle bounds
                         top_left = (max(0, px - half_size), max(0, py - half_size))
                         bottom_right = (
                             min(image_width - 1, px + half_size),
                             min(image_height - 1, py + half_size),
                         )
-                        cv2.rectangle(vis_image, top_left, bottom_right, (0, 255, 0), 1)
+
+                        # Alternate between green and red colors based on index
+                        if i % 2 == 0:
+                            color = (0, 255, 0)  # Green (BGR format)
+                        else:
+                            color = (0, 0, 255)  # Red (BGR format)
+
+                        # Draw filled rectangle
+                        cv2.rectangle(vis_image, top_left, bottom_right, color, -1)
+
+                        # Draw a white center dot for better visibility
+                        # cv2.circle(vis_image, (px, py), 2, (255, 255, 255), -1)
 
                 # Send the mask as output (3 channels)
                 node.send_output(
