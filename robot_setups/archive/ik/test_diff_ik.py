@@ -5,7 +5,7 @@ from diff_ik import DiffIK
 # import pybullet_data
 import os
 from common.utils.transform_util import Rotation
-# from robot_learning.robot.common.ik.pybullet_ik import PybulletIK
+# from common.robot_setups.common.ik.pybullet_ik import PybulletIK
 # from Robotic_Arm.rm_robot_interface import *
 
 

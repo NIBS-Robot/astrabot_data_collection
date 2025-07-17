@@ -13,7 +13,7 @@ from robot_learning.robot import (
     RobotConfig,
     EVT1CArmConfig
 )
-from robot_learning.robot.evt.evt_data_configs import (
+from common.robot_setups.evt.evt_data_configs import (
     EVT1CArmDataCfg,
     DataTransformConfig,
 )

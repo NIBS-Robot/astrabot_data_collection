@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from robot_learning.robot.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
+from common.robot_setups.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
 from common.dora_nodes.node_struct.dora_node import DoraNode
 from common.constants import LIB_DIR
 

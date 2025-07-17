@@ -23,7 +23,7 @@ from common.constants import (
     RIGHT_SUFFIX,
 )
 from common.data_structs import ActionType
-from robot_learning.robot.robot_configs import RobotConfig
+from common.robot_setups.robot_configs import RobotConfig
 
 
 @RobotConfig.register_subclass("evt1c_arm")

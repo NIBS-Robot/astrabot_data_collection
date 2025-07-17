@@ -9,10 +9,12 @@ ChangeLog:
 
 """
 
-from common.robot_setups import RobotSetupConfig
-from common.robot_setups import (
+from common.robot_setups.robot_setup_configs import RobotSetupConfig
+from common.robot_setups.robot_configs import (
     RobotConfig,
     SensorFeaturesConfig,
+)
+from common.robot_setups.xarm.xarm_robot_configs import (
     XarmWsgConfig,
     XarmWsgJointConfig,
     XarmDualConfig,
