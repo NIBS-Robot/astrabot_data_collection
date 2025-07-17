@@ -8,18 +8,19 @@ Description:
 1. This is currently a simple version to convert the original task config to the new task config.
 2. We will need to take planning elements into account in the future.
 """
-import draccus
+
 from typing import Any, Dict
 from dataclasses import dataclass, field
 from common.data_structs import PolicyFeatureMeta
 from common.robot_setups import RobotConfig, SensorFeaturesConfig
+import draccus
 from common.data_transform_fn import DataTransformConfig
 from common.dataset.dataset_utils.utils import (
     task_config_to_dataset_features,
     dataset_to_policy_features,
 )  # TODO(code): dataset - where to put this?
-# from robot_planning.task.task_manager import TaskManager
-# from robot_planning.task.task_metadata import TaskMetadata
+# from robot_learning.planning.task.task_manager import TaskManager
+# from robot_learning.planning.task.task_metadata import TaskMetadata
 
 
 @dataclass

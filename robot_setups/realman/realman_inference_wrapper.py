@@ -17,7 +17,7 @@ from omegaconf import OmegaConf
 from policy_learning.base_policy import BasePolicy
 from robot_learning.workspace.base_workspace import BaseWorkspace
 from common.utils.transform_util import Transform
-from common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
+from robot_learning.robot.base_inference_wrapper import BaseInferenceWrapper
 # from policy_learning.common.pytorch_util import dict_apply
 # import matplotlib.pyplot as plt
 import time

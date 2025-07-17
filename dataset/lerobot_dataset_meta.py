@@ -18,7 +18,7 @@ from common.constants import (
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
-from common.skills.skill_metadata import SkillMetadata  # TODO(code): correct this.
+from common.skill.skill_metadata import SkillMetadata  # TODO(code): correct this.
 from common.data_types import TaskStatus
 from huggingface_hub import snapshot_download
 from common.dataset.dataset_utils.utils import (

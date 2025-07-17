@@ -380,5 +380,5 @@ class XarmMobileDualMaskConfig(RobotConfig):
 
 #     def __post_init__(self):
 #         # if self.control_class is None:
-#         from common.robot_setups.xarm.control.xarm_wsg_robot import XarmWsgRobot
+#         from robot_learning.robot.xarm.control.xarm_wsg_robot import XarmWsgRobot
 #         object.__setattr__(self, 'control_class', XarmWsgRobot)

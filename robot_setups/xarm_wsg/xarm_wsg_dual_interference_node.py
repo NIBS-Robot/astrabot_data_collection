@@ -10,7 +10,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
+from robot_learning.robot.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
 
 
 def main():

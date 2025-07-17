@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from robot_learning.robot.xarm.control.xarm_dual_new_origin import XarmDualRobot
 
 
 def main():

@@ -15,7 +15,7 @@ import threading
 import time
 from flask import Flask, render_template_string, request, jsonify
 import queue
-from robot_planning.chess.gemini_planner import GeminiChessPlanner
+from robot_learning.planning.chess.gemini_planner import GeminiChessPlanner
 import os
 
 

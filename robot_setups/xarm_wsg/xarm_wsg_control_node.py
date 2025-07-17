@@ -3,7 +3,7 @@ Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2024-12-30 12:08:54
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-02-11 16:18:18
-FilePath: /code/policy_learning_pipline/robot_learning/common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm_wsg/xarm_wsg_control_node.py
 Description: Dora-based xarm-wsg Teleoperation control.
 """
 
@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
+from robot_learning.robot.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
 
 
 def main():
