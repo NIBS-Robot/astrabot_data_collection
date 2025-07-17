@@ -13,7 +13,7 @@ import os
 # import numpy as np
 import yaml
 # import torch
-from robot_learning.robot.base_inference_wrapper import BaseInferenceWrapper
+from common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
 # import dora
 # import pyarrow as pa
 import hydra
