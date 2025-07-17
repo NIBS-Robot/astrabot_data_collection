@@ -9,8 +9,8 @@ Description: Xarm-wsg robot interface.
 # import time
 # from xarm.wrapper import XArmAPI
 # from robot_learning.common.transform import Transform, Rotation
-#from robot_learning.robot.xarm_wsg.control.wsg_binary_driver import WSGBinaryDriver
-from robot_learning.robot.xarm.control.xarm_robot_new_origin_align import XarmRobot
+#from common.robot_setups.xarm_wsg.control.wsg_binary_driver import WSGBinaryDriver
+from common.robot_setups.xarm.control.xarm_robot_new_origin_align import XarmRobot
 import numpy as np
 from typing import Dict
 

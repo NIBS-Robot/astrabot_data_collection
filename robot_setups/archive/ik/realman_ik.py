@@ -7,9 +7,9 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/common/ik/realman_i
 Description:
 """
 
-from robot_learning.robot.common.ik.base_ik import BaseIK
+from common.robot_setups.common.ik.base_ik import BaseIK
 # from common.utils.transform_util import Rotation
-from robot_learning.robot.base_robot import BaseRobot
+from common.robot_setups.base_robot import BaseRobot
 from Robotic_Arm.rm_robot_interface import rm_inverse_kinematics_params_t
 import numpy as np
 from typing import Dict, Any

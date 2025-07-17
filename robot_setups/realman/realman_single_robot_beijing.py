@@ -7,11 +7,11 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/realman/realman_sin
 Description:
 """
 
-from robot_learning.robot.base_robot import BaseRobot
+from common.robot_setups.base_robot import BaseRobot
 from robot_learning.common.transform import Transform, Rotation
 from Robotic_Arm.rm_robot_interface import RoboticArm, rm_thread_mode_e
-# from robot_learning.robot.common.ik.ik_from_urdf import RobotKinematics
-from robot_learning.robot.common.ik.pybullet_ik import PybulletIK
+# from common.robot_setups.common.ik.ik_from_urdf import RobotKinematics
+from common.robot_setups.common.ik.pybullet_ik import PybulletIK
 import numpy as np
 from typing import Dict
 # import time

@@ -13,7 +13,7 @@ import os
 # import time
 import numpy as np
 import cv2
-from policy_learning.utils.dora import DoraImageCodec, RGB8
+from common.utils.dora import DoraImageCodec, RGB8
 
 from dora import Node
 

@@ -9,7 +9,7 @@ Description: Xarm robot interface for joint control.
 """
 
 import numpy as np
-from robot_learning.robot.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
 
 
 class XarmRobotJoint(XarmDualRobot):
