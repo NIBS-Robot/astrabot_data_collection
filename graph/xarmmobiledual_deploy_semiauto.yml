@@ -41,24 +41,6 @@ nodes:
           WSG_IP: 192.168.10.242
           WSG_PORT: 1000
 
-    # # ================WebRTC Data Channel===============
-    # - id: webrtc_data_channel
-    #   custom:
-    #     source: ../../data_collection_dora/node/teleop/streaming/webrtc.py
-    #     inputs:
-    #       image: segmentation/image_display
-    #       depth: head_camera/depth
-    #       tick: dora/timer/millis/100
-    #       stop: keyboard/esc
-    #     outputs:
-    #       - uv_data
-    #     envs:
-    #       IMAGE_WIDTH: 640
-    #       IMAGE_HEIGHT: 480
-    #       HOST: 0.0.0.0
-    #       PORT: 50100
-    #       CHANNELS: video
-
     - id: language_input_node
       custom:
         source: ../../dora_node/input/language_input_node.py
@@ -73,14 +55,16 @@ nodes:
       custom:
         source: ../../dora_node/sensors/play_chess_interface.py
         inputs:
-          image: head_camera/right_image
+          image: mask_node/image_vis
           tick: dora/timer/millis/100
           stop: keyboard/esc
         outputs:
           - uv_data
+          - reset_image
         envs:
           HOST: 127.0.0.1
           PORT: 5000
+          CHESS_COLOR: blue
 
     # ================Keyboard Node===============
     - id: keyboard
@@ -176,19 +160,20 @@ nodes:
         inputs:
           image: head_camera/right_image
           uv_data: play_chess_interface/uv_data
-          text_input: language_input_node/language_input
+          reset_image: play_chess_interface/reset_image
           stop: keyboard/esc
           reset: keyboard/shift_r
         outputs:
           - mask
+          - image_vis
     
     - id: obs_buffer
       custom:
         source: ../../dora_node/data_buffer/obs_buffer_node.py
         inputs:
           # tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
-          observation_images_right_eye: head_camera/right_image
-          observation_images_right_eye_masks: mask_node/mask
+          observation_images_right_eye: mask_node/image_vis
+          # observation_images_right_eye_masks: mask_node/mask
           observation_images_chest: fisheye_camera/image
           observation_images_left_wrist: left_wrist_camera/image
           observation_images_right_wrist: right_wrist_camera/image
@@ -208,7 +193,7 @@ nodes:
         outputs:
           - obs_dict
         envs:
-          DATASET_CONFIG: ../config/xarm_mobile_dual_mask_features.yaml
+          DATASET_CONFIG: ../config/xarm_mobile_dual_features.yaml
           OBS_STEP: 2 # Must be specified for deployment.
           SAMPLE_FPS: 15 # Must be specified for deployment.
           DATA_RETRIVAL_LATENCY: '0.01' # Must be specified for deployment.
