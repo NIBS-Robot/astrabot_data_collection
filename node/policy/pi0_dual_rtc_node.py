@@ -21,7 +21,7 @@ from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
 from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
 from policy_learning.policy.pi0_jax import transforms
 from policy_learning.policy.pi0_jax.models import tokenizer
-from common.robot_setups.xarm.xarm_task_configs import XarmDualPI0JaxTaskConfig
+from robot_learning.robot.xarm.xarm_task_configs import XarmDualPI0JaxTaskConfig
 import dora
 import pyarrow as pa
 from common.utils.transform_util import Transform

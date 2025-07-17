@@ -9,7 +9,7 @@ Description:
 
 import yaml
 # import hydra
-from common.robot_setups.xarm_wsg.xarm_inference_wrapper import XarmInferenceWrapper
+from robot_learning.robot.xarm_wsg.xarm_inference_wrapper import XarmInferenceWrapper
 
 ckpt_path = "/media/hsy/t7-hsy/test_model/coffee demos/800/checkpoints/latest.ckpt"
 # Get the inference wrapper class for specific robot.
