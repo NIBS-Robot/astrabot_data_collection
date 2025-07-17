@@ -385,7 +385,7 @@ class LeRobotDatasetRecorder:
                                 
                                 # Copy the file
                                 shutil.copy2(source_path, dest_path)
-                                print(f"[{self.robot_name}_recorder] Copied SVO2 file to {dest_path}")a
+                                print(f"[{self.robot_name}_recorder] Copied SVO2 file to {dest_path}")
                     if self.send_instruction:
                         self.instruction = f"[Episode {self.episode_count - 1} labeled as {episode_status}."
                 self.breakpoints_count = 0

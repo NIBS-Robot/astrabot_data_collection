@@ -306,7 +306,7 @@ nodes:
 
   - id: recorder
     custom:
-      source: ../node/recorders/recorder_node.py
+      source: ../node/recorders/dataset_recorder_node.py
       inputs:
         obs_dict: data_buffer/obs_dict
         # Keyboard control
@@ -325,16 +325,16 @@ nodes:
         - data_collection_instruction
       envs:
         ROBOT_TYPE: xarm_dual
-        DATASET_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_base_green_bowl.yaml
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         # resume from the previous dataset
         RESUME_PATH: /home/zhexin/Data/packing
-        GROUNDED_SKILL_PATH: ../../planning/skill/skill_library/xarm_dual
+        GROUNDED_SKILL_PATH: ../../robot_planning/skill/skill_library/xarm_dual
         SEND_INSTRUCTION: 1
         ENABLE_SVO2: 1
-        TASK_ID: xarm_dual:packing
+        TASK_ID: xarm_mobile_dual:serve_pasta
         FPS: 30
         REPO_ID: dataset/unamed_dataset
 

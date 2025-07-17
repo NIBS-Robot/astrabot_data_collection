@@ -18,7 +18,7 @@ from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 def main():
     # Initialize recorder with environment variables
     recorder = LeRobotDatasetRecorder(
-        robot_type=os.getenv("ROBOT_TYPE"),
+        robot_type=os.getenv("ROBOT_TYPE", "xarm_dual"),
         use_videos=bool(int(os.getenv("USE_VIDEOS", 1))),
         image_writer_threads=int(os.getenv("IMAGE_WRITER_THREADS", 16)),
         video_encode_method=os.getenv("VIDEO_ENCODE_METHOD", "cv2"),
@@ -30,6 +30,7 @@ def main():
         use_logging_say=bool(int(os.getenv("USE_SAY", 0))),
         send_instruction=bool(int(os.getenv("SEND_INSTRUCTION", 0))),
         task_id=os.getenv("TASK_ID", ""),
+        enable_svo2=bool(int(os.getenv("ENABLE_SVO2", 0))),
         fps=int(os.getenv("FPS", 30)),
         repo_id=os.getenv("REPO_ID", "dataset/unamed_dataset"),
     )

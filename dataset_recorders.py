@@ -11,6 +11,7 @@ Description:
 import time
 import os
 import yaml
+import shutil
 # from pathlib import Path
 from common.utils.utils_fn import log_say
 from common.constants import SKILL_LIBRARY_DIR
@@ -34,6 +35,7 @@ class LeRobotDatasetRecorder:
         use_audio: bool = False,
         use_logging_say: bool = False,
         send_instruction: bool = False,
+        enable_svo2: bool = False,
         task_id: str = "",
         fps: int = 30,
         repo_id: str = "dataset/unamed_dataset",
@@ -58,7 +60,7 @@ class LeRobotDatasetRecorder:
         self.collector_name = collector_name
         self.use_audio = use_audio
         self.use_logging_say = use_logging_say
-
+        self.enable_svo2 = enable_svo2
         # Get dora graph path from environment
         self.dora_graph_path = os.getenv("DORA_GRAPH_PATH")
         print(
@@ -179,6 +181,9 @@ class LeRobotDatasetRecorder:
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
             self.episode_saved = self.dataset.meta.info["total_episodes"]
             self.episode_count = self.episode_saved
+            if self.enable_svo2:
+                self.depth_folder = self.root / "depth"
+                os.makedirs(self.depth_folder, exist_ok=True)
             print(
                 f"[{self.robot_type}_recorder] Resuming from: {self.root} with {self.episode_saved} episodes saved."
             )
@@ -205,6 +210,9 @@ class LeRobotDatasetRecorder:
             # if episode_count = episode_saved, the dataset is ready to be saved.
             self.episode_saved = 0  # Number of episodes saved.
             self.episode_count = 0  # Number of epsiode started.
+            if self.enable_svo2:
+                self.depth_folder = self.root / "depth"
+                os.makedirs(self.depth_folder, exist_ok=True)
 
     def add_frame(self, obs_dict):
         """Add a frame to the current episode."""
@@ -382,6 +390,30 @@ class LeRobotDatasetRecorder:
                     print(
                         f"[{self.robot_type}_recorder] Episode {self.episode_count - 1} labeled as {quality}."
                     )
+                    if self.enable_svo2:
+                        # Calculate chunk index (3 digits)
+                        chunk_idx = (self.episode_count - 1) // 1000
+                        chunk_str = f"{chunk_idx:03d}"
+                        
+                        # Create chunk directory in depth folder if it doesn't exist
+                        chunk_dir = self.depth_folder / f"chunk_{chunk_str}"
+                        chunk_dir.mkdir(exist_ok=True)
+                        
+                        # Get the latest svo2 file from the source directory
+                        svo2_dir = "svo2_data/"
+                        print(f"[{self.robot_type}_recorder] svo2_dir Exist: {os.path.exists(svo2_dir)}")
+                        if os.path.exists(svo2_dir):
+                            svo2_files = [f for f in os.listdir(svo2_dir) if f.endswith('.svo2')]
+                            if svo2_files:
+                                latest_svo2 = max(svo2_files, key=lambda x: os.path.getctime(os.path.join(svo2_dir, x)))
+                                source_path = os.path.join(svo2_dir, latest_svo2)
+                                
+                                # Create destination path with 6-digit episode number in the chunk directory
+                                dest_path = chunk_dir / f"episode_{self.episode_count-1:06d}.svo2"
+                                
+                                # Copy the file
+                                shutil.copy2(source_path, dest_path)
+                                print(f"[{self.robot_type}_recorder] Copied SVO2 file to {dest_path}")
                     if self.use_logging_say:
                         log_say(
                             f"Episode {self.episode_saved - 1} labeled as {quality}.",
