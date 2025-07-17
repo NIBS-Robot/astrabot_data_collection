@@ -12,7 +12,7 @@ from dora import Node as DoraNode
 import sys
 from nicegui import ui, app
 import asyncio
-from robot_learning.planning.bt import (
+from robot_planning.bt import (
     BehaviorTree,
     Node,
     SelectorNode,
@@ -22,7 +22,7 @@ from robot_learning.planning.bt import (
 )
 from PIL import Image
 from common.utils.utils_fn import force_getenv
-from policy_learning.utils.dora import DoraImageCodec
+from common.utils.dora import DoraImageCodec
 from typing import Optional
 import threading
 import atexit
