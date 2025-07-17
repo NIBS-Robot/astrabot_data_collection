@@ -7,9 +7,9 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/common/ik/diff_ik.p
 Description: from https://isaac-sim.github.io/IsaacLab/main/_modules/isaaclab/controllers/differential_ik.html#DifferentialIKController
 """
 
-from robot_learning.robot.common.ik.base_ik import BaseIK
+from common.robot_setups.common.ik.base_ik import BaseIK
 from common.utils.transform_util import Rotation
-from robot_learning.robot.base_robot import BaseRobot
+from common.robot_setups.base_robot import BaseRobot
 import numpy as np
 from typing import Dict, Any
 import logging

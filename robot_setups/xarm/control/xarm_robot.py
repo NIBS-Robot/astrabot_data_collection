@@ -10,7 +10,7 @@ Description: Xarm robot interface.
 import time
 from xarm.wrapper import XArmAPI
 from common.utils.transform_util import Transform, Rotation
-from robot_learning.robot.base_robot import BaseRobot
+from common.robot_setups.base_robot import BaseRobot
 import numpy as np
 from typing import Dict
 

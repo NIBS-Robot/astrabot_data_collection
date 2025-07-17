@@ -35,7 +35,7 @@ from torchvision import transforms
 from common.constants import OBS_PREFIX, ACTION
 from common.data_types import FeatureType, ActionType
 from common.data_structs import PolicyFeatureMeta
-from robot_planning.skill.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
+from common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
 
 # from common.robot_setups import RobotSetupConfig
 from common.data_transform_fn import (

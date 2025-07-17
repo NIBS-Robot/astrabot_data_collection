@@ -10,8 +10,8 @@ import os
 import time
 import dora
 import pyarrow as pa
-# from robot_learning.robot.realman.realman_single_robot import RealmanSingleRobot
-from robot_learning.robot.realman.realman_single_robot_beijing import RealmanSingleRobot
+# from common.robot_setups.realman.realman_single_robot import RealmanSingleRobot
+from common.robot_setups.realman.realman_single_robot_beijing import RealmanSingleRobot
 
 # from dora import DoraStatus
 # from dora import tracing
