@@ -12,7 +12,7 @@ import draccus
 import os
 import torch
 from dataclasses import dataclass
-# from robot_learning.planning.task.task_configs import RobotSetupConfig
+# from robot_planning.task.task_configs import RobotSetupConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning import PreTrainedConfig
 from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
@@ -23,7 +23,7 @@ from common.utils.utils_fn import (
     # is_amp_available,
 )
 import logging
-from robot_learning.planning.task.task_setup_configs import DataTransformConfig
+from robot_planning.task.task_setup_configs import DataTransformConfig
 from typing import Dict
 
 
