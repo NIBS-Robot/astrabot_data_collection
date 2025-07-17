@@ -7,13 +7,65 @@
 
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
 nodes:
+  - id: robot_livekit_publisher
+    custom:
+      build: cargo build -p livekit-dora-bridge -r
+      source: ../../../target/release/livekit-bridge-publisher
+      inputs:
+        # tick: dora/timer/millis/33 
+        stop: keyboard/esc
+        video_images_left_eye: head_camera/left_image
+        video_images_right_eye: head_camera/right_image
+        # video_images_chest: fisheye_camera/image
+        video_images_left_wrist: left_wrist_camera/image
+        video_images_right_wrist: right_wrist_camera/image
+        # # These states are got during action execution.
+        data_states_joint_angle_left: control_left/joint_angle
+        data_states_joint_angle_right: control_right/joint_angle
+        data_states_ee_pose_left: control_left/ee_pose
+        data_states_ee_pose_right: control_right/ee_pose
+        data_states_gripper_position_left: control_left/gripper_position
+        data_states_gripper_position_right: control_right/gripper_position
+        # Action from teleop.
+        data_actions_left: control_left/action
+        data_actions_right: control_right/action
+        data_boardcast: recorder/data_collection_instruction
+      envs:
+        # RUST_LOG: info
+        FPS: 30
+        TOKIO_WORKER_THREADS: 4
+        LIVEKIT_SERVER_IP: 192.168.10.18
+        LIVEKIT_SERVER_PORT: 7880
+        LIVEKIT_TOKEN_PORT: 5000
+        LIVEKIT_ROOM_NAME: policy-room
+        LIVEKIT_IDENTITY: TABLE_XARM_PUBLISHER
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+
+  - id: robot_livekit_subscriber
+    custom:
+      build: cargo build -p livekit-dora-bridge -r
+      source: ../../../target/release/livekit-bridge-subscriber
+      inputs:
+        # tick: dora/timer/millis/33 
+        stop: keyboard/esc
+      outputs:
+        - teleop_TABLE_XARM_PUBLISHER
+      envs:
+        FPS: 30
+        LIVEKIT_SERVER_IP: 192.168.10.18
+        LIVEKIT_SERVER_PORT: 7880
+        LIVEKIT_TOKEN_PORT: 5000
+        LIVEKIT_ROOM_NAME: policy-room  
+        LIVEKIT_IDENTITY: TABLE_XARM_SUBSCRIBER
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+
   - id: teleop
     custom:
-      source: ../node/teleop/teleop_all_in_one_node.py
+      source: ../../data_collection_dora/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        send_text: recorder/data_collection_instruction
+        teleop_raw_data: robot_livekit_subscriber/teleop_TABLE_XARM_PUBLISHER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R 
@@ -26,13 +78,33 @@ nodes:
         - Button_Y
         - Button_RJS
         - Button_LJS
+      # Pressed to switch the gripper pose (true, false)
+        - Button_Trigger_R
+        - Button_Trigger_L
+      # Touch Buttons: Boolean
+        - Button_Touch_A
+        - Button_Touch_B
+        - Button_Touch_X
+        - Button_Touch_Y
+        - Button_Touch_RJS
+        - Button_Touch_LJS
+        - Button_Touch_IndexTrigger_R
+        - Button_Touch_IndexTrigger_L
       # Axes: Float
-        - Axis_Trigger_R
-        - Axis_Trigger_L
-        - Axis_Gripper_R
-        - Axis_Gripper_L
+        - Axis_IndexTrigger_R
+        - Axis_IndexTrigger_L
+        - Axis_HandTrigger_R
+        - Axis_HandTrigger_L
         - Axis_RJS
         - Axis_LJS
+      # Safety and Status
+        - isSafe_R
+        - isSafe_L
+      # Pose to Calibration Base
+        - Pose_to_CalibrationBase_R
+        - Pose_to_CalibrationBase_L
+        - Pose_to_CalibrationBase_Head
+      # Function States
         - Function_Calibrate
         - Function_CurrentMode
 
@@ -41,10 +113,6 @@ nodes:
         - Fun_status_smooth
         - Fun_status_fail
         - Fun_exit
-      envs:
-        SERVER_CONFIG: ../node/teleop/config/server_config_new.yaml
-        TELEOP_CONFIG: ../node/teleop/config/teleop_config.yaml
-        NODE_NAME: teleop
 
 
     # ================WebRTC Server===============
