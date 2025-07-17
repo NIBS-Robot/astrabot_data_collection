@@ -21,8 +21,8 @@ import os
 import yaml
 import numpy as np
 from common.utils.utils_fn import log_say
-# from robot_learning.planning.skill.skill_metadata import SkillMetadata, MultiSkillWrapper
-# from robot_learning.planning.task.task_metadata import TaskMetadata
+# from common.skills.skill_metadata import SkillMetadata, MultiSkillWrapper
+# from robot_planning.task.task_metadata import TaskMetadata
 
 
 class RecorderNodeWCollector(DoraNode):

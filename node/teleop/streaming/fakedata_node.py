@@ -7,7 +7,7 @@ import os
 import json
 import time
 import pandas as pd
-from policy_learning.utils.dora import DoraImageCodec, RGB8
+from common.utils.dora import DoraImageCodec, RGB8
 
 STEREO_COLOR = os.getenv("STEREO_COLOR", "red_blue")
 
