@@ -28,6 +28,7 @@ def main():
         use_audio=bool(int(os.getenv("USE_AUDIO", 0))),
         use_logging_say=bool(int(os.getenv("USE_SAY", 0))),
         send_instruction=bool(int(os.getenv("SEND_INSTRUCTION", 0))),
+        enable_svo2=bool(int(os.getenv("ENABLE_RECORDING_SVO2", 0))),
     )
 
     # Initialize Dora node
