@@ -9,7 +9,7 @@ Description: Dora-based xarm-wsg action buffered control.
 
 import os
 import yaml
-from robot_learning.robot.base_inference_wrapper import BaseInferenceWrapper
+from common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
 import dora
 import pyarrow as pa
 import hydra
