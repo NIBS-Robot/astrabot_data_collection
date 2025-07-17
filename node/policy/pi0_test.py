@@ -241,6 +241,7 @@ def main():
             dora_id = event["id"]
             match dora_id:
                 case "uv_data":
+                    print("[Policy Node] receive uv_data")
                     # Parse the JSON string to extract coordinates
                     uv_json_str = event["value"].to_numpy(zero_copy_only=False)[0]
                     try:
@@ -249,6 +250,7 @@ def main():
                             uv_parsed["intersectionPoint"]["x"],
                             uv_parsed["intersectionPoint"]["y"],
                         )
+                        print(f"[Policy Node] uv_parsed: {uv_parsed}")
                         action_type = uv_parsed.get("action_type")
                         if action_type is not None:
                             if uv_parsed["action_type"] == "pick":

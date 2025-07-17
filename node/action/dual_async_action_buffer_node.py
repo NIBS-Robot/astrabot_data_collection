@@ -41,6 +41,11 @@ def main():
                     rollout_toggle = not rollout_toggle
                     # node.send_output("recording", pa.array([rollout_toggle]))
                     print("Rolling out..." if rollout_toggle else "Stopped!")
+                case "rollout_ctrl":
+                    rollout_toggle = (
+                        event["value"].to_numpy(zero_copy_only=False).item()
+                    )
+                    print("Rolling out..." if rollout_toggle else "Stopped!")
                 case "action_popping_tick":
                     if rollout_toggle:
                         action = action_buffer.pop()
