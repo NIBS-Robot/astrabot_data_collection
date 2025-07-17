@@ -1,7 +1,7 @@
 nodes:
   - id: teleop
     custom:
-      source: ../../data_collection_dora/node/teleop/teleop_all_in_one_node.py
+      source: ../../robot_data_collection/node/teleop/teleop_all_in_one_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
@@ -26,14 +26,14 @@ nodes:
         - Axis_RJS
         - Axis_LJS
       envs:
-        SERVER_CONFIG: ../../data_collection_dora/node/teleop/config/server_config_new.yaml
-        TELEOP_CONFIG: ../../data_collection_dora/node/teleop/config/teleop_config.yaml
+        SERVER_CONFIG: ../../robot_data_collection/node/teleop/config/server_config_new.yaml
+        TELEOP_CONFIG: ../../robot_data_collection/node/teleop/config/teleop_config.yaml
         NODE_NAME: teleop
 
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../robot/xarm_wsg/xarm_wsg_dual_interference_node.py
+      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_dual_interference_node.py
       inputs:
         action_policy: action_buffer/action_left_exec
         action_teleop: teleop/Action_L
@@ -58,7 +58,7 @@ nodes:
 
   - id: control_right
     custom:
-      source: ../../robot/xarm_wsg/xarm_wsg_dual_interference_node.py
+      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_dual_interference_node.py
       inputs:
         action_policy: action_buffer/action_right_exec
         action_teleop: teleop/Action_R
@@ -84,7 +84,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../dora_node/keyboard/keyboard_mutable_node.py
+      source: ../../common/dora_node/keyboard/keyboard_mutable_node.py
       inputs:
         tick: dora/timer/millis/5
         #disable_keys: language_input_node/disable_keys
@@ -109,11 +109,28 @@ nodes:
   #     outputs:
   #       - language_input
   #       - disable_keys
+  - id: planning
+    custom:
+      source: ../../robot_planning/nodes/simple_planning_node.py
+      inputs:
+        next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
+        reset: teleop/Button_B
+        terminate: keyboard/esc
+      outputs:
+        - skill_info
+        - skill_id
+        - skill_instruction
+        - initial_condition
+        - terminal_condition
+        - exit
+      envs:
+        DATASET_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        GROUNDED_SKILL_LIBRARY_PATH: ../../planning/skill/skill_library/xarm_dual
 
   # # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../dora_node/sensors/single_zed_node.py
+      source: ../../common/dora_node/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -135,7 +152,7 @@ nodes:
 
   - id: fisheye_camera
     custom:
-      source: ../../dora_node/sensors/webcam_node.py
+      source: ../../common/dora_node/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -150,7 +167,7 @@ nodes:
   
   - id: left_wrist_camera
     custom:
-      source: ../../dora_node/sensors/single_realsense_node.py
+      source: ../../common/dora_node/sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -165,7 +182,7 @@ nodes:
   
   - id: right_wrist_camera
     custom:
-      source: ../../dora_node/sensors/single_realsense_node.py
+      source: ../../common/dora_node/sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -180,7 +197,7 @@ nodes:
   
   - id: obs_buffer
     custom:
-      source: ../../dora_node/sensors/human_interference_obs_buffer_node.py
+      source: ../../common/dora_nodes/data_buffer/human_inter_data_buffer_node.py
       inputs:
         tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         observation_images_right_eye: head_camera/right_image
@@ -235,7 +252,7 @@ nodes:
       inputs:
         obs_dict: obs_buffer/obs_dict
         stop: keyboard/esc
-        language_input: recorder/vla_instruction
+        language_input: simple_planning_node/vla_instruction
         #voice_input: simple_prompt_parse_node/prompt
       outputs:
         - action_pred
