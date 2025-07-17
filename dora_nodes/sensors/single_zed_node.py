@@ -104,17 +104,6 @@ err = zed.open(init_params)
 if err != sl.ERROR_CODE.SUCCESS:
     raise RuntimeError(f"Failed to open ZED camera: {err}")
 
-# if enable_recording_svo2:
-#     # Enable recording with the filename specified in argument
-#     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-#     recording_params = sl.RecordingParameters()
-#     recording_params.compression_mode = sl.SVO_COMPRESSION_MODE.H264
-#     recording_params.bitrate = bitrate
-#     recording_params.video_filename = output_dir + '/' + date_str + '.svo2'
-#     err = zed.enable_recording(recording_params)
-#     if err != sl.ERROR_CODE.SUCCESS:
-#         raise RuntimeError(f"Failed to enable ZED recording: {err}")
-
 # -------------------------------------------------------------------------
 # Configure Exposure
 # -------------------------------------------------------------------------
