@@ -4,8 +4,8 @@ import shutil
 import logging
 from pathlib import Path
 from robot_data_collection.recorders import LeRobotDatasetRecorder
-from robot_planning.bt import SkillNode
-from common.skills.skill_metadata import SkillMetadata
+from robot_learning.planning.bt import SkillNode
+from robot_learning.planning.skill.skill_metadata import SkillMetadata
 import torch
 
 

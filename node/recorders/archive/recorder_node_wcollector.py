@@ -19,8 +19,8 @@ import os
 import yaml
 import numpy as np
 from common.utils.utils_fn import log_say
-# from common.skills.skill_metadata import SkillMetadata, MultiSkillWrapper
-# from robot_planning.task.task_metadata import TaskMetadata
+# from robot_learning.planning.skill.skill_metadata import SkillMetadata, MultiSkillWrapper
+# from robot_learning.planning.task.task_metadata import TaskMetadata
 
 
 @safe_stop_image_writer  # Wait for the image writer to finish before terminating.
