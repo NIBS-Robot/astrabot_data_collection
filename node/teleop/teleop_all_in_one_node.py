@@ -175,6 +175,7 @@ class TeleopAllInOneNode:
                                     data_name, pa.array([data[data_name]])
                                 )
                 if event["id"] == "send_text":
+                    # print(f"Sending text: {event['value'].as_py()}")
                     text_received = str(event["value"][0].as_py())
                     if text_received != self.prev_text:
                         self.prev_text = text_received
