@@ -17,7 +17,7 @@ import numpy as np
 import pyrealsense2 as rs
 from typing import Optional, Tuple, List
 
-from robot_learning.robot.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
 from policy_learning.transporter_net.non_equi_transporter import (
     TransporterAgent as non_equi_agent,
 )
