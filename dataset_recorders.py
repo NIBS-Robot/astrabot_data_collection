@@ -12,7 +12,7 @@ import time
 import os
 import yaml
 import shutil
-# from pathlib import Path
+from pathlib import Path
 from common.utils.utils_fn import log_say
 from common.constants import SKILL_LIBRARY_DIR
 # from common.data_transform_fn import DataTransform
@@ -146,7 +146,7 @@ class LeRobotDatasetRecorder:
 
         self.send_instruction = send_instruction
         if self.send_instruction:
-            self.data_collection_instruction = None
+            self.data_collection_instruction = "Preset"
 
         # Generate the dataset.
         # TODO: Rename this to skill config.
@@ -167,7 +167,7 @@ class LeRobotDatasetRecorder:
 
         if resume_path:
             # Resuming from a previous dataset.
-            self.root = resume_path
+            self.root = Path(resume_path)
             self.dataset = LeRobotDatasetManager(
                 repo_id,
                 self.root,
@@ -188,9 +188,9 @@ class LeRobotDatasetRecorder:
                 f"[{self.robot_type}_recorder] Resuming from: {self.root} with {self.episode_saved} episodes saved."
             )
         else:
-            self.root = self.dataset_config["root"].format(
+            self.root = Path(self.dataset_config["root"].format(
                 time.strftime("%Y-%m-%d_%H-%M-%S")
-            )
+            ))
             dataset_features = self.task_setup_config.dataset_features
             print(f"[dataset_recorder] dataset_features: {dataset_features}")
             self.dataset = LeRobotDatasetManager.create(
@@ -223,8 +223,8 @@ class LeRobotDatasetRecorder:
             obs_dict[key] = obs_dict[key].reshape(self.raw_features[key].shape)
             # print(f"[lerobotdataset_recorder] reshape {key} to {self.sensor_features[key].shape}")
         obs_dict = self.sensor_preprocessor(obs_dict)
-        for key, value in obs_dict.items():
-            print(f"[dataset_recorder] Saved {key}: {value.shape}")
+        # for key, value in obs_dict.items():
+        #     print(f"[dataset_recorder] Saved {key}: {value.shape}")
         obs_dict["task_id"] = str(self.task_id)
         assert self.current_skill_id is not None
         obs_dict["skill_id"] = str(self.current_skill_id)
