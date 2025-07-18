@@ -1,19 +1,18 @@
 """
-CUDA_VISIBLE_DEVICES=5 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 python robot_learning/script/train_ema_jax.py \
-    --steps 160000 \
+CUDA_VISIBLE_DEVICES=0,1,2,3 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 python policy_learning/script/train_ema_jax.py \
+    --steps 200000 \
     --dataset.type=lerobot \
     --dataset.video_backend decord \
-    --dataset.root /scratch/shared-data/package_glasses \
+    --dataset.root /scratch/jihai/packing_0716 \
     --dataset.load_additional_info true \
-    --dataset.load_prompt_keys true \
+    --dataset.load_prompt true \
     --dataloader.collate_fn jax_prompt_collator \
     --policy.type=pi0_jax \
     --task.type xarm_dual_pi0jax \
-    --wandb.project package_glasses \
-    --job_name package_glasses \
+    --wandb.project packing_0716 \
+    --job_name packing_0716 \
     --dataloader.batch_size 32 \
     --dataloader.num_workers 8 \
-    --overwrite true \
     --save_freq 5000
 """
 
@@ -45,10 +44,10 @@ import wandb
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.dataset.factory import make_training_dataset
-from robot_learning.dataset.dataset_sampler import TaskLabeledSegmentSampler
-from robot_learning.config import parser
+from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
+from policy_learning.config import parser
 from common.constants import PROMPT_PREFIX
-import robot_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
+import policy_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
 
 # Pi0-JAX imports
 import policy_learning.policy.pi0_jax.models.model as _model
