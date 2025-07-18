@@ -20,15 +20,15 @@ nodes:
         video_images_left_wrist: left_wrist_camera/image
         video_images_right_wrist: right_wrist_camera/image
         # # These states are got during action execution.
-        data_states_joint_angle_left: control_left/joint_angle
-        data_states_joint_angle_right: control_right/joint_angle
-        data_states_ee_pose_left: control_left/ee_pose
-        data_states_ee_pose_right: control_right/ee_pose
-        data_states_gripper_position_left: control_left/gripper_position
-        data_states_gripper_position_right: control_right/gripper_position
-        # Action from teleop.
-        data_actions_left: control_left/action
-        data_actions_right: control_right/action
+        # data_states_joint_angle_left: control_left/joint_angle
+        # data_states_joint_angle_right: control_right/joint_angle
+        # data_states_ee_pose_left: control_left/ee_pose
+        # data_states_ee_pose_right: control_right/ee_pose
+        # data_states_gripper_position_left: control_left/gripper_position
+        # data_states_gripper_position_right: control_right/gripper_position
+        # # Action from teleop.
+        # data_actions_left: control_left/action
+        # data_actions_right: control_right/action
         data_boardcast: recorder/data_collection_instruction
       envs:
         # RUST_LOG: info
@@ -37,9 +37,9 @@ nodes:
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: policy-room
-        LIVEKIT_IDENTITY: TABLE_XARM_PUBLISHER
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+        LIVEKIT_ROOM_NAME: policy-room2
+        LIVEKIT_IDENTITY: XARM_MOBILE_PUBLISHER
+        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: robot_livekit_subscriber
     custom:
@@ -49,23 +49,23 @@ nodes:
         # tick: dora/timer/millis/33 
         stop: keyboard/esc
       outputs:
-        - teleop_TABLE_XARM_PUBLISHER
+        - teleop_XARM_MOBILE_PUBLISHER
       envs:
         FPS: 30
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: policy-room  
-        LIVEKIT_IDENTITY: TABLE_XARM_SUBSCRIBER
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+        LIVEKIT_ROOM_NAME: policy-room2
+        LIVEKIT_IDENTITY: XARM_MOBILE_SUBSCRIBER
+        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: teleop
     custom:
-      source: ../../data_collection_dora/node/teleop/teleop_livekit_node.py
+      source: ../node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: robot_livekit_subscriber/teleop_TABLE_XARM_PUBLISHER
+        teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE_PUBLISHER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R 
@@ -114,58 +114,6 @@ nodes:
         - Fun_status_fail
         - Fun_exit
 
-
-    # ================WebRTC Server===============
-  # - id: webrtc_server_1
-  #   custom:
-  #     source: ../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       image: d455/image
-  #       stop: keyboard/esc
-  #     envs:
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50100
-
-  # - id: webrtc_server_2
-  #   custom:
-  #     source: ../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       image: left_wrist_camera/image
-  #       stop: keyboard/esc
-  #     envs:
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50101
-
-  # - id: webrtc_server_3
-  #   custom:
-  #     source: ../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       image: right_wrist_camera/image
-  #       stop: keyboard/esc
-  #     envs:
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50102
-  # ==========Visualize Node==========
-  # - id: tf_visualizer
-  #   custom:
-  #     source: ../node/visualize/tf_visualize_node_dual_arm_node.py
-  #     inputs:
-  #       tf_right: teleop/Action_R
-  #       tf_left: teleop/Action_L
-  
-  # - id: camera_visualizer
-  #   custom:
-  #     source: ../node/visualize/camera_visualize_node.py
-  #     inputs:
-  #       image_left: left_wrist_camera/image
-  #       image_right: right_wrist_camera/image
-  #       image_d455: d455/image
   # ==========Control Node==========
   - id: control_left
     custom:
@@ -320,8 +268,8 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_base_green_bowl.yaml
-        GROUNDED_SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
 
   # # # ================Data recorder===============
   - id: data_buffer
@@ -399,19 +347,17 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
+        # RESUME_PATH: /home/zhexin/Data/packing
         ROBOT_TYPE: xarm_mobile_dual
-        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_base_green_bowl.yaml
+        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
-        # resume from the previous dataset
-        #RESUME_PATH: /home/zhexin/Data/packing
-        GROUNDED_SKILL_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
         SEND_INSTRUCTION: 1
         ENABLE_SVO2: 1
         TASK_ID: xarm_mobile_dual:serve_pasta 
         FPS: 30
-        REPO_ID: dataset/unamed_dataset
 
   # - id: plot
   #   build: pip install -e ../../node-hub/opencv-plot
