@@ -80,6 +80,7 @@ def main():
                     skill_instruction=skill_meta["skill_instruction"]
                 )
                 print(f"[dataset_recorder] Set current skill to {skill_meta['skill_id']}.")
+                print(f"[dataset_recorder] Current skill: {recorder.current_skill_id} {recorder.current_skill_instruction}")
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",

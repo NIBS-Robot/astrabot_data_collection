@@ -100,9 +100,9 @@ class LeRobotDatasetRecorder:
         )
 
         # Resolve absolute path. TODO: Make this a util function.
-        if self.dora_graph_path and skill_config:
+        if self.dora_graph_path and skill_config_path:
             # If path is relative, resolve it
-            self.dora_graph_path = parse_dora_graph_path(self.dora_graph_path, skill_config)
+            self.dora_graph_path = parse_dora_graph_path(self.dora_graph_path, skill_config_path)
         print(f"[{robot_type}_recorder] Final dora_graph_path: {self.dora_graph_path}")
 
         # Initialize dataset parameters
@@ -136,9 +136,9 @@ class LeRobotDatasetRecorder:
             "skill_quality": [],
             "breakpoints": [],
         }
-        self.skill_breakpoints = []  # Record the frame count of breakpoints.
-        self.skill_qualities = []
-        self.skill_sequence = []
+        # self.skill_breakpoints = []  # Record the frame count of breakpoints.
+        # self.skill_qualities = []
+        # self.skill_sequence = []
         # ==============================
         # End of chunk labels
         # ==============================
@@ -162,8 +162,8 @@ class LeRobotDatasetRecorder:
         # TODO: Rename this to skill config.
         # TODO: In the future, use task_id to identify the skill conbination.
         # Also need to get rid of the skill components in the recorder.
-        if isinstance(skill_config, str):
-            with open(skill_config, "r", encoding="utf-8") as f:
+        if isinstance(skill_config_path, str):
+            with open(skill_config_path, "r", encoding="utf-8") as f:
                 self.skill_config = yaml.safe_load(f)
         else:
             self.skill_config = {}  # Initialize as empty dict if no config
@@ -241,23 +241,15 @@ class LeRobotDatasetRecorder:
 
     def set_current_skill(self, skill_id: str, skill_instruction: str):
         """Set the current skill ID."""
-        # Load the skill metadata from YAML file
-        # if self.skill_library_path:
-        #     skill_yaml_path = Path(self.skill_library_path) / f"{skill_id}.yaml"
-        #     if skill_yaml_path.exists():
-        #         self.current_skill = SkillMetadata.from_yaml(skill_yaml_path)
-        #     else:
-        #         raise FileNotFoundError(f"Skill YAML file not found: {skill_yaml_path}")
-        # else:
-        #     raise ValueError("skill_library_path not provided")
-
         print(f"[{self.robot_type}_recorder] Current skill: {skill_id} {skill_instruction}")
         self.current_skill_id = skill_id
         self.current_skill_instruction = skill_instruction
         if self.episode_start:
-            if len(self.skill_sequence) > 0:
+            if len(self.episode_skill_labels["skill_sequence"]) > 0:
                 self.add_skill_breakpoint()
-            self.skill_sequence.append(skill_id)
+            self.episode_skill_labels["skill_sequence"].append(skill_id)
+            if self.send_instruction:
+                self.data_collection_instruction = self.current_skill_instruction
 
     def toggle_recording(self):
         """Toggle recording state and handle episode start/stop."""
