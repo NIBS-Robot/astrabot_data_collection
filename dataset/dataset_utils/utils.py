@@ -275,7 +275,7 @@ def update_grounded_skills(
     root: Path,
     skills: Set[str],
     skill_sequence: List[str] | None = None,
-    grounded_skill_path: Path | str | None = None,
+    skill_library_path: Path | str | None = None,
 ) -> Set[str]:
     """
     Load grounded skills from the skill library and copy them to the dataset.
@@ -284,22 +284,22 @@ def update_grounded_skills(
         root (Path): Path to the dataset root.
         skills (Set[str]): Set of skill identifiers.
         skill_sequence (List[str], optional): Sequence of skills identifiers. Defaults to None.
-        grounded_skill_path (Path | str, optional): Path to the grounded skill library. Defaults to None.
+        skill_library_path (Path | str, optional): Path to the grounded skill library. Defaults to None.
 
     Returns:
         Set[str]: Set of skill identifiers.
     """
-    if skill_sequence is None or grounded_skill_path is None:
+    if skill_sequence is None or skill_library_path is None:
         return skills
 
     skills_dir = root / SKILLS_PATH
-    if isinstance(grounded_skill_path, str):
-        grounded_skill_path = Path(grounded_skill_path)
-    # print(f"Grounded skill path: {grounded_skill_path}")
+    if isinstance(skill_library_path, str):
+        skill_library_path = Path(skill_library_path)
+    # print(f"Grounded skill path: {skill_library_path}")
     for skill in skill_sequence:
         skills.add(skill)
         skill_file = f"{skill}.yaml"
-        skill_file_path = grounded_skill_path / skill_file
+        skill_file_path = skill_library_path / skill_file
         # Copy the grounded skill file to meta/skills/ of this dataset.
         assert skill_file_path.exists(), (
             f"Grounded skill file not found: {skill_file_path}"

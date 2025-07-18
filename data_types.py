@@ -41,16 +41,16 @@ class NormalizationMode(str, Enum):
 
 
 # ================================ Task Related =================================
-class TaskStatus(str, Enum):
-    # TODO(code): correct this.
-    SUCCESS = "success"
-    RECOVERED = "recovered"
-    FAIL = "fail"
-    ABORT = "abort"
-    UNLABELLED = "N/A"
+# class DatasetEpisodeQuality(str, Enum):
+#     # TODO(code): correct this.
+#     SUCCESS = "success"
+#     RECOVERED = "recovered"
+#     FAIL = "fail"
+#     ABORT = "abort"
+#     UNLABELLED = "N/A"
 
 
-class DataQuality(str, Enum):
+class DatasetEpisodeQuality(str, Enum):
     SMOOTH = "smooth"
     CORRECTED = "corrected"
     FAILED = "failed"
