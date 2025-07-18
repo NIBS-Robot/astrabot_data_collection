@@ -87,8 +87,8 @@ DEFAULT_FEATURES = {
     "index": {"dtype": "int64", "shape": (1,), "names": None},
     "task_index": {"dtype": "int64", "shape": (1,), "names": None},
     # Unique string identifier for tasks and skills.
-    # "task_id": {"dtype": "string", "shape": (1,), "names": None},
-    # "skill_id": {"dtype": "string", "shape": (1,), "names": None},
+    "task_id": {"dtype": "string", "shape": (1,), "names": None},
+    "skill_id": {"dtype": "string", "shape": (1,), "names": None},
 }
 
 MAPPING_DTYPE = {
