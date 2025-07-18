@@ -145,6 +145,7 @@ class LeRobotSingleDataset(BaseDataset):
             self.cache_video_workers = cache_video_workers if cache_video_workers else 4
             self.cache_frame_size = cache_frame_size
 
+        self.long_horizon_training = long_horizon_training
         # Define keys to load from the dataset.
         self.meta = LeRobotDatasetMetadata(
             self.repo_id,
@@ -156,7 +157,6 @@ class LeRobotSingleDataset(BaseDataset):
         self.dataset_action_rep = self.meta.action_repr
         self.dataset_pose_rep = self.meta.pose_repr
         self.query_parquet_only = False  # load only low-dim features.
-        self.long_horizon_training = long_horizon_training
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
