@@ -251,6 +251,7 @@ class LeRobotDatasetRecorder:
             if len(self.skill_sequence) > 0:
                 self.add_skill_breakpoint()
             self.skill_sequence.append(skill_id)
+            #print(f"[dataset_recorder] Current skill sequence: {self.skill_sequence}")
             if self.send_instruction:
                 self.data_collection_instruction = self.current_skill_instruction
 
@@ -361,6 +362,7 @@ class LeRobotDatasetRecorder:
                         )
             else:
                 self.episode_skill_labels["skill_quality"].append(quality)
+                self.episode_skill_labels["skill_sequence"] = self.skill_sequence
                 additional_metadata = {
                     "robot_type": self.robot_type,
                     "quality": quality,
