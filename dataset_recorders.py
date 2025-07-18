@@ -244,16 +244,6 @@ class LeRobotDatasetRecorder:
 
     def set_current_skill(self, skill_id: str, skill_instruction: str):
         """Set the current skill ID."""
-        # Load the skill metadata from YAML file
-        # if self.grounded_skill_path:
-        #     skill_yaml_path = Path(self.grounded_skill_path) / f"{skill_id}.yaml"
-        #     if skill_yaml_path.exists():
-        #         self.current_skill = SkillMetadata.from_yaml(skill_yaml_path)
-        #     else:
-        #         raise FileNotFoundError(f"Skill YAML file not found: {skill_yaml_path}")
-        # else:
-        #     raise ValueError("grounded_skill_path not provided")
-
         print(f"[{self.robot_type}_recorder] Current skill: {skill_id} {skill_instruction}")
         self.current_skill_id = skill_id
         self.current_skill_instruction = skill_instruction
@@ -261,6 +251,8 @@ class LeRobotDatasetRecorder:
             if len(self.skill_sequence) > 0:
                 self.add_skill_breakpoint()
             self.skill_sequence.append(skill_id)
+            if self.send_instruction:
+                self.data_collection_instruction = self.current_skill_instruction
 
     def toggle_recording(self):
         """Toggle recording state and handle episode start/stop."""
@@ -322,8 +314,7 @@ class LeRobotDatasetRecorder:
             log_say(f"breakpoints record {self.episode_frame_count}.", play_sounds=True)
         self.episode_skill_labels["skill_quality"].append(quality)  # TODO (C.C): handle skill status internally
         print(f"[{self.robot_type}_recorder] skill_id: {self.current_skill_id}")
-        if self.send_instruction:
-            self.data_collection_instruction = self.current_skill_instruction
+        
 
     def save_episode(self, quality):
         """Save the current episode with the given status."""
