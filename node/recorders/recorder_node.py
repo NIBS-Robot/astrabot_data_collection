@@ -1,10 +1,11 @@
 """
-Author: Si-Yuan siyuan.huang@quantgroup.com
-Date: 2025-01-15 23:29:30
-LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-05-08 21:06:13
-FilePath: /code/policy_learning_pipline/robot_learning/data_collection_dora/node/recorders/recorder_node.py
-Description:  TODO: Deprecate this file. Left for backward compatibility.
+Author: zhexin.shen jefferyshen1015@gmail.com
+Date: 2025-07-16 15:00:28
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-16 18:51:55
+FilePath: /robot_learning/robot_learning/data_collection_dora/node/recorders/recorder_node.py
+Description:
+
 """
 
 import os
@@ -44,7 +45,9 @@ def main():
             if dora_id == "obs_dict":
                 if not recorder.episode_start:
                     continue
-                obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]  # Flattened data.
+                obs_dict = event["value"].to_numpy(zero_copy_only=False)[
+                    0
+                ]  # Flattened data.
                 recorder.add_frame(obs_dict)
 
             # Handle recording toggle
@@ -53,6 +56,9 @@ def main():
                 if pressed:
                     episode_start = recorder.toggle_recording()
                     node.send_output("episode_status", pa.array([episode_start]))
+                    print(
+                        f"[{recorder.robot_name}_recorder] Episode status: {episode_start}"
+                    )
                     if recorder.send_instruction:
                         node.send_output(
                             "instruction", pa.array([recorder.instruction])
