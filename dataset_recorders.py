@@ -12,6 +12,8 @@ import time
 import os
 import yaml
 import shutil
+import numpy as np
+from typing import Dict
 from pathlib import Path
 from common.utils.utils_fn import log_say
 from common.constants import SKILL_LIBRARY_DIR
@@ -67,6 +69,7 @@ class LeRobotDatasetRecorder:
             f"[{robot_type}_recorder] DORA_GRAPH_PATH from env: {self.dora_graph_path}"
         )
 
+        # Resolve absolute path. TODO: Make this a util function.
         if self.dora_graph_path and dataset_config:
             # If path is relative, resolve it
             if not os.path.isabs(self.dora_graph_path):
@@ -123,7 +126,10 @@ class LeRobotDatasetRecorder:
         self.episode_saved = 0
         self.episode_frame_count = 0
 
-        # Frame chunk labels
+        # ==============================
+        # Define chunk labels
+        # ==============================
+        # 1. Skill labels
         self.episode_skill_labels = {
             "skill_sequence": [],
             "skill_quality": [],
@@ -132,6 +138,9 @@ class LeRobotDatasetRecorder:
         self.skill_breakpoints = []  # Record the frame count of breakpoints.
         self.skill_qualities = []
         self.skill_sequence = []
+        # ==============================
+        # End of chunk labels
+        # ==============================
 
         # Log current skill id and skill instruction.
         self.current_skill_id = None
@@ -206,15 +215,16 @@ class LeRobotDatasetRecorder:
                 grounded_skill_path=self.grounded_skill_path,
                 dora_graph_path=self.dora_graph_path,  # Udpate: Graph logging.
             )
-            # if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
-            # if episode_count = episode_saved, the dataset is ready to be saved.
+            # - if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
+            # - if episode_count = episode_saved, the dataset is ready to be saved.
             self.episode_saved = 0  # Number of episodes saved.
             self.episode_count = 0  # Number of epsiode started.
             if self.enable_svo2:
+                # This should be handled by the dataset manager.
                 self.depth_folder = self.root / "depth"
                 os.makedirs(self.depth_folder, exist_ok=True)
 
-    def add_frame(self, obs_dict):
+    def add_frame(self, obs_dict: Dict[str, np.ndarray]):
         """Add a frame to the current episode."""
         if not self.episode_start:
             return
