@@ -75,7 +75,7 @@ class LeRobotDatasetManager(BaseDataset):
         video_encode_method: str = "cv2",
         # TODO: support post-initialize skill sequence
         skill_sequence: List[str] | None = None,
-        grounded_skill_path: str | None = None,
+        skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
         # action_compose: list[str] | None = None
     ):
@@ -104,9 +104,9 @@ class LeRobotDatasetManager(BaseDataset):
             self.local_files_only,
             load_skill_metadata=False,  # No need to load the actual skill metadata for data collection.
         )
-        if skill_sequence is not None and grounded_skill_path is not None:
+        if skill_sequence is not None and skill_library_path is not None:
             # If meta need to be updated, update it.
-            self.meta.update_skills(skill_sequence, grounded_skill_path)
+            self.meta.update_skills(skill_sequence, skill_library_path)
         # if load_labels is not None:
         #     task_status_labels = self.meta.get_task_labels()
         #     self.episodes = []
@@ -150,7 +150,7 @@ class LeRobotDatasetManager(BaseDataset):
         video_backend: str | None = None,
         video_encode_method: str = "cv2",
         skill_sequence: List[str] | None = None,
-        grounded_skill_path: str | None = None,
+        skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
         # action_compose: list[str] | None = None
     ) -> "LeRobotDatasetManager":
@@ -166,7 +166,7 @@ class LeRobotDatasetManager(BaseDataset):
             features=features,
             use_videos=use_videos,
             skill_sequence=skill_sequence,
-            grounded_skill_path=grounded_skill_path,
+            skill_library_path=skill_library_path,
             dora_graph_path=dora_graph_path,
         )
         # Initialize instance variables.
