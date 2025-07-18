@@ -402,6 +402,22 @@ class SkillMetadata:
         instruction = replace_variables_in_text(instruction_template, var_mapping)
         return instruction
 
+    def get_minimal_prompt(
+        self
+    ):
+        """
+        Get minimal natural language instructions for the skill.
+        """
+        instruction = self.instruction.replace("<", "").replace(">", "").replace("_", " ")
+        return instruction
+
+    def get_prompt_with_variable_names(self):
+        """
+        Get the prompt with variable names.
+        TODO: determine interface with VLM condition checking.
+        """
+        return self.instruction
+
 
 @dataclass
 class MultiSkillWrapper:
