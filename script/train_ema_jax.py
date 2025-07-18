@@ -519,7 +519,6 @@ def main(cfg: TrainPipelineConfig):
         checkpoint_manager, resuming = _checkpoints.initialize_checkpoint_dir(
             checkpoint_dir,
             keep_period=cfg.save_freq,
-            overwrite=cfg.overwrite,
             resume=cfg.resume,
         )
         logging.info(f"Checkpoint manager initialized. Resuming: {resuming}")
