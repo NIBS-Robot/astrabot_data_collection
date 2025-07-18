@@ -36,10 +36,8 @@ def purge_image_data(frame: dict) -> dict:
     """
     frame_copy = deepcopy(frame)
     for key in frame.keys():
-        if (
-            isinstance(frame_copy[key], np.ndarray)
-            and len(frame_copy[key].shape) == 3
-            and frame_copy[key].size > 1000
+        if isinstance(frame_copy[key], np.ndarray) and (
+            len(frame_copy[key].shape) == 3 or frame_copy[key].size > 1000
         ):
             frame_copy.pop(key)
     return frame_copy
@@ -187,6 +185,7 @@ def main():
                 node.send_output("obs_dict", pa.array([frame]))
                 if remote_output:
                     frame_no_image = purge_image_data(frame)
+                    print(frame_no_image.keys())
                     node.send_output("obs_dict_remote", pa.array([frame_no_image]))
             # ====================Replan trigger====================
             # This is used to sample the latest multi-timestep frames during replan.
@@ -232,6 +231,7 @@ def main():
                 )
                 if remote_output:
                     frame_no_image = purge_image_data(frame)
+                    print(frame_no_image.keys())
                     node.send_output(
                         "obs_dict_remote",
                         pa.array([frame_no_image]),
@@ -240,7 +240,7 @@ def main():
                 # print(f"[obs_buffer_node] sample obs overhead: {time.time() - start_time}")
             elif dora_id == "episode_status":
                 episode_start = event["value"][0].as_py()
-                # print(f"[obs_buffer_node] episode_start: {episode_start}")
+                print(f"[obs_buffer_node] episode_start: {episode_start}")
                 shared_obs_buffer.reset()
             elif dora_id == "reset":
                 shared_obs_buffer.reset()
