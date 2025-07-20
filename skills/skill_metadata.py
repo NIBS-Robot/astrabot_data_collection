@@ -270,7 +270,7 @@ class SkillMetadata:
 
         self.grounded = True
 
-    def to_yaml(self, yaml_path: Union[str, Path, None] = None) -> Path | None:
+    def to_yaml(self, yaml_path: Union[str, Path, None] = None) -> Path | Dict:
         """Save the skill metadata to a YAML file.
 
         Args:
