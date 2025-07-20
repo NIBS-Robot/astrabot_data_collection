@@ -457,7 +457,7 @@ class LeRobotDatasetRecorder:
             #         "frame_labels": self.episode_skill_labels,
             #     },
             # )
-            self.save_episode(quality="N/A")
+            self.save_episode(quality="N/A"
             if self.send_instruction:
                 self.data_collection_instruction = f"[Episode {self.episode_saved} saved but unlabelled."
             print(f"[{self.robot_type}_recorder] Episode {self.episode_saved} saved but unlabelled.")
