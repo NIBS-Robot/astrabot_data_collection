@@ -80,7 +80,10 @@ def replace_variables_in_text(text: str, mapping: Dict[str, str]) -> str:
     return re.sub(r"<(.*?)>", replace_var, text)
 
 
-def select_description(description_list: List[str] | str, random_choice: bool = False) -> str:
+def select_description(
+    description_list: List[str] | str,
+    random_choice: bool = False,
+) -> str:
     """
     Randomly select a description from a list of descriptions.
     If description list is a str, return the str.
@@ -402,21 +405,20 @@ class SkillMetadata:
         instruction = replace_variables_in_text(instruction_template, var_mapping)
         return instruction
 
-    def get_minimal_prompt(
-        self
-    ):
+    def get_minimal_prompt(self, random_choice: bool = False) -> str:
         """
         Get minimal natural language instructions for the skill.
         """
-        instruction = self.instruction.replace("<", "").replace(">", "").replace("_", " ")
+        instruction = select_description(self.instruction, random_choice)
+        instruction = instruction.replace("<", "").replace(">", "").replace("_", " ")
         return instruction
 
-    def get_prompt_with_variable_names(self):
+    def get_prompt_with_variable_names(self, random_choice: bool = False) -> str:
         """
         Get the prompt with variable names.
         TODO: determine interface with VLM condition checking.
         """
-        return self.instruction
+        return select_description(self.instruction, random_choice)
 
 
 @dataclass
