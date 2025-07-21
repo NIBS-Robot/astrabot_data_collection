@@ -36,6 +36,7 @@ from common.dataset.dataset_utils.utils import (
     check_stats_compatibility,
     get_delta_indices,
     get_episode_global_index,
+    get_episode_global_index_long_horizon,
     get_hf_features_from_features,
     hf_transform_to_torch,
     write_json,
@@ -139,9 +140,7 @@ class LeRobotSingleDataset(BaseDataset):
             "cache_all",
             "cache_zarr",
             "opencv",
-        ], (
-            f"Invalid video backend: {video_backend}, should be one of ['decord', 'pyav', 'cache_all', 'cache_zarr', 'opencv']"
-        )
+        ], f"Invalid video backend: {video_backend}, should be one of ['decord', 'pyav', 'cache_all', 'cache_zarr', 'opencv']"
         self.video_backend = video_backend
         self.cache_video_frames = video_backend in ["cache_all", "cache_zarr"]
         if self.cache_video_frames:
@@ -204,6 +203,8 @@ class LeRobotSingleDataset(BaseDataset):
             check_delta_timestamps(self.delta_timestamps, self.fps, self.tolerance_s)
             self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
             logging.info(f"delta_indices: {self.delta_indices}")
+        else:
+            pass
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
@@ -324,6 +325,7 @@ class LeRobotSingleDataset(BaseDataset):
                 for ep_idx in self.episodes
             ]
             hf_dataset = load_dataset("parquet", data_files=files, split="train")
+        
         hf_dataset.set_transform(hf_transform_to_torch)
         return hf_dataset
 
@@ -349,9 +351,8 @@ class LeRobotSingleDataset(BaseDataset):
         ep_end = self.episode_data_index["to"][ep_index_loaded]
 
         global_frame_index = ep_start + frame
-        assert global_frame_index < ep_end, (
+        assert global_frame_index < ep_end, \
             f"invalid frame index {frame} for episode {episode} of length {ep_start - ep_end}."
-        )
 
     def _get_global_hf_query_indices(
         self,
@@ -469,7 +470,12 @@ class LeRobotSingleDataset(BaseDataset):
         """
         if query_indices is not None:
             timestamps = self.hf_dataset.select(query_indices[OBS_PREFIX])["timestamp"]
-            query_timestamps = torch.stack(timestamps).tolist()
+            # Convert to list before stacking
+            if hasattr(timestamps, 'tolist'):
+                timestamp_list = timestamps.tolist()
+            else:
+                timestamp_list = list(timestamps)
+            query_timestamps = torch.stack(timestamp_list).tolist()
         else:
             query_timestamps = [current_ts]
         return query_timestamps
@@ -490,17 +496,34 @@ class LeRobotSingleDataset(BaseDataset):
 
         observation_query = self.hf_dataset.select(query_indices[OBS_PREFIX])
         for key in self.meta.state_keys + self.meta.image_keys:
-            key_query_result = torch.stack(observation_query[key])
+            key_data = observation_query[key]
+            if hasattr(key_data, 'tolist'):
+                # If it's a column with tolist method, use it
+                key_tensors = key_data.tolist()
+            else:
+                # Otherwise, try to convert directly
+                key_tensors = list(key_data)
+            key_query_result = torch.stack(key_tensors)
             if key_query_result.ndim == 1:
                 key_query_result = key_query_result.unsqueeze(-1)
             query_result[key] = key_query_result
 
         action_query = self.hf_dataset.select(query_indices[ACTION])
         for key in self.meta.action_keys:
-            key_query_result = torch.stack(action_query[key])
+            key_data = action_query[key]
+            
+            if hasattr(key_data, 'tolist'):
+                # If it's a column with tolist method, use it
+                key_tensors = key_data.tolist()
+            else:
+                # Otherwise, try to convert directly
+                key_tensors = list(key_data)
+            
+            key_query_result = torch.stack(key_tensors)
             if key_query_result.ndim == 1:
                 key_query_result = key_query_result.unsqueeze(-1)
             query_result[key] = key_query_result
+        
         return query_result
 
     def _get_video_frames(self, ep_idx: int, query_indices: List[int]) -> Dict:
@@ -537,9 +560,7 @@ class LeRobotSingleDataset(BaseDataset):
         Returns:
             tuple[Dict, Dict]: query_result, padding
         """
-        query_indices, padding = self._get_global_hf_query_indices(
-            idx, ep_index_loaded, ep_idx
-        )
+        query_indices, padding = self._get_global_hf_query_indices(idx, ep_index_loaded, ep_idx)
         query_result = self._query_hf_dataset(query_indices)
         return query_result, padding, query_indices
 
@@ -569,14 +590,14 @@ class LeRobotSingleDataset(BaseDataset):
                 "Only 'all' and 'current' are supported for video caching."
             )
         return video_frames
-
+    
     def __get_condition_check_item__(self, idx) -> Dict[str, Any]:
         """
         Get item for condition check. Returns only video frames and skill conditions.
-
+        
         Args:
             idx: Global frame index in the dataset
-
+            
         Returns:
             Dict containing:
                 - Video frames for each video key
@@ -585,23 +606,23 @@ class LeRobotSingleDataset(BaseDataset):
         """
         hf_dataset_item = self.hf_dataset[idx]  # does not include video frames.
         item = {}
-
+        
         # Get the current skill ID from the frame data
         skill_id = hf_dataset_item["skill_id"]
-
+        
         # Get skill metadata to access conditions
         skill_metadata = self.meta.get_skill_metadata(skill_id)
-
+        
         # Add initial and terminal conditions
         item["initial_condition"] = skill_metadata.get_initial_condition()
         item["terminal_condition"] = skill_metadata.get_terminal_conditions_set()
-
+        
         # Get episode info for video frame access
         ep_idx = hf_dataset_item["episode_index"].item()
         ep_index_loaded = (
             self.episodes.index(ep_idx) if self.episodes is not None else ep_idx
         )
-
+        
         # Get video frames if they exist
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
@@ -611,10 +632,10 @@ class LeRobotSingleDataset(BaseDataset):
                 )
             else:
                 video_frames = self._get_video_frames(ep_idx, query_video_indices)
-
+            
             # Add video frames to the returned dictionary
             item.update(video_frames)
-
+            
             # We don't need normalization or transforms for condition checking
             # if self.normalize_images:
             #     video_frames = dict_apply(
@@ -624,12 +645,13 @@ class LeRobotSingleDataset(BaseDataset):
             #     # Transform the images
             #     for cam in self.meta.camera_keys:
             #         item[cam] = self.image_transforms(item[cam])
-
+        
         return item
 
     def __getitem__(self, idx) -> Dict[str, Any]:
         # threadpool_limits(1)
         hf_dataset_item = self.hf_dataset[idx]  # does not include video frames.
+        
         if self.load_additional_info:
             # Includes more information for debugging.
             item = hf_dataset_item
@@ -637,6 +659,7 @@ class LeRobotSingleDataset(BaseDataset):
             # Only includes essential features for training.
             item = {}
         ep_idx = hf_dataset_item["episode_index"].item()  # The real episode index.
+        
         # query_indices = None
         ep_index_loaded = (
             self.episodes.index(ep_idx) if self.episodes is not None else ep_idx
@@ -738,7 +761,7 @@ class LeRobotSingleDataset(BaseDataset):
             logging.info(colored("Using relative action.", "red", attrs=["bold"]))
         else:
             logging.info(colored("Using absolute action.", "green", attrs=["bold"]))
-        if self.use_relative_action:
+        if self.use_relative_action:    
             relative_action_stats = self._get_rel_action_stats(
                 sample_fps, action_horizon, n_obs_steps
             )
@@ -755,24 +778,21 @@ class LeRobotSingleDataset(BaseDataset):
         """
         Prepare relative action stats, and substitute the existing stats if exists.
         """
-        assert self.delta_timestamps is not None, (
-            "Delta indices must be set to prepare relative action stats."
-        )
+        assert (
+            self.delta_timestamps is not None
+        ), "Delta indices must be set to prepare relative action stats."
 
         relative_action_stats = {}
-        for action_key, pose_key in self.action_relative_to_pose.items():
+        for action_key, pose_key in self.action_relative_to_pose.items(): 
             if (
-                self.meta.action_stats is not None
-                and action_key in self.meta.action_stats
+                self.meta.action_stats is not None and action_key in self.meta.action_stats
             ):
                 for action_stat_dict in self.meta.action_stats[action_key]:
-                    if (
-                        action_stat_dict["rep"] == self.dataset_action_rep
-                        and action_stat_dict["relative_to"] == pose_key
-                        and action_stat_dict["sample_fps"] == sample_fps
-                        and action_stat_dict["action_horizon"] == action_horizon
-                        and action_stat_dict["n_obs_steps"] == n_obs_steps
-                    ):
+                    if action_stat_dict["rep"] == self.dataset_action_rep \
+                            and action_stat_dict["relative_to"] == pose_key \
+                            and action_stat_dict["sample_fps"] == sample_fps \
+                            and action_stat_dict["action_horizon"] == action_horizon \
+                            and action_stat_dict["n_obs_steps"] == n_obs_steps:
                         relative_action_stats[action_key] = dict_apply(
                             action_stat_dict["stats"], lambda x: torch.tensor(x)
                         )
@@ -803,7 +823,9 @@ class LeRobotSingleDataset(BaseDataset):
 
         for action_key in missing_action_stats_keys:
             # (n_frame*T, action_dim) in relative frame.
-            all_rel_actions = torch.cat(relative_action_dict[action_key], dim=0)
+            all_rel_actions = torch.cat(
+                relative_action_dict[action_key], dim=0
+            )
             # Generate stats.
             stats = array_to_stats(all_rel_actions)
             logging.info(f"stats for {action_key}: {stats}")
@@ -904,14 +926,12 @@ class LeRobotSingleDataset(BaseDataset):
         video_files = list(self.root.rglob("*.mp4"))
         assert len(video_files) == self.meta.total_episodes * len(
             self.meta.video_keys
-        ), (
-            f"Expected {self.meta.total_episodes * len(self.meta.video_keys)} video files, but got {len(video_files)}"
-        )
+        ), f"Expected {self.meta.total_episodes * len(self.meta.video_keys)} video files, but got {len(video_files)}"
 
         parquet_files = list(self.root.rglob("*.parquet"))
-        assert len(parquet_files) == self.meta.total_episodes, (
-            f"Expected {self.meta.total_episodes} parquet files, but got {len(parquet_files)}"
-        )
+        assert (
+            len(parquet_files) == self.meta.total_episodes
+        ), f"Expected {self.meta.total_episodes} parquet files, but got {len(parquet_files)}"
 
         if run_compute_stats:
             self._compute_stats(parquet_files)

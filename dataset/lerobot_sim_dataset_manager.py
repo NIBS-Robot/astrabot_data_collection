@@ -226,7 +226,12 @@ class LeRobotDatasetManager(BaseDataset):
         for key in self.meta.video_keys:
             if query_indices is not None and key in query_indices:
                 timestamps = self.hf_dataset.select(query_indices[key])["timestamp"]
-                query_timestamps[key] = torch.stack(timestamps).tolist()
+                # Convert to list before stacking
+                if hasattr(timestamps, 'tolist'):
+                    timestamp_list = timestamps.tolist()
+                else:
+                    timestamp_list = list(timestamps)
+                query_timestamps[key] = torch.stack(timestamp_list).tolist()
             else:
                 query_timestamps[key] = [current_ts]
 
