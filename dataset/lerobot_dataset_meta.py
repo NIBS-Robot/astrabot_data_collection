@@ -611,6 +611,7 @@ class LeRobotDatasetMetadata:
         task_setup: RobotSetupConfig | None = None,
         features: dict | None = None,
         use_videos: bool = True,
+        use_depth: bool = False,
         skill_sequence: list[str] | None = None,
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,  # New parameter for dora graph
@@ -671,7 +672,12 @@ class LeRobotDatasetMetadata:
         obj.skills = {}
         obj.env_meta = {}
         obj.info = create_empty_dataset_info(
-            CODEBASE_VERSION, fps, robot_type, features, use_videos
+            CODEBASE_VERSION,
+            fps,
+            robot_type,
+            features,
+            use_videos,
+            use_depth,
         )
 
         if len(obj.video_keys) > 0 and not use_videos:
