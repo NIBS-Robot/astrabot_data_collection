@@ -1,8 +1,8 @@
 """
 Author: Si-Yuan Huang
 Date: 2025-02-15 04:13:47
-LastEditors: JihaiZhao jihai518@gmail.com
-LastEditTime: 2025-06-19 15:11:38
+LastEditors: Zhexin Shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-21 16:55:20
 FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_dataset_manager.py
 Description:
 1. A data management version for lerobot dataset - used for data collection and data management.
@@ -33,6 +33,7 @@ from common.dataset.dataset_utils.image_writer import (
     write_image,
 )
 from common.dataset.dataset_utils.utils import (
+    SKILLS_PATH,
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     check_timestamps_sync,
@@ -1105,116 +1106,9 @@ class LeRobotDatasetManager(BaseDataset):
         )
         # print(self.meta.info["features"])
         # print(other_dataset.meta.info["features"])
-        # assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
+        assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
         # Merge the meta.info, meta.episodes.
 
-        raise NotImplementedError(
-            "Merge datasets for skill sequence is not implemented yet."
-        )
-        ## TODO: merge total_tasks based on task_name and task_index
-        ## TODO: Add task_to_task_index and merge on it
-
-        # Check task table in meta.task. if consists of different tasks,
-        # Append the new task to the task table; the task_index for the frames comming
-        # from the other dataset is the current total_tasks.
-        # print(self.meta.tasks)
-        # print(other_dataset.meta.tasks)
-        # print(self.meta.subtasks)
-        # print(other_dataset.meta.subtasks)
-        old_new_task_index_mapping = dict()
-        old_new_subtask_index_mapping = dict()  # Initialize as empty dict
-        # print("merging task table")
-        if (
-            self.meta.tasks and other_dataset.meta.tasks
-        ):  # if both datasets have task table
-            for other_task_name in other_dataset.meta.task_to_task_index:
-                print(f"merging task: {other_task_name}")
-                if (
-                    other_task_name not in self.meta.task_to_task_index
-                ):  # if the task is not in the current dataset
-                    ### Add the task to the current dataset
-                    old_task_index = other_dataset.meta.task_to_task_index[
-                        other_task_name
-                    ]
-                    self.meta.task_to_task_index[other_task_name] = self.meta.info[
-                        "total_tasks"
-                    ]
-                    self.meta.tasks[self.meta.info["total_tasks"]] = other_task_name
-                    old_new_task_index_mapping[old_task_index] = self.meta.info[
-                        "total_tasks"
-                    ]
-                    self.meta.info["total_tasks"] += 1
-                    # print(f"added task: {other_task_name} to {self.meta.info['total_tasks']}")
-                    ### Add the subtasks to the current dataset
-                    old_task_subtasks = other_dataset.meta.subtasks[old_task_index]
-                    old_new_subtask_index_mapping[old_task_index] = {}
-                    # print(old_new_task_index_mapping)
-                    for old_subtask_key, subtask_name in old_task_subtasks.items():
-                        self.meta.subtasks[
-                            old_new_task_index_mapping[old_task_index]
-                        ] = {}
-                        self.meta.subtasks[old_new_task_index_mapping[old_task_index]][
-                            old_subtask_key
-                        ] = subtask_name
-                        # print(f"adding subtask: {subtask_name} to {old_new_task_index_mapping[old_task_index]}")
-                        old_new_subtask_index_mapping[old_task_index][
-                            old_subtask_key
-                        ] = (
-                            old_new_task_index_mapping[old_task_index],
-                            old_subtask_key,
-                        )
-                        # print(f"added subtask: {subtask_name} to {old_new_task_index_mapping[old_task_index]}")
-                        self.meta.subtask_to_subtask_index[subtask_name] = {
-                            "task_index": old_new_task_index_mapping[old_task_index],
-                            "subtask_index": old_subtask_key,
-                        }
-                    # print(f"added subtasks: {old_task_subtasks} to {old_new_task_index_mapping[old_task_index]}")
-                else:
-                    # Task exists in current dataset, need to merge subtasks
-                    old_task_index = other_dataset.meta.task_to_task_index[
-                        other_task_name
-                    ]
-                    current_task_index = self.meta.task_to_task_index[other_task_name]
-                    old_new_task_index_mapping[old_task_index] = current_task_index
-                    old_new_subtask_index_mapping[old_task_index] = {}
-
-                    # Get existing subtasks in current dataset
-                    current_subtasks = self.meta.subtasks[current_task_index]
-                    existing_subtask_names = set(current_subtasks.values())
-
-                    # Find next available subtask key (assuming keys are strings of integers)
-                    next_subtask_key = self.meta.get_subtasks_num(current_task_index)
-
-                    # Iterate through other dataset's subtasks
-                    for old_subtask_key, subtask_name in other_dataset.meta.subtasks[
-                        old_task_index
-                    ].items():
-                        if subtask_name not in existing_subtask_names:
-                            # Add new subtask
-                            self.meta.subtasks[current_task_index][next_subtask_key] = (
-                                subtask_name
-                            )
-                            old_new_subtask_index_mapping[old_task_index][
-                                old_subtask_key
-                            ] = (current_task_index, next_subtask_key)
-                            self.meta.subtask_to_subtask_index[subtask_name] = {
-                                "task_index": current_task_index,
-                                "subtask_index": next_subtask_key,
-                            }
-                            next_subtask_key = int(next_subtask_key) + 1
-                        else:
-                            # Subtask already exists
-                            old_new_subtask_index_mapping[old_task_index][
-                                old_subtask_key
-                            ] = (
-                                current_task_index,
-                                self.meta.subtask_to_subtask_index[subtask_name][
-                                    "subtask_index"
-                                ],
-                            )
-
-        print(old_new_task_index_mapping)
-        print(old_new_subtask_index_mapping)
         # assert False
         # Append all the frames other dataset to the current dataset.
         for edx in range(other_dataset.meta.total_episodes):
@@ -1238,47 +1132,6 @@ class LeRobotDatasetManager(BaseDataset):
             ep_dict["episode_index"] = np.full_like(
                 ep_dict["episode_index"], new_ep_idx
             )
-
-            # Update task indices and subtask indices if there were any mappings
-            if old_new_task_index_mapping:
-                # Get original task indices array
-                old_task_indices = ep_dict["task_index"]
-                num_frames = len(old_task_indices)
-
-                # Map task indices
-                new_task_indices = []
-                for idx in old_task_indices:
-                    idx = int(idx)  # Ensure integer type
-                    new_idx = old_new_task_index_mapping.get(idx, idx)
-                    new_task_indices.append(int(new_idx))
-                ep_dict["task_index"] = new_task_indices
-
-                # Update subtask indices if they exist in the dataset
-                if "subtask_index" in ep_dict:
-                    old_subtask_indices = ep_dict["subtask_index"]
-                    new_subtask_indices = []
-
-                    # For each frame in the episode
-                    for frame_idx in range(num_frames):
-                        old_task_idx = int(old_task_indices[frame_idx])
-                        old_subtask_idx = int(old_subtask_indices[frame_idx][0])
-
-                        # Get the new task and subtask indices from our mapping
-                        if (
-                            old_task_idx in old_new_subtask_index_mapping
-                            and str(old_subtask_idx)
-                            in old_new_subtask_index_mapping[old_task_idx]
-                        ):
-                            _, new_subtask_idx = old_new_subtask_index_mapping[
-                                old_task_idx
-                            ][str(old_subtask_idx)]
-                            # print(new_subtask_idx)
-                            new_subtask_indices.append([int(new_subtask_idx)])
-                        else:
-                            # If no mapping exists, keep the old index
-                            new_subtask_indices.append([int(old_subtask_idx)])
-
-                    ep_dict["subtask_index"] = new_subtask_indices
 
             # Save updated parquet file with original features to preserve dtypes
             new_ep_dataset = datasets.Dataset.from_dict(
@@ -1312,6 +1165,19 @@ class LeRobotDatasetManager(BaseDataset):
             ep["episode_index"] = original_total_episodes + ep["episode_index"]
 
         self.meta.episodes = self.meta.episodes + other_episodes
+        self.meta.tasks = self.meta.tasks | other_dataset.meta.tasks
+
+        # Merge skills
+        # 1. Update skill_ids set
+        self.meta.skill_ids.update(other_dataset.meta.skill_ids)
+        # 2. Copy skill YAML files from other dataset to this one
+        skills_dir = self.root / SKILLS_PATH
+        skills_dir.mkdir(exist_ok=True, parents=True)
+        for skill_id in other_dataset.meta.skill_ids:
+            src_skill = other_dataset.root / SKILLS_PATH / f"{skill_id}.yaml"
+            dst_skill = skills_dir / f"{skill_id}.yaml"
+            if not dst_skill.exists() and src_skill.exists():
+                shutil.copy2(src_skill, dst_skill)
 
         # Save updated metadata
         self.meta.save_info()
