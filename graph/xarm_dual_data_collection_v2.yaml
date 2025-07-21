@@ -186,8 +186,6 @@ nodes:
         DEPTH_FILTER: 0
         ENABLE_RECORDING_SVO2: 1
 
-  
-
   - id: left_wrist_camera
     custom:
       source: ../../common/dora_nodes/sensors/webcam_node.py

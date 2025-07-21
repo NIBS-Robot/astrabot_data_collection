@@ -14,7 +14,7 @@ import yaml
 import shutil
 import numpy as np
 from typing import Dict
-from pathlib import Path
+from pathlib import Path, List
 from common.utils.utils_fn import log_say
 from common.robot_setups import RobotSetupConfig
 from common.data_types import DatasetEpisodeQuality
@@ -49,6 +49,35 @@ def parse_dora_graph_path(dora_graph_path: str, config_path: str) -> str:
                     "[dataset_recorder] Graph file not found in either location."
                 )
     return dora_graph_path
+
+
+def get_episode_quality(skill_quality_list: List[str]) -> str:
+    """
+    Determine the overall episode quality from a list of skill qualities.
+    1. If all are 'smooth', return 'smooth'.
+    2. If 'smooth' or 'corrected' exists but not all, return 'corrected'.
+    3. If 'N/A' exists, return 'N/A'.
+    4. If 'fail' exists, return 'fail'.
+    5. If only 'abort' exists, return 'abort'.
+    """
+    if not skill_quality_list:
+        return "N/A"
+    unique_qualities = set(skill_quality_list)
+    
+    # 5. If only 'abort' exists, return 'abort'.
+    if unique_qualities == {"abort"}:
+        return "abort"
+    elif unique_qualities == {"smooth"}:
+        return "smooth"
+    # 4. If 'fail' exists, return 'fail'.
+    elif "N/A" in unique_qualities:
+        return "N/A"
+    elif "smooth" in unique_qualities or "corrected" in unique_qualities:
+        return "corrected"
+    elif "fail" in unique_qualities:
+        return "fail"
+    else:
+        raise ValueError(f"Invalid skill quality list: {skill_quality_list}")
 
 
 class LeRobotDatasetRecorder:
@@ -258,6 +287,10 @@ class LeRobotDatasetRecorder:
         if not self.episode_start:
             if len(self.episode_skill_labels["skill_sequence"]) == 0:
                 print(f"[{self.robot_type}_recorder] No initial skill id set. Skipping episode start.")
+                if self.send_instruction:
+                    self.data_collection_instruction = (
+                        f"No initial skill id set."
+                    )
                 return False
             # TODO: remove these sanity checks.
             assert len(self.episode_skill_labels["skill_sequence"]) == 1, f"Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
@@ -464,17 +497,6 @@ class LeRobotDatasetRecorder:
         self.episode_start = False
         if self.episode_saved < self.episode_count:
             assert self.episode_saved == self.episode_count - 1
-            # self.episode_saved += 1
-            # self.dataset.save_episode(
-            #     task=self.task_id,
-            #     encode_videos=False,
-            #     additional_metadata={
-            #         "robot_type": self.robot_type,
-            #         "quality": "N/A",
-            #         "collector_name": self.collector_name,
-            #         "frame_labels": self.episode_skill_labels,
-            #     },
-            # )
             self.save_episode(quality="N/A")
             if self.send_instruction:
                 self.data_collection_instruction = f"[Episode {self.episode_saved} saved but unlabelled."
