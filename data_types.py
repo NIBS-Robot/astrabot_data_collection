@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
 LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-21 10:44:57
+LastEditTime: 2025-07-21 12:15:52
 FilePath: /rndcode/projects/common/data_types.py
 Description:
 
@@ -53,7 +53,7 @@ class NormalizationMode(str, Enum):
 class DatasetEpisodeQuality(str, Enum):
     SMOOTH = "smooth"
     CORRECTED = "corrected"
-    FAILED = "failed"
+    FAILED = "fail"
     UNLABELLED = "N/A"
     ABORT = "abort"
 
