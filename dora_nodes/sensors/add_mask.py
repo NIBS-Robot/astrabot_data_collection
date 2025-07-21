@@ -58,7 +58,14 @@ def main():
 
                 # Add points to mask only if all_points is not empty
                 if all_points:
-                    for px, py in all_points:
+                    for point in all_points:
+                        if len(point) == 3:  # [action_type, x, y]
+                            action_type, px, py = point
+                        elif len(point) == 2:  # [x, y]
+                            px, py = point
+                            action_type = None
+                        else:
+                            continue  # Skip invalid points
                         mask = create_mask_around_point(
                             mask, px, py, pixel_size=pixel_size
                         )
@@ -66,30 +73,31 @@ def main():
                 # Create visualization: overlay red mask on original image
                 vis_image = image.copy()
 
-                # Create red mask overlay for visualization
+                # Create mask overlay for visualization with boxes
                 if all_points:  # Only if there are points
-                    # Convert grayscale mask to red overlay for visualization
-                    red_overlay = np.zeros_like(vis_image)
-                    # Use first channel of grayscale mask as mask indicator
-                    mask_indicator = mask[:, :, 0]  # Get grayscale values
-                    red_overlay[:, :, 0] = mask_indicator  # Apply to red channel only
-
-                    # Blend with original image (70% original + 30% red overlay)
-                    vis_image = cv2.addWeighted(vis_image, 0.5, red_overlay, 0.5, 0)
-
-                    # Draw green rectangles at click points for better visibility
-                    half_size = pixel_size // 2
-                    for px, py in all_points:
-                        # Green center dot
-                        cv2.circle(vis_image, (px, py), 2, (0, 255, 0), -1)
-
-                        # Green rectangle outline showing mask area
-                        top_left = (max(0, px - half_size), max(0, py - half_size))
-                        bottom_right = (
-                            min(image_width - 1, px + half_size),
-                            min(image_height - 1, py + half_size),
-                        )
-                        cv2.rectangle(vis_image, top_left, bottom_right, (0, 255, 0), 1)
+                    for point in all_points:
+                        if len(point) == 3:  # [action_type, x, y]
+                            action_type, px, py = point
+                        elif len(point) == 2:  # [x, y]
+                            px, py = point
+                            action_type = None
+                        else:
+                            continue  # Skip invalid points
+                            
+                        if action_type is not None:
+                            box_size = 30
+                            half_size = box_size // 2
+                            x1, y1 = px - half_size, py - half_size
+                            x2, y2 = px + half_size, py + half_size
+                            
+                            if action_type == "pick":
+                                # Green box for pick action
+                                cv2.circle(vis_image, (px, py), 4, (0, 255, 0), -1)
+                                cv2.rectangle(vis_image, (x1, y1), (x2, y2), (0, 255, 0), 3)
+                            elif action_type == "place":
+                                # Red box for place action
+                                cv2.circle(vis_image, (px, py), 4, (255, 0, 0), -1)
+                                cv2.rectangle(vis_image, (x1, y1), (x2, y2), (255, 0, 0), 3)
 
                 # Send the mask as output (3 channels)
                 node.send_output(
@@ -111,21 +119,19 @@ def main():
                         # Get pixel coordinates directly (no need to multiply by image dimensions)
                         x = int(coord_data["intersectionPoint"]["x"])
                         y = int(coord_data["intersectionPoint"]["y"])
+                        action_type = coord_data.get("action_type")
 
                         # Validate coordinates
                         if 0 <= x < image_width and 0 <= y < image_height:
-                            point = [x, y]
-
-                            # Only append if point is not already in the list
-                            if point not in all_points:
-                                all_points.append(point)
-                                print(
-                                    f"[AddMask] Added pixel point {len(all_points)}: ({x}, {y})"
-                                )
+                            if action_type is not None:
+                                point = [action_type, x, y]
                             else:
-                                print(
-                                    f"[AddMask] Pixel point ({x}, {y}) already exists"
-                                )
+                                point = [x, y]
+
+                            all_points.append(point)
+                            print(
+                                f"[AddMask] Added pixel point {len(all_points)}: ({x}, {y})"
+                            )
                         else:
                             print(f"[AddMask] Invalid pixel coordinates: ({x}, {y})")
 

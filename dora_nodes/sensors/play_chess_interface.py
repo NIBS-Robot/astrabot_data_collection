@@ -41,7 +41,6 @@ class LocalAnnotationInterface:
         self.setup_routes()
 
         self.planner = GeminiChessPlanner(chess_color=str(os.getenv("CHESS_COLOR")))
-        self.reset_flag = False
 
         print(f"[LocalAnnotationInterface] Starting on http://{self.host}:{self.port}")
 
@@ -162,10 +161,10 @@ class LocalAnnotationInterface:
                 if self.current_image is None:
                     return jsonify({"status": "error", "message": "No image available"})
                 crop_box_place = (
-                    220,
-                    270,
-                    320,
-                    400,
+                    235,
+                    290,
+                    305,
+                    380,
                 )
                 image = self.current_image
                 result = self.planner.plan_next_move(image, crop_box=crop_box_place)
@@ -227,7 +226,6 @@ class LocalAnnotationInterface:
         @self.app.route("/reset", methods=["POST"])
         def handle_reset():
             try:
-                self.reset_flag = True
                 # Clear current image
                 self.current_image = None
 
@@ -244,6 +242,13 @@ class LocalAnnotationInterface:
                         self.coordinate_queue.get_nowait()
                     except queue.Empty:
                         break
+
+                # Immediately send reset signals to downstream nodes
+                try:
+                    self.node.send_output("reset_image", pa.array([True]))
+                    print("[LocalAnnotationInterface] Reset: Sent immediate reset signals")
+                except Exception as reset_send_error:
+                    print(f"[LocalAnnotationInterface] Error sending reset signals: {reset_send_error}")
 
                 print("[LocalAnnotationInterface] Reset: Cleared all data")
                 return jsonify(
@@ -266,9 +271,9 @@ class LocalAnnotationInterface:
                 image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
 
             # Encode image
-            _, buffer = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            _, buffer = cv2.imencode(".png", image, [cv2.IMWRITE_PNG_COMPRESSION, 9])
             image_base64 = base64.b64encode(buffer).decode("utf-8")
-            return f"data:image/jpeg;base64,{image_base64}"
+            return f"data:image/png;base64,{image_base64}"
 
         except Exception as e:
             print(f"[LocalAnnotationInterface] Error encoding image: {e}")
@@ -348,9 +353,6 @@ class LocalAnnotationInterface:
                             uv_data = self.coordinate_queue.get_nowait()
                             print(f"UV data: {uv_data}")
                             self.node.send_output("uv_data", pa.array([uv_data]))
-                        if self.reset_flag:
-                            self.reset_flag = False
-                            self.node.send_output("reset_image", pa.array([True]))
                     except queue.Empty:
                         pass
 
