@@ -274,7 +274,7 @@ nodes:
         action_right: control_right/action
         # replan_trigger: policy/replan_trigger # used in deployment.
         episode_status: recorder/episode_status
-        reset: teleop/Button_B
+        # reset: teleop/Button_B
         stop: keyboard/esc
       outputs:
         - obs_dict
@@ -311,7 +311,7 @@ nodes:
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
-        ENABLE_SVO2: 1
+        USE_DEPTH: 1
         TASK_ID: xarm_dual:packing
         FPS: 30
 
