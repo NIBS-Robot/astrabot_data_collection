@@ -283,6 +283,7 @@ class SkillMetadata:
             "grounded": self.grounded,
         }
         return clean_dict
+
     def to_yaml(self, yaml_path: Union[str, Path]) -> Path | Dict:
         """Save the skill metadata to a YAML file.
 
