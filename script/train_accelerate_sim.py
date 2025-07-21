@@ -2,7 +2,7 @@
 Author: junhao.tu
 Date: 2025-06-05 21:29:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-01 04:22:04
+LastEditTime: 2025-07-21 18:27:03
 FilePath: /code/projects/robot_learning/robot_learning/script/train_accelerate_sim.py
 Description: Training script with Accelerate with simulation data
 
@@ -69,11 +69,11 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
+from common.utils.wandb_utils import WandBLogger
 # from policy_learning.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
-from robot_learning.config import parser
+from policy_learning.config import parser
 from common.utils.utils_fn import (
     format_big_number,
     init_logging,
@@ -83,13 +83,15 @@ from common.utils.train_utils import (
     load_training_state,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.utils.logging_utils import AverageMeter, MetricsTracker
 # from robot_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 import accelerate
 from accelerate import Accelerator
-from robot_learning.simulation.env.robomimic.robomimic_image_runner import RobomimicImageRunner
-from robot_learning.simulation.env.robomimic.utils.utils import get_sim_meta
+from simulation.env.robomimic.robomimic_image_runner import RobomimicImageRunner
+from simulation.env.robomimic.utils.utils import get_sim_meta
+from simulation.env.robomimic.robomimic_task_configs import MimicSingleArmTaskConfig
+from simulation.env.robomimic.robomimic_data_configs import MimicSingleArmDataConfig
 
 def step_training(
     policy: PreTrainedPolicy,
@@ -221,6 +223,8 @@ def main(cfg: TrainPipelineConfig):
                 dataset_path=cfg.dataset.root,
                 env_meta=runner_env_meta,
                 shape_meta=shape_meta,
+                data_cfg=MimicSingleArmDataConfig(),
+                task_cfg=MimicSingleArmTaskConfig(),
                 n_obs_steps=cfg.env.n_obs_steps,
                 n_action_steps=cfg.env.n_action_steps,
                 n_train=cfg.env.n_train,
