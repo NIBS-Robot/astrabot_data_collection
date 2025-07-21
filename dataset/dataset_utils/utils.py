@@ -187,7 +187,7 @@ def write_json(data: Dict, fpath: Path) -> None:
         json.dump(data, f, indent=4, ensure_ascii=False)
 
 
-def load_jsonlines(fpath: Path) -> List[Any]:
+def load_jsonlines(fpath: Path) -> List[Dict]:
     with jsonlines.open(fpath, "r") as reader:
         return list(reader)
 
