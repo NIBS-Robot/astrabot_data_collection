@@ -222,7 +222,6 @@ nodes:
         FPS: 30
         VISUALIZE: 1
 
-
   - id: left_wrist_camera
     custom:
       source: ../../common/dora_nodes/sensors/single_realsense_node.py
