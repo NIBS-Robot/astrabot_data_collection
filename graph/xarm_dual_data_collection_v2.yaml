@@ -167,6 +167,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         # tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
+        episode_status: recorder/episode_status
         stop: keyboard/esc
       outputs:
         - left_image
