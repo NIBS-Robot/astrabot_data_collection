@@ -80,7 +80,10 @@ def replace_variables_in_text(text: str, mapping: Dict[str, str]) -> str:
     return re.sub(r"<(.*?)>", replace_var, text)
 
 
-def select_description(description_list: List[str] | str, random_choice: bool = False) -> str:
+def select_description(
+    description_list: List[str] | str,
+    random_choice: bool = False,
+) -> str:
     """
     Randomly select a description from a list of descriptions.
     If description list is a str, return the str.
@@ -267,7 +270,21 @@ class SkillMetadata:
 
         self.grounded = True
 
-    def to_yaml(self, yaml_path: Union[str, Path, None] = None) -> Path | None:
+    def to_dict(self) -> Dict:
+        clean_dict = {
+            "skill_id": self.skill_id,
+            "robot_type": self.robot_type,
+            "skill_description": self.skill_description,
+            "instruction": self.instruction,
+            "initial_condition": self.initial_condition,
+            "terminal_conditions_set": self.terminal_conditions_set,
+            "arguments": self.arguments,
+            "metadata": self.metadata,
+            "grounded": self.grounded,
+        }
+        return clean_dict
+
+    def to_yaml(self, yaml_path: Union[str, Path]) -> Path | Dict:
         """Save the skill metadata to a YAML file.
 
         Args:
@@ -281,20 +298,10 @@ class SkillMetadata:
         assert self.grounded, "Skill must be grounded before saving to YAML"
 
         # Create a clean dictionary with only the fields we want to save
-        clean_dict = {
-            "skill_id": self.skill_id,
-            "robot_type": self.robot_type,
-            "skill_description": self.skill_description,
-            "instruction": self.instruction,
-            "initial_condition": self.initial_condition,
-            "terminal_conditions_set": self.terminal_conditions_set,
-            "arguments": self.arguments,
-            "metadata": self.metadata,
-            "grounded": self.grounded,
-        }
+        clean_dict = self.to_dict()
 
-        if yaml_path is None:
-            return clean_dict
+        # if yaml_path is None:
+        #     return clean_dict
 
         # If yaml_path is a directory, create filename based on skill_id
         if yaml_path.is_dir() or not yaml_path.suffix:
@@ -401,6 +408,21 @@ class SkillMetadata:
         instruction_template = select_description(self.instruction, random_choice)
         instruction = replace_variables_in_text(instruction_template, var_mapping)
         return instruction
+
+    def get_minimal_prompt(self, random_choice: bool = False) -> str:
+        """
+        Get minimal natural language instructions for the skill.
+        """
+        instruction = select_description(self.instruction, random_choice)
+        instruction = instruction.replace("<", "").replace(">", "").replace("_", " ")
+        return instruction
+
+    def get_prompt_with_variable_names(self, random_choice: bool = False) -> str:
+        """
+        Get the prompt with variable names.
+        TODO: determine interface with VLM condition checking.
+        """
+        return select_description(self.instruction, random_choice)
 
 
 @dataclass
