@@ -16,7 +16,7 @@ nodes:
         stop: keyboard/esc
         video_images_left_eye: head_camera/left_image
         video_images_right_eye: head_camera/right_image
-        # video_images_chest: fisheye_camera/image
+        video_images_chest: fisheye_camera/image
         video_images_left_wrist: left_wrist_camera/image
         video_images_right_wrist: right_wrist_camera/image
         # # These states are got during action execution.
