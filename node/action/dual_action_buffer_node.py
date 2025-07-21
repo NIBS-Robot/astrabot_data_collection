@@ -10,7 +10,7 @@ Description:
 import dora
 import numpy as np
 import pyarrow as pa
-from robot_learning.deployment.common.action_stamped_buffer import DualActionBuffer
+from robot_policy_deploy.common.action_stamped_buffer import DualActionBuffer
 import os
 # from robot_learning.common.transform import Transform
 
