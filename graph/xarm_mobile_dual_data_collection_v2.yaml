@@ -12,11 +12,11 @@ nodes:
       build: cargo build -p livekit-dora-bridge -r
       source: ../../../target/release/livekit-bridge-publisher
       inputs:
-        # tick: dora/timer/millis/33 
+        tick: dora/timer/millis/33 
         stop: keyboard/esc
         video_images_left_eye: head_camera/left_image
         video_images_right_eye: head_camera/right_image
-        # video_images_chest: fisheye_camera/image
+        video_images_chest: fisheye_camera/image
         video_images_left_wrist: left_wrist_camera/image
         video_images_right_wrist: right_wrist_camera/image
         # # These states are got during action execution.
@@ -39,7 +39,7 @@ nodes:
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: policy-room2
         LIVEKIT_IDENTITY: XARM_MOBILE_PUBLISHER
-        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: robot_livekit_subscriber
     custom:
