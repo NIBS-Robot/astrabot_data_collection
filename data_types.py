@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-15 20:14:01
-FilePath: /code_new/projects/common/data_types.py
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-21 10:44:57
+FilePath: /rndcode/projects/common/data_types.py
 Description:
 
 '''
@@ -55,6 +55,7 @@ class DatasetEpisodeQuality(str, Enum):
     CORRECTED = "corrected"
     FAILED = "failed"
     UNLABELLED = "N/A"
+    ABORT = "abort"
 
 
 # ================================ Action Types =================================
