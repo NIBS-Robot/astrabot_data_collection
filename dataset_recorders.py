@@ -18,7 +18,6 @@ from pathlib import Path
 from common.utils.utils_fn import log_say
 from common.robot_setups import RobotSetupConfig
 from common.data_types import DatasetEpisodeQuality
-from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 
 
@@ -149,6 +148,7 @@ class LeRobotDatasetRecorder:
 
         # Initialize audio recorder if needed
         if self.use_audio:
+            from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
             print(f"[{self.robot_type}_recorder] Using audio recorder.")
             self.audio_recorder = AudioRecorder()
         else:
@@ -241,25 +241,33 @@ class LeRobotDatasetRecorder:
 
     def set_current_skill(self, skill_id: str, skill_instruction: str):
         """Set the current skill ID."""
-        print(f"[{self.robot_type}_recorder] Current skill: {skill_id} {skill_instruction}")
         self.current_skill_id = skill_id
         self.current_skill_instruction = skill_instruction
         if self.episode_start:
             if len(self.episode_skill_labels["skill_sequence"]) > 0:
                 self.add_skill_breakpoint()
+            print(f"[{self.robot_type}_recorder] Set skill as: {skill_id} {skill_instruction}")
             self.episode_skill_labels["skill_sequence"].append(skill_id)
-            if self.send_instruction:
-                self.data_collection_instruction = self.current_skill_instruction
+        else:
+            # This is for setting the initial skill id.
+            print(f"[{self.robot_type}_recorder] Set Initial skill as: {skill_id} {skill_instruction}")
+            self.episode_skill_labels["skill_sequence"] = [skill_id]
 
     def toggle_recording(self):
         """Toggle recording state and handle episode start/stop."""
         if not self.episode_start:
+            # TODO: remove these sanity checks.
+            assert len(self.episode_skill_labels["skill_sequence"]) == 1, "Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
+            assert self.episode_skill_labels["skill_sequence"][0] == self.current_skill_id, "Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
+            assert len(self.episode_skill_labels["skill_quality"]) == 0, "Current skill label: {self.episode_skill_labels}"
+            assert len(self.episode_skill_labels["breakpoints"]) == 0, "Current skill label: {self.episode_skill_labels}"
+
             if self.episode_count > self.episode_saved:
+                # Potentially an unsaved episode.
                 print(
                     f"[{self.robot_type}_recorder] Check episode count conflict: have you saved the previous episode?"
                 )
                 return False
-
             self.episode_count += 1  # Record number of episodes, not index of episodes.
             print(
                 f"[{self.robot_type}_recorder] Episode {self.episode_count - 1} started."
@@ -335,7 +343,8 @@ class LeRobotDatasetRecorder:
         )
 
     def save_episode(self, quality: str):
-        assert quality in DatasetEpisodeQuality, f"Invalid quality: {quality}"
+        assert quality in DatasetEpisodeQuality._value2member_map_, \
+            f"Invalid quality: {quality}. Valid qualities: {DatasetEpisodeQuality._value2member_map_.keys()}"
         """Save the current episode with the given status."""
         if not self.episode_start and self.episode_count - 1 == self.episode_saved:
             # If an episode has started:
@@ -476,7 +485,3 @@ class LeRobotDatasetRecorder:
         )
         if self.send_instruction:
             self.data_collection_instruction = f"[Total Episodes saved: {self.episode_saved}"
-
-
-if __name__ == "__main__":
-    print("abort" in DatasetEpisodeQuality)
