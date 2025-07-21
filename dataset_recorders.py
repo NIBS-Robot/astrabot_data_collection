@@ -46,7 +46,7 @@ def parse_dora_graph_path(dora_graph_path: str, config_path: str) -> str:
                 )
             else:
                 raise FileNotFoundError(
-                    f"[dataset_recorder] Graph file not found in either location"
+                    "[dataset_recorder] Graph file not found in either location."
                 )
     return dora_graph_path
 
@@ -256,11 +256,14 @@ class LeRobotDatasetRecorder:
     def toggle_recording(self):
         """Toggle recording state and handle episode start/stop."""
         if not self.episode_start:
+            if len(self.episode_skill_labels["skill_sequence"]) == 0:
+                print(f"[{self.robot_type}_recorder] No initial skill id set. Skipping episode start.")
+                return False
             # TODO: remove these sanity checks.
-            assert len(self.episode_skill_labels["skill_sequence"]) == 1, "Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
-            assert self.episode_skill_labels["skill_sequence"][0] == self.current_skill_id, "Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
-            assert len(self.episode_skill_labels["skill_quality"]) == 0, "Current skill label: {self.episode_skill_labels}"
-            assert len(self.episode_skill_labels["breakpoints"]) == 0, "Current skill label: {self.episode_skill_labels}"
+            assert len(self.episode_skill_labels["skill_sequence"]) == 1, f"Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
+            assert self.episode_skill_labels["skill_sequence"][0] == self.current_skill_id, f"Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
+            assert len(self.episode_skill_labels["skill_quality"]) == 0, f"Current skill label: {self.episode_skill_labels}"
+            assert len(self.episode_skill_labels["breakpoints"]) == 0, f"Current skill label: {self.episode_skill_labels}"
 
             if self.episode_count > self.episode_saved:
                 # Potentially an unsaved episode.
