@@ -144,6 +144,7 @@ class LeRobotDatasetManager(BaseDataset):
         robot_type: str | None = None,
         features: dict | None = None,
         use_videos: bool = False,
+        use_depth: bool = False,
         tolerance_s: float = 1e-4,
         image_writer_processes: int = 0,
         image_writer_threads: int = 0,
@@ -165,6 +166,7 @@ class LeRobotDatasetManager(BaseDataset):
             robot_type=robot_type,
             features=features,
             use_videos=use_videos,
+            use_depth=use_depth,
             skill_sequence=skill_sequence,
             skill_library_path=skill_library_path,
             dora_graph_path=dora_graph_path,
@@ -492,23 +494,6 @@ class LeRobotDatasetManager(BaseDataset):
                     img_path.parent.mkdir(parents=True, exist_ok=True)
                 self._save_image(frame[key], img_path)
                 self.episode_buffer[key].append(str(img_path))
-            elif self.features[key]["dtype"] in [
-                "depth",
-                "pointcloud",
-            ]:  # TODO(depth): handle depth feature.
-                # TODO(depth): add caching logic here.
-                # Save depth data as zarr arrays in a separate directory structure
-                depth_path = self._get_depth_file_path(
-                    episode_index=self.episode_buffer["episode_index"],
-                    depth_key=key,
-                    frame_index=frame_index,
-                )
-                if frame_index == 0:
-                    depth_path.parent.mkdir(parents=True, exist_ok=True)
-                self._save_depth(frame[key], depth_path)
-                # Store the zarr file path and frame index for reference
-                depth_info = {"zarr_path": str(depth_path), "frame_index": frame_index}
-                self.episode_buffer[key].append(depth_info)
         self.episode_buffer["size"] += 1
 
     def save_episode(
