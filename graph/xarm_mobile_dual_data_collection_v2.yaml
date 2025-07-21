@@ -257,7 +257,7 @@ nodes:
       source: ../../robot_planning/nodes/simple_planning_node.py
       inputs:
         next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
-        reset: teleop/Button_B
+        reset: teleop/Button_B  # Reset to the initial skill.
         terminate: keyboard/esc
       outputs:
         - skill_info
