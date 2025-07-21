@@ -626,7 +626,7 @@ class LeRobotDatasetMetadata:
             features (dict | None, optional): WE SHOULD PASS THIS ARGUMENT.
             use_videos (bool, optional): IN OUR CASE, WE USE VIDEOS.
             skill_sequence (list[str] | None, optional): Skill sequence to append.
-            grouded_skill_path (str | None, optional): Path to the gourded skill file.
+            skill_library_path (str | None, optional): Path to the skill library file.
             dora_graph_path (str | None, optional): Path to the dora graph config to save.
         """
         obj = cls.__new__(cls)
