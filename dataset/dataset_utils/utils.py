@@ -976,7 +976,16 @@ def check_timestamps_sync(
     This check is to make sure that each timestamps is separated to the next by 1/fps +/- tolerance to
     account for possible numerical error.
     """
-    timestamps = torch.stack(hf_dataset["timestamp"])
+    # Convert HuggingFace Column to list of tensors before stacking
+    timestamp_data = hf_dataset["timestamp"]
+    if not isinstance(timestamp_data, List):
+        # This is for compatibility issue with datasets version >= 4.0
+        if hasattr(timestamp_data, 'tolist'):
+            timestamp_list = timestamp_data.tolist()
+        else:
+            timestamp_list = list(timestamp_data)
+    timestamps = torch.stack(timestamp_list)
+    
     diffs = torch.diff(timestamps)
     within_tolerance = torch.abs(diffs - 1 / fps) <= tolerance_s
 
@@ -996,7 +1005,14 @@ def check_timestamps_sync(
             ~filtered_within_tolerance
         )  # .squeeze()
         outside_tolerance_indices = filtered_indices[outside_tolerance_filtered_indices]
-        episode_indices = torch.stack(hf_dataset["episode_index"])
+        
+        # Convert episode_index Column to list of tensors before stacking
+        episode_index_data = hf_dataset["episode_index"]
+        if hasattr(episode_index_data, 'tolist'):
+            episode_index_list = episode_index_data.tolist()
+        else:
+            episode_index_list = list(episode_index_data)
+        episode_indices = torch.stack(episode_index_list)
 
         outside_tolerances = []
         for idx in outside_tolerance_indices:
