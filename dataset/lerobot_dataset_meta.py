@@ -19,7 +19,7 @@ from common.constants import (
     OBS_STATE_POSE,
 )
 from common.skills.skill_metadata import SkillMetadata  # TODO(code): correct this.
-from common.data_types import TaskStatus
+from common.data_types import DatasetEpisodeQuality
 from huggingface_hub import snapshot_download
 from common.dataset.dataset_utils.utils import (
     # Rule: define the constants in the utils file.
@@ -68,7 +68,7 @@ class LeRobotDatasetMetadata:
         local_files_only: bool = False,
         # TODO: these should formatted as some update_skill method.
         # skill_sequence: list[str] | None = None,
-        # grounded_skill_path: str | None = None,
+        # skill_library_path: str | None = None,
         load_skill_metadata: bool = False,
     ):
         """Metadata for a LeRobotDataset.
@@ -93,13 +93,13 @@ class LeRobotDatasetMetadata:
 
         # self.skill_ids = load_skill_ids(self.root)  # load list of skill identifiers.
         # # Update additional grounded skills if provided
-        # if skill_sequence is not None and grounded_skill_path is not None:
+        # if skill_sequence is not None and skill_library_path is not None:
         #     # TODO: What if the skill is already in the dataset?
         #     self.skill_ids = update_grounded_skills(
         #         root=self.root,
         #         skills=self.skill_ids,
         #         skill_sequence=skill_sequence,
-        #         grounded_skill_path=grounded_skill_path,
+        #         skill_library_path=skill_library_path,
         #     )
 
         self.skill_ids = load_skill_ids(self.root)
@@ -115,16 +115,16 @@ class LeRobotDatasetMetadata:
         self.action_stats = load_action_stats(self.root)
         self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
 
-    def update_skills(self, skill_sequence: list[str], grounded_skill_path: str):
+    def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
         Update the skill ids and grounded skill files in the dataset if there is any change.
         """
-        if skill_sequence is not None and grounded_skill_path is not None:
+        if skill_sequence is not None and skill_library_path is not None:
             self.skill_ids = update_grounded_skills(
                 root=self.root,
                 skills=self.skill_ids,
                 skill_sequence=skill_sequence,
-                grounded_skill_path=grounded_skill_path,
+                skill_library_path=skill_library_path,
             )
 
     def pull_from_repo(
@@ -342,7 +342,7 @@ class LeRobotDatasetMetadata:
         """
         # TODO: Refactor this to handle a sequence of task status labels
         # - each episode can have multiple labels.
-        task_labels = {status.value: [] for status in TaskStatus}
+        task_labels = {status.value: [] for status in DatasetEpisodeQuality}
 
         for episode_dict in self.episodes:
             # print(episode_dict)
@@ -604,7 +604,7 @@ class LeRobotDatasetMetadata:
         features: dict | None = None,
         use_videos: bool = True,
         skill_sequence: list[str] | None = None,
-        grounded_skill_path: str | None = None,
+        skill_library_path: str | None = None,
         dora_graph_path: str | None = None,  # New parameter for dora graph
     ) -> "LeRobotDatasetMetadata":
         """Creates metadata for a LeRobotDataset.
@@ -669,7 +669,7 @@ class LeRobotDatasetMetadata:
         if len(obj.video_keys) > 0 and not use_videos:
             raise ValueError("Video keys are not empty but use_videos is False")
         write_json(obj.info, obj.root / INFO_PATH)
-        if skill_sequence is not None and grounded_skill_path is not None:
+        if skill_sequence is not None and skill_library_path is not None:
             # Create the skill dir only if skill_sequence is provided.
             skills_dir = obj.root / SKILLS_PATH
             skills_dir.mkdir(exist_ok=True, parents=True)
@@ -677,6 +677,6 @@ class LeRobotDatasetMetadata:
                 root=obj.root,
                 skills=obj.skill_ids,
                 skill_sequence=skill_sequence,
-                grounded_skill_path=grounded_skill_path,
+                skill_library_path=skill_library_path,
             )
         return obj

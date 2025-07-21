@@ -134,6 +134,15 @@ class XarmDualConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
+            f"{OBS_IMAGE_PREFIX}_{'right_eye'}": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),
+            f"{OBS_IMAGE_PREFIX}_{'left_eye'}": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),
+            f"{OBS_IMAGE_PREFIX}_{'chest'}": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),
             f"{OBS_STATE_JOINT}_{LEFT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(7,), fps=50
             ),

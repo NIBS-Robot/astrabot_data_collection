@@ -87,8 +87,8 @@ DEFAULT_FEATURES = {
     "index": {"dtype": "int64", "shape": (1,), "names": None},
     "task_index": {"dtype": "int64", "shape": (1,), "names": None},
     # Unique string identifier for tasks and skills.
-    # "task_id": {"dtype": "string", "shape": (1,), "names": None},
-    # "skill_id": {"dtype": "string", "shape": (1,), "names": None},
+    "task_id": {"dtype": "string", "shape": (1,), "names": None},
+    "skill_id": {"dtype": "string", "shape": (1,), "names": None},
 }
 
 MAPPING_DTYPE = {
@@ -275,7 +275,7 @@ def update_grounded_skills(
     root: Path,
     skills: Set[str],
     skill_sequence: List[str] | None = None,
-    grounded_skill_path: Path | str | None = None,
+    skill_library_path: Path | str | None = None,
 ) -> Set[str]:
     """
     Load grounded skills from the skill library and copy them to the dataset.
@@ -284,22 +284,22 @@ def update_grounded_skills(
         root (Path): Path to the dataset root.
         skills (Set[str]): Set of skill identifiers.
         skill_sequence (List[str], optional): Sequence of skills identifiers. Defaults to None.
-        grounded_skill_path (Path | str, optional): Path to the grounded skill library. Defaults to None.
+        skill_library_path (Path | str, optional): Path to the grounded skill library. Defaults to None.
 
     Returns:
         Set[str]: Set of skill identifiers.
     """
-    if skill_sequence is None or grounded_skill_path is None:
+    if skill_sequence is None or skill_library_path is None:
         return skills
 
     skills_dir = root / SKILLS_PATH
-    if isinstance(grounded_skill_path, str):
-        grounded_skill_path = Path(grounded_skill_path)
-    # print(f"Grounded skill path: {grounded_skill_path}")
+    if isinstance(skill_library_path, str):
+        skill_library_path = Path(skill_library_path)
+    # print(f"Grounded skill path: {skill_library_path}")
     for skill in skill_sequence:
         skills.add(skill)
         skill_file = f"{skill}.yaml"
-        skill_file_path = grounded_skill_path / skill_file
+        skill_file_path = skill_library_path / skill_file
         # Copy the grounded skill file to meta/skills/ of this dataset.
         assert skill_file_path.exists(), (
             f"Grounded skill file not found: {skill_file_path}"
@@ -976,7 +976,14 @@ def check_timestamps_sync(
     This check is to make sure that each timestamps is separated to the next by 1/fps +/- tolerance to
     account for possible numerical error.
     """
-    timestamps = torch.stack(hf_dataset["timestamp"])
+    # Convert HuggingFace Column to list of tensors before stacking
+    timestamp_data = hf_dataset["timestamp"]
+    if hasattr(timestamp_data, 'tolist'):
+        timestamp_list = timestamp_data.tolist()
+    else:
+        timestamp_list = list(timestamp_data)
+    timestamps = torch.stack(timestamp_list)
+    
     diffs = torch.diff(timestamps)
     within_tolerance = torch.abs(diffs - 1 / fps) <= tolerance_s
 
@@ -996,7 +1003,14 @@ def check_timestamps_sync(
             ~filtered_within_tolerance
         )  # .squeeze()
         outside_tolerance_indices = filtered_indices[outside_tolerance_filtered_indices]
-        episode_indices = torch.stack(hf_dataset["episode_index"])
+        
+        # Convert episode_index Column to list of tensors before stacking
+        episode_index_data = hf_dataset["episode_index"]
+        if hasattr(episode_index_data, 'tolist'):
+            episode_index_list = episode_index_data.tolist()
+        else:
+            episode_index_list = list(episode_index_data)
+        episode_indices = torch.stack(episode_index_list)
 
         outside_tolerances = []
         for idx in outside_tolerance_indices:
