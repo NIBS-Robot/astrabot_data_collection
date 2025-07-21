@@ -335,52 +335,57 @@ class LeRobotDatasetRecorder:
         )
 
     def save_episode(self, quality: str):
-        assert quality in ["smooth", "corrected", "fail", "N/A", "abort"], f"Invalid quality: {quality}"
+        assert quality in DatasetEpisodeQuality, f"Invalid quality: {quality}"
         """Save the current episode with the given status."""
         if not self.episode_start and self.episode_count - 1 == self.episode_saved:
+            # If an episode has started:
             if self.episode_frame_count == 0:
+                # If no frame is recorded, abort the episode.
                 self._abort_episode()
                 print(f"[{self.robot_type}_recorder] No frame recorded.")
                 if self.send_instruction:
-                    self.data_collection_instruction = f"No frame recorded."
-            elif quality == "abort":
+                    self.data_collection_instruction = "No frame recorded."
+            elif quality == DatasetEpisodeQuality.ABORT:
+                # If the episode is aborted, abort the episode.
                 self._abort_episode()
                 if self.use_logging_say:
                     log_say(f"Episode {self.episode_count} abort.", play_sounds=True)
                 if self.send_instruction:
                     self.data_collection_instruction = f"Episode {self.episode_count} abort."
             else:
+                # If the episode is valid, save the episode.
                 self.episode_skill_labels["skill_quality"].append(quality)
 
-                # If there is a fail or corrected in the skill_quality list, label as corrected.
-                # else, if all is smooth, label as smooth.
-                if quality == "N/A":
-                    episode_quality = "N/A"
-                elif all(label == "smooth" for label in self.episode_skill_labels["skill_quality"]):
-                    episode_quality = "smooth"
+                # Determine the quality of the entire episode.
+                if quality == DatasetEpisodeQuality.UNLABELLED:
+                    episode_quality = DatasetEpisodeQuality.UNLABELLED.value
+                elif all(
+                    label == DatasetEpisodeQuality.SMOOTH
+                    for label in self.episode_skill_labels["skill_quality"]
+                ):
+                    episode_quality = DatasetEpisodeQuality.SMOOTH.value
                 else:
-                    episode_quality = "corrected"
+                    episode_quality = DatasetEpisodeQuality.CORRECTED.value
 
+                # Prepare additional metadata.
                 additional_metadata = {
                     "robot_type": self.robot_type,
                     "quality": episode_quality,
                     "collector_name": self.collector_name,
-                    "collection_time": time.strftime("%Y-%m-%d %H:%M:%S"),  # In format of YYYY-MM-DD HH:MM:SS
+                    "collection_time": time.strftime("%Y-%m-%d %H:%M:%S"),
                     "frame_labels": {
                         "skill": self.episode_skill_labels,
                     }
-                    
                 }
-                # start_time = time.time()
+
+                # Save the episode.
                 save_status = self.dataset.save_episode(
                     self.task_id,
                     encode_videos=False,
                     additional_metadata=additional_metadata,
                 )
-                # end_time = time.time()
-                # print(
-                #     f"[{self.robot_type}_recorder] Episode {self.episode_count - 1} saved in {end_time - start_time} seconds."
-                # )
+
+                # If the episode is not saved, clear the episode buffer and decrement the episode count.
                 if not save_status:
                     print(f"[{self.robot_type}_recorder] Episode not saved.")
                     if self.send_instruction:
@@ -394,6 +399,7 @@ class LeRobotDatasetRecorder:
                         f"[{self.robot_type}_recorder] Episode {self.episode_count - 1} labeled as {quality}."
                     )
                     if self.enable_svo2:
+                        # TODO: May put this in the dataset class?
                         # Calculate chunk index (3 digits)
                         chunk_idx = (self.episode_count - 1) // 1000
                         chunk_str = f"{chunk_idx:03d}"
@@ -434,14 +440,14 @@ class LeRobotDatasetRecorder:
                 "breakpoints": [],
             }
         else:
+            # If no episode is started, print a message.
             print(f"[{self.robot_type}_recorder] No episode to save.")
             if self.send_instruction:
-                self.data_collection_instruction = f"No episode to save."
+                self.data_collection_instruction = "No episode to save."
 
     def cleanup(self):
         """
-        Clean up resources and save any pending episode.
-
+        Clean up resources and save any episode pending to be saved / unlabelled.
         """
         self.episode_start = False
         if self.episode_saved < self.episode_count:
@@ -457,7 +463,7 @@ class LeRobotDatasetRecorder:
             #         "frame_labels": self.episode_skill_labels,
             #     },
             # )
-            self.save_episode(quality="N/A"
+            self.save_episode(quality="N/A")
             if self.send_instruction:
                 self.data_collection_instruction = f"[Episode {self.episode_saved} saved but unlabelled."
             print(f"[{self.robot_type}_recorder] Episode {self.episode_saved} saved but unlabelled.")
@@ -470,3 +476,7 @@ class LeRobotDatasetRecorder:
         )
         if self.send_instruction:
             self.data_collection_instruction = f"[Total Episodes saved: {self.episode_saved}"
+
+
+if __name__ == "__main__":
+    print("abort" in DatasetEpisodeQuality)
