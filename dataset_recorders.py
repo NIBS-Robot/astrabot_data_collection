@@ -13,8 +13,8 @@ import os
 import yaml
 import shutil
 import numpy as np
-from typing import Dict
-from pathlib import Path, List
+from typing import Dict, List
+from pathlib import Path
 from common.utils.utils_fn import log_say
 from common.robot_setups import RobotSetupConfig
 from common.data_types import DatasetEpisodeQuality
