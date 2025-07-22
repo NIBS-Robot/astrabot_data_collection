@@ -33,9 +33,9 @@ def get_policy_class(name: str) -> PreTrainedPolicy:
         from policy_learning.policy.diffpo.diffpo_unet_policy import DiffPoUnetPolicy
 
         return DiffPoUnetPolicy
-    elif name == "pi0":
-        from policy_learning.pi0.pi0_flow_policy import PI0Policy
-        return PI0Policy
+    # elif name == "pi0":
+    #     from policy_learning.pi0.pi0_flow_policy import PI0Policy
+    #     return PI0Policy
     # elif name == "pi0_lora":
     #     from policy_learning.pi0.pi0_flow_policy import PI0PolicyLoRA
     #     return PI0PolicyLoRA
@@ -56,18 +56,18 @@ def get_policy_class(name: str) -> PreTrainedPolicy:
     elif name == "diffpo_dit_mask":
         from policy_learning.policy.diffpo.vit_mask_dit_policy import DiffPoDiTMaskPolicy
         return DiffPoDiTMaskPolicy
-    elif name == "gr00t_n1":
-        from policy_learning.gr00t.gr00t_policy import GR00TN1Policy
-        return GR00TN1Policy
+    # elif name == "gr00t_n1":
+    #     from policy_learning.gr00t.gr00t_policy import GR00TN1Policy
+    #     return GR00TN1Policy
     # elif name == "gemma_dit":
     #     from policy_learning.policy.gemma_dit.gemma_dit_policy import GemmaDiTPolicy
     #     return GemmaDiTPolicy
     elif name == "paligemma_dit":
         from policy_learning.policy.vla_encdec.vla_encdec_policy import VLAEncoderDecoderPolicy
         return VLAEncoderDecoderPolicy
-    # elif name == "pi0_jax":
-    #     from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-    #     return Pi0JaxPolicy
+    elif name == "pi0_jax":
+        from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+        return Pi0JaxPolicy
     else:
         raise NotImplementedError(
             f"Policy with name {name} is not registered. Register in policy.factory."
