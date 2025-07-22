@@ -33,9 +33,9 @@ def get_policy_class(name: str) -> PreTrainedPolicy:
         from policy_learning.policy.diffpo.diffpo_unet_policy import DiffPoUnetPolicy
 
         return DiffPoUnetPolicy
-    elif name == "pi0":
-        from policy_learning.pi0.pi0_flow_policy import PI0Policy
-        return PI0Policy
+    # elif name == "pi0":
+    #     from policy_learning.pi0.pi0_flow_policy import PI0Policy
+    #     return PI0Policy
     # elif name == "pi0_lora":
     #     from policy_learning.pi0.pi0_flow_policy import PI0PolicyLoRA
     #     return PI0PolicyLoRA
@@ -56,18 +56,18 @@ def get_policy_class(name: str) -> PreTrainedPolicy:
     elif name == "diffpo_dit_mask":
         from policy_learning.policy.diffpo.vit_mask_dit_policy import DiffPoDiTMaskPolicy
         return DiffPoDiTMaskPolicy
-    elif name == "gr00t_n1":
-        from policy_learning.gr00t.gr00t_policy import GR00TN1Policy
-        return GR00TN1Policy
+    # elif name == "gr00t_n1":
+    #     from policy_learning.gr00t.gr00t_policy import GR00TN1Policy
+    #     return GR00TN1Policy
     # elif name == "gemma_dit":
     #     from policy_learning.policy.gemma_dit.gemma_dit_policy import GemmaDiTPolicy
     #     return GemmaDiTPolicy
     elif name == "paligemma_dit":
         from policy_learning.policy.vla_encdec.vla_encdec_policy import VLAEncoderDecoderPolicy
         return VLAEncoderDecoderPolicy
-    # elif name == "pi0_jax":
-    #     from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-    #     return Pi0JaxPolicy
+    elif name == "pi0_jax":
+        from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+        return Pi0JaxPolicy
     else:
         raise NotImplementedError(
             f"Policy with name {name} is not registered. Register in policy.factory."
@@ -134,8 +134,10 @@ def make_policy(
             be loaded with the weights from that path.
         device (str): the device to load the policy onto.
         ds_meta (LeRobotDatasetMetadata | None, optional): Dataset metadata to take input/output shapes and
-            statistics to use for (un)normalization of inputs/outputs in the policy. Defaults to None.
+            statistics to use for (un)normalization of inputs/outputs in the policy. Only required for training.
+            Defaults to None.
         task_cfg (RobotSetupConfig | None, optional): The config of the task to make the policy for.
+            Only required for training.
 
     Raises:
         ValueError: Either ds_meta or env_cfg must be provided.
@@ -148,7 +150,7 @@ def make_policy(
 
     policy_cls: Type[PreTrainedPolicy] = get_policy_class(cfg.type)
 
-    kwargs = {}
+    kwargs = {}  # Store kwargs for policy initialization.
     if ds_meta is not None:
         # Get the features to be used for training.
         # This might differ from the dataset features as we have data transformations.
@@ -156,7 +158,7 @@ def make_policy(
         input_features, output_features = task_cfg.policy_features
         # logging.info(colored(f"Policy input features: {input_features}", "blue"))
         # logging.info(colored(f"Policy output features: {output_features}", "blue"))
-        kwargs["dataset_stats"] = ds_meta.stats
+        kwargs["dataset_stats"] = ds_meta.stats  # TODO: This is not used.
         cfg.output_features = output_features
         cfg.input_features = input_features
     # else:
@@ -194,7 +196,7 @@ def make_policy(
         policy = policy_cls(**kwargs)
         # Init specific weights, if defined. Usually this load weights to the part of the model
         # that uses some pretrained weights, for example, the pretrained VLM in VLA models.
-        policy.init_weights()
+        policy.init_weights()  # A base method of the pretrained policy class.
         policy.set_normalizer(policy.get_normalizer(ds_meta.stats))
     # print(f"Number of parameters in the policy: {sum(p.numel() for p in policy.parameters())}")
     policy.to(device)
