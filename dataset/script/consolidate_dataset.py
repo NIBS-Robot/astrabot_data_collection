@@ -1,15 +1,15 @@
 '''
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-26 20:18:26
-LastEditors: junhao.tu
-LastEditTime: 2025-06-23 01:35:59
+LastEditors: Zhexin Shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-22 16:35:21
 FilePath: /code/projects/robot_learning/robot_learning/dataset/script/consolidate_dataset.py
 Description: Consolidate the dataset after data collection.
 - Convert the images to video.
 - Convert the depth images to zarr.
 - Calculate the dataset statistics.
 '''
-from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
+from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 import argparse
 import os
 import subprocess
