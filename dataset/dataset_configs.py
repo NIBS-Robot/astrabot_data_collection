@@ -47,7 +47,7 @@ class RecordLeRobotDatasetConfig:
 @dataclass(frozen=True)
 class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     episodes: Optional[list[int] | str] = None
-    load_labels: list[str] = field(default_factory=lambda: ["success", "recovered"])
+    load_labels: list[str] = field(default_factory=lambda: ["smooth", "corrected"])
     # Image augmentation config.
     image_transforms: ImageAugmentationsConfig = field(
         default_factory=ImageAugmentationsConfig
