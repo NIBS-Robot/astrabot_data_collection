@@ -40,8 +40,7 @@ class Pi0JaxConfig(PreTrainedConfig):
     use_relative_action: bool = True
 
     # Image keys configuration
-    image_keys: tuple[str, ...] = ("base_0_rgb", "left_wrist_0_rgb", "right_wrist_0_rgb")
-
+    image_keys: list[str] = field(default_factory=lambda: ["base_0_rgb", "left_wrist_0_rgb", "right_wrist_0_rgb"])
     # Empty dicts for input and output features, need to be set in the factory.
     # {FeatureType: {key: shape, ...}, ...}
     input_features: dict = field(default_factory=dict)
