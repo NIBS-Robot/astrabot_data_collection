@@ -81,25 +81,19 @@ def main():
     print("[obs_buffer_node] Spinning...")
     for event in node:
         if event["type"] == "INPUT":
-            # Subscribe to data and send to buffer.
             dora_id: str = event["id"]
+
             if dora_id in buffer_features.keys():
-                # print(f"[obs_buffer_node] Received {dora_id} with raw shape: {event['value']}")
+                # Receive observation / action data.
                 value = event["value"].to_numpy()
-                # Print the raw shape of the incoming value
-                # print(f"[obs_buffer_node] Received {dora_id} with raw shape: {value.shape}, dtype: {value.dtype}")
                 data_buffer.put(key=dora_id, value=value)
-            # Publish the buffer.
-            # ====================Tick is the sampling timer====================
-            # If tick is set, means that this is the record mode that sample from the buffer
-            # at a fixed rate.
+
             elif dora_id == "tick":
                 if not data_buffer.is_buffer_full or not record_episode_start:
                     continue
                 frame = data_buffer.get_last()  # Flattened data
                 node.send_output("obs_dict", pa.array([frame]))
-            # ====================Replan trigger====================
-            # This is used to sample the latest multi-timestep frames during replan.
+
             elif dora_id == "replan_trigger":
                 # Takes about 0.003s
                 # assert not buffer_action, "Buffer action is set."
@@ -112,15 +106,13 @@ def main():
                     #     if not shared_obs_buffer.obs_buffers[key].is_buffer_full:
                     #         print(f"[obs_buffer_node] {key} is not full.")
                     continue
-                # TODO(siyuan): This is not tested.
                 frame = data_buffer.get()
-                this_frame_time_us = int(time.time() * 1e6)
+                this_frame_time_us = int(time.time() * 1e6) # TODO: how to pass on the timestamp?
                 node.send_output(
                     "obs_dict",
                     pa.array([frame]),
                     metadata={"timestamp_us": this_frame_time_us},
                 )
-                # print(f"[obs_buffer_node] sample obs overhead: {time.time() - start_time}")
             elif dora_id == "episode_status":
                 record_episode_start = event["value"][0].as_py()
                 # data_buffer.reset()
