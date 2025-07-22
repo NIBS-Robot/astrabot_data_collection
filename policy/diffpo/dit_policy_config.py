@@ -44,7 +44,7 @@ class DiffPoDiTConfig(PreTrainedConfig):
     )
 
     # Whether to use long horizon training.
-    long_horizon_training: bool = True
+    long_horizon_training: bool = False
 
     # Noise scheduler config:
     noise_scheduler: SchedulerConfig = field(
