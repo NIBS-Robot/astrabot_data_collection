@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-11 16:29:16
-LastEditors: Si-Yuan siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-25 16:01:51
-FilePath: /code/policy_learning_pipline/robot_learning/common/data_transform_fn.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-11 17:50:35
+FilePath: /code/projects/robot_learning/robot_learning/common/data_transform_fn.py
 Description:
 1.  Unified data transform interface for all kinds of data.
 2.  All the transforms should be frozen dataclasses that can be serialized;
@@ -474,25 +474,50 @@ class MapDictTransform(DataTransform):
             self, pattern_value: str | tuple | Dict | bool | np.bool_, data: Dict, prefix: str = ""
             ) -> Any:
         if isinstance(pattern_value, str):
+            if pattern_value not in data:
+                return None  # Return None for missing keys
             return data[pattern_value]
         elif isinstance(pattern_value, tuple):
+            # Handle tuples that may contain concatenation axis information
+            # If the last element is an integer, treat it as the concatenation axis
+            if len(pattern_value) > 1 and isinstance(pattern_value[-1], int):
+                keys_to_concat = pattern_value[:-1]
+                concat_axis = pattern_value[-1]
+            else:
+                # If no axis specified, use all elements as keys and default to -1
+                keys_to_concat = pattern_value
+                concat_axis = -1
+            
             # Convert all values to numpy arrays for consistent concatenation
-            arrays = [np.asarray(data[key]) for key in pattern_value]
-            return np.concatenate(arrays, axis=self.concat_axis.get(prefix, -1))
+            # Skip missing keys
+            arrays = []
+            for key in keys_to_concat:
+                if key in data:
+                    arrays.append(np.asarray(data[key]))
+            
+            if len(arrays) == 0:
+                return None  # Return None if no valid keys found
+            
+            return np.concatenate(arrays, axis=concat_axis)
         elif isinstance(pattern_value, Dict):
-            return {
-                k: self._process_value(v, data, prefix=prefix + "/" + k)
-                for k, v in pattern_value.items()
-            }
+            result = {}
+            for k, v in pattern_value.items():
+                processed_value = self._process_value(v, data, prefix=prefix + "/" + k)
+                if processed_value is not None:
+                    result[k] = processed_value
+            return result if result else None
         elif isinstance(pattern_value, (bool, np.bool_)):
             return pattern_value
         else:
             raise ValueError(f"Unsupported pattern value type: {type(pattern_value)}")
 
     def __call__(self, data: Dict, **kwargs) -> Dict:
-        return {
-            k: self._process_value(v, data, prefix=k) for k, v in self.pattern.items()
-        }
+        result = {}
+        for k, v in self.pattern.items():
+            processed_value = self._process_value(v, data, prefix=k)
+            if processed_value is not None:
+                result[k] = processed_value
+        return result
 
     def get_composed_keys(self) -> Dict[str, tuple[str, ...]]:
         """
@@ -788,7 +813,12 @@ class ImagePaddingResize(DataTransform):
         "top"  # "center", "top", "bottom" position of the image placed in the image.
     )
 
-    def __call__(self, img: torch.Tensor, **kwargs) -> torch.Tensor:
+    def __call__(self, img: np.ndarray | torch.Tensor, **kwargs) -> np.ndarray | torch.Tensor:
+        # Convert numpy array to torch tensor if needed
+        is_numpy = isinstance(img, np.ndarray)
+        if is_numpy:
+            img = torch.from_numpy(img)
+        
         # # Check input dimensions
         # if img.ndim != 4:
         #     raise ValueError(f"(b,c,h,w) expected, but {img.shape}")
@@ -836,6 +866,11 @@ class ImagePaddingResize(DataTransform):
         )
         # assert padded_img.shape[-2:] == self.target_shape, \
         #     f"Padded image shape {padded_img.shape[-2:]} does not match target shape {self.target_shape}"
+        
+        # Convert back to numpy if input was numpy
+        if is_numpy:
+            padded_img = padded_img.numpy()
+        
         return padded_img
 
 
@@ -861,8 +896,13 @@ class ImageRandomCrop(DataTransform):
     crop_square: bool = False
 
     def __call__(
-        self, img: torch.Tensor, *, eval_mode: bool = False, **kwargs
-    ) -> torch.Tensor:
+        self, img: np.ndarray | torch.Tensor, *, eval_mode: bool = False, **kwargs
+    ) -> np.ndarray | torch.Tensor:
+        # Convert numpy array to torch tensor if needed
+        is_numpy = isinstance(img, np.ndarray)
+        if is_numpy:
+            img = torch.from_numpy(img)
+        
         input_shape = tuple(img.shape[-2:])
         # Apply crop based on eval flag
         if not eval_mode:
@@ -899,6 +939,11 @@ class ImageRandomCrop(DataTransform):
         # Apply resize if needed
         if self.output_shape:
             img = v2.functional.resize(img, size=self.output_shape)
+        
+        # Convert back to numpy if input was numpy
+        if is_numpy:
+            img = img.numpy()
+        
         return img
 
 
