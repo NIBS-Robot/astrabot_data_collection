@@ -12,7 +12,7 @@ import logging
 import draccus
 import json
 from typing import Dict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from common.robot_setups.robot_setup_configs import RobotSetupConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy import PreTrainedConfig
@@ -32,26 +32,22 @@ class DeployMultiPolicyPipelineConfig:
 
     This config assumes the policy shares the same data transform config.
     """
+    # Need to be provided.
     skill_policy_path_mapping: Dict[str, str]
-    skill_policy_config_mapping: Dict[str, PreTrainedConfig] = {}
-
     max_model_parallel_size: int = 2  # maximum number of policies to keep in memory.
     device: str | torch.device | None = None  # Device to load the ongoing policy to.
+    action_interpolation: int | None = None
+    data_retrieval_latency: float = 0
 
-    # Number of action steps to execute.
+    # Set by post init.
+    skill_policy_config_mapping: Dict[str, PreTrainedConfig] = field(default_factory=dict)
     n_obs_steps: int | None = None
     n_action_steps: int | None = None
     chunk_size: int | None = None
-    action_interpolation: int | None = None
     use_relative_action: bool | None = None
     action_relative_to_pose: Dict[str, str] | None = None
     norm_images: bool = True  # Pre normalize the images to [0, 1]
-
     data_transform: DataTransformConfig | None = None
-
-    # Data retrieval latency in seconds.
-    data_retrieval_latency: float = 0
-
     # policy_features: Dict[str, PolicyFeatureMeta] | None = None
     sensor_features: Dict[str, PolicyFeatureMeta] | None = None
 
@@ -110,7 +106,7 @@ class DeployMultiPolicyPipelineConfig:
 
         logging.info("====================================================")
         logging.info("Deploy Brief:")
-        logging.info(f"Pretrained policy path: {self.pretrained_policy_path}")
+        logging.info(f"Skill policy path mapping: {self.skill_policy_path_mapping}")
         logging.info(f"Device: {self.device}")
         logging.info(f"n_action_steps: {self.n_action_steps}")
         logging.info(f"n_obs_steps: {self.n_obs_steps}")
