@@ -230,31 +230,12 @@ nodes:
       envs:
         CKPT_PATH: /media/qtus-szx/T7/checkpoints/play_chess/pi0_bbx/190000
         CONFIG_NAME: pi0_xarm_mobile_dual_pasta
-        N_ACTION_STEPS: 32
+        N_ACTION_STEPS: 25
         DEFAULT_PROMPT: ""
-
-  # - id: action_buffer
-  #   custom:
-  #     source: ../node/action/dual_action_buffer_node.py
-  #     inputs:
-  #       rollout_toggle: keyboard/space
-  #       # start_rollout: simple_prompt_parse_node/start_rollout
-  #       # stop_rollout: simple_prompt_parse_node/stop_rollout
-  #       action_popping_tick: dora/timer/millis/5
-  #       action_pred: policy/action_pred
-  #       stop: keyboard/esc
-  #       reset: keyboard/shift_r
-  #     outputs:
-  #       - action_left_exec
-  #       - action_right_exec
-  #       - replan_trigger
-  #       - recording
-  #     envs:
-  #       INTERPOLATION_NUM: 220
 
   - id: action_buffer
     custom:
-      source: ../node/action/dual_async_action_buffer_node.py
+      source: ../node/action/dual_action_buffer_node.py
       inputs:
         rollout_toggle: keyboard/space
         # start_rollout: simple_prompt_parse_node/start_rollout
@@ -269,8 +250,27 @@ nodes:
         - replan_trigger
         - recording
       envs:
-        SAMPLE_FPS: 20
-        CONTROL_FPS: 200
-        INTERPOLATE_SAFE_REDUNDANCY: 0
-        REPLAN_THRESHOLD: 55
-        ACTION_EXEC_OFFSET: 5
+        INTERPOLATION_NUM: 250
+
+  # - id: action_buffer
+  #   custom:
+  #     source: ../node/action/dual_async_action_buffer_node.py
+  #     inputs:
+  #       rollout_toggle: keyboard/space
+  #       # start_rollout: simple_prompt_parse_node/start_rollout
+  #       # stop_rollout: simple_prompt_parse_node/stop_rollout
+  #       action_popping_tick: dora/timer/millis/5
+  #       action_pred: policy/action_pred
+  #       stop: keyboard/esc
+  #       reset: keyboard/shift_r
+  #     outputs:
+  #       - action_left_exec
+  #       - action_right_exec
+  #       - replan_trigger
+  #       - recording
+  #     envs:
+  #       SAMPLE_FPS: 20
+  #       CONTROL_FPS: 200
+  #       INTERPOLATE_SAFE_REDUNDANCY: 0
+  #       REPLAN_THRESHOLD: 55
+  #       ACTION_EXEC_OFFSET: 5
