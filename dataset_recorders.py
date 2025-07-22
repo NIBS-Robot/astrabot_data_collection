@@ -23,7 +23,7 @@ from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDataset
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {
-    "observatio_depth_eye": Path("svo2_data/"),
+    "observation_depth_head": Path("svo2_data/"),
 }
 
 
@@ -179,18 +179,6 @@ class LeRobotDatasetRecorder:
         self.current_skill_id = None
         self.current_skill_instruction = None
 
-        # Initialize audio recorder if needed
-        if self.use_audio:
-            from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
-            print(f"[{self.robot_type}_recorder] Using audio recorder.")
-            self.audio_folder = self.dataset.root / "audio"
-            os.makedirs(self.audio_folder, exist_ok=True)
-            self.audio_recorder = AudioRecorder()
-
-        if self.use_depth:
-            # This should be handled by the dataset manager.
-            self.depth_folder = self.root / "depth"
-            os.makedirs(self.depth_folder, exist_ok=True)
 
         self.send_instruction = send_instruction
         if self.send_instruction:
@@ -230,11 +218,7 @@ class LeRobotDatasetRecorder:
                 f"[{self.robot_type}_recorder] Resuming from: {self.root} with {self.episode_saved} episodes saved."
             )
         else:
-            self.root = (
-                Path(root)
-                if root is not None
-                else Path(DEFAULT_DATASET_ROOT.format(time.strftime("%Y-%m-%d_%H-%M-%S")))
-            )
+            self.root = Path(DEFAULT_DATASET_ROOT.format(time.strftime("%Y-%m-%d_%H-%M-%S")))
             dataset_features = self.task_setup_config.dataset_features
             print(f"[dataset_recorder] dataset_features: {dataset_features}")
             self.dataset = LeRobotDatasetManager.create(
@@ -255,6 +239,18 @@ class LeRobotDatasetRecorder:
             # - if episode_count = episode_saved, the dataset is ready to be saved.
             self.episode_saved = 0  # Number of episodes saved.
             self.episode_count = 0  # Number of epsiode started.
+        # Initialize audio recorder if needed
+        if self.use_audio:
+            from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
+            print(f"[{self.robot_type}_recorder] Using audio recorder.")
+            self.audio_folder = self.dataset.root / "audio"
+            os.makedirs(self.audio_folder, exist_ok=True)
+            self.audio_recorder = AudioRecorder()
+
+        if self.use_depth:
+            # This should be handled by the dataset manager.
+            self.depth_folder = self.dataset.root / "depth"
+            os.makedirs(self.depth_folder, exist_ok=True)
 
     def add_frame(self, obs_dict: Dict[str, np.ndarray]):
         """Add a frame to the current episode."""
@@ -294,7 +290,7 @@ class LeRobotDatasetRecorder:
 
         if self.episode_start:
             self.add_skill_breakpoint()
-            print(f"[{self.robot_type}_recorder] Set skill as: {skill_id} {skill_instruction}")
+            self.log(f"{skill_instruction}")
         else:
             # Recording is not started, so here we set the initial skill id.
             print(f"[{self.robot_type}_recorder] Set Initial skill as: {skill_id} {skill_instruction}")
@@ -424,11 +420,13 @@ class LeRobotDatasetRecorder:
                             svo2_files = [f for f in svo2_dir.iterdir() if f.suffix == '.svo2']
                             # get latest svo2 file in the corresponding key folder.
                             latest_svo2 = max(svo2_files, key=lambda x: x.stat().st_ctime)
-                            source_path = svo2_dir / latest_svo2
+                            # source_path = svo2_dir / latest_svo2
                             # Create destination path with 6-digit episode number in the chunk directory
-                            dest_path = depth_chunk_dir / key / f"episode_{self.episode_count:06d}.svo2"
+                            dest_path = depth_chunk_dir / key
+                            if not dest_path.exists():
+                                dest_path.mkdir(exist_ok=True)
                             # Copy the file
-                            shutil.move(source_path, dest_path)
+                            shutil.move(latest_svo2, dest_path / f"episode_{self.episode_count:06d}.svo2")
                             print(f"[{self.robot_type}_recorder] Depth data {key} saved to {dest_path}")
 
                     self.episode_saved += 1
