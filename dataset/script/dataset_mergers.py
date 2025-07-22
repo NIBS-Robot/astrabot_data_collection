@@ -7,7 +7,7 @@ Description: Script to merge all datasets under a specified folder into one data
 
 import argparse
 from pathlib import Path
-from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
+from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 
 
 def merge_datasets_in_dir(base_folder: Path, target_repo_id: str):
