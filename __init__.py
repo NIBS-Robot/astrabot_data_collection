@@ -1,4 +1,9 @@
-from robot_policy_deploy.deploy_configs import DeployPipelineConfig
+from robot_policy_deploy.deploy_configs import (
+    DeployPipelineConfig,
+    DeployMultiPolicyPipelineConfig,
+)
 
-
-__all__ = ["DeployPipelineConfig"]
+__all__ = [
+    "DeployPipelineConfig",
+    "DeployMultiPolicyPipelineConfig",
+]
