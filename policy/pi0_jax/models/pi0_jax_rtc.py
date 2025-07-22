@@ -125,6 +125,10 @@ class Pi0(_model.BaseModel):
             policy._config.action_horizon,
             policy._config.max_token_len,
         )
+        
+        # read image_keys from config
+        self.image_keys = policy.image_keys  # Now this will work correctly
+
         paligemma_config = _gemma.get_config(policy._config.paligemma_variant)
         action_expert_config = _gemma.get_config(policy._config.action_expert_variant)
         # TODO: rewrite gemma in NNX. For now, use bridge.
@@ -249,8 +253,9 @@ class Pi0(_model.BaseModel):
         train: bool = False,
     ) -> at.Float[at.Array, "*b ah"]:
         preprocess_rng, noise_rng, time_rng = jax.random.split(rng, 3)
+        # use image_keys from config
         observation = _model.preprocess_observation(
-            preprocess_rng, observation, train=train
+            preprocess_rng, observation, train=train, image_keys=self.image_keys
         )
 
         batch_shape = actions.shape[:-2]
@@ -284,7 +289,8 @@ class Pi0(_model.BaseModel):
         *,
         num_steps: int | at.Int[at.Array, ""] = 10,
     ) -> _model.Actions:
-        observation = _model.preprocess_observation(None, observation, train=False)
+        # use image_keys from config
+        observation = _model.preprocess_observation(None, observation, train=False, image_keys=self.image_keys)
         # note that we use the convention more common in diffusion literature, where t=1 is noise and t=0 is the target
         # distribution. yes, this is the opposite of the pi0 paper, and I'm sorry.
         dt = -1.0 / num_steps
