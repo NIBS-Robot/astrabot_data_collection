@@ -195,7 +195,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 4
+        CAMERA_ID: 8
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -211,7 +211,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 6
+        CAMERA_ID: 0
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -226,7 +226,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: 4
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -303,7 +303,7 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        # RESUME_PATH: /home/zhexin/Data/packing
+        # RESUME_PATH: /home/zhexin/Data/pink_box
         ROBOT_TYPE: xarm_dual
         SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual

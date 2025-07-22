@@ -1115,8 +1115,10 @@ class LeRobotDatasetManager(BaseDataset):
         # print(self.meta.info["features"])
         # print(other_dataset.meta.info["features"])
         assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
+        move_depth_flag = False
+        breakpoint()
         # Merge the meta.info, meta.episodes.
-        if (self.root / "depth" / "chunk_000" / "observation_depth_head"/"*.svo2").exists() and (other_dataset.root / "depth" / "chunk_000" / "observation_depth_head"/"*.svo2").exists():
+        if list((self.root / "depth" / "chunk_000" / "observation_depth_head").glob("*.svo2")) and list((other_dataset.root / "depth" / "chunk_000" / "observation_depth_head").glob("*.svo2")):
             move_depth_flag = True
         # Append all the frames other dataset to the current dataset.
         for edx in range(other_dataset.meta.total_episodes):
