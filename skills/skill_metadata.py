@@ -476,17 +476,19 @@ class MultiSkillWrapper:
             raise FileNotFoundError(f"YAML file not found: {yaml_path}")
 
         with open(yaml_path, "r", encoding="utf-8") as f:
-            # with draccus.config_type("yaml"):
-            #     data = draccus.load(MultiSkillWrapper, f)
             data = yaml.safe_load(f)
 
-        # Create a new instance with the loaded data
-        # wrapper = cls(
-        #     robot_type=data.robot_type,
-        #     skill_dict=data.skill_dict,
-        #     metadata=data.metadata,
-        # )
-        wrapper = MultiSkillWrapper(**data)
+        # Convert skill dictionaries to SkillMetadata objects
+        skill_dict = {}
+        for skill_id, skill_data in data.get('skill_dict', {}).items():
+            skill_dict[skill_id] = SkillMetadata(**skill_data)
+
+        # Create a new instance with the loaded data and converted skill_dict
+        wrapper = cls(
+            robot_type=data['robot_type'],
+            skill_dict=skill_dict,
+            metadata=data.get('metadata', {})
+        )
         return wrapper
 
     def to_yaml(self, yaml_path: Union[str, Path]):
