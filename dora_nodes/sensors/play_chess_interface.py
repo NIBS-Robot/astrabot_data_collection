@@ -16,6 +16,7 @@ import time
 from flask import Flask, render_template_string, request, jsonify
 import queue
 from robot_planning.chess.gemini_planner import GeminiChessPlanner
+from robot_planning.chess.vlm_planner import ChessPlanner
 import os
 
 
@@ -40,7 +41,8 @@ class LocalAnnotationInterface:
 
         self.setup_routes()
 
-        self.planner = GeminiChessPlanner(chess_color=str(os.getenv("CHESS_COLOR")))
+        # self.planner = GeminiChessPlanner(chess_color=str(os.getenv("CHESS_COLOR")))
+        self.planner = ChessPlanner()
 
         print(f"[LocalAnnotationInterface] Starting on http://{self.host}:{self.port}")
 
@@ -99,7 +101,7 @@ class LocalAnnotationInterface:
                     370,
                 )
                 image = self.current_image
-                result = self.planner.plan_pick_chess(image, crop_box=crop_box_pick)
+                result = self.planner.plan_pick_blue_chess(image, crop_box=crop_box_pick)
 
                 # Parse planner result to get coordinates for uv_data
                 try:
