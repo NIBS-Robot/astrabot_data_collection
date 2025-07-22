@@ -1,8 +1,8 @@
 '''
-Author: Si-Yuan Huang
-Date: 2025-02-15 04:13:47
-LastEditors: junhao.tu
-LastEditTime: 2025-06-23 06:11:04
+Author: junhao.tu junhao.tu@astrabot.com
+Date: 2025-07-22 10:46:53
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-22 10:46:53
 FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_sim_dataset_manager.py
 Description: 
 1. A data management version for lerobot dataset - used for data collection and data management.
@@ -22,7 +22,7 @@ import torch
 import torch.utils
 from datasets import load_dataset
 import warnings
-from common.datasets.base_dataset import BaseDataset
+from common.dataset.base_dataset import BaseDataset
 from common.dataset.dataset_utils.normalize_util import (
     calculate_dataset_statistics,
 )
