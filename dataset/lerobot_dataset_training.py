@@ -375,7 +375,8 @@ class LeRobotSingleDataset(BaseDataset):
             # TODO(Siyuan): Udpate the way of getting breakpoints after the skill breakpoint labeling is updated.
             skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
 
-        if skill_breakpoints is not None:  # Need at least 1 points for a segment
+        # Check if breakpoints exist and are not empty
+        if skill_breakpoints and len(skill_breakpoints) > 0:  # Need at least 1 points for a segment
             # Find which segment the current frame belongs to using binary search
             local_idx = idx - ep_start.item()
 
@@ -401,6 +402,7 @@ class LeRobotSingleDataset(BaseDataset):
             else:
                 global_segment_end = ep_end_item
         else:
+            # Use entire episode as segment if no valid breakpoints
             global_segment_start = ep_start.item()
             global_segment_end = ep_end.item()
 
