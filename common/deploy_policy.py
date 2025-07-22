@@ -1,22 +1,26 @@
 import time
 import torch
 import logging
+import threading
 import numpy as np
 from typing import Dict
-from robot_learning.deployment.deploy_configs import DeployPipelineConfig
-# from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.factory import make_policy
-from common.utils.transform_util import Transform
+from common.data_types import FeatureType
 from common.constants import PROMPT_PREFIX
 from common.utils.pytorch_util import dict_apply
-from common.data_types import FeatureType
+from common.utils.transform_util import Transform
+from robot_policy_deploy.deploy_configs import (
+    DeployPipelineConfig,
+    DeployMultiPolicyPipelineConfig,
+)
+from policy_learning.policy.factory import make_policy
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+
 
 class DeployPolicyWrapper:
     """
     Wrapper class for a policy to be used in deployment.
     Should include sensor preprocessor and dataset postprocessor.
     """
-
     def __init__(
         self,
         cfg: DeployPipelineConfig,
