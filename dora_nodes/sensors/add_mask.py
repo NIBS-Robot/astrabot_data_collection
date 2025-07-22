@@ -69,10 +69,8 @@ def main():
                         mask = create_mask_around_point(
                             mask, px, py, pixel_size=pixel_size
                         )
-
-                # Create visualization: overlay red mask on original image
+                # Create visualization
                 vis_image = image.copy()
-
                 # Create mask overlay for visualization with boxes
                 if all_points:  # Only if there are points
                     for point in all_points:
@@ -95,7 +93,6 @@ def main():
                                 cv2.circle(vis_image, (px, py), 4, (0, 255, 0), -1)
                                 cv2.rectangle(vis_image, (x1, y1), (x2, y2), (0, 255, 0), 3)
                             elif action_type == "place":
-                                # Red box for place action
                                 cv2.circle(vis_image, (px, py), 4, (255, 0, 0), -1)
                                 cv2.rectangle(vis_image, (x1, y1), (x2, y2), (255, 0, 0), 3)
 

@@ -41,8 +41,8 @@ class LocalAnnotationInterface:
 
         self.setup_routes()
 
-        # self.planner = GeminiChessPlanner(chess_color=str(os.getenv("CHESS_COLOR")))
-        self.planner = ChessPlanner()
+        self.planner = GeminiChessPlanner(chess_color=str(os.getenv("CHESS_COLOR")))
+        # self.planner = ChessPlanner(player_side=str(os.getenv("CHESS_COLOR")))
 
         print(f"[LocalAnnotationInterface] Starting on http://{self.host}:{self.port}")
 
@@ -101,7 +101,7 @@ class LocalAnnotationInterface:
                     370,
                 )
                 image = self.current_image
-                result = self.planner.plan_pick_blue_chess(image, crop_box=crop_box_pick)
+                result = self.planner.plan_pick_chess(image, crop_box=crop_box_pick)
 
                 # Parse planner result to get coordinates for uv_data
                 try:
