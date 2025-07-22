@@ -122,7 +122,10 @@ class LeRobotSingleDataset(BaseDataset):
         """
         super().__init__()
         self.repo_id = repo_id
-        self.root = Path(root)
+        if isinstance(root, str):
+            self.root = Path(root)
+        else:
+            self.root = root
         self.tolerance_s = tolerance_s
         self.image_transforms = image_augmentation
         self.dataset_postprocess = dataset_postprocess

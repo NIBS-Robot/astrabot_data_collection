@@ -1,19 +1,20 @@
 """
-CUDA_VISIBLE_DEVICES=0,1,2,3 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 python policy_learning/script/train_ema_jax.py \
+CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 XLA_PYTHON_CLIENT_MEM_FRACTION=0.9 python policy_learning/script/train_ema_jax.py \
     --steps 200000 \
     --dataset.type=lerobot \
     --dataset.video_backend decord \
-    --dataset.root /scratch/jihai/packing_0716 \
+    --dataset.root /scratch/jihai/play_chess_bbox_prompt \
     --dataset.load_additional_info true \
     --dataset.load_prompt true \
     --dataloader.collate_fn jax_prompt_collator \
     --policy.type=pi0_jax \
-    --task.type xarm_dual_pi0jax \
-    --wandb.project packing_0716 \
-    --job_name packing_0716 \
+    --policy.image_keys='["base_0_rgb","left_wrist_0_rgb","right_wrist_0_rgb","chest_0_rgb"]' \
+    --task.type xarm_mobile_dual_pi0jax \
+    --wandb.project play_chess_bbox_prompt \
+    --job_name play_chess_bbox_prompt \
     --dataloader.batch_size 32 \
-    --dataloader.num_workers 8 \
-    --save_freq 5000
+    --dataloader.num_workers 16 \
+    --save_freq 10000
 """
 
 import torch
@@ -171,10 +172,10 @@ def init_train_state(
     # create pi0 policy
     # TODO (Jihai): need refactor this part. In pi0-jax, they have model/model config.
     # I combine everything in policy which is not good.
-    pi0_config = Pi0JaxConfig()
+    # pi0_config = Pi0JaxConfig()
     pi0_policy = Pi0JaxPolicy(
         model=None,
-        config=pi0_config,
+        config=config,  # Use the passed config instead of Pi0JaxConfig()
         rng=jax.random.key(0),  # use a fixed key
     )
 
@@ -208,8 +209,8 @@ def init_train_state(
             model_def=nnx.graphdef(model),
             tx=tx,
             opt_state=tx.init(params.filter(pi0_policy.trainable_filter)),
-            ema_decay=pi0_config.ema_decay,
-            ema_params=None if pi0_config.ema_decay is None else params,
+            ema_decay=config.ema_decay,
+            ema_params=None if config.ema_decay is None else params,
         )
 
     try:
@@ -262,10 +263,10 @@ def train_step(
     model.train()
 
     # create pi0 policy
-    pi0_config = Pi0JaxConfig()
+    # pi0_config = Pi0JaxConfig()
     pi0_policy = Pi0JaxPolicy(
         model=None,
-        config=pi0_config,
+        config=cfg,  # Use the passed cfg instead of Pi0JaxConfig()
         rng=jax.random.key(0),  # use a fixed key
     )
 
@@ -661,7 +662,26 @@ def main(cfg: TrainPipelineConfig):
                                     )  # Convert to string if needed
                                 else:
                                     prompt = str(prompt)
-
+                                    
+                            # Process point coordinates if available
+                            if "p0_x" in batch and "p0_y" in batch and "p1_x" in batch and "p1_y" in batch:
+                                # Convert coordinates directly to integers
+                                p0_x = int(batch["p0_x"][i])
+                                p0_y = int(batch["p0_y"][i])
+                                p1_x = int(batch["p1_x"][i])
+                                p1_y = int(batch["p1_y"][i])
+                                
+                                # Check if all coordinates are 0
+                                if p0_x == 0 and p0_y == 0 and p1_x == 0 and p1_y == 0:
+                                    prompt = "none"
+                                else:
+                                    # Check if prompt starts with "pick" and p1 is not 0
+                                    if prompt.lower().startswith("pick") and (p1_x != 0 or p1_y != 0):
+                                        prompt = f"{prompt} at point around {p1_x}, {p1_y}"
+                                    # Check if prompt starts with "place" and p0 is not 0
+                                    elif prompt.lower().startswith("place") and (p0_x != 0 or p0_y != 0):
+                                        prompt = f"{prompt} at point around {p0_x}, {p0_y}"
+                                        
                             # Tokenize the prompt
                             tokens, masks = tokenizer.tokenize(prompt)
                             # print("tokens shape: ", tokens.shape)
