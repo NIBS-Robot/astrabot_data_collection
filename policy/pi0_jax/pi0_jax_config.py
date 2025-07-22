@@ -47,7 +47,7 @@ class Pi0JaxConfig(PreTrainedConfig):
     ema_decay: float | None = 0.99
 
     # Whether to use long horizon training.
-    long_horizon_training: bool = True
+    # long_horizon_training: bool = True  # TODO: Moved to train config.
 
     # Normalization mapping: TODO: Not detailed enough.
     normalization_mapping: dict[str, NormalizationMode] = field(
