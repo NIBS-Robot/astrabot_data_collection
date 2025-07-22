@@ -1115,11 +1115,9 @@ class LeRobotDatasetManager(BaseDataset):
         # print(self.meta.info["features"])
         # print(other_dataset.meta.info["features"])
         assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
-        move_depth_flag = False
-        breakpoint()
-        # Merge the meta.info, meta.episodes.
-        if list((self.root / "depth" / "chunk_000" / "observation_depth_head").glob("*.svo2")) and list((other_dataset.root / "depth" / "chunk_000" / "observation_depth_head").glob("*.svo2")):
-            move_depth_flag = True
+        path1 = other_dataset.root / "depth" / "chunk_000" / "observation_depth_head"
+        move_depth_flag = next(path1.glob("*.svo2"), None) is not None
+        #breakpoint()
         # Append all the frames other dataset to the current dataset.
         for edx in range(other_dataset.meta.total_episodes):
             # Get source paths
@@ -1164,9 +1162,9 @@ class LeRobotDatasetManager(BaseDataset):
             # TODO(zhexin): add depth operation if exists.
             if move_depth_flag:
                 chunk_index = edx // DEFAULT_CHUNK_SIZE
-                source_depth_path = other_dataset.root / "depth" / f"chunk_{chunk_index:03d}" / "observation_depth_head" / f"{edx}.svo2"
+                source_depth_path = other_dataset.root / "depth" / f"chunk_{chunk_index:03d}" / "observation_depth_head" / f"episode_{edx:06d}.svo2"
                 dst_chunk_index = self.meta.get_episode_chunk(new_ep_idx)
-                dst_depth_path = self.root / "depth" / f"chunk_{dst_chunk_index:03d}" / "observation_depth_head" / f"{new_ep_idx}.svo2"
+                dst_depth_path = self.root / "depth" / f"chunk_{dst_chunk_index:03d}" / "observation_depth_head" / f"episode_{new_ep_idx:06d}.svo2"
                 dst_depth_path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source_depth_path, dst_depth_path)
             
