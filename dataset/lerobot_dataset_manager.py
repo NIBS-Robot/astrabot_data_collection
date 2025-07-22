@@ -33,6 +33,7 @@ from common.dataset.dataset_utils.image_writer import (
     write_image,
 )
 from common.dataset.dataset_utils.utils import (
+    DEFAULT_CHUNK_SIZE,
     SKILLS_PATH,
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
@@ -1071,12 +1072,6 @@ class LeRobotDatasetManager(BaseDataset):
         """
         Merge two datasets.
         """
-        # Backup both datasets.
-        # try:
-        #     self.backup_dataset()
-        # except Exception as e:
-        #     logging.warning(f"Failed to backup dataset: {e}")
-        # Check the meta.info's compatibility.other_dataset
         assert (
             self.meta.info["codebase_version"]
             == other_dataset.meta.info["codebase_version"]
@@ -1093,8 +1088,8 @@ class LeRobotDatasetManager(BaseDataset):
         # print(other_dataset.meta.info["features"])
         assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
         # Merge the meta.info, meta.episodes.
-
-        # assert False
+        if (self.root / "depth" / "chunk_000" / "observation_depth_head"/"*.svo2").exists() and (other_dataset.root / "depth" / "chunk_000" / "observation_depth_head"/"*.svo2").exists():
+            move_depth_flag = True
         # Append all the frames other dataset to the current dataset.
         for edx in range(other_dataset.meta.total_episodes):
             # Get source paths
@@ -1134,6 +1129,21 @@ class LeRobotDatasetManager(BaseDataset):
                 )
                 dst_video.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src_video, dst_video)
+
+            # TODO: this is hardcode for now. need to update the depth path once added depth features in meta.
+            # TODO(zhexin): add depth operation if exists.
+            if move_depth_flag:
+                chunk_index = edx // DEFAULT_CHUNK_SIZE
+                source_depth_path = other_dataset.root / "depth" / f"chunk_{chunk_index:03d}" / "observation_depth_head" / f"{edx}.svo2"
+                dst_chunk_index = self.meta.get_episode_chunk(new_ep_idx)
+                dst_depth_path = self.root / "depth" / f"chunk_{dst_chunk_index:03d}" / "observation_depth_head" / f"{new_ep_idx}.svo2"
+                dst_depth_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source_depth_path, dst_depth_path)
+            
+
+
+
+
         original_total_episodes = self.meta.total_episodes
         self.meta.info["total_episodes"] = (
             self.meta.total_episodes + other_dataset.meta.total_episodes
