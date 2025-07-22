@@ -1,8 +1,10 @@
 from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
 from robot_policy_deploy.deploy_configs import DeployMultiPolicyPipelineConfig
-import logging
+from threading import Thread
+import time
+# import logging
 
-logging.basicConfig(level=logging.INFO)
+# logging.basicConfig(level=logging.INFO)
 
 if __name__ == "__main__":
     # Define the skill-policy path mapping.
@@ -29,5 +31,13 @@ if __name__ == "__main__":
         gpu_device=deploy_config.device,
     )
     
+    def call_policy():
+        while True:
+            print(f"Calling policy, model_id: {policy_coordinator.current_model_id}")
+            time.sleep(1)
+    
+    thread = Thread(target=call_policy)
+    thread.start()
+    breakpoint()
 
 

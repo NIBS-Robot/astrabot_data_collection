@@ -82,8 +82,8 @@ class BasePolicyCoordinator:
         Load the policy, get loaded_policy_event informed when done.
         """
         try:
-            print(f"[Thread] Start loading policy: {model_id}")
             self.policy_loaded_event.clear()
+            print(f"[Thread] Start loading policy: {model_id}")
             start_time = time.time()
             self.load_policy(model_id)
             print(f"[Thread] Async loaded policy: {model_id} in {time.time() - start_time:.2f}s")
@@ -126,8 +126,7 @@ class SequentialSkillPolicyManager(BasePolicyCoordinator):
         self.current_model_id = None
         self.current_model_index = None
 
-        self.next_skill()  # Promote to first skill.
-
+        self.next_skill()  # proceed to the first skill.
         breakpoint()
 
     def next_skill(self):
@@ -145,6 +144,7 @@ class SequentialSkillPolicyManager(BasePolicyCoordinator):
             self.current_model_id = self.skill_sequence[0]
 
         while True:
+            # If next skill is yet to be loaded, wait for it to be loaded.
             self.policy_loaded_event.wait(timeout=10)
             if self.current_model_id in self.model_dict:
                 # If the policy is loaded, break.
@@ -153,6 +153,7 @@ class SequentialSkillPolicyManager(BasePolicyCoordinator):
                 # If the policy is not loaded, load it, and wait for it to be loaded.
                 print(f"[Wrapper] Loading policy {self.current_model_id}...")
                 self.async_load_policy(self.current_model_id)
+                self.policy_loaded_event.clear()  # Block this loop immediately.
 
         self._promote_policy_to_gpu(self.current_model_id, self.gpu_device)
         print(f"Curent live policy: {self.current_model_id}")
