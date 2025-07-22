@@ -127,7 +127,7 @@ class SequentialSkillPolicyManager(BasePolicyCoordinator):
         self.current_model_index = None
 
         self.next_skill()  # proceed to the first skill.
-        breakpoint()
+        # breakpoint()
 
     def next_skill(self):
         if self.current_model_index == len(self.skill_sequence) - 1:
