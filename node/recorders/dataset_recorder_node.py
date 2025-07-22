@@ -24,7 +24,7 @@ def main():
     repo_id = os.getenv("REPO_ID")
     task_id = os.getenv("TASK_ID", "unamed_task")
     if repo_id is None:
-        repo_id = f"dataset/{task_id}"
+        repo_id = f"dataset/{task_id.replace(':', '_')}"
 
     recorder = LeRobotDatasetRecorder(
         robot_type=robot_type,
