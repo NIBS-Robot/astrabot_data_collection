@@ -70,7 +70,7 @@ class DeployMultiPolicyPipelineConfig:
         )
         train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
         robot_setup_config_json = train_config_json["task"]
-        robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)  # TODO: Test this.
+        robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)
         self.data_transform = robot_setup_config.data_transform
 
         # init device
