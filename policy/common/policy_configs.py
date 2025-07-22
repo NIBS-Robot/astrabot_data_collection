@@ -79,7 +79,8 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     use_amp: bool = False
 
     # Whether to use long horizon training.
-    long_horizon_training: bool = False
+    # TODO: Have moved to train config, left here for backward compatibility.
+    long_horizon_training: bool | None = None
 
     def __post_init__(self):
         self.pretrained_path = None  # initialized by draccus.

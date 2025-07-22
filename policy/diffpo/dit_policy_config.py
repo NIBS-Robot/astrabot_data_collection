@@ -44,7 +44,7 @@ class DiffPoDiTConfig(PreTrainedConfig):
     )
 
     # Whether to use long horizon training.
-    long_horizon_training: bool = True
+    # long_horizon_training: bool = True  # TODO: Moved to train config.
 
     # Noise scheduler config:
     noise_scheduler: SchedulerConfig = field(
@@ -205,7 +205,7 @@ class VitLanguageDiTConfig(PreTrainedConfig):
     )
 
     # Whether to use long horizon training.
-    long_horizon_training: bool = True
+    # long_horizon_training: bool = True  # TODO: Moved to train config.
 
     # Noise scheduler config:
     noise_scheduler: SchedulerConfig = field(
@@ -383,7 +383,7 @@ class DiffPoDiTMaskConfig(PreTrainedConfig):
     )
 
     # Whether to use long horizon training.
-    long_horizon_training: bool = True
+    # long_horizon_training: bool = True  # TODO: Moved to train config.
 
     # Noise scheduler config:
     noise_scheduler: SchedulerConfig = field(
