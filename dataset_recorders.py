@@ -248,7 +248,16 @@ class LeRobotDatasetRecorder:
             # This should be handled by the dataset manager.
             self.depth_folder = self.dataset.root / "depth"
             os.makedirs(self.depth_folder, exist_ok=True)
-    
+
+    @property
+    def pending_save_episode(self):
+        if self.episode_count != self.episode_saved:
+            assert self.episode_count == self.episode_saved + 1, \
+                f"Episode count {self.episode_count} is not equal to episode saved {self.episode_saved} + 1."
+            return True
+        else:
+            return False
+
     def change_teleop_mode(self):
         self.teleop_mode = not self.teleop_mode
 
@@ -278,13 +287,13 @@ class LeRobotDatasetRecorder:
             # Handle the exception of no frame recorded for the first skill,
             # Then we make the new skill as the first skill.
             self.episode_skill_labels["skill_sequence"] = [self.current_skill_id]
-            self.log(f"No frame recorded for previous skill.")
-            return
-        # Append the next skill to the skill sequence.
-        self.episode_skill_labels["skill_sequence"].append(self.current_skill_id)
-        # Label the previous skill.
-        self.episode_skill_labels["breakpoints"].append(self.episode_frame_count)
-        self.episode_skill_labels["skill_quality"].append(quality)  # TODO (C.C): handle skill status internally
+            self.log(f"No frame recorded for previous skill, Setting the new skill as the first skill.")
+        else:
+            # Append the next skill to the skill sequence.
+            self.episode_skill_labels["skill_sequence"].append(self.current_skill_id)
+            # Label the previous skill.
+            self.episode_skill_labels["breakpoints"].append(self.episode_frame_count)
+            self.episode_skill_labels["skill_quality"].append(quality)  # TODO (C.C): handle skill status internally
 
     def set_current_skill(self, skill_id: str, skill_instruction: str):
         """Set the current skill ID."""
@@ -296,22 +305,25 @@ class LeRobotDatasetRecorder:
             self.log(f"{skill_instruction}")
         else:
             # Recording is not started, so here we set the initial skill id.
-            print(f"[{self.robot_type}_recorder] Set Initial skill as: {skill_id} {skill_instruction}")
-            self.episode_skill_labels["skill_sequence"] = [skill_id]
+            if not self.pending_save_episode:
+                self.log(f"Set initial skill: {skill_instruction}")
+                self.episode_skill_labels["skill_sequence"] = [skill_id]
 
     def toggle_recording(self):
         """Toggle recording state and handle episode start/stop."""
         if not self.episode_start:
             # Handle post-recording sanity checks.
-            if self.episode_count > self.episode_saved:
+            if self.pending_save_episode:
                 # Potentially an unsaved episode.
                 self.log(f"Episode {self.episode_count} is not saved. Please label and save it.")
-                return False
+                self.episode_start = False
+                return self.episode_start
 
             # Handle pre-recording sanity checks.
             if len(self.episode_skill_labels["skill_sequence"]) == 0:
                 self.log(f"No initial skill id set. Please set the initial skill id first.")
-                return False
+                self.episode_start = False
+                return self.episode_start
             assert len(self.episode_skill_labels["skill_sequence"]) == 1, \
                 f"Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
             assert self.episode_skill_labels["skill_sequence"][0] == self.current_skill_id, \
@@ -325,19 +337,21 @@ class LeRobotDatasetRecorder:
             if self.use_audio:
                 self.audio_recorder.start()
             self.log(f"Episode {self.episode_count - 1} started. {self.current_skill_instruction}")
-
+            self.episode_start = True
         elif self.episode_start:
             if self.episode_frame_count == 0:
-                self.episode_count -= 1
-                self.log("No frame recorded.")
+                self.log("No frame recorded, aborting the episode.")
+                self.episode_start = False
+                self._abort_episode()
             else:
-                self.log(f"Episode {self.episode_count - 1} stopped, please label the episode and save it.")
+                self.log(f"Episode {self.episode_count - 1} stopped, label the episode and save it.")
+                self.episode_start = False
             if self.use_audio:
                 self.audio_recorder.stop_recording()
-        self.episode_start = not self.episode_start
         return self.episode_start
 
     def _abort_episode(self):
+        assert self.pending_save_episode, "No episode to abort, should not happen."
         self.dataset._wait_image_writer()
         self.dataset.clear_episode_buffer()
         chunk = self.dataset.meta.get_episode_chunk(self.episode_count)
@@ -357,12 +371,18 @@ class LeRobotDatasetRecorder:
                     os.remove(depth_file_path)
                     print(f"[{self.robot_type}_recorder] Deleted depth data: {depth_file_path}")
         self.episode_count -= 1
+        self.episode_frame_count = 0
+        self.episode_skill_labels = {
+            "skill_sequence": [],
+            "skill_quality": [],
+            "breakpoints": [],
+        }
 
     def save_episode(self, quality: str):
         assert quality in DatasetEpisodeQuality._value2member_map_, \
             f"Invalid quality: {quality}. Valid qualities: {DatasetEpisodeQuality._value2member_map_.keys()}"
         """Save the current episode with the given status."""
-        if not self.episode_start and self.episode_count - 1 == self.episode_saved:
+        if not self.episode_start and self.pending_save_episode:
             # There is an episode to save.
             if self.episode_frame_count == 0:
                 # If no frame is recorded, abort the episode.
@@ -370,8 +390,8 @@ class LeRobotDatasetRecorder:
                 self.log(f"No frame recorded.")
             elif quality == DatasetEpisodeQuality.ABORT:
                 # If the episode is labeled as aborted, abort the episode.
-                self._abort_episode()
                 self.log(f"Episode {self.episode_count - 1} aborted.")
+                self._abort_episode()
             else:
                 # If the episode is valid, save the episode.
                 self.episode_skill_labels["skill_quality"].append(quality)
@@ -400,8 +420,8 @@ class LeRobotDatasetRecorder:
                 # If the episode is not saved, clear the episode buffer and decrement the episode count.
                 if not save_status:
                     self.log(f"Episode {self.episode_count - 1} failed to save, aborting.")
-                    self.dataset.clear_episode_buffer()
-                    self.episode_count -= 1
+                    self._abort_episode()
+                    self.log(f"Error saving episode {self.episode_count - 1} aborted.")
                 else:
                     # TODO: May move these to the dataset class?
                     if self.use_audio:
@@ -432,15 +452,15 @@ class LeRobotDatasetRecorder:
                             print(f"[{self.robot_type}_recorder] Depth data {key} saved to {dest_path}")
 
                     self.episode_saved += 1
-                    assert self.episode_saved == self.episode_count
+                    assert not self.pending_save_episode, "No episode to save, should not happen."
                     self.log(f"Episode {self.episode_count - 1} saved, labeled as {quality}.")
-            # Reset the episode state and labels.
-            self.episode_frame_count = 0
-            self.episode_skill_labels = {
-                "skill_sequence": [],
-                "skill_quality": [],
-                "breakpoints": [],
-            }
+                    self.episode_frame_count = 0
+                    self.episode_skill_labels = {
+                        "skill_sequence": [],
+                        "skill_quality": [],
+                        "breakpoints": [],
+                    }
+                    # Reset the episode state and labels.
         else:
             # Handle no episode to save.
             self.log("No episode to save.")
@@ -450,9 +470,7 @@ class LeRobotDatasetRecorder:
         Clean up resources and save any episode pending to be saved / unlabelled.
         """
         self.episode_start = False
-        if self.episode_saved < self.episode_count:
-            assert self.episode_saved == self.episode_count - 1
-            # self.save_episode(quality="N/A")
+        if self.pending_save_episode:
             self._abort_episode()
             self.log(f"Episode {self.episode_saved} saved but unlabelled.")
         if self.use_audio:
