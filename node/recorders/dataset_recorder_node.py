@@ -24,7 +24,7 @@ def main():
     repo_id = os.getenv("REPO_ID")
     task_id = os.getenv("TASK_ID", "unamed_task")
     if repo_id is None:
-        repo_id = f"dataset/{task_id}"
+        repo_id = f"dataset/{task_id.replace(':', '_')}"
 
     recorder = LeRobotDatasetRecorder(
         robot_type=robot_type,
@@ -32,11 +32,12 @@ def main():
         use_videos=bool(int(os.getenv("USE_VIDEOS", 1))),
         image_writer_threads=int(os.getenv("IMAGE_WRITER_THREADS", 16)),
         video_encode_method=os.getenv("VIDEO_ENCODE_METHOD", "cv2"),
-        enable_svo2=bool(int(os.getenv("ENABLE_SVO2", 0))),
         skill_config_path=os.getenv("SKILL_CONFIG"),
         skill_library_path=os.getenv("SKILL_LIBRARY_PATH"),
+        dora_graph_path=os.getenv("DORA_GRAPH_PATH"),
         collector_name=os.getenv("COLLECTOR_NAME", "N/A"),
         use_audio=bool(int(os.getenv("USE_AUDIO", 0))),
+        use_depth=bool(int(os.getenv("USE_DEPTH", 0))),
         use_logging_say=bool(int(os.getenv("USE_SAY", 0))),
         send_instruction=bool(int(os.getenv("SEND_INSTRUCTION", 0))),
         task_id=task_id,
