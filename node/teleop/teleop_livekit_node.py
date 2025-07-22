@@ -17,7 +17,7 @@ from collections import deque
 import os
 
 GRIPPER_MODE = int(os.getenv("GRIPPER_MODE", "0"))
-PUBLISH_NULL_ACTION = os.getenv("PUBLISH_NULL_ACTION", "1") == "1"
+# PUBLISH_NULL_ACTION = os.getenv("PUBLISH_NULL_ACTION", "0") == "1"
 
 
 class TeleopAllInOneNode:
@@ -132,37 +132,37 @@ class TeleopAllInOneNode:
                                 )
                                 # print(f"[Teleop] Action_R: {data[data_name][-1]}")
                                 self.is_valid["Action_R"] = new_is_valid
-                                if (
-                                    not PUBLISH_NULL_ACTION
-                                    and not self.is_valid["Action_R"]
-                                ):
-                                    continue
-                                else:
-                                    self.node.send_output(
-                                        data_name,
-                                        pa.array(data[data_name]),
-                                        metadata={
-                                            "is_valid": self.is_valid["Action_R"]
-                                        },
-                                    )
+                                # if (
+                                #     not PUBLISH_NULL_ACTION
+                                #     and not self.is_valid["Action_R"]
+                                # ):
+                                #     continue
+                                # else:
+                                self.node.send_output(
+                                    data_name,
+                                    pa.array(data[data_name]),
+                                    metadata={
+                                        "is_valid": self.is_valid["Action_R"]
+                                    },
+                                )
                             elif data_name.startswith("Action_L"):
                                 self.is_valid["Action_L"] = (
                                     data["Axis_HandTrigger_L"] >= 0.5
                                     and data["isSafe_L"]
                                 )
-                                if (
-                                    not PUBLISH_NULL_ACTION
-                                    and not self.is_valid["Action_L"]
-                                ):
-                                    continue
-                                else:
-                                    self.node.send_output(
-                                        data_name,
-                                        pa.array(data[data_name]),
-                                        metadata={
-                                            "is_valid": self.is_valid["Action_L"]
-                                        },
-                                    )
+                                # if (
+                                #     not PUBLISH_NULL_ACTION
+                                #     and not self.is_valid["Action_L"]
+                                # ):
+                                #     continue
+                                # else:
+                                self.node.send_output(
+                                    data_name,
+                                    pa.array(data[data_name]),
+                                    metadata={
+                                        "is_valid": self.is_valid["Action_L"]
+                                    },
+                                )
                             elif data_name.startswith("isActive_Head"):
                                 self.is_valid["Action_Head"] = data["isActive_Head"]
                             elif data_name.startswith("Action_Head"):

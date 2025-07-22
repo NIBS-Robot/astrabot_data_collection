@@ -1,8 +1,8 @@
 """
 Author: Si-Yuan Huang
 Date: 2025-02-15 04:13:47
-LastEditors: JihaiZhao jihai518@gmail.com
-LastEditTime: 2025-06-19 15:11:38
+LastEditors: Zhexin Shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-21 16:55:20
 FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_dataset_manager.py
 Description:
 1. A data management version for lerobot dataset - used for data collection and data management.
@@ -33,6 +33,8 @@ from common.dataset.dataset_utils.image_writer import (
     write_image,
 )
 from common.dataset.dataset_utils.utils import (
+    DEFAULT_CHUNK_SIZE,
+    SKILLS_PATH,
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     check_timestamps_sync,
@@ -104,6 +106,10 @@ class LeRobotDatasetManager(BaseDataset):
             self.local_files_only,
             load_skill_metadata=False,  # No need to load the actual skill metadata for data collection.
         )
+
+        # Check frame count and image count.
+        self.meta_info_sanity_check()
+
         if skill_sequence is not None and skill_library_path is not None:
             # If meta need to be updated, update it.
             self.meta.update_skills(skill_sequence, skill_library_path)
@@ -124,7 +130,6 @@ class LeRobotDatasetManager(BaseDataset):
         check_timestamps_sync(
             self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
         )
-        # self.update_dataset_info()
 
         # Available stats implies all videos have been encoded and dataset is iterable
         self.consolidated = self.meta.stats is not None
@@ -144,6 +149,7 @@ class LeRobotDatasetManager(BaseDataset):
         robot_type: str | None = None,
         features: dict | None = None,
         use_videos: bool = False,
+        use_depth: bool = False,
         tolerance_s: float = 1e-4,
         image_writer_processes: int = 0,
         image_writer_threads: int = 0,
@@ -165,6 +171,7 @@ class LeRobotDatasetManager(BaseDataset):
             robot_type=robot_type,
             features=features,
             use_videos=use_videos,
+            use_depth=use_depth,
             skill_sequence=skill_sequence,
             skill_library_path=skill_library_path,
             dora_graph_path=dora_graph_path,
@@ -188,6 +195,31 @@ class LeRobotDatasetManager(BaseDataset):
         obj.skip_video_frame_query = False
         obj.video_encode_method = video_encode_method
         return obj
+
+    def meta_info_sanity_check(self):
+        """
+        Check the meta info of the dataset.
+        Use epsiodes.jsonl as the standard.
+        """
+        # Check frame count and image count.
+        # Count the number of episodes.
+        # Num episodes
+        num_episodes = len(self.meta.episodes)
+        frame_count = 0
+        for episode_meta in self.meta.episodes:
+            frame_count += episode_meta["length"]
+
+        if frame_count != self.meta.total_frames:
+            print(f"Frame count {frame_count} does not match total frames {self.meta.total_frames} in the metadata, updating the metadata.")
+            self.meta.info["total_frames"] = frame_count
+        if num_episodes != self.meta.total_episodes:
+            print(f"Number of episodes {num_episodes} does not match total episodes {self.meta.total_episodes} in the metadata, updating the metadata.")
+            self.meta.info["total_episodes"] = num_episodes
+        num_video_keys = len(self.meta.video_keys)
+        num_videos = num_episodes * num_video_keys
+        if num_videos != self.meta.info["total_videos"]:
+            print(f"Number of videos {num_videos} does not match total videos {self.meta.info['total_videos']} in the metadata, updating the metadata.")
+            self.meta.info["total_videos"] = num_videos
 
     def load_hf_dataset(self) -> datasets.Dataset:
         """hf_dataset contains all the observations, states, actions, rewards, etc."""
@@ -254,7 +286,12 @@ class LeRobotDatasetManager(BaseDataset):
         for key in self.meta.video_keys:
             if query_indices is not None and key in query_indices:
                 timestamps = self.hf_dataset.select(query_indices[key])["timestamp"]
-                query_timestamps[key] = torch.stack(timestamps).tolist()
+                # Convert to list before stacking
+                if hasattr(timestamps, 'tolist'):
+                    timestamp_list = timestamps.tolist()
+                else:
+                    timestamp_list = list(timestamps)
+                query_timestamps[key] = torch.stack(timestamp_list).tolist()
             else:
                 query_timestamps[key] = [current_ts]
 
@@ -487,23 +524,6 @@ class LeRobotDatasetManager(BaseDataset):
                     img_path.parent.mkdir(parents=True, exist_ok=True)
                 self._save_image(frame[key], img_path)
                 self.episode_buffer[key].append(str(img_path))
-            elif self.features[key]["dtype"] in [
-                "depth",
-                "pointcloud",
-            ]:  # TODO(depth): handle depth feature.
-                # TODO(depth): add caching logic here.
-                # Save depth data as zarr arrays in a separate directory structure
-                depth_path = self._get_depth_file_path(
-                    episode_index=self.episode_buffer["episode_index"],
-                    depth_key=key,
-                    frame_index=frame_index,
-                )
-                if frame_index == 0:
-                    depth_path.parent.mkdir(parents=True, exist_ok=True)
-                self._save_depth(frame[key], depth_path)
-                # Store the zarr file path and frame index for reference
-                depth_info = {"zarr_path": str(depth_path), "frame_index": frame_index}
-                self.episode_buffer[key].append(depth_info)
         self.episode_buffer["size"] += 1
 
     def save_episode(
@@ -1080,12 +1100,6 @@ class LeRobotDatasetManager(BaseDataset):
         """
         Merge two datasets.
         """
-        # Backup both datasets.
-        # try:
-        #     self.backup_dataset()
-        # except Exception as e:
-        #     logging.warning(f"Failed to backup dataset: {e}")
-        # Check the meta.info's compatibility.other_dataset
         assert (
             self.meta.info["codebase_version"]
             == other_dataset.meta.info["codebase_version"]
@@ -1100,117 +1114,10 @@ class LeRobotDatasetManager(BaseDataset):
         )
         # print(self.meta.info["features"])
         # print(other_dataset.meta.info["features"])
-        # assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
-        # Merge the meta.info, meta.episodes.
-
-        raise NotImplementedError(
-            "Merge datasets for skill sequence is not implemented yet."
-        )
-        ## TODO: merge total_tasks based on task_name and task_index
-        ## TODO: Add task_to_task_index and merge on it
-
-        # Check task table in meta.task. if consists of different tasks,
-        # Append the new task to the task table; the task_index for the frames comming
-        # from the other dataset is the current total_tasks.
-        # print(self.meta.tasks)
-        # print(other_dataset.meta.tasks)
-        # print(self.meta.subtasks)
-        # print(other_dataset.meta.subtasks)
-        old_new_task_index_mapping = dict()
-        old_new_subtask_index_mapping = dict()  # Initialize as empty dict
-        # print("merging task table")
-        if (
-            self.meta.tasks and other_dataset.meta.tasks
-        ):  # if both datasets have task table
-            for other_task_name in other_dataset.meta.task_to_task_index:
-                print(f"merging task: {other_task_name}")
-                if (
-                    other_task_name not in self.meta.task_to_task_index
-                ):  # if the task is not in the current dataset
-                    ### Add the task to the current dataset
-                    old_task_index = other_dataset.meta.task_to_task_index[
-                        other_task_name
-                    ]
-                    self.meta.task_to_task_index[other_task_name] = self.meta.info[
-                        "total_tasks"
-                    ]
-                    self.meta.tasks[self.meta.info["total_tasks"]] = other_task_name
-                    old_new_task_index_mapping[old_task_index] = self.meta.info[
-                        "total_tasks"
-                    ]
-                    self.meta.info["total_tasks"] += 1
-                    # print(f"added task: {other_task_name} to {self.meta.info['total_tasks']}")
-                    ### Add the subtasks to the current dataset
-                    old_task_subtasks = other_dataset.meta.subtasks[old_task_index]
-                    old_new_subtask_index_mapping[old_task_index] = {}
-                    # print(old_new_task_index_mapping)
-                    for old_subtask_key, subtask_name in old_task_subtasks.items():
-                        self.meta.subtasks[
-                            old_new_task_index_mapping[old_task_index]
-                        ] = {}
-                        self.meta.subtasks[old_new_task_index_mapping[old_task_index]][
-                            old_subtask_key
-                        ] = subtask_name
-                        # print(f"adding subtask: {subtask_name} to {old_new_task_index_mapping[old_task_index]}")
-                        old_new_subtask_index_mapping[old_task_index][
-                            old_subtask_key
-                        ] = (
-                            old_new_task_index_mapping[old_task_index],
-                            old_subtask_key,
-                        )
-                        # print(f"added subtask: {subtask_name} to {old_new_task_index_mapping[old_task_index]}")
-                        self.meta.subtask_to_subtask_index[subtask_name] = {
-                            "task_index": old_new_task_index_mapping[old_task_index],
-                            "subtask_index": old_subtask_key,
-                        }
-                    # print(f"added subtasks: {old_task_subtasks} to {old_new_task_index_mapping[old_task_index]}")
-                else:
-                    # Task exists in current dataset, need to merge subtasks
-                    old_task_index = other_dataset.meta.task_to_task_index[
-                        other_task_name
-                    ]
-                    current_task_index = self.meta.task_to_task_index[other_task_name]
-                    old_new_task_index_mapping[old_task_index] = current_task_index
-                    old_new_subtask_index_mapping[old_task_index] = {}
-
-                    # Get existing subtasks in current dataset
-                    current_subtasks = self.meta.subtasks[current_task_index]
-                    existing_subtask_names = set(current_subtasks.values())
-
-                    # Find next available subtask key (assuming keys are strings of integers)
-                    next_subtask_key = self.meta.get_subtasks_num(current_task_index)
-
-                    # Iterate through other dataset's subtasks
-                    for old_subtask_key, subtask_name in other_dataset.meta.subtasks[
-                        old_task_index
-                    ].items():
-                        if subtask_name not in existing_subtask_names:
-                            # Add new subtask
-                            self.meta.subtasks[current_task_index][next_subtask_key] = (
-                                subtask_name
-                            )
-                            old_new_subtask_index_mapping[old_task_index][
-                                old_subtask_key
-                            ] = (current_task_index, next_subtask_key)
-                            self.meta.subtask_to_subtask_index[subtask_name] = {
-                                "task_index": current_task_index,
-                                "subtask_index": next_subtask_key,
-                            }
-                            next_subtask_key = int(next_subtask_key) + 1
-                        else:
-                            # Subtask already exists
-                            old_new_subtask_index_mapping[old_task_index][
-                                old_subtask_key
-                            ] = (
-                                current_task_index,
-                                self.meta.subtask_to_subtask_index[subtask_name][
-                                    "subtask_index"
-                                ],
-                            )
-
-        print(old_new_task_index_mapping)
-        print(old_new_subtask_index_mapping)
-        # assert False
+        assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
+        path1 = other_dataset.root / "depth" / "chunk_000" / "observation_depth_head"
+        move_depth_flag = next(path1.glob("*.svo2"), None) is not None
+        #breakpoint()
         # Append all the frames other dataset to the current dataset.
         for edx in range(other_dataset.meta.total_episodes):
             # Get source paths
@@ -1234,47 +1141,6 @@ class LeRobotDatasetManager(BaseDataset):
                 ep_dict["episode_index"], new_ep_idx
             )
 
-            # Update task indices and subtask indices if there were any mappings
-            if old_new_task_index_mapping:
-                # Get original task indices array
-                old_task_indices = ep_dict["task_index"]
-                num_frames = len(old_task_indices)
-
-                # Map task indices
-                new_task_indices = []
-                for idx in old_task_indices:
-                    idx = int(idx)  # Ensure integer type
-                    new_idx = old_new_task_index_mapping.get(idx, idx)
-                    new_task_indices.append(int(new_idx))
-                ep_dict["task_index"] = new_task_indices
-
-                # Update subtask indices if they exist in the dataset
-                if "subtask_index" in ep_dict:
-                    old_subtask_indices = ep_dict["subtask_index"]
-                    new_subtask_indices = []
-
-                    # For each frame in the episode
-                    for frame_idx in range(num_frames):
-                        old_task_idx = int(old_task_indices[frame_idx])
-                        old_subtask_idx = int(old_subtask_indices[frame_idx][0])
-
-                        # Get the new task and subtask indices from our mapping
-                        if (
-                            old_task_idx in old_new_subtask_index_mapping
-                            and str(old_subtask_idx)
-                            in old_new_subtask_index_mapping[old_task_idx]
-                        ):
-                            _, new_subtask_idx = old_new_subtask_index_mapping[
-                                old_task_idx
-                            ][str(old_subtask_idx)]
-                            # print(new_subtask_idx)
-                            new_subtask_indices.append([int(new_subtask_idx)])
-                        else:
-                            # If no mapping exists, keep the old index
-                            new_subtask_indices.append([int(old_subtask_idx)])
-
-                    ep_dict["subtask_index"] = new_subtask_indices
-
             # Save updated parquet file with original features to preserve dtypes
             new_ep_dataset = datasets.Dataset.from_dict(
                 ep_dict, features=ep_dataset.features
@@ -1291,6 +1157,21 @@ class LeRobotDatasetManager(BaseDataset):
                 )
                 dst_video.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src_video, dst_video)
+
+            # TODO: this is hardcode for now. need to update the depth path once added depth features in meta.
+            # TODO(zhexin): add depth operation if exists.
+            if move_depth_flag:
+                chunk_index = edx // DEFAULT_CHUNK_SIZE
+                source_depth_path = other_dataset.root / "depth" / f"chunk_{chunk_index:03d}" / "observation_depth_head" / f"episode_{edx:06d}.svo2"
+                dst_chunk_index = self.meta.get_episode_chunk(new_ep_idx)
+                dst_depth_path = self.root / "depth" / f"chunk_{dst_chunk_index:03d}" / "observation_depth_head" / f"episode_{new_ep_idx:06d}.svo2"
+                dst_depth_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source_depth_path, dst_depth_path)
+            
+
+
+
+
         original_total_episodes = self.meta.total_episodes
         self.meta.info["total_episodes"] = (
             self.meta.total_episodes + other_dataset.meta.total_episodes
@@ -1307,6 +1188,19 @@ class LeRobotDatasetManager(BaseDataset):
             ep["episode_index"] = original_total_episodes + ep["episode_index"]
 
         self.meta.episodes = self.meta.episodes + other_episodes
+        self.meta.tasks = self.meta.tasks | other_dataset.meta.tasks
+
+        # Merge skills
+        # 1. Update skill_ids set
+        self.meta.skill_ids.update(other_dataset.meta.skill_ids)
+        # 2. Copy skill YAML files from other dataset to this one
+        skills_dir = self.root / SKILLS_PATH
+        skills_dir.mkdir(exist_ok=True, parents=True)
+        for skill_id in other_dataset.meta.skill_ids:
+            src_skill = other_dataset.root / SKILLS_PATH / f"{skill_id}.yaml"
+            dst_skill = skills_dir / f"{skill_id}.yaml"
+            if not dst_skill.exists() and src_skill.exists():
+                shutil.copy2(src_skill, dst_skill)
 
         # Save updated metadata
         self.meta.save_info()
