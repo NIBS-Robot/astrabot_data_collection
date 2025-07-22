@@ -14,6 +14,20 @@ from robot_policy_deploy.deploy_configs import (
 )
 from policy_learning.policy.factory import make_policy
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
+
+
+class SequencialSkillPolicyWrapper:
+    def __init__(
+        self,
+        cfg: DeployMultiPolicyPipelineConfig,
+    ):
+        self.cfg = cfg
+        self.policy_manager = SequentialSkillPolicyManager(
+            skill_policy_config_mapping=cfg.skill_policy_config_mapping,
+            gpu_device=cfg.device
+        )
+        
 
 
 class DeployPolicyWrapper:
