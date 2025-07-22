@@ -91,8 +91,8 @@ class LeRobotSingleDataset(BaseDataset):
         # 1. episode_filter - labeled in episodes.jsonl {"episode_labels": {"quality": "good"}}
         # 2. chunk_filter - label as breakpoints in episodes.jsonl {"chunk_labels": {"skill_breakpoint": [...]}}
         validity_labels_filter: List[str] = [
-            "success",
-            "recovered",
+            "smooth",
+            "corrected",
         ],  # This will be episode level filter.
         # skills_filter: List[str] | None = None, # This is something like a chunk level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
