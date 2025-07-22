@@ -105,6 +105,10 @@ class LeRobotDatasetManager(BaseDataset):
             self.local_files_only,
             load_skill_metadata=False,  # No need to load the actual skill metadata for data collection.
         )
+
+        # Check frame count and image count.
+        self.meta_info_sanity_check()
+
         if skill_sequence is not None and skill_library_path is not None:
             # If meta need to be updated, update it.
             self.meta.update_skills(skill_sequence, skill_library_path)
@@ -125,7 +129,6 @@ class LeRobotDatasetManager(BaseDataset):
         check_timestamps_sync(
             self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
         )
-        # self.update_dataset_info()
 
         # Available stats implies all videos have been encoded and dataset is iterable
         self.consolidated = self.meta.stats is not None
@@ -191,6 +194,31 @@ class LeRobotDatasetManager(BaseDataset):
         obj.skip_video_frame_query = False
         obj.video_encode_method = video_encode_method
         return obj
+
+    def meta_info_sanity_check(self):
+        """
+        Check the meta info of the dataset.
+        Use epsiodes.jsonl as the standard.
+        """
+        # Check frame count and image count.
+        # Count the number of episodes.
+        # Num episodes
+        num_episodes = len(self.meta.episodes)
+        frame_count = 0
+        for episode_meta in self.meta.episodes:
+            frame_count += episode_meta["length"]
+
+        if frame_count != self.meta.total_frames:
+            print(f"Frame count {frame_count} does not match total frames {self.meta.total_frames} in the metadata, updating the metadata.")
+            self.meta.info["total_frames"] = frame_count
+        if num_episodes != self.meta.total_episodes:
+            print(f"Number of episodes {num_episodes} does not match total episodes {self.meta.total_episodes} in the metadata, updating the metadata.")
+            self.meta.info["total_episodes"] = num_episodes
+        num_video_keys = len(self.meta.video_keys)
+        num_videos = num_episodes * num_video_keys
+        if num_videos != self.meta.info["total_videos"]:
+            print(f"Number of videos {num_videos} does not match total videos {self.meta.info['total_videos']} in the metadata, updating the metadata.")
+            self.meta.info["total_videos"] = num_videos
 
     def load_hf_dataset(self) -> datasets.Dataset:
         """hf_dataset contains all the observations, states, actions, rewards, etc."""
