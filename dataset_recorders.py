@@ -168,9 +168,6 @@ class LeRobotDatasetRecorder:
             "skill_quality": [],
             "breakpoints": [],
         }
-        # self.skill_breakpoints = []  # Record the frame count of breakpoints.
-        # self.skill_qualities = []
-        # self.skill_sequence = []
         # ==============================
         # End of chunk labels
         # ==============================
@@ -178,7 +175,6 @@ class LeRobotDatasetRecorder:
         # Log current skill id and skill instruction.
         self.current_skill_id = None
         self.current_skill_instruction = None
-
 
         self.send_instruction = send_instruction
         if self.send_instruction:
