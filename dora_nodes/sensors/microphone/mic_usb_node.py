@@ -35,6 +35,7 @@ class AudioRecorder:
         self.audio_queue = queue.Queue()
         self.is_recording = False
         self.stream = None
+        self.last_recorded_chunk = None
         # self.recording_thread = None
 
     def audio_callback(self, indata, frames, time, status):
@@ -92,8 +93,6 @@ class AudioRecorder:
         if len(audio_chunks) > 0:
             # Combine all chunks
             recording_data = np.concatenate(audio_chunks)
-            print(f"Recording data shape: {recording_data.shape}")
-
             if output_file:
                 # Convert to 16-bit PCM
                 wav_data = np.int16(recording_data * 32767)
@@ -101,10 +100,17 @@ class AudioRecorder:
                 # Save as WAV file
                 write(output_file, self.sample_rate, wav_data)
                 print(f"Recording saved to {output_file}")
+            self.last_recorded_chunk = recording_data
             return recording_data
         else:
             print("No audio was recorded.")
             return None
+
+    def save(self, output_file: str) -> np.ndarray | None:
+        wav_data = np.int16(self.last_recorded_chunk * 32767)
+        # Save as WAV file
+        write(output_file, self.sample_rate, wav_data)
+        print(f"Recording saved to {output_file}")
 
     def close(self):
         if self.stream is not None:

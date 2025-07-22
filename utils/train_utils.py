@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-18 03:54:34
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-05-04 00:36:46
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-22 12:19:54
 FilePath: /code/projects/robot_learning/robot_learning/utils/train_utils.py
 Description: A checkpoint manager that wraps the checkpoint saving logic.
 
@@ -32,7 +32,7 @@ from policy_learning.training.optim.schedulers import (
     save_scheduler_state,
 )
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.utils.random_utils import load_rng_state, save_rng_state
+from common.utils.random_utils import load_rng_state, save_rng_state
 from policy_learning.training.train_configs import TrainPipelineConfig
 
 
