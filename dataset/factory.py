@@ -37,7 +37,7 @@ def make_training_dataset(cfg: TrainPipelineConfig) -> LeRobotSingleDataset:
             sample_fps=cfg.policy.freq,
             use_relative_action=cfg.policy.use_relative_action,
             action_relative_to_pose=cfg.task.robot.action_relative_to_pose,
-            long_horizon_training=cfg.policy.long_horizon_training,
+            long_horizon_training=cfg.long_horizon_training,
         )
     else:
         raise NotImplementedError("The MultiLeRobotDataset isn't supported for now.")
