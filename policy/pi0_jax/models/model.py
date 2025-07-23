@@ -39,8 +39,10 @@ class ModelType(enum.Enum):
 
 # Simulator keys
 IMAGE_KEYS = (
-    "agentview_0_rgb",
-    "hand_0_rgb",
+    "base_0_rgb",
+    "left_wrist_0_rgb",
+    "right_wrist_0_rgb",
+    # "chest_0_rgb",
 )
 
 
