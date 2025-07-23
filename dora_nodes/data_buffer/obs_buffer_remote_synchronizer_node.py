@@ -44,14 +44,15 @@ class ObsStateSynchronizer:
         self.data_deque: deque[tuple[int, dict]] = deque()
         self.tolerance_us = tolerance_us
 
-    def put_image(self, topic: str, image: np.ndarray, timestamp_us: int):
+    def put_image(self, topic: str, image: np.ndarray, timestamp_us: str):
         """Put the image into the buffer
 
         Args:
             topic: str
             image: np.ndarray
-            timestamp_us: int
+            timestamp_us: str
         """
+        timestamp_us: int = int(timestamp_us)
         # check for increasing timestamp
         if not self.image_deques.get(topic):
             self.image_deques[topic] = deque()
@@ -65,12 +66,15 @@ class ObsStateSynchronizer:
             )
         self.image_deques[topic].append((timestamp_us, image))
 
-    def put_data(self, data_dict: dict, timestamp_us: int):
+    def put_data(self, data_dict: dict, timestamp_us: str):
         """Put the data into the buffer
         Args:
             data_dict: dict
             timestamp_us: int
         """
+        logger.info(f"Received obs_buffer with keys: {list(data_dict.keys())}")
+        print(f"Received obs_buffer with timestamp: {timestamp_us}")
+        timestamp_us: int = int(timestamp_us)
         # check for increasing timestamp
         if self.data_deque and timestamp_us <= self.data_deque[-1][0]:
             raise ValueError(
@@ -88,7 +92,8 @@ class ObsStateSynchronizer:
             return None
         data_timestamp_us, data_dict = self.data_deque.popleft()
         for k in self.image_deques.keys():
-            image_timestamp_us, image = self.image_deques[k].popleft()
+            # NOTE: not popping the image from the deque
+            image_timestamp_us, image = self.image_deques[k][0]
             # TODO: fails if our assumption is wrong
             if abs(image_timestamp_us - data_timestamp_us) > self.tolerance_us:
                 logger.warning(
@@ -125,7 +130,8 @@ class ObsStateSynchronizer:
                 logger.warning(
                     f"Image timestamp {self.image_deques[k][0][0]} is not within tolerance {self.tolerance_us} of data timestamp {data_ts}"
                 )
-                return False
+                return True
+                # return False
 
         return True
 
@@ -145,7 +151,6 @@ def handle_input(
     """
     match event["id"]:
         case "obs_buffer":
-            logger.info(f"Received obs_buffer with keys: {list(event['value'].keys())}")
             obs_state_synchronizer.put_data(
                 event["value"].to_numpy(zero_copy_only=False).item(),
                 event["metadata"]["timestamp_us"],
@@ -171,7 +176,9 @@ def handle_input(
                 return True
 
             obs_state_synchronizer.put_image(
-                event["id"], event["value"], event["metadata"]["timestamp_us"]
+                event["id"],
+                event["value"].to_numpy(),
+                event["metadata"]["timestamp_us"],
             )
     return True
 
