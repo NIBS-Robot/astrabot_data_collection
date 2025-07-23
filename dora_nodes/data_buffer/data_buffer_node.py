@@ -126,6 +126,8 @@ def main():
                     pa.array([frame_no_image]),
                     metadata={"timestamp_us": this_frame_time_us},
                 )
+                # print(f"send obs dict: {frame_no_image}")
+                # np.save("obs_dict.npy", frame_no_image)
 
             elif dora_id == "replan_trigger":
                 # Takes about 0.003s
