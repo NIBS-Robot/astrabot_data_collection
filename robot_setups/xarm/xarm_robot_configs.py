@@ -284,9 +284,9 @@ class XarmMobileDualMaskConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
-            # f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_{'eye'}": PolicyFeatureMeta(
-            #     dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            # ),  # not collected
+            f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_{'eye'}": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),  # not collected
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
