@@ -19,12 +19,18 @@ from common.utils.utils_fn import log_say
 from common.robot_setups import RobotSetupConfig
 from common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
+from enum import Enum
 
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {
     "observation_depth_head": Path("svo2_data/"),
 }
+
+
+class DataRecorderMode(str, Enum):
+    DATA_COLLECTION = "data_collection"
+    HUMAN_IN_THE_LOOP = "human_in_the_loop"
 
 
 def parse_dora_graph_path(dora_graph_path: str, config_path: str) -> str:
@@ -127,7 +133,7 @@ class LeRobotDatasetRecorder:
         self.use_depth = use_depth
         # Get dora graph path from environment
         self.dora_graph_path = dora_graph_path
-        self.teleop_mode = False
+        self.human_interference_mode = False
         print(
             f"[{robot_type}_recorder] DORA_GRAPH_PATH from env: {self.dora_graph_path}"
         )
@@ -258,8 +264,8 @@ class LeRobotDatasetRecorder:
         else:
             return False
 
-    def change_teleop_mode(self):
-        self.teleop_mode = not self.teleop_mode
+    def toggle_human_interference_mode(self):
+        self.human_interference_mode = not self.human_interference_mode
 
     def add_frame(self, obs_dict: Dict[str, np.ndarray]):
         """Add a frame to the current episode."""
@@ -274,7 +280,7 @@ class LeRobotDatasetRecorder:
         #     print(f"[dataset_recorder] Saved {key}: {value.shape}")
         obs_dict["task_id"] = str(self.task_id)
         assert self.current_skill_id is not None
-        if self.teleop_mode:
+        if self.human_interference_mode:
             obs_dict["skill_id"] = str(self.current_skill_id)+"_recover"
         else:
             obs_dict["skill_id"] = str(self.current_skill_id)

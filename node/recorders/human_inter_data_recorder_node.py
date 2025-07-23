@@ -86,8 +86,8 @@ def main():
                         pa.array([recorder.data_collection_instruction])
                     )
             elif dora_id == "teleop_mode":
-                recorder.change_teleop_mode()
-                node.send_output("teleop_mode", pa.array([recorder.teleop_mode]))
+                recorder.toggle_human_interference_mode()
+                node.send_output("teleop_mode", pa.array([recorder.human_interference_mode]))
             # Handle episode status
             elif dora_id.startswith("status_"):
                 episode_status = dora_id.split("_")[-1]
