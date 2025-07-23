@@ -22,9 +22,9 @@ import pandas as pd
 import requests
 from flask import Flask, redirect, render_template, request, url_for
 from lerobot import available_datasets
-from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-from lerobot.common.datasets.utils import IterableNamespace
-from lerobot.common.utils.utils import init_logging
+from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
+from common.dataset.dataset_utils.utils import IterableNamespace
+from common.dataset.dataset_utils.utils import init_logging
 
 from flask import jsonify  # zhangzhen
 #!/usr/bin/env python
@@ -165,8 +165,7 @@ def run_server(
 
         if dataset_param:
             dataset_namespace, dataset_name = dataset_param.split("/")
-            return redirect(
-                url_for(
+            return redirect(        url_for(
                     "show_episode",
                     dataset_namespace=dataset_namespace,
                     dataset_name=dataset_name,
@@ -212,29 +211,22 @@ def run_server(
                 "Make sure to convert your LeRobotDataset to v2 & above. See how to convert your dataset at https://github.com/huggingface/lerobot/pull/461",
                 400,
             )
-        dataset_version = (
-            str(dataset.meta._version)
-            if isinstance(dataset, LeRobotDatasetManager)
-            else dataset.codebase_version
-        )
-        match = re.search(r"v(\d+)\.", dataset_version)
-        if match:
-            major_version = int(match.group(1))
-            if major_version < 2:
-                return "Make sure to convert your LeRobotDataset to v2 & above."
 
         # Get filter parameters from request
         task_id_filter = request.args.get("task_id", None)
         status_filter = request.args.get("status", None)
         skill_filter = request.args.get("skill_id", None)
+        quality_filter = request.args.get("quality", None)
 
         # Read episodes.jsonl content
         episodes_jsonl = []
         task_status = "unknown"
-        episodes_status_map = {}  # Store all episode statuses
-        available_task_ids = set()  # Store unique task IDs
-        available_skills = {}  # Store skill IDs and their descriptions
-        filtered_episodes = []  # Store episodes that match the filters
+        current_quality = "unknown"
+        episodes_status_map = {}
+        episodes_quality_map = {}
+        available_task_ids = set()
+        available_skills = {}
+        filtered_episodes = []
 
         if dataset is not None and hasattr(dataset, "root"):
             jsonl_path = Path(dataset.root) / "meta" / "episodes.jsonl"
@@ -242,63 +234,75 @@ def run_server(
                 with open(jsonl_path, "r", encoding="utf-8") as f:
                     episodes_jsonl = [json.loads(line) for line in f if line.strip()]
 
-            # Process all episodes for filtering
-            for ep in episodes_jsonl:
-                ep_status = ep.get("task_status", "unknown")
-                if isinstance(ep_status, list):
-                    ep_status = ep_status[-1] if ep_status else "unknown"
+                # Process all episodes for filtering
+                for ep in episodes_jsonl:
+                    ep_status = ep.get("task_status", "unknown")
+                    ep_quality = ep.get("quality", "unknown")
+                    if isinstance(ep_status, list):
+                        ep_status = ep_status[-1] if ep_status else "unknown"
 
-                ep_tasks = ep.get("tasks", [])
-                ep_index = ep.get("episode_index")
-                ep_skills = ep.get("skill_sequence", [])
+                    ep_tasks = ep.get("tasks", [])
+                    ep_index = ep.get("episode_index")
+                    ep_skills = ep.get("skill_sequence", [])
 
-                # Store task IDs and status mapping
-                for task in ep_tasks:
-                    available_task_ids.add(task)
-                episodes_status_map[ep_index] = ep_status
+                    # Store task IDs, status and quality mapping
+                    for task in ep_tasks:
+                        available_task_ids.add(task)
+                    episodes_status_map[ep_index] = ep_status
+                    episodes_quality_map[ep_index] = ep_quality
 
-                # Store unique skills and get their descriptions
-                for skill_id in ep_skills:
-                    if skill_id not in available_skills and isinstance(
-                        dataset, LeRobotDatasetManager
-                    ):
-                        try:
-                            skill_desc = dataset.meta.get_skill_description(skill_id)
-                            available_skills[skill_id] = skill_desc
-                        except (FileNotFoundError, KeyError, Exception) as e:
-                            logging.warning(
-                                f"Could not get description for skill {skill_id}: {e}"
-                            )
-                            available_skills[skill_id] = (
-                                skill_id  # Fallback to ID if description not available
-                            )
+                    # Store unique skills and get their descriptions
+                    for skill_id in ep_skills:
+                        if skill_id not in available_skills and isinstance(
+                            dataset, LeRobotDatasetManager
+                        ):
+                            try:
+                                skill_desc = dataset.meta.get_skill_description(skill_id)
+                                available_skills[skill_id] = skill_desc
+                            except (FileNotFoundError, KeyError, Exception) as e:
+                                logging.warning(
+                                    f"Could not get description for skill {skill_id}: {e}"
+                                )
+                                available_skills[skill_id] = skill_id
 
-                # Apply filters
-                matches_task = not task_id_filter or any(
-                    task_id_filter in task for task in ep_tasks
-                )
-                matches_status = not status_filter or ep_status == status_filter
-                matches_skill = not skill_filter or skill_filter in ep_skills
+                    # Apply filters
+                    matches_task = not task_id_filter or any(
+                        task_id_filter in task for task in ep_tasks
+                    )
+                    matches_status = not status_filter or ep_status == status_filter
+                    matches_skill = not skill_filter or skill_filter in ep_skills
+                    matches_quality = not quality_filter or ep_quality == quality_filter
 
-                if matches_task and matches_status and matches_skill:
-                    filtered_episodes.append(ep_index)
+                    if matches_task and matches_status and matches_skill and matches_quality:
+                        filtered_episodes.append(ep_index)
 
-                # Get current episode status
-                if ep_index == episode_id:
-                    task_status = ep_status
+                    # Get current episode status and quality
+                    if ep_index == episode_id:
+                        task_status = ep_status
+                        current_quality = ep_quality
 
         # If no episodes match the filters, use all episodes
         if not filtered_episodes:
             filtered_episodes = list(episodes_status_map.keys())
 
-        # Get unique statuses for filter options
+        # Get unique statuses and qualities for filter options
         available_statuses = sorted(list(set(episodes_status_map.values())))
+        available_qualities = sorted(list(set(episodes_quality_map.values())))
         available_task_ids = sorted(list(available_task_ids))
         available_skills = dict(sorted(available_skills.items()))
+
+        # Define quality colors
+        quality_colors = {
+            "smooth": "green",
+            "fail": "red",
+            "corrected": "yellow",
+            "unknown": "gray"
+        }
 
         episode_data_csv_str, columns, ignored_columns = get_episode_data(
             dataset, episode_id
         )
+
         dataset_info = {
             "repo_id": f"{dataset_namespace}/{dataset_name}",
             "num_samples": dataset.num_frames
@@ -374,8 +378,12 @@ def run_server(
             columns=columns,
             ignored_columns=ignored_columns,
             episodes_status=episodes_status_map,
+            episodes_quality=episodes_quality_map,
+            quality_colors=quality_colors,
             task_status=task_status,
+            current_quality=current_quality,
             available_statuses=available_statuses,
+            available_qualities=available_qualities,
             available_task_ids=available_task_ids,
             available_skills=available_skills,
             current_task_id=task_id_filter,
