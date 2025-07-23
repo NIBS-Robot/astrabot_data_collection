@@ -26,8 +26,10 @@ import yaml
 import pyarrow as pa
 from collections import deque
 from common.utils.utils_fn import force_getenv
-from loguru import logger
+import logging
 import numpy as np
+
+logger = logging.getLogger("obs_buffer_remote_synchronizer_node")
 
 
 class ObsStateSynchronizer:
@@ -61,9 +63,12 @@ class ObsStateSynchronizer:
             len(self.image_deques[topic]) > 0
             and timestamp_us <= self.image_deques[topic][-1][0]
         ):
-            raise ValueError(
+            logger.warning(
                 f"Timestamp {timestamp_us} is not greater than the last timestamp {self.image_deques[topic][-1][0]} for topic {topic}"
             )
+            # raise ValueError(
+            #     f"Timestamp {timestamp_us} is not greater than the last timestamp {self.image_deques[topic][-1][0]} for topic {topic}"
+            # )
         self.image_deques[topic].append((timestamp_us, image))
 
     def put_data(self, data_dict: dict, timestamp_us: str):
@@ -77,9 +82,12 @@ class ObsStateSynchronizer:
         timestamp_us: int = int(timestamp_us)
         # check for increasing timestamp
         if self.data_deque and timestamp_us <= self.data_deque[-1][0]:
-            raise ValueError(
+            logger.warning(
                 f"Timestamp {timestamp_us} is not greater than the last timestamp {self.data_deque[-1][0]}"
             )
+            # raise ValueError(
+            #     f"Timestamp {timestamp_us} is not greater than the last timestamp {self.data_deque[-1][0]}"
+            # )
         self.data_deque.append((timestamp_us, data_dict))
 
     def pop_obs(self) -> dict | None:
@@ -122,12 +130,13 @@ class ObsStateSynchronizer:
             # make sure we get the "latest" image
             while (
                 len(self.image_deques[k]) > 1
-                and self.image_deques[k][1][0] < data_ts - self.tolerance_us
+                and self.image_deques[k][1][0] < data_ts + self.tolerance_us
             ):
                 self.image_deques[k].popleft()
+            print("Image deque size: ", len(self.image_deques[k]))
 
             if self.image_deques[k][0][0] < data_ts - self.tolerance_us:
-                logger.debug(
+                logger.warning(
                     f"Image timestamp {self.image_deques[k][0][0]} is not within tolerance {self.tolerance_us} of data timestamp {data_ts}"
                 )
                 return True
