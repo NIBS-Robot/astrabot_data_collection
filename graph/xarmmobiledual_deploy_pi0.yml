@@ -1,49 +1,9 @@
 # amp
 nodes:
-  # # ================Microphone Node===============
-  # - id: mic_node
-  #   custom:
-  #     source: ../../dora_node/sensors/microphone/mic_usb_node.py
-  #     inputs:
-  #       toggle_recording: keyboard/backspace
-  #       stop: keyboard/esc
-  #     outputs:
-  #       - audio_data
-  #     envs:
-  #       SAMPLE_RATE: 48000
-
-  # # ================SenseVoice Node===============
-  # - id: sensevoice
-  #   custom:
-  #     source: ../../dora_node/sensors/microphone/sensevoice_node.py
-  #     inputs:
-  #       mic_data: mic_node/audio_data
-  #       stop: keyboard/esc
-  #     outputs:
-  #       - transcript_text
-  #     envs:
-  #       LANGUAGE_CHOICE: auto
-  #       ASR_DEVICE: cpu
-  #       NUM_THREADS: 4
-  #       INPUT_SAMPLING_RATE: 48000
-
-  # # ================Simple Prompt Parse Node===============
-  # - id: simple_prompt_parse_node
-  #   custom:
-  #     source: ../node/voice_control/simple_prompt_parse_node.py
-  #     inputs:
-  #       transcript_text: sensevoice/transcript_text
-  #       stop: keyboard/esc
-  #     outputs:
-  #       - prompt
-  #       - start_rollout
-  #       - stop_rollout
-  #       - reset
-
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../robot/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: action_buffer/action_left_exec
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -63,7 +23,7 @@ nodes:
         WSG_PORT: 1000
   - id: control_right
     custom:
-      source: ../../robot/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: action_buffer/action_right_exec
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -84,7 +44,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../dora_node/keyboard/keyboard_r_node.py
+      source: ../../common/dora_nodes/keyboard/keyboard_r_node.py
       inputs:
         tick: dora/timer/millis/5
         disable_keys: language_input_node/disable_keys
@@ -103,34 +63,17 @@ nodes:
   
   - id: language_input_node
     custom:
-      source: ../../dora_node/input/language_input_node.py
+      source: ../../common/dora_nodes/input/language_input_node.py
       inputs:
         start_typing: keyboard/alt_l
       outputs:
         - language_input
         - disable_keys
 
-
-  # ================Local Annotation Interface===============
-  - id: play_chess_interface
-    custom:
-      source: ../../dora_node/sensors/play_chess_interface.py
-      inputs:
-        image: mask_node/image_vis
-        tick: dora/timer/millis/100
-        stop: keyboard/esc
-      outputs:
-        - uv_data
-        - reset_image
-      envs:
-        HOST: 127.0.0.1
-        PORT: 5000
-        CHESS_COLOR: blue
-
   # # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../dora_node/sensors/single_zed_node.py
+      source: ../../common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -152,7 +95,7 @@ nodes:
 
   - id: fisheye_camera
     custom:
-      source: ../../dora_node/sensors/webcam_node.py
+      source: ../../common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -168,7 +111,7 @@ nodes:
 
   - id: left_wrist_camera
     custom:
-      source: ../../dora_node/sensors/single_realsense_node.py
+      source: ../../common/dora_nodes/sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
         stop: keyboard/esc
@@ -182,7 +125,7 @@ nodes:
         VISUALIZE: 1
   - id: right_wrist_camera
     custom:
-      source: ../../dora_node/sensors/single_realsense_node.py
+      source: ../../common/dora_nodes/sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
         stop: keyboard/esc
@@ -195,25 +138,9 @@ nodes:
         FPS: 30 # Hardware update rate.
         VISUALIZE: 1
 
-  - id: mask_node
-    custom:
-      source: ../../dora_node/sensors/add_mask.py
-      inputs:
-        image: head_camera/right_image
-        uv_data: play_chess_interface/uv_data
-        reset_image: play_chess_interface/reset_image
-        # text_input: language_input_node/language_input
-        stop: keyboard/esc
-        reset: keyboard/shift_r
-      outputs:
-        - mask
-        - image_vis
-      envs:
-        PIXEL_SIZE: 25  # Size of the mask square
-
   - id: obs_buffer
     custom:
-      source: ../../dora_node/data_buffer/obs_buffer_node.py
+      source: ../../common/dora_nodes/data_buffer/obs_buffer_node.py
       inputs:
         # tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         observation_images_right_eye: head_camera/right_image
@@ -250,7 +177,6 @@ nodes:
         stop: keyboard/esc
         language_input: language_input_node/language_input
         # voice_input: simple_prompt_parse_node/prompt
-        uv_data: play_chess_interface/uv_data
       outputs:
         - action_pred
       envs:
