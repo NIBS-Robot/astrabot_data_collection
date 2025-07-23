@@ -242,6 +242,7 @@ nodes:
         next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
         reset: teleop/Button_B  # Reset to the initial skill.
         terminate: keyboard/esc
+        episode_status: recorder/episode_status
       outputs:
         - skill_info
         - skill_id
@@ -333,6 +334,7 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
+        RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/chess_play
         ROBOT_TYPE: xarm_mobile_dual_mask
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
