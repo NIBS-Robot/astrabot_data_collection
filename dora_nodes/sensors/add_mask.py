@@ -56,19 +56,6 @@ def main():
                 # Always create a fresh mask (3 channels for mask output)
                 mask = np.zeros((image_height, image_width, 3), dtype=np.uint8)
 
-                # Add points to mask only if all_points is not empty
-                if all_points:
-                    for point in all_points:
-                        if len(point) == 3:  # [action_type, x, y]
-                            action_type, px, py = point
-                        elif len(point) == 2:  # [x, y]
-                            px, py = point
-                            action_type = None
-                        else:
-                            continue  # Skip invalid points
-                        mask = create_mask_around_point(
-                            mask, px, py, pixel_size=pixel_size
-                        )
                 # Create visualization
                 vis_image = image.copy()
                 # Create mask overlay for visualization with boxes
@@ -81,7 +68,9 @@ def main():
                             action_type = None
                         else:
                             continue  # Skip invalid points
-                            
+                        mask = create_mask_around_point(
+                            mask, px, py, pixel_size=pixel_size
+                        )                            
                         if action_type is not None:
                             box_size = 30
                             half_size = box_size // 2
@@ -95,6 +84,12 @@ def main():
                             elif action_type == "place":
                                 cv2.circle(vis_image, (px, py), 4, (255, 0, 0), -1)
                                 cv2.rectangle(vis_image, (x1, y1), (x2, y2), (255, 0, 0), 3)
+                        else:
+                            # For points without action type, just draw the mask
+                            cv2.circle(vis_image, (px, py), 4, (0, 0, 255), -1)
+                            # Blend mask with visualization image
+                            alpha = 0.3  # Transparency factor
+                            vis_image = cv2.addWeighted(vis_image, 1, mask, alpha, 0)
 
                 # Send the mask as output (3 channels)
                 node.send_output(
