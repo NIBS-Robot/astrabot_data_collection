@@ -14,7 +14,7 @@ nodes:
         - data_obs_buffer
         - teleop_TABLE_XARM_PUBLISHER
       envs:
-        RUST_LOG: debug
+        RUST_LOG: info
         FPS: 30
         TOKIO_WORKER_THREADS: 4
         LIVEKIT_SERVER_IP: 192.168.10.18
