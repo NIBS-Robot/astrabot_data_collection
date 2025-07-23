@@ -607,28 +607,30 @@ def visualize_dataset_html(
     force_override: bool = False,
 ) -> Path | None:
     init_logging()
+    logging.info("Starting visualization...")
 
     template_dir = Path(__file__).resolve().parent.parent / "template"
+    logging.info(f"Template directory: {template_dir}")
 
     if output_dir is None:
-        # Create a temporary directory that will be automatically cleaned up
         output_dir = tempfile.mkdtemp(prefix="lerobot_visualize_dataset_")
-
+    
     output_dir = Path(output_dir)
+    logging.info(f"Output directory: {output_dir}")
+
     if output_dir.exists():
         if force_override:
             shutil.rmtree(output_dir)
+            logging.info("Removed existing output directory")
         else:
-            logging.info(
-                f"Output directory already exists. Loading from it: '{output_dir}'"
-            )
+            logging.info(f"Using existing output directory: '{output_dir}'")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-
     static_dir = output_dir / "static"
     static_dir.mkdir(parents=True, exist_ok=True)
 
     if dataset is None:
+        logging.info("No dataset provided, starting server for dataset selection")
         if serve:
             run_server(
                 dataset=None,
@@ -639,15 +641,23 @@ def visualize_dataset_html(
                 template_folder=template_dir,
             )
     else:
-        # Create a simlink from the dataset video folder containing mp4 files to the output directory
-        # so that the http server can get access to the mp4 files.
-        if isinstance(dataset, LeRobotDatasetManager):
-            ln_videos_dir = static_dir / "videos"
-            if not ln_videos_dir.exists():
-                ln_videos_dir.symlink_to((dataset.root / "videos").resolve().as_posix())
+        try:
+            logging.info("Setting up dataset visualization...")
+            # Create a simlink from the dataset video folder containing mp4 files to the output directory
+            # so that the http server can get access to the mp4 files.
+            if isinstance(dataset, LeRobotDatasetManager):
+                ln_videos_dir = static_dir / "videos"
+                if not ln_videos_dir.exists():
+                    videos_path = (dataset.root / "videos").resolve().as_posix()
+                    logging.info(f"Creating symlink to videos: {videos_path}")
+                    ln_videos_dir.symlink_to(videos_path)
 
-        if serve:
-            run_server(dataset, episodes, host, port, static_dir, template_dir)
+            if serve:
+                logging.info("Starting server...")
+                run_server(dataset, episodes, host, port, static_dir, template_dir)
+        except Exception as e:
+            logging.error(f"Error during visualization setup: {str(e)}")
+            raise
 
 
 def main():
@@ -727,27 +737,34 @@ def main():
     root = kwargs.pop("root")
     tolerance_s = kwargs.pop("tolerance_s")
 
-    dataset = None
-    if repo_id:
-        dataset = (
-            LeRobotDatasetManager(repo_id, root=root, tolerance_s=tolerance_s)
-            if not load_from_hf_hub
-            else get_dataset_info(repo_id)
-        )
-    elif root:
-        dataset = LeRobotDatasetManager(
-            repo_id="xarm_mobile_dual/serve_pasta_depth",
-            root=root,
-            tolerance_s=tolerance_s,
-            local_files_only=True,
-        )
-        print("Loaded dataset:", dataset)
-        print("repo_id:", getattr(dataset, "repo_id", None))
-        print("root:", getattr(dataset, "root", None))
-    else:
+    try:
+        logging.info(f"Initializing with root: {root}")
         dataset = None
+        if repo_id:
+            logging.info(f"Loading dataset from repo_id: {repo_id}")
+            dataset = (
+                LeRobotDatasetManager(repo_id, root=root, tolerance_s=tolerance_s)
+                if not load_from_hf_hub
+                else get_dataset_info(repo_id)
+            )
+        elif root:
+            logging.info(f"Loading local dataset from root: {root}")
+            dataset = LeRobotDatasetManager(
+                repo_id="xarm_mobile_dual/serve_pasta_depth",
+                root=root,
+                tolerance_s=tolerance_s,
+                local_files_only=True,
+            )
+            logging.info("Dataset loaded successfully")
+            logging.info(f"repo_id: {getattr(dataset, 'repo_id', None)}")
+            logging.info(f"root: {getattr(dataset, 'root', None)}")
+        else:
+            dataset = None
 
-    visualize_dataset_html(dataset, **vars(args))
+        visualize_dataset_html(dataset, **vars(args))
+    except Exception as e:
+        logging.error(f"Error during initialization: {str(e)}", exc_info=True)
+        raise
 
 
 if __name__ == "__main__":
