@@ -91,8 +91,8 @@ class LeRobotSingleDataset(BaseDataset):
         # 1. episode_filter - labeled in episodes.jsonl {"episode_labels": {"quality": "good"}}
         # 2. chunk_filter - label as breakpoints in episodes.jsonl {"chunk_labels": {"skill_breakpoint": [...]}}
         validity_labels_filter: List[str] = [
-            "success",
-            "recovered",
+            "smooth",
+            "corrected",
         ],  # This will be episode level filter.
         # skills_filter: List[str] | None = None, # This is something like a chunk level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
@@ -178,10 +178,10 @@ class LeRobotSingleDataset(BaseDataset):
 
         if validity_labels_filter is not None:
             # TODO(Siyuan): Put the episode level filter here.
-            task_status_labels = self.meta.get_task_labels()
+            quality_labels = self.meta.get_quality_labels()
             filtered_episodes = []
             for label in validity_labels_filter:
-                filtered_episodes.extend(task_status_labels[label])
+                filtered_episodes.extend(quality_labels[label])
             if episodes is None:
                 episodes = filtered_episodes
             else:
@@ -376,11 +376,13 @@ class LeRobotSingleDataset(BaseDataset):
         if self.long_horizon_training:
             # Get skill_breakpoints for this episode - safely access with default None
             # TODO(Siyuan): Udpate the way of getting breakpoints after the skill breakpoint labeling is updated.
-            skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
+            try:
+                skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"]["breakpoints"]
+            except KeyError:
+                # Rolling back to old format.
+                skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
+            assert skill_breakpoints is not None, f"No breakpoints found for episode {ep_idx}"
 
-        # Check if breakpoints exist and are not empty
-        if skill_breakpoints and len(skill_breakpoints) > 0:  # Need at least 1 points for a segment
-            # Find which segment the current frame belongs to using binary search
             local_idx = idx - ep_start.item()
 
             insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
