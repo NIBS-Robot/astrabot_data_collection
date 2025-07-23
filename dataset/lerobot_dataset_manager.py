@@ -1114,7 +1114,24 @@ class LeRobotDatasetManager(BaseDataset):
         )
         # print(self.meta.info["features"])
         # print(other_dataset.meta.info["features"])
-        assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
+        # assert self.meta.info["features"] == other_dataset.meta.info["features"], "Features are not compatible."
+        if self.meta.info["features"] != other_dataset.meta.info["features"]:
+            # Check if other_dataset features are a subset of self.meta features
+            other_features = set(other_dataset.meta.info["features"].keys())
+            self_features = set(self.meta.info["features"].keys())
+            
+            if not other_features.issubset(self_features):
+                missing_features = other_features - self_features
+                raise ValueError(f"Other dataset contains features not present in current dataset: {missing_features}")
+            
+            # Calculate features present in current dataset but missing in other dataset
+            missing_in_other = self_features - other_features
+            if missing_in_other:
+                logging.warning(f"Features present in current dataset but missing in other dataset: {missing_in_other}")
+            
+            # If we get here, other_dataset features are a subset, so we can proceed
+            logging.warning("Features are not identical but other dataset features are a subset of current dataset features. Proceeding with merge...")
+
         path1 = other_dataset.root / "depth" / "chunk_000" / "observation_depth_head"
         move_depth_flag = next(path1.glob("*.svo2"), None) is not None
         #breakpoint()
@@ -1149,6 +1166,8 @@ class LeRobotDatasetManager(BaseDataset):
 
             # Copy video files if they exist
             for vid_key in self.meta.video_keys:
+                if vid_key not in other_dataset.meta.video_keys:
+                    continue
                 src_video = other_dataset.root / other_dataset.meta.get_video_file_path(
                     edx, vid_key
                 )
@@ -1180,12 +1199,15 @@ class LeRobotDatasetManager(BaseDataset):
             self.meta.total_frames + other_dataset.meta.total_frames
         )
         self.meta.info["total_videos"] += other_dataset.meta.info["total_videos"]
+        breakpoint()
         # self.meta.info["episodes"] = self.meta.episodes + other_dataset.meta.episodes
         # print(self.meta.total_frames)
         # self.meta.info["episodes"] = self.meta.episodes + other_dataset.meta.episodes
         other_episodes = other_dataset.meta.episodes.copy()
         for ep in other_episodes:
             ep["episode_index"] = original_total_episodes + ep["episode_index"]
+            if missing_in_other:
+                ep["missing_features"] = list(missing_in_other)  # Convert set to list for JSON serialization
 
         self.meta.episodes = self.meta.episodes + other_episodes
         self.meta.tasks = self.meta.tasks | other_dataset.meta.tasks
