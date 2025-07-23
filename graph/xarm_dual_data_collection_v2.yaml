@@ -240,6 +240,7 @@ nodes:
         next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
         reset: teleop/Button_B
         terminate: keyboard/esc
+        episode_status: recorder/episode_status
       outputs:
         - skill_info
         - skill_id
