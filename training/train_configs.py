@@ -136,6 +136,8 @@ class TrainPipelineConfig(HubMixin):
 
     dataloader: DataloaderConfig = field(default_factory=DataloaderConfig)
 
+    long_horizon_training: bool = False
+
     # EMA decay rate (0 to disable EMA)
     ema: EMAConfig = field(default_factory=EMAConfig)
 
