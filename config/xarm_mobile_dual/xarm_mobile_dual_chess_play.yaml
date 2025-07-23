@@ -1,5 +1,5 @@
 robot_type: xarm_mobile_dual
-repo_id: qg_dataset/xarm_mobile_dual_pour
+repo_id: qg_dataset/xarm_mobile_dual_chess_play
 root: ./data/dataset_{}/
 fps: 30
 use_videos: true
