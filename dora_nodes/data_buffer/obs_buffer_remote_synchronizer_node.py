@@ -72,8 +72,8 @@ class ObsStateSynchronizer:
             data_dict: dict
             timestamp_us: int
         """
-        logger.info(f"Received obs_buffer with keys: {list(data_dict.keys())}")
-        print(f"Received obs_buffer with timestamp: {timestamp_us}")
+        logger.debug(f"Received obs_buffer with keys: {list(data_dict.keys())}")
+        # print(f"Received obs_buffer with timestamp: {timestamp_us}")
         timestamp_us: int = int(timestamp_us)
         # check for increasing timestamp
         if self.data_deque and timestamp_us <= self.data_deque[-1][0]:
@@ -96,7 +96,7 @@ class ObsStateSynchronizer:
             image_timestamp_us, image = self.image_deques[k][0]
             # TODO: fails if our assumption is wrong
             if abs(image_timestamp_us - data_timestamp_us) > self.tolerance_us:
-                logger.warning(
+                logger.debug(
                     f"Image timestamp {image_timestamp_us} is not within tolerance {self.tolerance_us} of data timestamp {data_timestamp_us}"
                 )
                 # raise ValueError(
@@ -115,7 +115,7 @@ class ObsStateSynchronizer:
             bool: True if the data is ready to be popped, False otherwise
         """
         if not self.data_deque:
-            logger.warning("No data to pop")
+            logger.debug("No data to pop")
             return False
         data_ts = self.data_deque[0][0]
         for k in self.image_deques.keys():
@@ -127,7 +127,7 @@ class ObsStateSynchronizer:
                 self.image_deques[k].popleft()
 
             if self.image_deques[k][0][0] < data_ts - self.tolerance_us:
-                logger.warning(
+                logger.debug(
                     f"Image timestamp {self.image_deques[k][0][0]} is not within tolerance {self.tolerance_us} of data timestamp {data_ts}"
                 )
                 return True
@@ -160,8 +160,8 @@ def handle_input(
         case "tick":
             obs = obs_state_synchronizer.pop_obs()
             if obs:
-                logger.info(f"Sending obs with keys: {list(obs.keys())}")
-                logger.info(
+                logger.debug(f"Sending obs with keys: {list(obs.keys())}")
+                logger.debug(
                     f"Sending obs with types: {[type(v) for v in obs.values()]}"
                 )
                 node.send_output(
@@ -169,10 +169,10 @@ def handle_input(
                     data=pa.array([obs]),
                 )
             else:
-                logger.info("No obs to send")
+                logger.debug("No obs to send")
         case _:
             if not event["metadata"].get("timestamp_us"):
-                logger.warning(f"No timestamp_us found for event: {event}, skipping")
+                logger.debug(f"No timestamp_us found for event: {event}, skipping")
                 return True
 
             obs_state_synchronizer.put_image(
