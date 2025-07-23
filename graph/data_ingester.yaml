@@ -144,7 +144,7 @@ nodes:
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
-        USE_DEPTH: 1
+        USE_DEPTH: 0
         TASK_ID: xarm_dual:packing
         FPS: 30
 
