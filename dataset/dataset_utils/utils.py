@@ -67,7 +67,7 @@ DEFAULT_PARQUET_PATH = (
 DEFAULT_IMAGE_PATH = (
     "images/{image_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.jpg"
 )
-DEFAULT_DEPTH_PATH = "depth/chunk-{episode_chunk:03d}/{depth_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.npy"
+DEFAULT_DEPTH_PATH = "depth/chunk-{episode_chunk:03d}/{depth_key}/episode_{episode_index:06d}.svo2" # TODO: Determine this.
 
 DATASET_CARD_TEMPLATE = """
 ---
@@ -187,7 +187,7 @@ def write_json(data: Dict, fpath: Path) -> None:
         json.dump(data, f, indent=4, ensure_ascii=False)
 
 
-def load_jsonlines(fpath: Path) -> List[Any]:
+def load_jsonlines(fpath: Path) -> List[Dict]:
     with jsonlines.open(fpath, "r") as reader:
         return list(reader)
 
@@ -525,8 +525,7 @@ def get_hf_features_from_features(features: Dict) -> datasets.Features:
             # TODO(pointcloud): add pointcloud support.
             continue
         elif ft["dtype"] == "depth":
-            # Handle depth data as string paths to depth files
-            # Skip depth features - they won't be stored in parquet files
+            # Will not store in the parquet file.
             continue
         elif "_camera_matrix" in key:
             # Handle camera matrix data as 2D arrays
@@ -858,6 +857,7 @@ def create_empty_dataset_info(
     robot_type: str,
     features: Dict,
     use_videos: bool,
+    use_depth: bool,
 ) -> Dict:
     return {
         "codebase_version": codebase_version,
@@ -872,6 +872,7 @@ def create_empty_dataset_info(
         "splits": {},
         "data_path": DEFAULT_PARQUET_PATH,
         "video_path": DEFAULT_VIDEO_PATH if use_videos else None,
+        "depth_path": DEFAULT_DEPTH_PATH if use_depth else None,
         "features": features,
     }
 
@@ -976,6 +977,7 @@ def check_timestamps_sync(
     This check is to make sure that each timestamps is separated to the next by 1/fps +/- tolerance to
     account for possible numerical error.
     """
+    # Convert HuggingFace Column to list of tensors before stacking
     timestamps = torch.stack(hf_dataset["timestamp"])
     diffs = torch.diff(timestamps)
     within_tolerance = torch.abs(diffs - 1 / fps) <= tolerance_s

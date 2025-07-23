@@ -5,9 +5,9 @@ use robot_learning_rust::otel;
 use tracing::{debug, info};
 
 /// This node is used to multiplex multiple input streams into a single output stream "output"
-/// 
+///
 /// Usage in dora graph:
-/// 
+///
 /// ```yaml
 /// - id: mux_node
 ///   custom:
@@ -27,7 +27,7 @@ fn main() -> Result<()> {
     let (mut node, mut events) = DoraNode::init_from_env()?;
 
     // setup tracing logger
-    let subscriber = otel::get_subscriber(&node.id().to_string());
+    let subscriber = otel::get_subscriber(node.id().as_ref());
     let _log_subscriber = tracing::subscriber::set_default(subscriber);
     info!("Mux node started");
 

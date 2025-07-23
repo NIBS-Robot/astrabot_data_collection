@@ -336,34 +336,42 @@ class LeRobotDatasetMetadata:
         skill_yaml_path = self.root / SKILLS_PATH / f"{skill_id}.yaml"
         return SkillMetadata.from_yaml(skill_yaml_path)
 
-    def get_task_labels(self) -> Dict[str, List[int]]:
+    def get_quality_labels(self) -> Dict[str, List[int]]:
         """
         Aggregate episode indices by task status lablels.
         """
-        # TODO: Refactor this to handle a sequence of task status labels
-        # - each episode can have multiple labels.
-        task_labels = {status.value: [] for status in DatasetEpisodeQuality}
-
+        quality_labels = {
+            status: [] for status in DatasetEpisodeQuality._value2member_map_.keys()
+        }
         for episode_dict in self.episodes:
-            # print(episode_dict)
-            # TODO: This now hard coded for the first task status in the list. In the future where there are
-            # multiple task status we need to change this.
-            this_ep_label = episode_dict["task_status"]
-            if isinstance(this_ep_label, str):
-                task_labels[this_ep_label].append(episode_dict["episode_index"])
-            else:
-                task_labels[this_ep_label[0]].append(episode_dict["episode_index"])
-        return task_labels
+            this_ep_label = episode_dict["quality"]
+            quality_labels[this_ep_label].append(episode_dict["episode_index"])
+        if len(quality_labels[DatasetEpisodeQuality.UNLABELLED.value]) > 0:
+            logging.warning(
+                f"There are {len(quality_labels[DatasetEpisodeQuality.UNLABELLED.value])} unlabelled episodes in the dataset."
+            )
+        return quality_labels
 
-    def get_episode_task_status_label(self, ep_index: int):
+    def get_episode_quality_label(self, ep_index: int):
         """
         Get the task status label for a given episode index.
         """
-        # TODO: implement this
         episode_dict = self.episodes[ep_index]
         assert ep_index == episode_dict["episode_index"], "Episode index does not match"
-        assert "task_status" in episode_dict, "Task status is not in the episode dict"
-        return episode_dict["task_status"]
+        # assert "quality" in episode_dict, "Quality is not in the episode dict"
+        return episode_dict["quality"]
+
+    def get_episode_labels(self, ep_index: int) -> Dict[str, Any]:
+        """
+        Get the labels for a given episode index.
+        """
+        return self.episodes[ep_index]
+
+    def get_episode_frame_label(self, ep_index: int, label_key: str) -> List[str]:
+        """
+        Get selected frame labels for a given episode index.
+        """
+        return self.episodes[ep_index]["frame_labels"][label_key]
 
     def get_task_index(self, task: str) -> int:
         """
@@ -603,6 +611,7 @@ class LeRobotDatasetMetadata:
         task_setup: RobotSetupConfig | None = None,
         features: dict | None = None,
         use_videos: bool = True,
+        use_depth: bool = False,
         skill_sequence: list[str] | None = None,
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,  # New parameter for dora graph
@@ -617,7 +626,7 @@ class LeRobotDatasetMetadata:
             features (dict | None, optional): WE SHOULD PASS THIS ARGUMENT.
             use_videos (bool, optional): IN OUR CASE, WE USE VIDEOS.
             skill_sequence (list[str] | None, optional): Skill sequence to append.
-            grouded_skill_path (str | None, optional): Path to the gourded skill file.
+            skill_library_path (str | None, optional): Path to the skill library file.
             dora_graph_path (str | None, optional): Path to the dora graph config to save.
         """
         obj = cls.__new__(cls)
@@ -663,7 +672,12 @@ class LeRobotDatasetMetadata:
         obj.skills = {}
         obj.env_meta = {}
         obj.info = create_empty_dataset_info(
-            CODEBASE_VERSION, fps, robot_type, features, use_videos
+            CODEBASE_VERSION,
+            fps,
+            robot_type,
+            features,
+            use_videos,
+            use_depth,
         )
 
         if len(obj.video_keys) > 0 and not use_videos:

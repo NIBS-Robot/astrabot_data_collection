@@ -95,15 +95,15 @@ class XarmDualSetupConfig(RobotSetupConfig):
     # Default to xarm_wsg config.
     robot: RobotConfig = field(default_factory=XarmDualConfig)
     # External D455 camera.
-    ext_sensor: SensorFeaturesConfig = field(
-        default_factory=lambda: SensorFeaturesConfig(
-            _obs_features={
-                f"{OBS_IMAGE_PREFIX}_{'right_eye'}": PolicyFeatureMeta(
-                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-                )
-            }
-        )
-    )
+    # ext_sensor: SensorFeaturesConfig = field(
+    #     default_factory=lambda: SensorFeaturesConfig(
+    #         _obs_features={
+    #             f"{OBS_IMAGE_PREFIX}_{'right_eye'}": PolicyFeatureMeta(
+    #                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+    #             )
+    #         }
+    #     )
+    # )
     data_transform: DataTransformConfig = field(default_factory=XarmDualDataCfg)
 
 
