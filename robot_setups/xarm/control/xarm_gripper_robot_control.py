@@ -1,21 +1,21 @@
 '''
 Author: Zhexin Shen jefferyshen1015@gmail.com
 Date: 2025-03-02 15:06:00
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-04-10 11:42:15
-FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/control/xarm_dual_new_origin.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-24 11:21:30
+FilePath: /rndcode/projects/common/robot_setups/xarm/control/xarm_w_gripper_robot_control.py
 Description: Xarm-wsg robot interface.
 '''
 # import time
 # from xarm.wrapper import XArmAPI
 # from robot_learning.common.transform import Transform, Rotation
 #from common.robot_setups.xarm_wsg.control.wsg_binary_driver import WSGBinaryDriver
-from common.robot_setups.xarm.control.xarm_robot_new_origin import XarmRobot
+from common.robot_setups.xarm.control.xarm_robot_control import XarmRobotControl
 import numpy as np
 from typing import Dict
 
 
-class XarmDualRobot(XarmRobot):
+class XarmGripperRobotControl(XarmRobotControl):
     """
     Robot set new home position.
     """

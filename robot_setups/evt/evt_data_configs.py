@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-11 06:05:49
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-15 02:11:59
-FilePath: /code/policy_learning_pipline/robot_learning/robot/evt/evt_data_configs.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-24 11:07:01
+FilePath: /rndcode/projects/common/robot_setups/evt/evt_data_configs.py
 Description: EVT data transform configs.
 
 '''
@@ -115,17 +115,3 @@ class EVT1CArmDataCfg(DataTransformConfig):
             }
         )
     )
-
-    # # Speccify how to split the composite action into
-    # # actions for different parts of the robot.
-    # # TODO: Deployment pipeline need this, but hasn't been implemented yet.
-    # output_processor: DataTransform = field(
-    #     default_factory=lambda: SplitDictTransform(
-    #         pattern={
-    #             ACTION: {
-    #                 f"{ACTION}_{LEFT_SUFFIX}": "0:10",
-    #                 f"{ACTION}_{RIGHT_SUFFIX}": "10:20",
-    #             }
-    #         }
-    #     )
-    # )

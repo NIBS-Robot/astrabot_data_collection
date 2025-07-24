@@ -1,9 +1,9 @@
 '''
 Author: zhexin.shen jefferyshen1015@gmail.com
 Date: 2025-03-28 12:34:32
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-03-28 12:45:23
-FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/nodes/xarm_robot_joint_control_node.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-24 11:26:49
+FilePath: /rndcode/projects/common/robot_setups/xarm/nodes/xarm_robot_joint_control_node.py
 Description: 
 
 '''
@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_robot_joint import XarmRobotJoint
+from common.robot_setups.xarm.control.xarm_robot_joint_control import XarmRobotJointControl
 
 
 def main():
@@ -21,7 +21,7 @@ def main():
     print("[xarm_joint_control] Teleop mode: ", teleop_mode)
     print("[xarm_joint_control] Xarm IP: ", xarm_ip)
 
-    robot = XarmRobotJoint(
+    robot = XarmRobotJointControl(
         xarm_ip=xarm_ip,
         is_radian=True  # Everything is in radian.
     )
