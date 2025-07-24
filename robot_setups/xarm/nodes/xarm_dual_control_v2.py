@@ -2,9 +2,10 @@
 Author: Zhexin Shen jefferyshen1015@gmail.com
 Date: 2025-02-20 12:08:54
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-14 13:18:18
-FilePath: /code/projects/robot_learning/robot_learning/robot/xarm/nodes/xarm_dual_control_v2.py
-Description: 1. Updated version of xarm_dual_control_node.py.
+LastEditTime: 2025-07-24 11:50:52
+FilePath: /rndcode/projects/common/robot_setups/xarm/nodes/xarm_dual_control_v2.py
+Description: TODO: Unused.
+1. Updated version of xarm_dual_control_node.py.
 
 Inputs:
 - action_policy: policy control action.
@@ -19,7 +20,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_dual_robot import XarmDualRobot
+from common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
 
 
 def main():
@@ -30,7 +31,7 @@ def main():
     # print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
 
-    robot = XarmDualRobot(
+    robot = XarmGripperRobotControl(
         xarm_ip=xarm_ip,
         is_radian=True  # Everything is in radian.
     )

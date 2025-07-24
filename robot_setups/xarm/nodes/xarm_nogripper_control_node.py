@@ -1,8 +1,17 @@
+'''
+Author: Si-Yuan Huang siyuan.huang@astrabot.com
+Date: 2025-07-19 13:50:08
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-24 11:25:23
+FilePath: /rndcode/projects/common/robot_setups/xarm/nodes/xarm_nogripper_control_node_new_origin.py
+Description: 
+
+'''
 import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_robot_new_origin import XarmRobot
+from common.robot_setups.xarm.control.xarm_robot_control import XarmRobotControl
 
 
 def main():
@@ -12,7 +21,7 @@ def main():
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
 
-    robot = XarmRobot(
+    robot = XarmRobotControl(
         ip=xarm_ip,
         is_radian=True  # Everything is in radian.
     )
