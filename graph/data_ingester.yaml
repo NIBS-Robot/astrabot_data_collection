@@ -1,5 +1,5 @@
 nodes:
-  - id: livekit_subscriber_video
+  - id: livekit_subscriber
     custom:
       build: cargo build -p livekit-dora-bridge -r
       source: ../../../target/release/livekit-bridge-subscriber
@@ -11,35 +11,18 @@ nodes:
         - video_images_chest
         - video_images_left_wrist
         - video_images_right_wrist
-      envs:
-        RUST_LOG: info
-        FPS: 30
-        TOKIO_WORKER_THREADS: 4
-        LIVEKIT_SERVER_IP: 192.168.10.18
-        LIVEKIT_SERVER_PORT: 7880
-        LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: dual-room
-        LIVEKIT_IDENTITY: data_ingester_video
-        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
-  - id: livekit_subscriber
-    custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: ../../../target/release/livekit-bridge-subscriber
-      inputs:
-        stop: teleop/Fun_exit
-      outputs:
         - data_obs_buffer
         - teleop_TABLE_XARM_PUBLISHER
       envs:
         RUST_LOG: info
         FPS: 30
-        TOKIO_WORKER_THREADS: 4
+        TOKIO_WORKER_THREADS: 8
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: dual-room
         LIVEKIT_IDENTITY: data_ingester
-        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: remote_obs_syncer
     custom:
@@ -47,11 +30,11 @@ nodes:
       inputs:
         tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         obs_buffer: livekit_subscriber/data_obs_buffer
-        observation_images_right_eye: livekit_subscriber_video/video_images_right_eye
-        observation_images_left_eye: livekit_subscriber_video/video_images_left_eye
-        observation_images_chest: livekit_subscriber_video/video_images_chest
-        observation_images_left_wrist: livekit_subscriber_video/video_images_left_wrist
-        observation_images_right_wrist: livekit_subscriber_video/video_images_right_wrist
+        observation_images_right_eye: livekit_subscriber/video_images_right_eye
+        observation_images_left_eye: livekit_subscriber/video_images_left_eye
+        observation_images_chest: livekit_subscriber/video_images_chest
+        observation_images_left_wrist: livekit_subscriber/video_images_left_wrist
+        observation_images_right_wrist: livekit_subscriber/video_images_right_wrist
       outputs:
         - obs_buffer
       envs:
@@ -62,7 +45,6 @@ nodes:
       source: ../node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
-        stop: keyboard/esc
         teleop_raw_data: livekit_subscriber/teleop_TABLE_XARM_PUBLISHER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
@@ -119,7 +101,6 @@ nodes:
       inputs:
         next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
         reset: teleop/Button_B
-        terminate: keyboard/esc
         episode_status: recorder/episode_status
       outputs:
         - skill_info
@@ -145,8 +126,6 @@ nodes:
         status_smooth: teleop/Fun_status_smooth
         status_fail: teleop/Fun_status_fail
         status_corrected: teleop/Fun_status_corrected
-        # Terminate the program.
-        terminate: keyboard/esc
         # Set current skill from planning node
         update_skill: planning/skill_instruction
       outputs:
@@ -164,17 +143,3 @@ nodes:
         USE_DEPTH: 0
         TASK_ID: xarm_dual:packing
         FPS: 30
-
-  - id: keyboard
-    custom:
-      source: ../../common/dora_nodes/keyboard/keyboard_r_node.py
-      inputs:
-        tick: dora/timer/millis/5
-      outputs:
-        - space
-        - delete
-        - backspace
-        - ctrl_r
-        - shift_r
-        - esc
-        - alt_r
