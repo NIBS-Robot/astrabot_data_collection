@@ -30,7 +30,7 @@ from common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
 
 def purge_image_data(frame: dict) -> dict:
     """
-    Purge image data from the frame.
+    purge image data from the frame.
 
     image data are identified by type (np.ndarray) and size (3 channel, more than 1000)
     """
