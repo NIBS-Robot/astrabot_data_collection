@@ -9,13 +9,13 @@ Description: Xarm robot interface.
 import time
 from xarm.wrapper import XArmAPI
 from common.utils.transform_util import Transform, Rotation
-from common.robot_setups.base_robot import BaseRobot
+from common.robot_setups.base_robot_control import BaseRobotControl
 import numpy as np
 from typing import Dict
+import copy
 
 
-
-class XarmRobot(BaseRobot):
+class XarmRobot(BaseRobotControl):
     """
     Robot set new home position.
     """
@@ -43,6 +43,9 @@ class XarmRobot(BaseRobot):
         )
         time.sleep(1)
         self.resetting = False
+        self.align_mode = False
+        self.target_handset_pose = None
+        self.aligning = False
         print("[XarmRobot] XarmRobot initialized.")
     
     def activation(self):
@@ -80,7 +83,47 @@ class XarmRobot(BaseRobot):
         # print("[XarmRobot] New origin set.")
         # self.arm.set_state(state=3)
         # self.following = False
+    
+    def set_align_target(self, handset_pose: np.ndarray):
+        """
+        This function is used to set the target handset pose.
         
+        Args:
+            handset_pose (np.ndarray): (7,): (x, y, z, qx, qy, qz, qw)
+        """
+        # combine ee_position and handset_pose
+        ee_pose = self.arm.get_position(is_radian=self.is_radian)[1]
+        ee_translation = ee_pose[:3] 
+        ee_rotation = Rotation.from_quat(handset_pose[3:7])
+        ee_pose = Transform(
+            rotation=ee_rotation,
+            translation=ee_translation
+        )
+        
+        # pass the ee_pose to the target_handset_pose
+        self.target_handset_pose = copy.deepcopy(ee_pose)
+        self.align_mode = True
+        print("[XarmRobot] Target handset pose set for alignment.")
+
+    def align_to_handset(self):
+        """
+        This function is used to align the robot to the handset pose.
+        """
+        if self.target_handset_pose is None:
+            print("[XarmRobot] No target handset pose set. Cannot start alignment.")
+            return False
+        
+        if self.aligning:
+            print("[XarmRobot] Already aligning to handset pose.")
+            return False
+        
+        self.aligning = True
+        target_ee_pose = self.teleop_convert2(self.target_handset_pose)
+        self.step(target_ee_pose)
+        
+        self.aligning = False
+        print("[XarmRobot] Alignment to handset pose completed.")
+        return True
 
     def reset(self):
         self.resetting = True
@@ -135,6 +178,41 @@ class XarmRobot(BaseRobot):
         
         tf_target_ee = self.origin * self.fixed_teleop_to_ee.inverse()\
             * tf_teleop * self.fixed_teleop_to_ee
+        target_ee = tf_target_ee.to_rep(
+            to_rep="euler", seq="ZYX", degrees=not self.is_radian, euler_in_rpy=True
+        )
+        # next_ee_euler = (tf_rotation * self.origin.rotation).as_euler(
+        #     "ZYX", degrees=not self.is_radian
+        # )[::-1] # to roll, pitch, yaw
+        # next_ee_translation = tf_translation + self.origin.translation
+        # target_ee = np.concatenate(
+        #     [next_ee_translation, next_ee_euler]
+        # )
+        
+        
+        return target_ee
+
+    def teleop_convert2(self, handset2base: Transform):
+        """Takes in raw Quest3 teleop action, processes it and returns actual action.
+
+        Args:
+            tf (np.ndarray): (7,): (x, y, z, qx, qy, qz, qw)
+
+        Returns:
+            next_ee_pose (np.ndarray): (6,): (x, y, z, roll, pitch, yaw) 
+        """
+        # TODO: Check if this is correct.
+        # tf_translation = tf[:3] 
+        # tf_rotation = Rotation.from_quat(tf[3:7])
+        
+        # tf_teleop = Transform(
+        #     rotation=tf_rotation, translation=tf_translation
+        # )
+        ## BUG: The implementation is not correct.
+        # tf_target_ee = self.origin * self.fixed_teleop_to_ee.inverse()\
+        #     * tf_teleop * self.fixed_teleop_to_ee
+        
+        tf_target_ee = handset2base * self.fixed_teleop_to_ee.inverse()
         target_ee = tf_target_ee.to_rep(
             to_rep="euler", seq="ZYX", degrees=not self.is_radian, euler_in_rpy=True
         )

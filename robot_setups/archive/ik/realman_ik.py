@@ -9,7 +9,7 @@ Description:
 
 from common.robot_setups.common.ik.base_ik import BaseIK
 # from common.utils.transform_util import Rotation
-from common.robot_setups.base_robot import BaseRobot
+from common.robot_setups.base_robot_control import BaseRobotControl
 from Robotic_Arm.rm_robot_interface import rm_inverse_kinematics_params_t
 import numpy as np
 from typing import Dict, Any
@@ -19,7 +19,7 @@ import logging
 class RealmanIK(BaseIK):
     def __init__(
         self,
-        robot: BaseRobot,
+        robot: BaseRobotControl,
         urdf_path: str = None,
         mesh_dir: str = None,
         is_radius: bool = True,

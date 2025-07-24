@@ -1,22 +1,14 @@
 '''
-Author: Si-Yuan Huang siyuan.huang@astrabot.com
-Date: 2025-07-15 18:29:07
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-16 12:22:16
-FilePath: /code_new/projects/common/robot_setups/robot_configs.py
-Description: 
-
-'''
-"""
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 00:48:14
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-06 14:11:24
-FilePath: /code/policy_learning_pipline/robot_learning/robot/robot_configs.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-24 11:08:38
+FilePath: /rndcode/projects/common/robot_setups/robot_configs.py
 Description:
 1. Base Robot configs for all the robots.
 2. New robots should inherit from this class, define under the robot folder named `{robot_name}_configs.py`
-"""
+
+'''
 
 from dataclasses import dataclass, field, asdict
 from common.data_structs import PolicyFeatureMeta

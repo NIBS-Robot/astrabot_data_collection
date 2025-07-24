@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm_wsg.control.xarm_wsg_robot import XarmWsgRobot
+from common.robot_setups.xarm_wsg.control.xarm_wsg_robot_control import XarmWsgRobotControl
 
 
 def main():
@@ -28,7 +28,7 @@ def main():
         print("[xarm_wsg_control] WSG IP: ", wsg_ip)
         print("[xarm_wsg_control] WSG Port: ", wsg_port)
 
-    robot = XarmWsgRobot(
+    robot = XarmWsgRobotControl(
         xarm_ip=xarm_ip,
         enable_wsg=enable_wsg,
         wsg_ip=wsg_ip,

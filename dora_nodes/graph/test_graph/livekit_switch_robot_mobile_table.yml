@@ -159,7 +159,7 @@ nodes:
 
   - id: control_left_TABLE_XARM
     custom:
-      source: ../../../robot/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../../robot/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop_TABLE_XARM/Action_L
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -176,7 +176,7 @@ nodes:
 
   - id: control_right_TABLE_XARM
     custom:
-      source: ../../../robot/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../../robot/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop_TABLE_XARM/Action_R
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
