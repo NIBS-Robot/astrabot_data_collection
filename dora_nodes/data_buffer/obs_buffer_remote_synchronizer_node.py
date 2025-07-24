@@ -101,7 +101,8 @@ class ObsStateSynchronizer:
         data_timestamp_us, data_dict = self.data_deque.popleft()
         for k in self.image_deques.keys():
             # NOTE: not popping the image from the deque
-            image_timestamp_us, image = self.image_deques[k][0]
+            # image_timestamp_us, image = self.image_deques[k][0]
+            image_timestamp_us, image = self.image_deques[k][-1]
             # TODO: fails if our assumption is wrong
             if abs(image_timestamp_us - data_timestamp_us) > self.tolerance_us:
                 logger.debug(
