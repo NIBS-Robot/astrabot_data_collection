@@ -133,7 +133,7 @@ def process_observation(
             observation["prompt"] = prompt
 
         # Run policy inference
-        result = policy.infer(observation)
+        result, _ = policy.infer(observation)
         action_pred = result["actions"]
 
         # Prepare state vector as expected by the model

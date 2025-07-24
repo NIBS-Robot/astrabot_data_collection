@@ -82,7 +82,7 @@ nodes:
         IMAGE_HEIGHT: 480
         ZED_RESOLUTION: HD720
         FPS: 30 # Hardware update rate.
-        VISUALIZE: 0
+        VISUALIZE: 1
         ENABLE_DEPTH: 0
         VISUALIZE_DEPTH: 0
         DEPTH_FILTER: 0
@@ -172,9 +172,9 @@ nodes:
       outputs:
         - action_pred
       envs:
-        CKPT_PATH: /media/zhexin/T7/checkpoints/pi0_jax/pack_glass/120000
-        N_ACTION_STEPS: 36
-        DEFAULT_PROMPT: "place glass on the pink box"
+        CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/190000
+        N_ACTION_STEPS: 10
+        DEFAULT_PROMPT: "zip blue travel bag in the center of the head camera frame"
 
   - id: action_buffer
     custom:
@@ -192,7 +192,7 @@ nodes:
         - action_right_exec
         - replan_trigger
       envs:
-        INTERPOLATION_NUM: 300 
+        INTERPOLATION_NUM: 200 
 
   # - id: action_buffer
   #   custom:
