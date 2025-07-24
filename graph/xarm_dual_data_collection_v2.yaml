@@ -31,6 +31,7 @@ nodes:
         # data_actions_left: control_left/action
         # data_actions_right: control_right/action
         data_boardcast: recorder/data_collection_instruction
+        # data_recording_started:
       envs:
         RUST_LOG: debug
         FPS: 30
