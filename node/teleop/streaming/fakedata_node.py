@@ -240,6 +240,60 @@ class FakeDataPublisher:
         elif type == "dict":
             data = [{"a": 1, "b": 2}]
             metadata = {"type": "json"}
+        elif type == "large_dict":
+            # data = [{"a": np.random.randn(500)}]
+            data = [
+                {
+                    "observation_states_joint_angle_left": np.array(
+                        [
+                            1.579523,
+                            0.994838,
+                            -1.713913,
+                            0.923279,
+                            -0.038397,
+                            0.60912,
+                            1.408481,
+                        ]
+                    ),
+                    "observation_states_joint_angle_right": np.array(
+                        [
+                            1.384046,
+                            -1.047198,
+                            -1.347394,
+                            0.823795,
+                            -0.047124,
+                            0.621337,
+                            -1.485275,
+                        ]
+                    ),
+                    "observation_states_ee_pose_left": np.array(
+                        [
+                            467.14902,
+                            34.198074,
+                            362.86908,
+                            -2.905488,
+                            -1.087701,
+                            -1.484555,
+                        ]
+                    ),
+                    "observation_states_ee_pose_right": np.array(
+                        [433.6492, -59.326984, 375.3034, 2.643021, -0.990233, 1.72749]
+                    ),
+                    "observation_states_gripper_position_left": np.array(
+                        [839.0], dtype=np.float32
+                    ),
+                    "observation_states_gripper_position_right": np.array(
+                        [840.0], dtype=np.float32
+                    ),
+                    "action_left": np.array(
+                        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32
+                    ),
+                    "action_right": np.array(
+                        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32
+                    ),
+                }
+            ]
+            metadata = {"type": "json"}
         else:
             raise ValueError(f"Invalid data type: {type}")
         return data, metadata
