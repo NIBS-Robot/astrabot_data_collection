@@ -3,7 +3,7 @@ nodes:
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../robot/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../robot/xarm/nodes/xarm_dual_control_node.py
       # source: ../../robot/xarm/nodes/xarm_robot_joint_control_node.py
       inputs:
         action: action_buffer/action_left_exec
@@ -21,7 +21,7 @@ nodes:
 
   - id: control_right
     custom:
-      source: ../../robot/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../robot/xarm/nodes/xarm_dual_control_node.py
       # source: ../../robot/xarm/nodes/xarm_robot_joint_control_node.py
       inputs:
         action: action_buffer/action_right_exec
