@@ -136,8 +136,8 @@ class Pi0JaxPolicy(PreTrainedPolicy):
                 print(f"inputs[{key}] shape: {value.shape}")
                 print(f"inputs[{key}] dtype: {value.dtype}")
 
-        # for key, value in inputs.items():
-        #     print_shape_dtype(key, value)
+        for key, value in inputs.items():
+            print_shape_dtype(key, value)
 
         # print("After model preprocessor")
         # Apply input transforms
