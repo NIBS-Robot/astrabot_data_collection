@@ -33,10 +33,10 @@ class XarmWsgConfig(RobotConfig):
     TODO: How to handle different control modes for the same robot, i.e. joint and pose control?
     """
 
-    ip: str = "192.168.10.239"
-    gripper_ip: str = "192.168.10.240"
-    gripper_port: int = 1000
-    control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
+    # ip: str = "192.168.10.239"
+    # gripper_ip: str = "192.168.10.240"
+    # gripper_port: int = 1000
+    # control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
     # Observations comming out of this robot config.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
@@ -81,10 +81,10 @@ class XarmWsgJointConfig(RobotConfig):
     TODO: How to handle different control modes for the same robot, i.e. joint and pose control?
     """
 
-    ip: str = "192.168.10.239"
-    gripper_ip: str = "192.168.10.240"
-    gripper_port: int = 1000
-    control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
+    # ip: str = "192.168.10.239"
+    # gripper_ip: str = "192.168.10.240"
+    # gripper_port: int = 1000
+    # control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
     # Observations comming out of this robot config.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {

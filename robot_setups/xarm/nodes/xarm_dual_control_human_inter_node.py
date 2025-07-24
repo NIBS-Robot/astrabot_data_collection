@@ -2,8 +2,8 @@
 Author: zhexin.shen jefferyshen1015@gmail.com
 Date: 2025-03-20 13:57:40
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-14 11:43:23
-FilePath: /code/projects/robot_learning/robot_learning/robot/xarm/nodes/xarm_dual_control_v2.py
+LastEditTime: 2025-07-24 11:21:16
+FilePath: /rndcode/projects/common/robot_setups/xarm/nodes/xarm_dual_control_human_inter_node.py
 Description: 1. v2 control node explicitly separate the teleop and policy control.
 
 '''
@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
 
 
 def main():
@@ -21,7 +21,7 @@ def main():
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
 
-    robot = XarmDualRobot(
+    robot = XarmGripperRobotControl(
         xarm_ip=xarm_ip,
         is_radian=True  # Everything is in radian.
     )

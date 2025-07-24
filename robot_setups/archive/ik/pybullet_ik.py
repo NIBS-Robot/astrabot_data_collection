@@ -8,7 +8,7 @@ Description:
 '''
 from common.robot_setups.common.ik.base_ik import BaseIK
 from common.utils.transform_util import Rotation
-from common.robot_setups.base_robot import BaseRobot
+from common.robot_setups.base_robot_control import BaseRobotControl
 import numpy as np
 import pybullet as p
 import pybullet_data
@@ -18,7 +18,7 @@ import logging
 
 
 class PybulletIK(BaseIK):
-    def __init__(self, robot: BaseRobot, urdf_path: str, mesh_dir: str, is_radius: bool = True):
+    def __init__(self, robot: BaseRobotControl, urdf_path: str, mesh_dir: str, is_radius: bool = True):
         super().__init__()
         self.robot = robot
         physicsClient = p.connect(p.DIRECT)

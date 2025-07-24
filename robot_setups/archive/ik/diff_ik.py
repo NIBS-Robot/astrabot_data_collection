@@ -9,7 +9,7 @@ Description: from https://isaac-sim.github.io/IsaacLab/main/_modules/isaaclab/co
 
 from common.robot_setups.common.ik.base_ik import BaseIK
 from common.utils.transform_util import Rotation
-from common.robot_setups.base_robot import BaseRobot
+from common.robot_setups.base_robot_control import BaseRobotControl
 import numpy as np
 from typing import Dict, Any
 import logging
@@ -21,7 +21,7 @@ import time
 
 class DiffIK(BaseIK):
     def __init__(
-        self, robot: BaseRobot, urdf_path: str, mesh_dir: str, is_radius: bool = True
+        self, robot: BaseRobotControl, urdf_path: str, mesh_dir: str, is_radius: bool = True
     ):
         super().__init__()
         self.robot = robot
