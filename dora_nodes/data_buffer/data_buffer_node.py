@@ -1,8 +1,8 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-01-18 00:20:08
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-03-24 17:43:35
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-24 15:02:00
 FilePath: /code/policy_learning_pipline/robot_learning/dora_node/sensors/obs_buffer_node.py
 Description:
 1. Multi-observation ring buffer.
@@ -30,7 +30,7 @@ def main():
     obs_step = int(os.getenv("OBS_STEP", 1))  # Must be specified for deployment.
     robot_type = str(
         os.getenv("ROBOT_TYPE")
-    )  # Must be registered in the task setup config.
+    )  # Must be registered in the robot setup config.
     sample_fps = float(os.getenv("SAMPLE_FPS", 0))  # Must be specified now.
     data_retrival_latency = float(
         os.getenv("DATA_RETRIVAL_LATENCY", "0.001")
