@@ -25,7 +25,7 @@ import datasets
 import jsonlines
 import numpy as np
 import yaml
-from datetime import datetime, timezone
+from datetime import datetime
 
 # import pyarrow.compute as pc
 import torch
@@ -526,27 +526,34 @@ def get_hf_features_from_features(features: Dict) -> datasets.Features:
             # TODO(pointcloud): add pointcloud support.
             continue
         elif ft["dtype"] == "depth":
-            # Will not store in the parquet file.
+            # Will not store in the parquet file at frame level.
             continue
-        elif "_camera_matrix" in key:
-            # Handle camera matrix data as 2D arrays
+        elif ft["dtype"] == "string":
+            hf_features[key] = datasets.Value(dtype=ft["dtype"])
+        elif ft["dtype"] == "image":
+            hf_features[key] = datasets.Image()
+        elif ft["shape"] == (1,):
+            if "observation" in key or "action" in key:
+                hf_features[key] = datasets.Sequence(
+                    length=ft["shape"][0], feature=datasets.Value(dtype=ft["dtype"])
+                )
+            else:
+                # timestamps, task_index, etc.
+                hf_features[key] = datasets.Value(dtype=ft["dtype"])
+        elif len(ft["shape"]) == 1:
+            hf_features[key] = datasets.Sequence(
+                length=ft["shape"][0], feature=datasets.Value(dtype=ft["dtype"])
+            )
+        elif len(ft["shape"]) == 2:  # Handle 2D arrays like camera matrices
             hf_features[key] = datasets.Sequence(
                 length=ft["shape"][0],
                 feature=datasets.Sequence(
                     length=ft["shape"][1], feature=datasets.Value(dtype=ft["dtype"])
                 ),
             )
-        elif ft["dtype"] == "string":
-            hf_features[key] = datasets.Value(dtype=ft["dtype"])
-        elif ft["dtype"] == "image":
-            hf_features[key] = datasets.Image()
-        elif ft["shape"] == (1,):
-            hf_features[key] = datasets.Value(dtype=ft["dtype"])
-        elif len(ft["shape"]) == 1:
-            hf_features[key] = datasets.Sequence(
-                length=ft["shape"][0], feature=datasets.Value(dtype=ft["dtype"])
-            )
-        elif len(ft["shape"]) == 2:  # Handle 2D arrays like camera matrices
+        elif "_camera_matrix" in key:
+            # TODO: No need to store camera matrix in the parquet file.
+            # Handle camera matrix data as 2D arrays
             hf_features[key] = datasets.Sequence(
                 length=ft["shape"][0],
                 feature=datasets.Sequence(
