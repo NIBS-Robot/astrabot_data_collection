@@ -25,6 +25,7 @@ import datasets
 import jsonlines
 import numpy as np
 import yaml
+from datetime import datetime
 
 # import pyarrow.compute as pc
 import torch
@@ -525,27 +526,34 @@ def get_hf_features_from_features(features: Dict) -> datasets.Features:
             # TODO(pointcloud): add pointcloud support.
             continue
         elif ft["dtype"] == "depth":
-            # Will not store in the parquet file.
+            # Will not store in the parquet file at frame level.
             continue
-        elif "_camera_matrix" in key:
-            # Handle camera matrix data as 2D arrays
+        elif ft["dtype"] == "string":
+            hf_features[key] = datasets.Value(dtype=ft["dtype"])
+        elif ft["dtype"] == "image":
+            hf_features[key] = datasets.Image()
+        elif ft["shape"] == (1,):
+            if "observation" in key or "action" in key:
+                hf_features[key] = datasets.Sequence(
+                    length=ft["shape"][0], feature=datasets.Value(dtype=ft["dtype"])
+                )
+            else:
+                # timestamps, task_index, etc.
+                hf_features[key] = datasets.Value(dtype=ft["dtype"])
+        elif len(ft["shape"]) == 1:
+            hf_features[key] = datasets.Sequence(
+                length=ft["shape"][0], feature=datasets.Value(dtype=ft["dtype"])
+            )
+        elif len(ft["shape"]) == 2:  # Handle 2D arrays like camera matrices
             hf_features[key] = datasets.Sequence(
                 length=ft["shape"][0],
                 feature=datasets.Sequence(
                     length=ft["shape"][1], feature=datasets.Value(dtype=ft["dtype"])
                 ),
             )
-        elif ft["dtype"] == "string":
-            hf_features[key] = datasets.Value(dtype=ft["dtype"])
-        elif ft["dtype"] == "image":
-            hf_features[key] = datasets.Image()
-        elif ft["shape"] == (1,):
-            hf_features[key] = datasets.Value(dtype=ft["dtype"])
-        elif len(ft["shape"]) == 1:
-            hf_features[key] = datasets.Sequence(
-                length=ft["shape"][0], feature=datasets.Value(dtype=ft["dtype"])
-            )
-        elif len(ft["shape"]) == 2:  # Handle 2D arrays like camera matrices
+        elif "_camera_matrix" in key:
+            # TODO: No need to store camera matrix in the parquet file.
+            # Handle camera matrix data as 2D arrays
             hf_features[key] = datasets.Sequence(
                 length=ft["shape"][0],
                 feature=datasets.Sequence(
@@ -1193,3 +1201,44 @@ class IterableNamespace(SimpleNamespace):
 
     def keys(self):
         return vars(self).keys()
+
+def init_logging(
+    log_file: Path | None = None,
+    display_pid: bool = False,
+    console_level: str = "INFO",
+    file_level: str = "DEBUG",
+):
+    def custom_format(record: logging.LogRecord) -> str:
+        dt = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        fnameline = f"{record.pathname}:{record.lineno}"
+
+        # NOTE: Display PID is useful for multi-process logging.
+        if display_pid:
+            pid_str = f"[PID: {os.getpid()}]"
+            message = f"{record.levelname} {pid_str} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
+        else:
+            message = f"{record.levelname} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
+        return message
+
+    formatter = logging.Formatter()
+    formatter.format = custom_format
+
+    logger = logging.getLogger()
+    logger.setLevel(logging.NOTSET)  # Set the logger to the lowest level to capture all messages
+
+    # Remove unused default handlers
+    for handler in logger.handlers[:]:
+        logger.removeHandler(handler)
+
+    # Write logs to console
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    console_handler.setLevel(console_level.upper())
+    logger.addHandler(console_handler)
+
+    # Additionally write logs to file
+    if log_file is not None:
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setFormatter(formatter)
+        file_handler.setLevel(file_level.upper())
+        logger.addHandler(file_handler)
