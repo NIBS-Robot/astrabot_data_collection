@@ -69,7 +69,13 @@ class DeployMultiPolicyPipelineConfig:
             first_skill_policy_config.pretrained_path, TRAIN_CONFIG_NAME
         )
         train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
-        robot_setup_config_json = train_config_json["task"]
+        # TODO: for backward compatibility, we still use the task config.
+        try:
+            robot_setup_config_json = train_config_json["robot_setup"]
+        except KeyError:
+            logging.warning("Using the task config for backward compatibility.")
+            robot_setup_config_json = train_config_json["task"]
+
         robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)
         self.data_transform = robot_setup_config.data_transform
 
@@ -158,8 +164,18 @@ class DeployPipelineConfig:
 
         # init task config
         train_config_path = os.path.join(self.pretrained_policy_path, TRAIN_CONFIG_NAME)
-        train_cfg = draccus.parse(TrainPipelineConfig, train_config_path)
-        self.data_transform = train_cfg.task.data_transform
+        # train_cfg = draccus.parse(TrainPipelineConfig, train_config_path)
+        # self.data_transform = train_cfg.task.data_transform
+        train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
+        # TODO: for backward compatibility, we still use the task config.
+        try:
+            robot_setup_config_json = train_config_json["robot_setup"]
+        except KeyError:
+            logging.warning("Using the task config for backward compatibility.")
+            robot_setup_config_json = train_config_json["task"]
+
+        robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)
+        self.data_transform = robot_setup_config.data_transform
 
         # init device
         self.device = self.pretrained_policy.device if not self.device else self.device
@@ -186,14 +202,15 @@ class DeployPipelineConfig:
 
         # init use_relative_action
         self.use_relative_action = self.pretrained_policy.use_relative_action
-        self.action_relative_to_pose = train_cfg.task.robot.action_relative_to_pose
+        self.action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
 
         # init policy features
-        self.sensor_features = train_cfg.task.sensor_features
+        self.sensor_features = robot_setup_config.sensor_features
         # self.dataset_features = train_cfg.task.dataset_features
 
         logging.info("====================================================")
-        logging.info("Deploy Brief:")
+        logging.info("Deploy config:")
+        # logging.info(f"Robot setup: {RobotSetupConfig.get_choice_name(robot_setup_config)}")
         logging.info(f"Pretrained policy path: {self.pretrained_policy_path}")
         logging.info(f"Device: {self.device}")
         logging.info(f"n_action_steps: {self.n_action_steps}")
@@ -202,22 +219,6 @@ class DeployPipelineConfig:
         logging.info(f"Use relative action: {self.use_relative_action}")
         logging.info(f"Action relative to pose: {self.action_relative_to_pose}")
         logging.info("====================================================")
-
-    # @property
-    # def policy_features(self):
-    #     return self.task.policy_features
-
-    # @property
-    # def dataset_features(self):
-    #     return self.task.dataset_features
-
-    # @property
-    # def sensor_features(self):
-    #     return self.task.sensor_features
-
-    # @property
-    # def action_features(self):
-    #     return self.task_config.action_features
 
 
 if __name__ == "__main__":
