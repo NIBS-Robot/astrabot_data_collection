@@ -20,6 +20,8 @@ import torch
 import torch.utils
 from datasets import load_dataset
 from tqdm import tqdm
+from functools import cached_property
+from collections import defaultdict
 from common.dataset.base_dataset import BaseDataset
 from common.utils.pytorch_util import dict_apply
 from common.dataset.dataset_utils.normalize_util import (
@@ -87,16 +89,13 @@ class LeRobotSingleDataset(BaseDataset):
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
-        # TODO: Refactor this to some:
-        # 1. episode_filter - labeled in episodes.jsonl {"episode_labels": {"quality": "good"}}
-        # 2. chunk_filter - label as breakpoints in episodes.jsonl {"chunk_labels": {"skill_breakpoint": [...]}}
         validity_labels_filter: List[str] = [
             "smooth",
             "corrected",
         ],  # This will be episode level filter.
-        # skills_filter: List[str] | None = None, # This is something like a chunk level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
+        tolerant_missing_features: bool = False,  # TODO(policy): experimental design of handling missing features.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -932,6 +931,281 @@ class LeRobotSingleDataset(BaseDataset):
         )
         serialized_stats = serialize_dict(self.meta.stats)
         write_json(serialized_stats, self.root / STATS_PATH)
+
+
+class LeRobotMultiDataset(torch.utils.data.Dataset):
+    def __init__(
+        self,
+        roots: str | Path | None = None,
+        episodes: Dict[str, List[int] | str | None] | None = None,
+        image_augmentation: ImageTransforms | None = None,
+        dataset_postprocess: Callable | None = None,
+        n_obs_steps: int | None = 1,
+        action_horizon: int | None = 1,
+        sample_fps: float | None = None,
+        use_relative_action: bool = False,
+        action_relative_to_pose: Dict[str, str] | None = None,
+        load_additional_info: bool = True,
+        load_prompt: bool = True,
+        # load_action_keys: List[str] | None = None,  # TODO: Remove this.
+        video_backend: str | None = "decord",
+        cache_frame_size: tuple[int, int] | None = None,
+        cache_video_workers: int | None = None,
+        validity_labels_filter: List[str] = [
+            "smooth",
+            "corrected",
+        ],  # This will be episode level filter.
+        normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
+        long_horizon_training: bool = True,  # Using the skill metadata for training.
+
+        disable_uncommon_features: bool = False,  # TODO(policy): experimental design of handling missing features.
+
+        dataset_sampling_weights: List[float] | None = None,
+        balance_dataset_weights: bool = False,
+    ):
+        """
+        TODO: 
+        1. Handling of merged stats - need a quicker way of checking.
+        2. Handling of missing features - determine the keys to fill for each dataset.
+        3. Handling of different action representations - need to convert to the same representation.
+        4. Dataset sanity check for each of the datasets in the list.
+        5. Frame rate checking.
+        """
+        super().__init__()
+        self.roots = roots
+
+        self.disable_uncommon_features = disable_uncommon_features
+        # Make the datasets.
+        self._datasets: List[LeRobotSingleDataset] = []
+        self._dataset_lengths: List[int] = []
+
+        for root in roots:
+            self._datasets.append(
+                LeRobotSingleDataset(
+                    repo_id="dataset/test",
+                    root=root,
+                    episodes=episodes if not episodes else episodes[root],
+                    image_augmentation=image_augmentation,
+                    dataset_postprocess=dataset_postprocess,
+                    n_obs_steps=n_obs_steps,
+                    action_horizon=action_horizon,
+                    sample_fps=sample_fps,
+                    use_relative_action=use_relative_action,
+                    action_relative_to_pose=action_relative_to_pose,
+                    load_additional_info=load_additional_info,
+                    load_prompt=load_prompt,
+                    video_backend=video_backend,
+                    cache_frame_size=cache_frame_size,
+                    cache_video_workers=cache_video_workers,
+                    validity_labels_filter=validity_labels_filter,
+                    normalize_images=normalize_images,
+                    long_horizon_training=long_horizon_training,
+                    tolerant_missing_features=not disable_uncommon_features,
+                )
+            )
+            self._dataset_lengths.append(len(self._datasets[-1]))
+        self._check_dataset_feature_alignment()∏
+
+        # Sample a certain percentage of the each of the datasets during training.
+        self._dataset_lengths = np.array([len(dataset) for dataset in self._datasets])
+        if self.dataset_sampling_weights is not None:
+            assert len(roots) == len(dataset_sampling_weights), \
+                "The number of datasets and the number of sampling weights must be the same."
+            if balance_dataset_weights:
+                self.dataset_sampling_weights = []
+        self.dataset_sampling_weights = dataset_sampling_weights
+
+
+    def _check_dataset_feature_alignment(self):
+        """
+        Check the feature alignment of the datasets.
+
+        We assert that the shapes should must be the same for all the datasets that share the same feature.
+        We also check for missing keys.
+        """
+        from collections import defaultdict
+
+        all_keys = set()
+        for dataset in self._datasets:
+            all_keys.update(dataset.features.keys())
+
+        # Collect shapes and dtypes
+        feature_shapes = defaultdict(dict)
+        feature_dtypes = defaultdict(dict)
+        for dataset_index, dataset in enumerate(self._datasets):
+            for feat, meta in dataset.features.items():
+                feature_shapes[feat][dataset_index] = meta.get("shape")
+                feature_dtypes[feat][dataset_index] = meta.get("dtype")
+
+        # Check for shape mismatches
+        shape_mismatches = {}
+        for feat, dataset_shapes in feature_shapes.items():
+            shapes = set(dataset_shapes.values())
+            if len(shapes) > 1:
+                shape_mismatches[feat] = dataset_shapes
+
+        assert len(shape_mismatches) == 0,\
+            f"Shape mismatch found in datasets: {shape_mismatches}."
+
+        # Missing key report
+        self.missing_keys = {}
+        for dataset_index, dataset in enumerate(self._datasets):
+            present_keys = set(dataset.features.keys())
+            missing = all_keys - present_keys
+            missing_info = {}
+
+            for key in missing:
+                ref_shape = next(iter(feature_shapes[key].values()))
+                ref_dtype = next(iter(feature_dtypes[key].values()))
+                missing_info[key] = {
+                    "shape": ref_shape,
+                    "dtype": ref_dtype
+                }
+            if len(missing_info) > 0:
+                self.missing_keys[dataset_index] = missing_info
+
+        if len(self.missing_keys) > 0:
+            logging.warning(f"Missing keys found in datasets: {self.missing_keys}.")
+            if not self.disable_uncommon_features:
+                logging.warning("Will fill null values for the missing keys.")
+            else:
+                logging.warning("Disabling uncommon features.")
+
+    def __len__(self):
+        return self.num_frames
+
+    @property
+    def num_datasets(self) -> int:
+        return len(self._datasets)
+
+    @cached_property
+    def num_frames(self) -> int:
+        return sum(d.num_frames for d in self._datasets)
+
+    @cached_property
+    def num_episodes(self) -> int:
+        return sum(d.num_episodes for d in self._datasets)
+
+    def __getitem__(self, idx: int) -> Dict[str, Any]:
+        ...
+
+    def __repr__(self):
+        return f"""{self.__class__.__name__}(
+            datasets={self.roots},
+            num_datasets={self.num_datasets},
+            num_frames={self.num_frames},
+            num_episodes={self.num_episodes},
+        )"""
+
+    @staticmethod
+    def compute_overall_statistics(
+        per_task_stats: list[dict[str, dict[str, list[float] | np.ndarray]]],
+        dataset_sampling_weights: list[float] | np.ndarray,
+        percentile_mixing_method: str = "weighted_average",
+    ) -> dict[str, dict[str, list[float]]]:
+        """
+        Computes overall statistics from per-task statistics using dataset sample weights.
+
+        Args:
+            per_task_stats: List of per-task statistics.
+            Example format of one element in the per-task statistics list:
+                {
+                    "state.gripper": {
+                        "min": [...],
+                        "max": [...],
+                        "mean": [...],
+                        "std": [...],
+                        "q01": [...],
+                        "q99": [...],
+                    },
+                    ...
+                }
+            dataset_sampling_weights: List of sample weights for each task.
+            percentile_mixing_method: The method to mix the percentiles, either "weighted_average" or "weighted_std".
+
+        Returns:
+            A dict of overall statistics per modality.
+        """
+        # Normalize the sample weights to sum to 1
+        dataset_sampling_weights = np.array(dataset_sampling_weights)
+        normalized_weights = dataset_sampling_weights / dataset_sampling_weights.sum()
+
+        # Initialize overall statistics dict
+        overall_stats: dict[str, dict[str, list[float]]] = {}
+
+        # Get the list of modality keys
+        modality_keys = per_task_stats[0].keys()
+
+        for modality in modality_keys:
+            # Number of dimensions (assuming consistent across tasks)
+            num_dims = len(per_task_stats[0][modality]["mean"])
+
+            # Initialize accumulators for means and variances
+            weighted_means = np.zeros(num_dims)
+            weighted_squares = np.zeros(num_dims)
+
+            # Collect min, max, q01, q99 from all tasks
+            min_list = []
+            max_list = []
+            q01_list = []
+            q99_list = []
+
+            for task_idx, task_stats in enumerate(per_task_stats):
+                w_i = normalized_weights[task_idx]
+                stats = task_stats[modality]
+                means = np.array(stats["mean"])
+                stds = np.array(stats["std"])
+
+                # Update weighted sums for mean and variance
+                weighted_means += w_i * means
+                weighted_squares += w_i * (stds**2 + means**2)
+
+                # Collect min, max, q01, q99
+                min_list.append(stats["min"])
+                max_list.append(stats["max"])
+                q01_list.append(stats["q01"])
+                q99_list.append(stats["q99"])
+
+            # Compute overall mean
+            overall_mean = weighted_means.tolist()
+
+            # Compute overall variance and std deviation
+            overall_variance = weighted_squares - weighted_means**2
+            overall_std = np.sqrt(overall_variance).tolist()
+
+            # Compute overall min and max per dimension
+            overall_min = np.min(np.array(min_list), axis=0).tolist()
+            overall_max = np.max(np.array(max_list), axis=0).tolist()
+
+            # Compute overall q01 and q99 per dimension
+            # Use weighted average of per-task quantiles
+            q01_array = np.array(q01_list)
+            q99_array = np.array(q99_list)
+            if percentile_mixing_method == "weighted_average":
+                weighted_q01 = np.average(q01_array, axis=0, weights=normalized_weights).tolist()
+                weighted_q99 = np.average(q99_array, axis=0, weights=normalized_weights).tolist()
+                # std_q01 = np.std(q01_array, axis=0).tolist()
+                # std_q99 = np.std(q99_array, axis=0).tolist()
+                # print(modality)
+                # print(f"{std_q01=}, {std_q99=}")
+                # print(f"{weighted_q01=}, {weighted_q99=}")
+            elif percentile_mixing_method == "min_max":
+                weighted_q01 = np.min(q01_array, axis=0).tolist()
+                weighted_q99 = np.max(q99_array, axis=0).tolist()
+            else:
+                raise ValueError(f"Invalid percentile mixing method: {percentile_mixing_method}")
+
+            # Store the overall statistics for the modality
+            overall_stats[modality] = {
+                "min": overall_min,
+                "max": overall_max,
+                "mean": overall_mean,
+                "std": overall_std,
+                "q01": weighted_q01,
+                "q99": weighted_q99,
+            }
+
+        return overall_stats
 
 
 # # TODO: Adapt this to our needs.

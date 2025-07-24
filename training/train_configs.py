@@ -111,7 +111,7 @@ class TrainPipelineConfig(HubMixin):
     # Training dataset config.
     dataset: BaseDatasetConfig = field(default_factory=TrainLeRobotDatasetConfig)
     # Task setup config.
-    task: RobotSetupConfig | None = None
+    robot_setup: RobotSetupConfig | None = None
     # Reserved for simulators.
     env: EnvRunnerConfig | None = None
     # Policy config.
