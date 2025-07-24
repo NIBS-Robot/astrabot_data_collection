@@ -9,10 +9,10 @@ Description: Xarm robot interface for joint control.
 """
 
 import numpy as np
-from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
 
 
-class XarmRobotJoint(XarmDualRobot):
+class XarmRobotJointControl(XarmGripperRobotControl):
     def __init__(self, xarm_ip: str, is_radian: bool = True):
         super().__init__(xarm_ip, is_radian)
 
