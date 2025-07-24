@@ -18,7 +18,7 @@ from typing import Dict, Any
 import numpy as np
 
 
-class BaseRobot:
+class BaseRobotControl:
     def __init__(self):
         return
 

@@ -12,7 +12,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
 
 
 def main():
@@ -22,7 +22,7 @@ def main():
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
 
-    robot = XarmDualRobot(
+    robot = XarmGripperRobotControl(
         xarm_ip=xarm_ip,
         is_radian=True,  # Everything is in radian.
     )
