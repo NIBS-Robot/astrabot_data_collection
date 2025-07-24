@@ -84,8 +84,8 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
             # If there is one N/A, the quality is N/A
             # Else, the quality is corrected.
             if (
-                len(breakpoints) != len(skill_sequence)
-                or len(breakpoints) != len(old_task_status)
+                len(breakpoints) + 1 != len(skill_sequence)
+                or len(breakpoints) + 1 != len(old_task_status)
                 or len(skill_sequence) != len(old_task_status)
             ):
                 # invalid episode, mark as abort.
@@ -115,7 +115,7 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
 
 
 if __name__ == "__main__":
-    dataset_root = "/scratch/nas/datasets/xarm_dual/packing_0716"
+    dataset_root = "/home/hsy/nas/datasets/xarm_dual/zip_bag/zipping_bag"
     # Use DFS to find all the dataset in the dataset root using is_dataset_root.
     # If a folder is a dataset, add to dataset_path_list and stop.
     # If not, continue to deeper folder.
