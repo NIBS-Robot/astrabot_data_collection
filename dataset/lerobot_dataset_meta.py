@@ -607,9 +607,9 @@ class LeRobotDatasetMetadata:
         repo_id: str,
         fps: int,
         root: str | Path | None = None,
-        robot_type: str | None = None,
+        robot_type: str | None = None,  # Override the robot type from the robot setup.
         task_setup: RobotSetupConfig | None = None,
-        features: dict | None = None,
+        features: dict | None = None,  # Override the features from the robot setup.
         use_videos: bool = True,
         use_depth: bool = False,
         skill_sequence: list[str] | None = None,

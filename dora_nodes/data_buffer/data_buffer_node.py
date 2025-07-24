@@ -79,6 +79,7 @@ def main():
     # print(f"[obs_buffer_node] episode_start: {episode_start}")
     node = dora.Node()
     print("[obs_buffer_node] Spinning...")
+
     for event in node:
         if event["type"] == "INPUT":
             dora_id: str = event["id"]
