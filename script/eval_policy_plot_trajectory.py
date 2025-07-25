@@ -6,6 +6,7 @@ LastEditTime: 2025-03-12 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train.py
 Description: Training script with EMA support
 """
+
 import os
 import torch
 from tqdm import tqdm
@@ -81,10 +82,13 @@ def main(cfg: TrainPipelineConfig):
         batch = next(dl_iter)
         policy.eval()
         eval_batch = model_preprocessor(batch)
-        with torch.no_grad(), (
-            torch.autocast(device_type=device.type)
-            if cfg.policy.use_amp
-            else nullcontext()
+        with (
+            torch.no_grad(),
+            (
+                torch.autocast(device_type=device.type)
+                if cfg.policy.use_amp
+                else nullcontext()
+            ),
         ):
             eval_policy_trajectory_plot(
                 step=step,

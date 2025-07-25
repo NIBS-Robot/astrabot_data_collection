@@ -11,10 +11,12 @@ import os
 import torch
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
+
 # from torch.amp import GradScaler
 from tqdm import tqdm
 import time
 import copy
+
 # from pprint import pformat
 from contextlib import nullcontext
 from typing import Any
@@ -37,6 +39,7 @@ from common.utils.utils_fn import (
     # has_method,
     init_logging,
 )
+
 # from policy_learning.policy.common.utils import get_device_from_parameters
 from common.utils.train_utils import (
     get_step_checkpoint_dir,
@@ -275,10 +278,13 @@ def main(cfg: TrainPipelineConfig):
             eval_model.eval()
             # sampled_batch_processed = model_preprocessor(sampled_batch, eval_mode=True)
             eval_batch = model_preprocessor(copy.deepcopy(sampled_batch))
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,

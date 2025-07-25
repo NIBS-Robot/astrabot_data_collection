@@ -1,7 +1,7 @@
 """
 Author: junhao.tu
 Date: 2025-06-07 13:50:06
-LastEditors: junhao.tu 
+LastEditors: junhao.tu
 LastEditTime: 2025-06-16 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train.py
 Description: Training script with EMA support with simulation data
@@ -44,6 +44,7 @@ CUDA_VISIBLE_DEVICES=1\
 
 # 5090 server is not available due to nvidia driver issue.
 """
+
 import os
 import torch
 from torch.utils.data import DataLoader
@@ -80,12 +81,16 @@ from common.utils.train_utils import (
 )
 from common.dataset.dataset_utils.utils import cycle
 from common.utils.logging_utils import AverageMeter, MetricsTracker
+
 # from robot_learning.script.eval import eval_policy_trajectory_plot
 # from policy_learning.policy.modules.ema.ema_model import EMAModel
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
+
 # from policy_learning.training.collate.dataset_collate_fn import BaseCollator
 # from safetensors.torch import save_model
-from robot_learning.simulation.env.robomimic.robomimic_image_runner import RobomimicImageRunner
+from robot_learning.simulation.env.robomimic.robomimic_image_runner import (
+    RobomimicImageRunner,
+)
 from robot_learning.simulation.env.robomimic.utils.utils import get_sim_meta
 
 
@@ -259,7 +264,7 @@ def main(cfg: TrainPipelineConfig):
         fps=cfg.env.fps,
         crf=cfg.env.crf,
         abs_action=cfg.env.abs_action,
-        )
+    )
     # logging.info(f"Runner type: {cfg.env.type}")
 
     step = 0  # Global step
@@ -281,7 +286,9 @@ def main(cfg: TrainPipelineConfig):
     logging.info(f"{dataset.num_episodes=}")
     logging.info(f"{num_learnable_params=} ({format_big_number(num_learnable_params)})")
     logging.info(f"{num_total_params=} ({format_big_number(num_total_params)})")
-    logging.info(f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024 ** 3} GiB.")
+    logging.info(
+        f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024**3} GiB."
+    )
 
     # Cache video frames to speed up sampling.
     # Caching itself takes time, so we do it after loading the model.
@@ -378,7 +385,8 @@ def main(cfg: TrainPipelineConfig):
             (train_tracker.steps + 1) % cfg.save_freq == 0 or (step + 1) == cfg.steps
         ) and last_save_step != train_tracker.steps
         is_rollout_step = (
-            cfg.env.rollout_every > 0 and (train_tracker.steps + 1) % cfg.env.rollout_every == 0
+            cfg.env.rollout_every > 0
+            and (train_tracker.steps + 1) % cfg.env.rollout_every == 0
         ) and last_rollout_step != train_tracker.steps
         step += 1
 
@@ -424,16 +432,20 @@ def main(cfg: TrainPipelineConfig):
                 rollout_model = policy
             rollout_model.eval()
             # rollout_batch = model_preprocessor(copy.deepcopy(sampled_batch))
-            
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 # Run rollout and get results
                 rollout_results = runner.run(policy=rollout_model)
                 # Log rollout results to wandb
                 wandb_logger.log_rollout(rollout_results, step)
+
 
 if __name__ == "__main__":
     init_logging()

@@ -4,7 +4,7 @@ Date: 2025-03-07 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-03-12 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train.py
-Description: 
+Description:
 
 1. Train
 
@@ -275,10 +275,13 @@ def main(cfg: TrainPipelineConfig):
             policy.eval()
             # step_id = get_step_identifier(step, cfg.steps)
             logging.info(f"Eval policy at step {step}")
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,
