@@ -1,11 +1,12 @@
 """
 Author: XLab-WLS
-Date: 2025-05-15 
+Date: 2025-05-15
 LastEditors: XLab-WLS
 LastEditTime: 2025-05-15
 FilePath: /code/projects/robot_learning/robot_learning/script/train_ema_distributed.py
 Description: Training model with DDP based on ray cluster in different nodes(servers).
 """
+
 import os
 import torch
 from torch.utils.data import DataLoader
@@ -17,22 +18,21 @@ import time
 import copy
 import ray
 from ray import train
-from ray.train import Checkpoint, ScalingConfig
-from ray.train.torch import TorchTrainer, prepare_model, prepare_data_loader
+from ray.train import ScalingConfig
+from ray.train.torch import TorchTrainer, prepare_model
 import random
 import numpy as np
 import pyarrow as pa
 from typing import Dict, Any
 from contextlib import nullcontext
-from typing import Any
 from termcolor import colored
 from common.utils.pytorch_util import dict_apply, optimizer_to
 import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
@@ -49,8 +49,9 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
+
 # from policy_learning.policy.modules.ema.ema_model import EMAModel
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 # from policy_learning.training.collate.dataset_collate_fn import BaseCollator
@@ -77,7 +78,7 @@ def step_training(
         lambda x: x.to(device, non_blocking=True) if isinstance(x, torch.Tensor) else x,
     )
     start_time = time.perf_counter()
-    policy = policy.module if hasattr(policy, 'module') else policy
+    policy = policy.module if hasattr(policy, "module") else policy
     policy.train()
     with torch.autocast(device_type=device.type) if use_amp else nullcontext():
         loss, output_dict = policy.forward(batch)
@@ -127,6 +128,7 @@ def step_training(
 
     return train_metrics, output_dict
 
+
 def main(config: Dict[str, Any]):
     ctx = train.get_context()
     rank = ctx.get_world_rank()
@@ -151,7 +153,9 @@ def main(config: Dict[str, Any]):
             )
         else:
             wandb_logger = None
-            logging.info(colored("Logs will be saved locally.", "yellow", attrs=["bold"]))
+            logging.info(
+                colored("Logs will be saved locally.", "yellow", attrs=["bold"])
+            )
 
     if cfg.seed is not None:
         set_seed(cfg.seed)
@@ -230,9 +234,13 @@ def main(config: Dict[str, Any]):
         logging.info(f"Training for {cfg.steps // cfg.gradient_accumulate_every} steps")
         logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")
         logging.info(f"{dataset.num_episodes=}")
-        logging.info(f"{num_learnable_params=} ({format_big_number(num_learnable_params)})")
+        logging.info(
+            f"{num_learnable_params=} ({format_big_number(num_learnable_params)})"
+        )
         logging.info(f"{num_total_params=} ({format_big_number(num_total_params)})")
-        logging.info(f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024 ** 3} GiB.")
+        logging.info(
+            f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024**3} GiB."
+        )
 
     # Cache video frames to speed up sampling.
     # Caching itself takes time, so we do it after loading the model.
@@ -274,7 +282,12 @@ def main(config: Dict[str, Any]):
     last_save_step = -1
     last_eval_step = -1
 
-    pbar = tqdm(range(step, cfg.steps), desc=f"[Rank {rank}/GPU {local_rank}] Training", total=cfg.steps, leave=False)
+    pbar = tqdm(
+        range(step, cfg.steps),
+        desc=f"[Rank {rank}/GPU {local_rank}] Training",
+        total=cfg.steps,
+        leave=False,
+    )
     for _ in pbar:
         start_time = time.perf_counter()
         batch = next(dl_iter)
@@ -315,7 +328,8 @@ def main(config: Dict[str, Any]):
                 cfg.log_freq > 0 and (train_tracker.steps + 1) % cfg.log_freq == 0
             ) and last_log_step != train_tracker.steps
             is_saving_step = (
-                (train_tracker.steps + 1) % cfg.save_freq == 0 or (step + 1) == cfg.steps
+                (train_tracker.steps + 1) % cfg.save_freq == 0
+                or (step + 1) == cfg.steps
             ) and last_save_step != train_tracker.steps
             is_eval_step = (
                 cfg.eval_freq > 0 and (train_tracker.steps + 1) % cfg.eval_freq == 0
@@ -333,7 +347,9 @@ def main(config: Dict[str, Any]):
 
             if cfg.save_checkpoint and is_saving_step:
                 last_save_step = train_tracker.steps
-                checkpoint_dir = get_step_checkpoint_dir(cfg.output_dir, cfg.steps, step)
+                checkpoint_dir = get_step_checkpoint_dir(
+                    cfg.output_dir, cfg.steps, step
+                )
                 if ema is not None:
                     save_checkpoint(
                         checkpoint_dir,
@@ -360,13 +376,14 @@ def main(config: Dict[str, Any]):
                 else:
                     eval_model = policy
                 eval_model.eval()
-                eval_batch = model_preprocessor(
-                    copy.deepcopy(sampled_batch)
-                )
-                with torch.no_grad(), (
-                    torch.autocast(device_type=device.type)
-                    if cfg.policy.use_amp
-                    else nullcontext()
+                eval_batch = model_preprocessor(copy.deepcopy(sampled_batch))
+                with (
+                    torch.no_grad(),
+                    (
+                        torch.autocast(device_type=device.type)
+                        if cfg.policy.use_amp
+                        else nullcontext()
+                    ),
                 ):
                     eval_policy_trajectory_plot(
                         step=step,
@@ -377,10 +394,11 @@ def main(config: Dict[str, Any]):
                         wandb_logger=wandb_logger,
                     )
 
+
 # parsing command parameters and init TrainPipelineConfig instance
 @parser.wrap()
 def parse_config(cfg: TrainPipelineConfig) -> TrainPipelineConfig:
-    cfg.validate()  
+    cfg.validate()
     if cfg.seed is not None:
         random.seed(cfg.seed)
     dataset = make_training_dataset(cfg)
@@ -397,15 +415,15 @@ if __name__ == "__main__":
         address="auto",
         runtime_env={
             "worker_initialization_timeout": 3600,  # diff node timeout: 1hours
-            "setup_timeout_seconds": 3600
-        }
+            "setup_timeout_seconds": 3600,
+        },
     )
     # if not in head node, use this(change to your head node ip):
     # ray.init(address="ray://192.168.1.205:6379")
 
     # set node and gpu num. TODO set this to command parameters
     scaling_config = ScalingConfig(
-        num_workers=2,                               # nodes num, nodes_num<= all_gpus_num
+        num_workers=2,  # nodes num, nodes_num<= all_gpus_num
         use_gpu=True,
         resources_per_worker={"GPU": 1, "CPU": 16},  # 1 GPU, 16 CPU per node
     )
@@ -414,16 +432,18 @@ if __name__ == "__main__":
     train_pipeline_config, ray_dataset_indices = parse_config()
     train_config = {
         "cfg": train_pipeline_config,
-        "ray_dataset_indices": ray.data.from_arrow(pa.table({"index": ray_dataset_indices}))
+        "ray_dataset_indices": ray.data.from_arrow(
+            pa.table({"index": ray_dataset_indices})
+        ),
     }
 
     # Initialize trainer , ray train can automatically handle all distributed details.
     trainer = TorchTrainer(
         train_loop_per_worker=main,
-        train_loop_config=train_config,  
-        scaling_config=scaling_config
+        train_loop_config=train_config,
+        scaling_config=scaling_config,
     )
-    
+
     # Start training
     result = trainer.fit()
     logging.info(result)
