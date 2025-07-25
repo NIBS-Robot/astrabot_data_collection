@@ -4,6 +4,6 @@
 # from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 # from robot_learning.deployment.deploy_configs import DeployPipelineConfig
 # import torch
-# from policy_learning.utils.test_utils import init_dummy_features
+# from common.utils.test_utils import init_dummy_features
 # from common.utils.pytorch_util import dict_apply
 # import logging
