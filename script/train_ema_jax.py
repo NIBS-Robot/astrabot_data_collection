@@ -1,20 +1,20 @@
 """
-CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 XLA_PYTHON_CLIENT_MEM_FRACTION=0.9 python policy_learning/script/train_ema_jax.py \
-    --steps 200000 \
+CUDA_VISIBLE_DEVICES=4,5,6,7 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 python policy_learning/script/train_ema_jax.py \
+    --steps 300000 \
+    --long_horizon_training true \
     --dataset.type=lerobot \
     --dataset.video_backend decord \
-    --dataset.root /scratch/jihai/play_chess_bbox_prompt \
+    --dataset.root /scratch/jihai/pack_glass_box_zip \
     --dataset.load_additional_info true \
     --dataset.load_prompt true \
     --dataloader.collate_fn jax_prompt_collator \
     --policy.type=pi0_jax \
-    --policy.image_keys='["base_0_rgb","left_wrist_0_rgb","right_wrist_0_rgb","chest_0_rgb"]' \
-    --task.type xarm_mobile_dual_pi0jax \
-    --wandb.project play_chess_bbox_prompt \
-    --job_name play_chess_bbox_prompt \
+    --task.type xarm_dual_pi0jax \
+    --wandb.project pack_glass_box_zip \
+    --job_name pack_glass_box_zip \
     --dataloader.batch_size 32 \
     --dataloader.num_workers 16 \
-    --save_freq 10000
+    --save_freq 15000
 """
 
 import torch
@@ -45,7 +45,8 @@ import wandb
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
+
+# from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
 from policy_learning.config import parser
 from common.constants import PROMPT_PREFIX
 import policy_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
@@ -65,7 +66,7 @@ from policy_learning.policy.pi0_jax.models.pi0_transforms import pad_to_dim
 
 # Initialize the model and its parameters
 from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
+# from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
 
 import os
 
@@ -557,20 +558,21 @@ def main(cfg: TrainPipelineConfig):
     if "task" in dataset[0].keys():
         print("prompt: ", dataset[0]["task"])
 
-    sampler = TaskLabeledSegmentSampler(
-        dataset=dataset,
-        breakpoint_key="breakpoints",
-        status_key="task_status",
-        acceptable_statuses=["success", "recovered"],
-    )
+    # # this sampler is used for old dataset.
+    # sampler = TaskLabeledSegmentSampler(
+    #     dataset=dataset,
+    #     breakpoint_key="breakpoints",
+    #     status_key="task_status",
+    #     acceptable_statuses=["success", "recovered"],
+    # )
 
     # dataset.cache_video()
     data_loader = torch.utils.data.DataLoader(
         dataset,
         num_workers=cfg.dataloader.num_workers,
         batch_size=cfg.dataloader.batch_size // fsdp_devices,
-        shuffle=False,
-        sampler=sampler,
+        shuffle=cfg.dataloader.shuffle,
+        sampler=None,
         pin_memory=False,
         multiprocessing_context=mp_context,
         drop_last=True,
@@ -662,26 +664,39 @@ def main(cfg: TrainPipelineConfig):
                                     )  # Convert to string if needed
                                 else:
                                     prompt = str(prompt)
-                                    
+
                             # Process point coordinates if available
-                            if "p0_x" in batch and "p0_y" in batch and "p1_x" in batch and "p1_y" in batch:
+                            if (
+                                "p0_x" in batch
+                                and "p0_y" in batch
+                                and "p1_x" in batch
+                                and "p1_y" in batch
+                            ):
                                 # Convert coordinates directly to integers
                                 p0_x = int(batch["p0_x"][i])
                                 p0_y = int(batch["p0_y"][i])
                                 p1_x = int(batch["p1_x"][i])
                                 p1_y = int(batch["p1_y"][i])
-                                
+
                                 # Check if all coordinates are 0
                                 if p0_x == 0 and p0_y == 0 and p1_x == 0 and p1_y == 0:
                                     prompt = "none"
                                 else:
                                     # Check if prompt starts with "pick" and p1 is not 0
-                                    if prompt.lower().startswith("pick") and (p1_x != 0 or p1_y != 0):
-                                        prompt = f"{prompt} at point around {p1_x}, {p1_y}"
+                                    if prompt.lower().startswith("pick") and (
+                                        p1_x != 0 or p1_y != 0
+                                    ):
+                                        prompt = (
+                                            f"{prompt} at point around {p1_x}, {p1_y}"
+                                        )
                                     # Check if prompt starts with "place" and p0 is not 0
-                                    elif prompt.lower().startswith("place") and (p0_x != 0 or p0_y != 0):
-                                        prompt = f"{prompt} at point around {p0_x}, {p0_y}"
-                                        
+                                    elif prompt.lower().startswith("place") and (
+                                        p0_x != 0 or p0_y != 0
+                                    ):
+                                        prompt = (
+                                            f"{prompt} at point around {p0_x}, {p0_y}"
+                                        )
+
                             # Tokenize the prompt
                             tokens, masks = tokenizer.tokenize(prompt)
                             # print("tokens shape: ", tokens.shape)
