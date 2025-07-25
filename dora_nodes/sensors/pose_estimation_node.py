@@ -14,7 +14,7 @@ from estimater import (  # Explicitly import needed items
     draw_posed_3d_box,
     draw_xyz_axis,
     set_logging_format,
-    set_seed
+    set_seed,
 )
 from datareader import dr  # Import specific modules needed
 from Utils import (
@@ -38,6 +38,7 @@ from common.utils.kam import KalmanFilter6D
 from typing import List
 import torch
 import argparse
+
 # Add FoundationPose to path and setup visualization if enabled
 sys.path.append("/home/hsy/third_party/FoundationPose")
 VISUALIZE = int(os.getenv("VISUALIZE", "0"))
@@ -131,10 +132,10 @@ def _parse_output(
     """
     Extract bounding box coordinates from a binary mask.
     First applies erosion to clean up the mask, then computes the bounding box.
-    
+
     Parameters:
     - mask_np: Binary mask as numpy array
-    
+
     Returns:
     - bbox: Bounding box as [x_min, y_min, width, height]
     """
@@ -157,10 +158,10 @@ def _parse_output(
 def get_mat_from_6d_pose_arr(pose_arr):
     """
     Convert a 6D pose array (xyz + euler angles) to a 4x4 transformation matrix.
-    
+
     Parameters:
     - pose_arr: 6D array with first 3 elements as position and last 3 as Euler angles
-    
+
     Returns:
     - transformation_matrix: 4x4 homogeneous transformation matrix
     """
@@ -185,10 +186,10 @@ def get_mat_from_6d_pose_arr(pose_arr):
 def get_6d_pose_arr_from_mat(pose):
     """
     Convert a 4x4 transformation matrix to a 6D pose array (xyz + euler angles).
-    
+
     Parameters:
     - pose: 4x4 homogeneous transformation matrix
-    
+
     Returns:
     - 6D array: Concatenated position (xyz) and Euler angles
     """
@@ -199,11 +200,13 @@ def get_6d_pose_arr_from_mat(pose):
     return np.r_[xyz, euler_angles]
 
 
-def track_one_w_spec_last_pose(foundation_pose, rgb, depth, K, iteration, spec_last_pose, extra={}):
+def track_one_w_spec_last_pose(
+    foundation_pose, rgb, depth, K, iteration, spec_last_pose, extra={}
+):
     """
     Track an object using a specified last pose as the starting point.
     Applies depth preprocessing and uses the pose refinement predictor.
-    
+
     Parameters:
     - foundation_pose: The FoundationPose instance
     - rgb: RGB image
@@ -212,37 +215,47 @@ def track_one_w_spec_last_pose(foundation_pose, rgb, depth, K, iteration, spec_l
     - iteration: Number of refinement iterations
     - spec_last_pose: Previous pose to start refinement from
     - extra: Dictionary for additional outputs
-    
+
     Returns:
     - Refined object pose as a 4x4 transformation matrix
     """
     # Convert depth to tensor and preprocess
-    depth = torch.as_tensor(depth, device='cuda', dtype=torch.float)
-    depth = erode_depth(depth, radius=2, device='cuda')
-    depth = bilateral_filter_depth(depth, radius=2, device='cuda')
+    depth = torch.as_tensor(depth, device="cuda", dtype=torch.float)
+    depth = erode_depth(depth, radius=2, device="cuda")
+    depth = bilateral_filter_depth(depth, radius=2, device="cuda")
     logging.info("depth processing done")
 
-    xyz_map = depth2xyzmap_batch(depth[None], torch.as_tensor(K, dtype=torch.float, device='cuda')[None], zfar=np.inf)[0]
+    xyz_map = depth2xyzmap_batch(
+        depth[None],
+        torch.as_tensor(K, dtype=torch.float, device="cuda")[None],
+        zfar=np.inf,
+    )[0]
 
     # Predict refined pose using the specified last pose
     pose, vis = refiner.predict(
-        mesh=foundation_pose.mesh, 
-        mesh_tensors=foundation_pose.mesh_tensors, 
-        rgb=rgb, 
-        depth=depth, 
-        K=K, 
-        ob_in_cams=spec_last_pose.reshape(1, 4, 4), 
-        normal_map=None, 
-        xyz_map=xyz_map, 
-        mesh_diameter=foundation_pose.diameter, 
-        glctx=foundation_pose.glctx, 
-        iteration=iteration, 
-        get_vis=foundation_pose.debug >= 2
+        mesh=foundation_pose.mesh,
+        mesh_tensors=foundation_pose.mesh_tensors,
+        rgb=rgb,
+        depth=depth,
+        K=K,
+        ob_in_cams=spec_last_pose.reshape(1, 4, 4),
+        normal_map=None,
+        xyz_map=xyz_map,
+        mesh_diameter=foundation_pose.diameter,
+        glctx=foundation_pose.glctx,
+        iteration=iteration,
+        get_vis=foundation_pose.debug >= 2,
     )
     logging.info("pose done")
     if foundation_pose.debug >= 2:
         extra["vis"] = vis
-    return (pose @ foundation_pose.get_tf_to_centered_mesh()).data.cpu().numpy().reshape(4, 4)
+    return (
+        (pose @ foundation_pose.get_tf_to_centered_mesh())
+        .data.cpu()
+        .numpy()
+        .reshape(4, 4)
+    )
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -367,7 +380,6 @@ if __name__ == "__main__":
                     )  # Debug print for any errors
 
             if event["id"] == "image":
-
                 if K is None:
                     continue
 

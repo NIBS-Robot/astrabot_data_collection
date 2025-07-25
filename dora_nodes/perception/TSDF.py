@@ -85,6 +85,7 @@ if os.path.exists(hand_eye_calibration_file):
         hand_eye_calibration_file
     )
 
+
 class CameraIntrinsic:
     def __init__(self, width, height, fx, fy, cx, cy):
         self.width = width
@@ -94,13 +95,14 @@ class CameraIntrinsic:
         self.cx = cx
         self.cy = cy
 
+
 intrinsics = CameraIntrinsic(
     width=2 * int(intrinsic_matrix[0, 2]),
     height=2 * int(intrinsic_matrix[1, 2]),
     fx=float(intrinsic_matrix[0, 0]),
     fy=float(intrinsic_matrix[1, 1]),
     cx=float(intrinsic_matrix[0, 2]),
-    cy=float(intrinsic_matrix[1, 2])
+    cy=float(intrinsic_matrix[1, 2]),
 )
 
 node = Node()
@@ -119,7 +121,7 @@ for event in node:
         h, w = image.shape[:2]
         crop_h = 80
         crop_w = 80
-        image = image[crop_h:h - crop_h, crop_w:w - crop_w]
+        image = image[crop_h : h - crop_h, crop_w : w - crop_w]
 
     elif event["id"] == "depth":
         depth_image = event["value"].to_numpy(zero_copy_only=False)
@@ -128,8 +130,8 @@ for event in node:
         h, w = depth_image.shape[:2]
         crop_h = 80
         crop_w = 80
-        depth_image = depth_image[crop_h:h - crop_h, crop_w:w - crop_w]
-       
+        depth_image = depth_image[crop_h : h - crop_h, crop_w : w - crop_w]
+
         # 记录裁剪后的图像尺寸
         cropped_h, cropped_w = depth_image.shape[:2]
 
@@ -153,11 +155,11 @@ for event in node:
         depth_array = np.array(depth_list).astype(np.float32)
         print(f"[TSDF] Depth array shape: {depth_array.shape}")
         print(f"[TSDF] Depth range: {np.min(depth_array)} to {np.max(depth_array)}")
-        
+
         # 获取裁剪后的图像尺寸
         sample_depth = depth_array[0]
         h, w = sample_depth.shape[:2]
-        
+
         # 调整相机内参以匹配裁剪后的图像
         # 当裁剪图像时，主点(cx, cy)需要相应调整
         adjusted_intrinsics = CameraIntrinsic(
@@ -167,27 +169,29 @@ for event in node:
             fy=intrinsics.fy,
             # 由于裁剪了左边和上边的crop_w和crop_h像素，主点需要相应移动
             cx=intrinsics.cx - crop_w,
-            cy=intrinsics.cy - crop_h
+            cy=intrinsics.cy - crop_h,
         )
-        
+
         # 使用更合适的size和resolution参数
         # size: 重建空间的物理尺寸（米）
         # resolution: 重建空间的分辨率（体素数量）
         size = 0.5  # 0.5米的立方体空间
         resolution = 180  # 256×256×256体素
-        
+
         print(f"[TSDF] Using size={size}, resolution={resolution}")
-        print(f"[TSDF] Voxel size: {size/resolution} meters")
-        
-        tsdf = create_tsdf(size, resolution, depth_array, adjusted_intrinsics, extrinsics_list)
+        print(f"[TSDF] Voxel size: {size / resolution} meters")
+
+        tsdf = create_tsdf(
+            size, resolution, depth_array, adjusted_intrinsics, extrinsics_list
+        )
         print(f"[TSDF] tsdf: {tsdf}")
-        
+
         # Extract point cloud and visualize with Open3D
         pcd = tsdf.get_cloud()
         print(f"[TSDF] Point cloud contains {len(pcd.points)} points")
-        
+
         # Optionally save the point cloud to a file
         o3d.io.write_point_cloud("tsdf_pointcloud.ply", pcd)
-        
+
         # Visualize the point cloud
         o3d.visualization.draw_geometries([pcd])
