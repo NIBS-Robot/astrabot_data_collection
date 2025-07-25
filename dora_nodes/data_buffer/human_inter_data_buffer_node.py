@@ -77,6 +77,7 @@ def main():
                     # Not in teleop mode, do not publish the buffer.
                     continue
                 frame = data_buffer.get_last()  # Get data involving the actions.
+                #print(f"[obs_buffer_node] frame: {frame}")
                 node.send_output("obs_dict_recorder", pa.array([frame]))
             # ====================Replan trigger====================
             # This is used to sample the latest multi-timestep frames during replan.
