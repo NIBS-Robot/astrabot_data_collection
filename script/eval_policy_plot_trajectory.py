@@ -13,7 +13,7 @@ from contextlib import nullcontext
 import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.random_utils import set_seed
+from common.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
 from robot_learning.config import parser
 from common.utils.utils_fn import (

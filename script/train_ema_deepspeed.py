@@ -44,8 +44,8 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
@@ -64,7 +64,7 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import (
+from common.utils.logging_utils import (
     AverageMeter,
     MetricsTracker
 )
