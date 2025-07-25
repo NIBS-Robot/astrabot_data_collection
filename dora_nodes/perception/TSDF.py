@@ -8,7 +8,7 @@ Description:
 """
 
 from dora import Node
-from policy_learning.utils.TSDF import create_tsdf
+from common.utils.TSDF import create_tsdf
 import numpy as np
 import os
 import open3d as o3d
