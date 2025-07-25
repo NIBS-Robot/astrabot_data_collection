@@ -381,31 +381,36 @@ class LeRobotSingleDataset(BaseDataset):
             except KeyError:
                 # Rolling back to old format.
                 skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
-            assert skill_breakpoints is not None, f"No breakpoints found for episode {ep_idx}"
+            
+            # Check if breakpoints exist and are not empty
+            if skill_breakpoints is not None and len(skill_breakpoints) > 0:
+                local_idx = idx - ep_start.item()
 
-            local_idx = idx - ep_start.item()
+                insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
+                if insert_pos == 0:
+                    segment_start = 0
+                    segment_end = skill_breakpoints[0]
+                elif insert_pos == len(skill_breakpoints):
+                    segment_start = skill_breakpoints[-1]
+                    segment_end = 0
+                else:
+                    segment_start = skill_breakpoints[insert_pos - 1]
+                    segment_end = skill_breakpoints[insert_pos]
 
-            insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
-            if insert_pos == 0:
-                segment_start = 0
-                segment_end = skill_breakpoints[0]
-            elif insert_pos == len(skill_breakpoints):
-                segment_start = skill_breakpoints[-1]
-                segment_end = 0
+                # Use sub-task boundaries for padding calculation
+                ep_start_item = ep_start.item()
+                ep_end_item = ep_end.item()
+
+                # Calculate segment boundaries
+                global_segment_start = ep_start_item + segment_start
+                if segment_end > 0:
+                    global_segment_end = ep_start_item + segment_end
+                else:
+                    global_segment_end = ep_end_item
             else:
-                segment_start = skill_breakpoints[insert_pos - 1]
-                segment_end = skill_breakpoints[insert_pos]
-
-            # Use sub-task boundaries for padding calculation
-            ep_start_item = ep_start.item()
-            ep_end_item = ep_end.item()
-
-            # Calculate segment boundaries
-            global_segment_start = ep_start_item + segment_start
-            if segment_end > 0:
-                global_segment_end = ep_start_item + segment_end
-            else:
-                global_segment_end = ep_end_item
+                # Use entire episode as segment if no valid breakpoints or empty breakpoints
+                global_segment_start = ep_start.item()
+                global_segment_end = ep_end.item()
         else:
             # Use entire episode as segment if no valid breakpoints
             global_segment_start = ep_start.item()

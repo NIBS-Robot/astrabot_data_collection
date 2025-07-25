@@ -1,20 +1,20 @@
 """
-CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 XLA_PYTHON_CLIENT_MEM_FRACTION=0.9 python policy_learning/script/train_ema_jax.py \
-    --steps 200000 \
+CUDA_VISIBLE_DEVICES=4,5,6,7 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 python policy_learning/script/train_ema_jax.py \
+    --steps 300000 \
+    --long_horizon_training true \
     --dataset.type=lerobot \
     --dataset.video_backend decord \
-    --dataset.root /scratch/jihai/play_chess_bbox_prompt \
+    --dataset.root /scratch/jihai/pack_glass_box_zip \
     --dataset.load_additional_info true \
     --dataset.load_prompt true \
     --dataloader.collate_fn jax_prompt_collator \
     --policy.type=pi0_jax \
-    --policy.image_keys='["base_0_rgb","left_wrist_0_rgb","right_wrist_0_rgb","chest_0_rgb"]' \
-    --task.type xarm_mobile_dual_pi0jax \
-    --wandb.project play_chess_bbox_prompt \
-    --job_name play_chess_bbox_prompt \
+    --task.type xarm_dual_pi0jax \
+    --wandb.project pack_glass_box_zip \
+    --job_name pack_glass_box_zip \
     --dataloader.batch_size 32 \
     --dataloader.num_workers 16 \
-    --save_freq 10000
+    --save_freq 15000
 """
 
 import torch
@@ -557,20 +557,21 @@ def main(cfg: TrainPipelineConfig):
     if "task" in dataset[0].keys():
         print("prompt: ", dataset[0]["task"])
 
-    sampler = TaskLabeledSegmentSampler(
-        dataset=dataset,
-        breakpoint_key="breakpoints",
-        status_key="task_status",
-        acceptable_statuses=["success", "recovered"],
-    )
+    # # this sampler is used for old dataset.
+    # sampler = TaskLabeledSegmentSampler(
+    #     dataset=dataset,
+    #     breakpoint_key="breakpoints",
+    #     status_key="task_status",
+    #     acceptable_statuses=["success", "recovered"],
+    # )
 
     # dataset.cache_video()
     data_loader = torch.utils.data.DataLoader(
         dataset,
         num_workers=cfg.dataloader.num_workers,
         batch_size=cfg.dataloader.batch_size // fsdp_devices,
-        shuffle=False,
-        sampler=sampler,
+        shuffle=cfg.dataloader.shuffle,
+        sampler=None,
         pin_memory=False,
         multiprocessing_context=mp_context,
         drop_last=True,
