@@ -16,6 +16,7 @@ import dora
 import os
 import time
 import pyarrow as pa
+from copy import deepcopy
 
 # from enum import Enum
 from common.robot_setups import RobotSetupConfig
@@ -23,6 +24,23 @@ from common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
     DataBufferMode,
 )
+import numpy as np
+
+
+def purge_image_data(frame: dict) -> dict:
+    """
+    Purge image data from the frame.
+
+    image data are identified by type (np.ndarray) and size (3 channel, more than 1000)
+    TODO: should be moved to the ring buffer class.
+    """
+    frame_copy = deepcopy(frame)
+    for key in frame.keys():
+        if isinstance(frame_copy[key], np.ndarray) and (
+            len(frame_copy[key].shape) == 3 or frame_copy[key].size > 1000
+        ):
+            frame_copy.pop(key)
+    return frame_copy
 
 
 def main():
@@ -43,7 +61,9 @@ def main():
     # ======================Task setup init============================
     # Acquire the task setup config.
     try:
-        task_setup_config: RobotSetupConfig = RobotSetupConfig.get_task_config(robot_type)
+        task_setup_config: RobotSetupConfig = RobotSetupConfig.get_task_config(
+            robot_type
+        )
     except ValueError as e:
         raise ValueError(
             f"Invalid robot type: {robot_type}, is this robot type a valid choice registered in the task setup config?"
@@ -93,7 +113,22 @@ def main():
                 if not data_buffer.is_buffer_full or not record_episode_start:
                     continue
                 frame = data_buffer.get_last()  # Flattened data
-                node.send_output("obs_dict", pa.array([frame]))
+                this_frame_time_us = int(
+                    time.time() * 1e6
+                )  # TODO: how to pass on the timestamp?
+                node.send_output(
+                    "obs_dict",
+                    pa.array([frame]),
+                    metadata={"timestamp_us": this_frame_time_us},
+                )
+                frame_no_image = purge_image_data(frame)
+                node.send_output(
+                    "obs_dict_remote",
+                    pa.array([frame_no_image]),
+                    metadata={"timestamp_us": this_frame_time_us},
+                )
+                # print(f"send obs dict: {frame_no_image}")
+                # np.save("obs_dict.npy", frame_no_image)
 
             elif dora_id == "replan_trigger":
                 # Takes about 0.003s
@@ -108,10 +143,18 @@ def main():
                     #         print(f"[obs_buffer_node] {key} is not full.")
                     continue
                 frame = data_buffer.get()
-                this_frame_time_us = int(time.time() * 1e6) # TODO: how to pass on the timestamp?
+                this_frame_time_us = int(
+                    time.time() * 1e6
+                )  # TODO: how to pass on the timestamp?
                 node.send_output(
                     "obs_dict",
                     pa.array([frame]),
+                    metadata={"timestamp_us": this_frame_time_us},
+                )
+                frame_no_image = purge_image_data(frame)
+                node.send_output(
+                    "obs_dict_remote",
+                    pa.array([frame_no_image]),
                     metadata={"timestamp_us": this_frame_time_us},
                 )
             elif dora_id == "episode_status":

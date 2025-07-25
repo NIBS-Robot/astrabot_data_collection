@@ -1,10 +1,14 @@
 <!--
  * @Author: Si-Yuan Huang siyuan.huang@astrabot.com
- * @Date: 2025-07-19 13:50:08
+ * @Date: 2025-07-25 10:07:56
  * @LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
- * @LastEditTime: 2025-07-24 16:22:27
+ * @LastEditTime: 2025-07-25 12:20:53
  * @FilePath: /rndcode/projects/common/README.md
  * @Description: 
  * 
 -->
-<!-- TODO  -->
+# Robot Common Components
+
+This package includes common components for robot runtime, including:
+
+- Dora nodes: ...
