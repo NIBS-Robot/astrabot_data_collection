@@ -79,9 +79,9 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # automatic gradient scaling is used.
     use_amp: bool = False
 
-    # Whether to use long horizon training.
-    # TODO: Have moved to train config, left here for backward compatibility.
-    long_horizon_training: bool | None = None
+    # # Whether to use long horizon training.
+    # # TODO: Have moved to train config, left here for backward compatibility.
+    # long_horizon_training: bool | None = None
 
     # Override the data transforms set in robot_setup_configs,
     # if you are not happy with the default ones.
