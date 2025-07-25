@@ -8,11 +8,30 @@
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
 
 nodes:
+# ================Planning Node===============
+  - id: planning
+    custom:
+      source: ../../robot_planning/nodes/simple_planning_node.py
+      inputs:
+        next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
+        reset: teleop/Button_B  # Reset to the initial skill.
+        terminate: keyboard/esc
+      outputs:
+        - skill_info
+        - skill_id
+        - skill_instruction
+        - initial_condition
+        - terminal_condition
+        - exit
+      envs:
+        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+
 # ================Quest publishers===============
   - id: robot_livekit_subscriber
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../target/release/livekit-bridge-subscriber
+      source: ../../../../../livekit-bridge-subscriber
       inputs:
         # tick: dora/timer/millis/33 
         stop: keyboard/esc
@@ -23,7 +42,7 @@ nodes:
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: umi-room
+        LIVEKIT_ROOM_NAME: umi-test-room
         LIVEKIT_IDENTITY: XARM_MOBILE_SUBSCRIBER
         OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
@@ -100,7 +119,7 @@ nodes:
 # ================Action processor===============
   - id: umi_right_action_processor
     custom:
-      source: ../../common/robot_setups/xarm/nodes/umi_action_processor_node.py
+      source: ../../robot_data_collection/scripts/umi_action_processor_node.py
       inputs:
         action: teleop/Action_R # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_right_wrist_camera: right_wrist_camera/image
@@ -110,7 +129,8 @@ nodes:
         - action # 3 + 3 + 1 (pose + zyx_euler + gripper) 
       envs:
         IF_DETECT_GRIPPER: 0
-        CAMERA_INFO_PATH: ../config/umi/camera_info.yaml
+        # set absolute path to the camera info file.
+        CAMERA_INFO_PATH: /home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml
 
 # ================Data recorder===============
   - id: data_buffer
@@ -120,6 +140,7 @@ nodes:
         tick: dora/timer/millis/33 
         observation_images_right_wrist_camera: right_wrist_camera/image
         action_right: umi_right_action_processor/action
+        episode_status: recorder/episode_status
       outputs:
         - obs_dict
       envs:
@@ -149,7 +170,7 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        ROBOT_TYPE: xarm_mobile_dual_mask
+        ROBOT_TYPE: umi
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
         # TODO: change this to the name of the collector.
@@ -160,6 +181,20 @@ nodes:
         USE_DEPTH: 1
         TASK_ID: xarm_mobile_dual:chess_play
         FPS: 30
+# ================Keyboard Node===============
+  - id: keyboard
+    custom:
+      source: ../../common/dora_nodes/keyboard/keyboard_node.py
+      inputs:
+        tick: dora/timer/millis/5
+      outputs:
+        - space
+        - backspace
+        - ctrl_l
+        - esc
+        - shift_l
+      envs:
+        NODE_ID: keyboard
 
 
 
