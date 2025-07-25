@@ -45,10 +45,16 @@ from policy_learning.policy.modules.observation_encoders.state_action_encoders i
     SingleEmbodimentMLP,
 )
 from common.constants import OBS_STATE_PREFIX
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 
 
 class CrossAttentionMaskFusion(nn.Module):

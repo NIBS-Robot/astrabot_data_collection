@@ -8,13 +8,13 @@ Description:
 
 """
 
-import abc
 import os
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Type, TypeVar, Dict
+import abc
 import logging
 import draccus
+from pathlib import Path
+from typing import Type, TypeVar, Dict
+from dataclasses import dataclass, field
 from huggingface_hub import hf_hub_download
 from huggingface_hub.constants import CONFIG_NAME
 from huggingface_hub.errors import HfHubHTTPError
@@ -28,6 +28,7 @@ from common.constants import (
 from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin
+from common.data_transform_fn import DataTransformConfig
 from common.data_types import FeatureType, NormalizationMode
 from common.data_structs import PolicyFeatureMeta
 from common.utils.utils_fn import (
@@ -81,6 +82,10 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # Whether to use long horizon training.
     # TODO: Have moved to train config, left here for backward compatibility.
     long_horizon_training: bool | None = None
+
+    # Override the data transforms set in robot_setup_configs,
+    # if you are not happy with the default ones.
+    data_transform_override: DataTransformConfig | None = None
 
     def __post_init__(self):
         self.pretrained_path = None  # initialized by draccus.

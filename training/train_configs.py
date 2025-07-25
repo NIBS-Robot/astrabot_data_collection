@@ -185,6 +185,10 @@ class TrainPipelineConfig(HubMixin):
             )
             self.dataset.episodes = "0:5"
 
+        # data transform config override, if exists in policy config
+        if self.policy.data_transform_override is not None:
+            self.robot_setup.data_transform.update(self.policy.data_transform_override)í
+
     def validate(self):
         # HACK: We parse again the cli args here to get the pretrained paths if there was some.
         # Way of calling:

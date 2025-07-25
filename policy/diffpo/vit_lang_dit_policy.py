@@ -46,10 +46,16 @@ from policy_learning.policy.modules.observation_encoders.state_action_encoders i
 from common.constants import OBS_STATE_PREFIX
 from torch.nn import functional as F
 from typing import Dict, Any
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 
 
 def get_1d_sincos_pos_embed_from_grid(
