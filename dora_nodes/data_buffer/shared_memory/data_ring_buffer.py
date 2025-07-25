@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang
 Date: 2024-12-17 18:25:54
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-03-24 16:16:39
-FilePath: /code/policy_learning_pipline/robot_learning/dora_node/common/shared_memory/shared_obs_buffer.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-25 18:00:44
+FilePath: /rndcode/projects/common/dora_nodes/data_buffer/shared_memory/data_ring_buffer.py
 Description:
 ChangeLog:
 """
@@ -47,7 +47,7 @@ class SingleDataRingBuffer:
         max_length: int = 1,
         delta_indices: list = [0],
         dtype: type | str = np.float32,
-        # flatten_data: bool=True,
+        # flatten_data: bool=True,f
         # nanosecond: bool=False,
     ):
         """Initialize the observation buffer for a single observation.
