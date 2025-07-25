@@ -293,7 +293,7 @@ class LeRobotDatasetRecorder:
             # Handle the exception of no frame recorded for the first skill,
             # Then we make the new skill as the first skill.
             self.episode_skill_labels["skill_sequence"] = [self.current_skill_id]
-            self.log(f"No frame recorded for previous skill, Setting the new skill as the first skill.")
+            print(f"No frame recorded for previous skill, Setting the new skill as the first skill.")
         else:
             # Append the next skill to the skill sequence.
             self.episode_skill_labels["skill_sequence"].append(self.current_skill_id)
@@ -308,11 +308,11 @@ class LeRobotDatasetRecorder:
 
         if self.episode_start:
             self.add_skill_breakpoint()
-            self.log(f"{skill_instruction}")
+            print(f"{skill_instruction}")
         else:
             # Recording is not started, so here we set the initial skill id.
             if not self.pending_save_episode:
-                self.log(f"Set initial skill: {skill_instruction}")
+                print(f"Set initial skill: {skill_instruction}")
                 self.episode_skill_labels["skill_sequence"] = [skill_id]
 
     def toggle_recording(self):
@@ -321,13 +321,13 @@ class LeRobotDatasetRecorder:
             # Handle post-recording sanity checks.
             if self.pending_save_episode:
                 # Potentially an unsaved episode.
-                self.log(f"Episode {self.episode_count} is not saved. Please label and save it.")
+                print(f"Episode {self.episode_count} is not saved. Please label and save it.")
                 self.episode_start = False
                 return self.episode_start
 
             # Handle pre-recording sanity checks.
             if len(self.episode_skill_labels["skill_sequence"]) == 0:
-                self.log(f"No initial skill id set. Please set the initial skill id first.")
+                print(f"No initial skill id set. Please set the initial skill id first.")
                 self.episode_start = False
                 return self.episode_start
             assert len(self.episode_skill_labels["skill_sequence"]) == 1, \
@@ -342,15 +342,15 @@ class LeRobotDatasetRecorder:
             self.episode_count += 1  # Record number of episodes, not index of episodes.
             if self.use_audio:
                 self.audio_recorder.start()
-            self.log(f"Episode {self.episode_count - 1} started. {self.current_skill_instruction}")
+            print(f"Episode {self.episode_count - 1} started. {self.current_skill_instruction}")
             self.episode_start = True
         elif self.episode_start:
             if self.episode_frame_count == 0:
-                self.log("No frame recorded, aborting the episode.")
+                print("No frame recorded, aborting the episode.")
                 self.episode_start = False
                 self._abort_episode()
             else:
-                self.log(f"Episode {self.episode_count - 1} stopped, label the episode and save it.")
+                print(f"Episode {self.episode_count - 1} stopped, label the episode and save it.")
                 self.episode_start = False
             if self.use_audio:
                 self.audio_recorder.stop_recording()
@@ -393,10 +393,10 @@ class LeRobotDatasetRecorder:
             if self.episode_frame_count == 0:
                 # If no frame is recorded, abort the episode.
                 self._abort_episode()
-                self.log(f"No frame recorded.")
+                print(f"No frame recorded.")
             elif quality == DatasetEpisodeQuality.ABORT:
                 # If the episode is labeled as aborted, abort the episode.
-                self.log(f"Episode {self.episode_count - 1} aborted.")
+                print(f"Episode {self.episode_count - 1} aborted.")
                 self._abort_episode()
             else:
                 # If the episode is valid, save the episode.
@@ -425,9 +425,9 @@ class LeRobotDatasetRecorder:
 
                 # If the episode is not saved, clear the episode buffer and decrement the episode count.
                 if not save_status:
-                    self.log(f"Episode {self.episode_count - 1} failed to save, aborting.")
+                    print(f"Episode {self.episode_count - 1} failed to save, aborting.")
                     self._abort_episode()
-                    self.log(f"Error saving episode {self.episode_count - 1} aborted.")
+                    print(f"Error saving episode {self.episode_count - 1} aborted.")
                 else:
                     # TODO: May move these to the dataset class?
                     if self.use_audio:
@@ -459,7 +459,7 @@ class LeRobotDatasetRecorder:
 
                     self.episode_saved += 1
                     assert not self.pending_save_episode, "No episode to save, should not happen."
-                    self.log(f"Episode {self.episode_count - 1} saved, labeled as {quality}.")
+                    print(f"Episode {self.episode_count - 1} saved, labeled as {quality}.")
                     self.episode_frame_count = 0
                     self.episode_skill_labels = {
                         "skill_sequence": [],
@@ -469,7 +469,7 @@ class LeRobotDatasetRecorder:
                     # Reset the episode state and labels.
         else:
             # Handle no episode to save.
-            self.log("No episode to save.")
+            print("No episode to save.")
 
     def cleanup(self):
         """
@@ -478,7 +478,7 @@ class LeRobotDatasetRecorder:
         self.episode_start = False
         if self.pending_save_episode:
             self._abort_episode()
-            self.log(f"Episode {self.episode_saved} saved but unlabelled.")
+            print(f"Episode {self.episode_saved} saved but unlabelled.")
         if self.use_audio:
             # Terminate the audio encoder.
             self.audio_recorder.close()
@@ -487,7 +487,7 @@ class LeRobotDatasetRecorder:
             # Remove the depth caching folder.
             for _, svo2_dir in SVO2_DIR_MAP.items():
                 shutil.rmtree(svo2_dir)
-        self.log(f"Total Episodes saved: {self.episode_saved}")
+        print(f"Total Episodes saved: {self.episode_saved}")
 
     def log(self, message: str):
         """
