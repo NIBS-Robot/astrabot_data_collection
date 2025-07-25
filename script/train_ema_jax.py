@@ -45,7 +45,7 @@ import wandb
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
+# from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
 from policy_learning.config import parser
 from common.constants import PROMPT_PREFIX
 import policy_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
@@ -65,7 +65,7 @@ from policy_learning.policy.pi0_jax.models.pi0_transforms import pad_to_dim
 
 # Initialize the model and its parameters
 from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
+# from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
 
 import os
 
@@ -663,26 +663,39 @@ def main(cfg: TrainPipelineConfig):
                                     )  # Convert to string if needed
                                 else:
                                     prompt = str(prompt)
-                                    
+
                             # Process point coordinates if available
-                            if "p0_x" in batch and "p0_y" in batch and "p1_x" in batch and "p1_y" in batch:
+                            if (
+                                "p0_x" in batch
+                                and "p0_y" in batch
+                                and "p1_x" in batch
+                                and "p1_y" in batch
+                            ):
                                 # Convert coordinates directly to integers
                                 p0_x = int(batch["p0_x"][i])
                                 p0_y = int(batch["p0_y"][i])
                                 p1_x = int(batch["p1_x"][i])
                                 p1_y = int(batch["p1_y"][i])
-                                
+
                                 # Check if all coordinates are 0
                                 if p0_x == 0 and p0_y == 0 and p1_x == 0 and p1_y == 0:
                                     prompt = "none"
                                 else:
                                     # Check if prompt starts with "pick" and p1 is not 0
-                                    if prompt.lower().startswith("pick") and (p1_x != 0 or p1_y != 0):
-                                        prompt = f"{prompt} at point around {p1_x}, {p1_y}"
+                                    if prompt.lower().startswith("pick") and (
+                                        p1_x != 0 or p1_y != 0
+                                    ):
+                                        prompt = (
+                                            f"{prompt} at point around {p1_x}, {p1_y}"
+                                        )
                                     # Check if prompt starts with "place" and p0 is not 0
-                                    elif prompt.lower().startswith("place") and (p0_x != 0 or p0_y != 0):
-                                        prompt = f"{prompt} at point around {p0_x}, {p0_y}"
-                                        
+                                    elif prompt.lower().startswith("place") and (
+                                        p0_x != 0 or p0_y != 0
+                                    ):
+                                        prompt = (
+                                            f"{prompt} at point around {p0_x}, {p0_y}"
+                                        )
+
                             # Tokenize the prompt
                             tokens, masks = tokenizer.tokenize(prompt)
                             # print("tokens shape: ", tokens.shape)
