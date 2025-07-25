@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-01-18 00:20:08
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-24 15:02:00
-FilePath: /code/policy_learning_pipline/robot_learning/dora_node/sensors/obs_buffer_node.py
+LastEditTime: 2025-07-25 18:32:05
+FilePath: /rndcode/projects/common/dora_nodes/data_buffer/data_buffer_node.py
 Description:
 1. Multi-observation ring buffer.
 2. Publish the latest frame during recording / latest n steps of frames during policy rollout.
@@ -101,20 +101,26 @@ def main():
     print("[obs_buffer_node] Spinning...")
     for event in node:
         if event["type"] == "INPUT":
+            # print(f"[obs_buffer_node] buffer_features: {buffer_features.keys()}")
             dora_id: str = event["id"]
-
+            # print(f"[obs_buffer_node] dora_id: {dora_id}")
             if dora_id in buffer_features.keys():
                 # Receive observation / action data.
                 value = event["value"].to_numpy()
+                # print(f"[obs_buffer_node] Received value: {value}")
                 data_buffer.put(key=dora_id, value=value)
 
             elif dora_id == "tick":
+                # for key in data_buffer.obs_buffers.keys():
+                #     print(f"[obs_buffer_node] {key} is full: {data_buffer.obs_buffers[key].is_buffer_full}")
+
                 if not data_buffer.is_buffer_full or not record_episode_start:
                     continue
                 frame = data_buffer.get_last()  # Flattened data
                 this_frame_time_us = int(
                     time.time() * 1e6
                 )  # TODO: how to pass on the timestamp?
+                print(f"[obs_buffer_node] Sending obs_dict: {frame}")
                 node.send_output(
                     "obs_dict",
                     pa.array([frame]),
