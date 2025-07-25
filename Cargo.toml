@@ -1,0 +1,20 @@
+[workspace]
+members = [
+    "projects/common/dora_nodes/common/dora-util-nodes",
+    "projects/robot_runtime/dora_nodes/livekit-bridge",
+    "projects/robot_runtime/robot_learning_rust"
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+authors = ["Che Chen <che.chen@quantgroup.com>"]
+
+# Common dependencies that can be shared across workspace members
+[workspace.dependencies]
+# Dora dependencies
+dora-node-api = "0.3.5"
+dora-message = "0.4.4"
+robot_learning_rust = { path = "projects/robot_runtime/robot_learning_rust" }
