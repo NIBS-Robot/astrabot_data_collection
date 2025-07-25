@@ -18,10 +18,16 @@ from common.constants import (
     PROMPT_PREFIX,
 )
 from typing import Any, Dict
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 from common.data_structs import ActionPredictionOutput
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer

@@ -13,10 +13,16 @@ import logging
 import torch.nn as nn
 from typing import Dict, Any
 from dataclasses import asdict
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 from common.constants import ACTION
 from torch.nn import functional as F
 from common.constants import OBS_STATE_PREFIX
