@@ -377,16 +377,18 @@ class LeRobotSingleDataset(BaseDataset):
             # Get skill_breakpoints for this episode - safely access with default None
             # TODO(Siyuan): Udpate the way of getting breakpoints after the skill breakpoint labeling is updated.
             try:
-                skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"]["breakpoints"]
+                skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"][
+                    "breakpoints"
+                ]
             except KeyError:
                 # Rolling back to old format.
                 skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
-            
+
             # Check if breakpoints exist and are not empty
             if skill_breakpoints is not None and len(skill_breakpoints) > 0:
                 local_idx = idx - ep_start.item()
 
-                insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
+                insert_pos = np.searchsorted(skill_breakpoints, local_idx, side="right")
                 if insert_pos == 0:
                     segment_start = 0
                     segment_end = skill_breakpoints[0]
