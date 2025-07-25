@@ -281,10 +281,13 @@ def main(cfg: TrainPipelineConfig):
             eval_model = ema.averaged_model if ema is not None else policy
             eval_model.eval()
             logging.info(f"Eval policy at step {step}")
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,

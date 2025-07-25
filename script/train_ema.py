@@ -6,6 +6,7 @@ LastEditTime: 2025-03-12 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train.py
 Description: Training script with EMA support
 """
+
 import os
 import torch
 from torch.utils.data import DataLoader
@@ -43,6 +44,7 @@ from common.utils.train_utils import (
 from common.dataset.dataset_utils.utils import cycle
 from common.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
+
 # from policy_learning.policy.modules.ema.ema_model import EMAModel
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 # from policy_learning.training.collate.dataset_collate_fn import BaseCollator
@@ -222,7 +224,9 @@ def main(cfg: TrainPipelineConfig):
     logging.info(f"{dataset.num_episodes=}")
     logging.info(f"{num_learnable_params=} ({format_big_number(num_learnable_params)})")
     logging.info(f"{num_total_params=} ({format_big_number(num_total_params)})")
-    logging.info(f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024 ** 3} GiB.")
+    logging.info(
+        f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024**3} GiB."
+    )
 
     # Cache video frames to speed up sampling.
     # Caching itself takes time, so we do it after loading the model.
@@ -369,13 +373,14 @@ def main(cfg: TrainPipelineConfig):
             else:
                 eval_model = policy
             eval_model.eval()
-            eval_batch = model_preprocessor(
-                copy.deepcopy(sampled_batch)
-            )
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            eval_batch = model_preprocessor(copy.deepcopy(sampled_batch))
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,

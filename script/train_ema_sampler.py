@@ -23,6 +23,7 @@ from typing import Any
 from termcolor import colored
 from common.utils.pytorch_util import dict_apply, optimizer_to
 import logging
+
 # from common.utils.utils_fn import init_logging
 from robot_learning.dataset.dataset_sampler import RefinedSamplerByRate
 from policy_learning.training.train_configs import TrainPipelineConfig
@@ -335,10 +336,13 @@ def main(cfg: TrainPipelineConfig):
             eval_model = ema_model if ema is not None else policy
             eval_model.eval()
             eval_batch = model_preprocessor(copy.deepcopy(sampled_batch))
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,
