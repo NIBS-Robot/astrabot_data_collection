@@ -72,6 +72,30 @@
             </div>
         </div>
 
+        <!-- Quality Filter -->
+        <div class="mt-4 mb-2">
+            <p class="font-semibold mb-2">Filter by Quality:</p>
+            <div class="flex flex-col gap-2">
+                {% for quality in available_qualities %}
+                <label class="inline-flex items-center">
+                    <input type="checkbox" 
+                           value="{{ quality }}" 
+                           name="quality_filter"
+                           {% if current_quality == quality %}checked{% endif %}
+                           class="form-checkbox h-4 w-4">
+                    <span class="ml-2" 
+                          :class="{
+                              'text-green-500': '{{ quality }}' === 'smooth',
+                              'text-red-500': '{{ quality }}' === 'fail',
+                              'text-yellow-500': '{{ quality }}' === 'corrected'
+                          }">
+                        {{ quality }}
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
         <!-- Task ID Filter -->
         <div class="mt-4 mb-2">
             <p class="font-semibold mb-2">Filter by Task:</p>
@@ -105,10 +129,10 @@
                            :class="{
                                'underline': true,
                                'font-bold -ml-1': episode == {{ episode_id }},
-                               'text-red-500': getEpisodeStatus(episode) === 'fail',
-                               'text-green-500': getEpisodeStatus(episode) === 'success',
-                               'text-yellow-500': getEpisodeStatus(episode) === 'recovered',
-                               'text-gray-500': getEpisodeStatus(episode) === 'abort',
+                               'text-green-500': getEpisodeQuality(episode) === 'smooth',
+                               'text-red-500': getEpisodeQuality(episode) === 'fail',
+                               'text-yellow-500': getEpisodeQuality(episode) === 'corrected',
+                               'text-gray-500': getEpisodeQuality(episode) === 'unknown',
                                'hidden': selectedStatuses.length > 0 && !selectedStatuses.includes(getEpisodeStatus(episode))
                            }"
                            x-text="'Episode ' + episode"></a>
@@ -509,6 +533,8 @@
                 selectedStatuses: [],
                 episodes: {{ episodes | tojson }},
                 episodesStatus: {{ episodes_status | tojson }},
+                episodesQuality: {{ episodes_quality | tojson }},
+                qualityColors: {{ quality_colors | tojson }},
                 itemsPerPage: 50,
                 page: 1,
 
@@ -698,6 +724,10 @@
                     }
                 },
 
+                getEpisodeQuality(episode) {
+                    return this.episodesQuality[episode] || 'unknown';
+                },
+
                 get filteredEpisodes() {
                     try {
                         if (this.selectedStatuses.length === 0) {
@@ -738,6 +768,8 @@
                 selectedStatuses: [],
                 episodes: {{ episodes | tojson }},
                 episodesStatus: {{ episodes_status | tojson }},
+                episodesQuality: {{ episodes_quality | tojson }},
+                qualityColors: {{ quality_colors | tojson }},
                 itemsPerPage: 50,
                 page: 1,
 
@@ -758,6 +790,20 @@
                     document.addEventListener('episode-modified', () => {
                         this.page = this.page;
                     });
+                },
+
+                getEpisodeStatus(episode) {
+                    const modified = JSON.parse(localStorage.getItem('modifiedEpisodes') || '{}');
+                    let status = modified[episode] || this.episodesStatus[episode];
+                    // Handle status as list - take the last status
+                    if (Array.isArray(status)) {
+                        status = status[status.length - 1] || 'unknown';
+                    }
+                    return status || 'unknown';
+                },
+
+                getEpisodeQuality(episode) {
+                    return this.episodesQuality[episode] || 'unknown';
                 },
 
                 get filteredEpisodes() {
@@ -784,16 +830,6 @@
 
                 nextPage() {
                     if (this.page < this.totalPages) this.page++;
-                },
-
-                getEpisodeStatus(episode) {
-                    const modified = JSON.parse(localStorage.getItem('modifiedEpisodes') || '{}');
-                    let status = modified[episode] || this.episodesStatus[episode];
-                    // Handle status as list - take the last status
-                    if (Array.isArray(status)) {
-                        status = status[status.length - 1] || 'unknown';
-                    }
-                    return status || 'unknown';
                 }
             }));
         });
