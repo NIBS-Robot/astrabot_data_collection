@@ -407,6 +407,7 @@ class LeRobotSingleDataset(BaseDataset):
             else:
                 global_segment_end = ep_end_item
         else:
+            # Use entire episode as segment if no valid breakpoints
             global_segment_start = ep_start.item()
             global_segment_end = ep_end.item()
 
