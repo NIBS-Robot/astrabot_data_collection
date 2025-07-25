@@ -27,6 +27,7 @@ deepspeed --include=localhost:3,5,7 robot_learning/script/train_ema_deepspeed.py
     --dataloader.batch_size=16 \
     --dataloader.num_workers=8
 """
+
 import os
 import torch
 from torch.optim import Optimizer
@@ -34,6 +35,7 @@ from torch.amp import GradScaler
 from tqdm import tqdm
 import time
 import copy
+
 # from pprint import pformat
 from contextlib import nullcontext
 from typing import Any
@@ -44,8 +46,8 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
@@ -64,10 +66,7 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import (
-    AverageMeter,
-    MetricsTracker
-)
+from common.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAModel
 
@@ -91,8 +90,8 @@ def step_training(
     deepspeed_engine=None,
 ) -> tuple[MetricsTracker, dict]:
     """
-    Perform one training step. 
-    If deepspeed_engine is provided (non-None), we use DeepSpeed's 
+    Perform one training step.
+    If deepspeed_engine is provided (non-None), we use DeepSpeed's
     backward/step calls. Otherwise, we do standard PyTorch training with amp.
     """
     start_time = time.perf_counter()
@@ -116,20 +115,20 @@ def step_training(
             )
 
         deepspeed_engine.step()
-        # Because DS is managing optimizer and scaler, 
+        # Because DS is managing optimizer and scaler,
         # we skip the explicit grad_scaler steps to avoid duplication.
 
         # Manually update EMA with the *model* inside engine
         if ema is not None:
             ema.step(deepspeed_engine.module)
 
-        # We track the gradient norm from DS. 
+        # We track the gradient norm from DS.
         # DS doesn't expose it directly; we approximate:
         grad_norm = 0.0
         for p in deepspeed_engine.module.parameters():
             if p.grad is not None:
                 grad_norm += p.grad.data.norm(2).item() ** 2
-        grad_norm = grad_norm ** 0.5
+        grad_norm = grad_norm**0.5
 
         # We also track the learning rate from the first param group
         current_lr = deepspeed_engine.optimizer.param_groups[0]["lr"]
@@ -167,7 +166,9 @@ def step_training(
         current_lr = optimizer.param_groups[0]["lr"]
 
     train_metrics.loss = loss.item()
-    train_metrics.grad_norm = grad_norm if isinstance(grad_norm, float) else grad_norm.item()
+    train_metrics.grad_norm = (
+        grad_norm if isinstance(grad_norm, float) else grad_norm.item()
+    )
     train_metrics.lr = current_lr
     train_metrics.update_s = time.perf_counter() - start_time
     return train_metrics, output_dict
@@ -190,9 +191,12 @@ def main(cfg: TrainPipelineConfig):
     torch.cuda.set_device(local_rank)
 
     print("LOCAL_RANK =", local_rank)
-    print("Now using device:", torch.cuda.current_device(), torch.cuda.get_device_name(torch.cuda.current_device()))
+    print(
+        "Now using device:",
+        torch.cuda.current_device(),
+        torch.cuda.get_device_name(torch.cuda.current_device()),
+    )
 
-        
     # Make the dataset:
     cfg.validate()
 
@@ -234,7 +238,7 @@ def main(cfg: TrainPipelineConfig):
             inv_gamma=cfg.ema.inv_gamma,
             power=cfg.ema.power,
             min_value=cfg.ema.min_value,
-            max_value=cfg.ema.max_value
+            max_value=cfg.ema.max_value,
         )
 
     logging.info("[Train] Creating optimizer and scheduler")
@@ -245,12 +249,18 @@ def main(cfg: TrainPipelineConfig):
     step = 0  # number of policy updates
     if cfg.resume:
         logging.info(f"Resuming from checkpoint: {cfg.checkpoint_path}")
-        step, optimizer, lr_scheduler = load_training_state(cfg.checkpoint_path, optimizer, lr_scheduler)
+        step, optimizer, lr_scheduler = load_training_state(
+            cfg.checkpoint_path, optimizer, lr_scheduler
+        )
 
-    num_learnable_params = sum(p.numel() for p in policy.parameters() if p.requires_grad)
+    num_learnable_params = sum(
+        p.numel() for p in policy.parameters() if p.requires_grad
+    )
     num_total_params = sum(p.numel() for p in policy.parameters())
 
-    logging.info(colored("Output dir:", "yellow", attrs=["bold"]) + f" {cfg.output_dir}")
+    logging.info(
+        colored("Output dir:", "yellow", attrs=["bold"]) + f" {cfg.output_dir}"
+    )
     logging.info(f"{cfg.steps=} ({format_big_number(cfg.steps)})")
     logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")
     logging.info(f"{dataset.num_episodes=}")
@@ -282,7 +292,7 @@ def main(cfg: TrainPipelineConfig):
         dataset.num_frames,
         dataset.num_episodes,
         train_metrics,
-        initial_step=step
+        initial_step=step,
     )
 
     # Sample a batch for rollout test.
@@ -301,7 +311,9 @@ def main(cfg: TrainPipelineConfig):
     if hasattr(cfg, "deepspeed") and getattr(cfg.deepspeed, "enabled", False):
         # If there's a path to DeepSpeed config, parse it here
         ds_config_path = getattr(cfg.deepspeed, "config", None)
-        logging.info(colored("DeepSpeed is enabled. Initializing...", "blue", attrs=["bold"]))
+        logging.info(
+            colored("DeepSpeed is enabled. Initializing...", "blue", attrs=["bold"])
+        )
 
         # Initialize distributed if not done
         deepspeed.init_distributed()
@@ -313,7 +325,7 @@ def main(cfg: TrainPipelineConfig):
             model_parameters=policy.parameters(),
             config=ds_config_path,
             optimizer=optimizer,
-            lr_scheduler=lr_scheduler
+            lr_scheduler=lr_scheduler,
         )
         # print("deepspeed.distributed.get_rank() =", deepspeed.comm.get_rank())
         # print("deepspeed.distributed.get_world_size() =", deepspeed.comm.get_world_size())
@@ -335,7 +347,9 @@ def main(cfg: TrainPipelineConfig):
 
         batch = dict_apply(
             batch,
-            lambda x: x.to(device, non_blocking=True) if isinstance(x, torch.Tensor) else x
+            lambda x: x.to(device, non_blocking=True)
+            if isinstance(x, torch.Tensor)
+            else x,
         )
 
         # -----------------------------
@@ -351,7 +365,7 @@ def main(cfg: TrainPipelineConfig):
             lr_scheduler=lr_scheduler,
             use_amp=cfg.policy.use_amp,
             ema=ema,
-            deepspeed_engine=deepspeed_engine
+            deepspeed_engine=deepspeed_engine,
         )
 
         step += 1
@@ -377,31 +391,63 @@ def main(cfg: TrainPipelineConfig):
                 # When using EMA, we generally save the EMA model
                 # (it typically gives better performance than the raw model)
                 if deepspeed_engine is not None:
-                    save_checkpoint(checkpoint_dir, step, cfg, ema.averaged_model, deepspeed_engine.optimizer, lr_scheduler)
+                    save_checkpoint(
+                        checkpoint_dir,
+                        step,
+                        cfg,
+                        ema.averaged_model,
+                        deepspeed_engine.optimizer,
+                        lr_scheduler,
+                    )
                 else:
-                    save_checkpoint(checkpoint_dir, step, cfg, ema.averaged_model, optimizer, lr_scheduler)
+                    save_checkpoint(
+                        checkpoint_dir,
+                        step,
+                        cfg,
+                        ema.averaged_model,
+                        optimizer,
+                        lr_scheduler,
+                    )
             else:
                 # If no EMA, just save the current model
                 if deepspeed_engine is not None:
-                    save_checkpoint(checkpoint_dir, step, cfg, deepspeed_engine.module, deepspeed_engine.optimizer, lr_scheduler)
+                    save_checkpoint(
+                        checkpoint_dir,
+                        step,
+                        cfg,
+                        deepspeed_engine.module,
+                        deepspeed_engine.optimizer,
+                        lr_scheduler,
+                    )
                 else:
-                    save_checkpoint(checkpoint_dir, step, cfg, policy, optimizer, lr_scheduler)
+                    save_checkpoint(
+                        checkpoint_dir, step, cfg, policy, optimizer, lr_scheduler
+                    )
             update_last_checkpoint(checkpoint_dir)
             if wandb_logger:
                 wandb_logger.log_policy(checkpoint_dir)
 
         if is_eval_step:
             # Evaluate with the EMA model if available, else the current model
-            eval_model = ema.averaged_model if ema is not None else (deepspeed_engine.module if deepspeed_engine else policy)
+            eval_model = (
+                ema.averaged_model
+                if ema is not None
+                else (deepspeed_engine.module if deepspeed_engine else policy)
+            )
             eval_model.eval()
-            with torch.no_grad(), torch.autocast(device_type=device.type) if cfg.policy.use_amp else nullcontext():
+            with (
+                torch.no_grad(),
+                torch.autocast(device_type=device.type)
+                if cfg.policy.use_amp
+                else nullcontext(),
+            ):
                 eval_policy_trajectory_plot(
                     step=step,
                     policy=eval_model,
                     sampled_batch=sampled_batch,
                     device=device,
                     output_dir=cfg.output_dir / "eval",
-                    wandb_logger=wandb_logger
+                    wandb_logger=wandb_logger,
                 )
             eval_model.train()
 
