@@ -166,7 +166,12 @@ class TrainPipelineConfig(HubMixin):
         if self.debug:
             logging.warning(
                 colored(
-                    "Debug mode is enabled. Overriding training config.",
+                    "Debug mode is enabled. Overriding training config with: "
+                    f"steps={self.steps}, eval_freq={self.eval_freq}, eval_every={self.eval_every}, "
+                    f"rollout_every={self.rollout_every}, val_every={self.val_every}, "
+                    f"checkpoint_every={self.checkpoint_every}, log_freq={self.log_freq}, "
+                    f"save_freq={self.save_freq}, wandb.enable={self.wandb.enable}, "
+                    f"job_name={self.job_name}",
                     "yellow",
                     attrs=["bold"],
                 )
@@ -187,7 +192,7 @@ class TrainPipelineConfig(HubMixin):
 
         # data transform config override, if exists in policy config
         if self.policy.data_transform_override is not None:
-            self.robot_setup.data_transform.update(self.policy.data_transform_override)í
+            self.robot_setup.data_transform.update(self.policy.data_transform_override)
 
     def validate(self):
         # HACK: We parse again the cli args here to get the pretrained paths if there was some.
