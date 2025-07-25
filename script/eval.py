@@ -11,10 +11,10 @@ import torch
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from pathlib import Path
 from matplotlib import pyplot as plt
-from policy_learning.utils.wandb_utils import WandBLogger
+from common.utils.wandb_utils import WandBLogger
 from common.utils.pytorch_util import dict_apply
 from common.constants import ACTION
-from policy_learning.utils.plot_utils import plot_2d_translation
+from common.utils.plot_utils import plot_2d_translation
 
 
 def rollout():
