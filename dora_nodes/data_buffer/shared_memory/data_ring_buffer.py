@@ -334,7 +334,7 @@ class MultiDataRingBuffer:
             dtype=dtype,
             # flatten_data=flatten_data
         )
-        print(f"[data_ring_buffer] Added {key}. shape: {sensor_shape}, dtype: {dtype}.")
+        #print(f"[data_ring_buffer] Added {key}. shape: {sensor_shape}, dtype: {dtype}.")
 
     def delete_field(self, key):
         if key in self.obs_buffers:
@@ -422,7 +422,7 @@ class MultiDataRingBufferWithTimeStamps(MultiDataRingBuffer):
         values: list[int] = [self.buffer_timestamps[key] for key in keys]
         # print(f"Reporting metrics for {keys}")
         std_dev = np.std(values)
-        print(f"std: {std_dev} us")
+        #print(f"std: {std_dev} us")
 
         # TODO (Zhexin): only warning for now, what should we do?
         if std_dev > 30000:
