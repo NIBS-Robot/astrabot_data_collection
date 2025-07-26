@@ -2,7 +2,7 @@
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-15 23:29:30
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 18:30:11
+LastEditTime: 2025-07-25 19:42:39
 FilePath: /rndcode/projects/robot_data_collection/node/recorders/dataset_recorder_node.py
 Description:
 - Lerobot dataset recorder node. Added support for draccus configs. v.07/14/2025
@@ -54,11 +54,8 @@ def main():
     for event in node:
         if event["type"] == "INPUT":
             dora_id = event["id"]
-
             # Handle observation data
-
             if dora_id == "obs_dict":
-                print(f"[dataset_recorder_node] Received obs_dict: {event['value']}")
                 if not recorder.episode_start:
                     continue
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]

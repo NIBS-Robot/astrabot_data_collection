@@ -2,8 +2,8 @@
 # @Date: 2025-07-23 15:06:00
 # @LastEditors: Junhao Tu
 # @LastEditTime: 2025-07-23 15:06:00
-# @FilePath: 
-# @Description: 
+# @FilePath:
+# @Description:
 
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
 
@@ -16,6 +16,7 @@ nodes:
         next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
         reset: teleop/Button_B  # Reset to the initial skill.
         terminate: keyboard/esc
+        episode_status: recorder/episode_status
       outputs:
         - skill_info
         - skill_id
@@ -33,7 +34,7 @@ nodes:
       build: cargo build -p livekit-dora-bridge -r
       source: ../../../../../livekit-bridge-subscriber
       inputs:
-        # tick: dora/timer/millis/33 
+        # tick: dora/timer/millis/33
         stop: keyboard/esc
       outputs:
         - teleop_XARM_MOBILE_SUBSCRIBER
@@ -55,7 +56,7 @@ nodes:
         teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE_SUBSCRIBER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -126,7 +127,7 @@ nodes:
         tick: dora/timer/millis/20 # Publish state at 50Hz.
         stop: keyboard/esc
       outputs:
-        - action # 3 + 3 + 1 (pose + zyx_euler + gripper) 
+        - action # 3 + 3 + 1 (pose + zyx_euler + gripper)
       envs:
         IF_DETECT_GRIPPER: 0
         # set absolute path to the camera info file.
@@ -137,7 +138,7 @@ nodes:
     custom:
       source: ../../common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
-        tick: dora/timer/millis/33 
+        tick: dora/timer/millis/33
         observation_images_right_wrist_camera: right_wrist_camera/image
         action_right: umi_right_action_processor/action
         episode_status: recorder/episode_status
@@ -178,7 +179,7 @@ nodes:
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
-        USE_DEPTH: 1
+        USE_DEPTH: 0
         TASK_ID: xarm_mobile_dual:chess_play
         FPS: 30
 # ================Keyboard Node===============
@@ -195,9 +196,3 @@ nodes:
         - shift_l
       envs:
         NODE_ID: keyboard
-
-
-
-
-
-
