@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-01-18 00:20:08
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 18:32:05
+LastEditTime: 2025-07-25 20:04:03
 FilePath: /rndcode/projects/common/dora_nodes/data_buffer/data_buffer_node.py
 Description:
 1. Multi-observation ring buffer.
@@ -120,18 +120,18 @@ def main():
                 this_frame_time_us = int(
                     time.time() * 1e6
                 )  # TODO: how to pass on the timestamp?
-                print(f"[obs_buffer_node] Sending obs_dict: {frame}")
+                # print(f"[obs_buffer_node] Sending obs_dict: {frame}")
                 node.send_output(
                     "obs_dict",
                     pa.array([frame]),
                     metadata={"timestamp_us": this_frame_time_us},
                 )
-                frame_no_image = purge_image_data(frame)
-                node.send_output(
-                    "obs_dict_remote",
-                    pa.array([frame_no_image]),
-                    metadata={"timestamp_us": this_frame_time_us},
-                )
+                # frame_no_image = purge_image_data(frame)
+                # node.send_output(
+                #     "obs_dict_remote",
+                #     pa.array([frame_no_image]),
+                #     metadata={"timestamp_us": this_frame_time_us},
+                # )
                 # print(f"send obs dict: {frame_no_image}")
                 # np.save("obs_dict.npy", frame_no_image)
 
@@ -156,12 +156,12 @@ def main():
                     pa.array([frame]),
                     metadata={"timestamp_us": this_frame_time_us},
                 )
-                frame_no_image = purge_image_data(frame)
-                node.send_output(
-                    "obs_dict_remote",
-                    pa.array([frame_no_image]),
-                    metadata={"timestamp_us": this_frame_time_us},
-                )
+                # frame_no_image = purge_image_data(frame)
+                # node.send_output(
+                #     "obs_dict_remote",
+                #     pa.array([frame_no_image]),
+                #     metadata={"timestamp_us": this_frame_time_us},
+                # )
             elif dora_id == "episode_status":
                 record_episode_start = event["value"][0].as_py()
                 # data_buffer.reset()
