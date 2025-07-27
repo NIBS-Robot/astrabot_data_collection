@@ -13,6 +13,7 @@ import re
 import importlib.resources
 import json
 import shutil
+import hashlib
 import logging
 import textwrap
 from collections.abc import Iterator
@@ -566,6 +567,17 @@ def get_hf_features_from_features(features: Dict) -> datasets.Features:
             )
 
     return datasets.Features(hf_features)
+
+
+def safe_hash(input_tuple):
+    # keep 128 bits of the hash
+    tuple_string = repr(input_tuple).encode("utf-8")
+    sha256 = hashlib.sha256()
+    sha256.update(tuple_string)
+
+    seed = int(sha256.hexdigest(), 16)
+
+    return seed & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
 
 
 def init_dummy_features(
