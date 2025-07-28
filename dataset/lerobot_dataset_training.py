@@ -55,7 +55,7 @@ from common.dataset.dataset_utils.video_cache import (
     VideoCache,
     VideoFileCache,
 )
-# from common.utils.torchvision_util import ImageTransforms
+from common.utils.torchvision_util import ImageTransforms
 from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 from common.constants import (
     ACTION,
@@ -78,7 +78,7 @@ class LeRobotSingleDataset(BaseDataset):
         *,
         root: str | Path | None = None,
         episodes: List[int] | str | None = None,
-        # image_augmentation: ImageTransforms | None = None,
+        image_augmentation: ImageTransforms | None = None,
         dataset_postprocess: Callable | None = None,
         n_obs_steps: int | None = 1,
         action_horizon: int | None = 1,
@@ -98,7 +98,7 @@ class LeRobotSingleDataset(BaseDataset):
         ],  # This will be episode level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
-        # tolerant_missing_features: bool = False,  # TODO(policy): experimental design of handling missing features.
+        fill_missing_features: bool = False,  # TODO(policy): experimental design of handling missing features.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -128,7 +128,7 @@ class LeRobotSingleDataset(BaseDataset):
         else:
             self.root = root
         self.tolerance_s = tolerance_s
-        # self.image_transforms = image_augmentation
+        self.image_transforms = image_augmentation
         self.dataset_postprocess = dataset_postprocess
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
@@ -161,6 +161,7 @@ class LeRobotSingleDataset(BaseDataset):
         self.dataset_action_rep = self.meta.action_repr
         self.dataset_pose_rep = self.meta.pose_repr
         self.query_parquet_only = False  # load only low-dim features.
+        self.fill_missing_features = fill_missing_features
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -546,11 +547,25 @@ class LeRobotSingleDataset(BaseDataset):
         item = {}
         for video_key in self.meta.video_keys:
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
-            frames = get_frames_by_indices(
-                video_path.as_posix(),
-                query_indices,
-                self.video_backend,
-            )
+            if video_path.exists():
+                frames = get_frames_by_indices(
+                    video_path.as_posix(),
+                    query_indices,
+                    self.video_backend,
+                )
+            else:
+                if self.fill_missing_features:
+                    # Get original video shape from features:
+                    video_shape = self.meta.info[video_key]["shape"]  # (H, W, C)
+                    frames = torch.zeros(
+                        len(query_indices),
+                        video_shape[2],
+                        video_shape[0],
+                        video_shape[1],
+                        dtype=torch.uint8,
+                    )  # (T, C, H, W)
+                else:
+                    raise FileNotFoundError(f"Video file not found: {video_path}")
             item[video_key] = frames
         return item
 
@@ -706,6 +721,7 @@ class LeRobotSingleDataset(BaseDataset):
                     ep_idx, query_video_indices
                 )
             else:
+                # The missing video frames will be filled with zeros inside of `_get_video_frames`.
                 video_frames = self._get_video_frames(ep_idx, query_video_indices)
             if self.normalize_images:
                 video_frames = dict_apply(
@@ -976,7 +992,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         self,
         roots: List[str | Path] | None = None,
         episodes: Dict[str, List[int] | str | None] | None = None,
-        # image_augmentation: ImageTransforms | None = None,
+        image_augmentation: ImageTransforms | None = None,
         dataset_postprocess: Callable | None = None,
         n_obs_steps: int | None = 1,
         action_horizon: int | None = 1,
@@ -985,7 +1001,6 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         action_relative_to_pose: Dict[str, str] | None = None,
         load_additional_info: bool = True,
         load_prompt: bool = True,
-        # load_action_keys: List[str] | None = None,  # TODO: Remove this.
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
@@ -1035,7 +1050,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     repo_id="dataset/test",
                     root=root,
                     episodes=episodes if not episodes else episodes[root],
-                    # image_augmentation=image_augmentation,
+                    image_augmentation=image_augmentation,
                     dataset_postprocess=dataset_postprocess,
                     n_obs_steps=n_obs_steps,
                     action_horizon=action_horizon,
@@ -1050,7 +1065,6 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     validity_labels_filter=validity_labels_filter,
                     normalize_images=normalize_images,
                     long_horizon_training=long_horizon_training,
-                    # tolerant_missing_features=not disable_uncommon_features,
                 )
             )
             self.dataset_lengths.append(len(self.datasets[-1]))
@@ -1148,7 +1162,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 # TODO: Action feature is very likely to be unshared.
                 logging.warning("[LerobotMultiDataset] No handling of uncommon features - may cause issues.")
 
-    def _merge_metadata(self):
+    def _merge_metadata(self, percentile_mixing_method: str = "min_max"):
         # Stage 1: Merge the stats:
         # - Create a aggregated state dicts:
         stats_aggregated = defaultdict(list)
@@ -1167,8 +1181,10 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         for key, values in stats_aggregated.items():
             assert len(values) == len(self.datasets), \
                 f"Number of datasets ({len(self.datasets)}) does not match the number of values ({len(values)}) for key: {key}."
-            self._stats[key] = self.compute_overall_statistics(
-                values, self.dataset_sampling_weights
+            self._stats[key] = self._aggregate_single_feature_stats(
+                values,
+                self.dataset_sampling_weights,
+                percentile_mixing_method=percentile_mixing_method,
             )
         
         return
@@ -1258,9 +1274,11 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             num_episodes={self.num_episodes},
         )"""
 
+    @staticmethod
     def _aggregate_single_feature_stats(
-        self,
         feature_stats_per_dataset: List[Dict[str, List[float] | np.ndarray | torch.Tensor]],
+        dataset_sampling_weights: List[float] | None = None,
+        percentile_mixing_method: str = "min_max",
     ):
         # Number of dimensions (assuming consistent across tasks)
         num_dims = len(feature_stats_per_dataset[0]["mean"])
@@ -1277,8 +1295,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
 
         # fill none with 0
         dataset_sampling_weights = (
-            self.dataset_sampling_weights
-            if self.dataset_sampling_weights is not None
+            dataset_sampling_weights
+            if dataset_sampling_weights is not None
             else np.ones(len(feature_stats_per_dataset))
         )
         this_feature_dataset_weights = np.array(
@@ -1289,18 +1307,22 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 for dataset_index, stat in enumerate(feature_stats_per_dataset)
             ]
         )
+        # Rule out the datasets that contributes nothing to this features.
+        # Renormalize the weights to sum to 1.
         this_feature_dataset_weights /= this_feature_dataset_weights.sum()
 
 
         for dataset_index, stats in enumerate(feature_stats_per_dataset):
-            w_i = 
-            # stats = dataset_stats[modality]
+            w_i = this_feature_dataset_weights[dataset_index]
+            if w_i == 0:
+                continue
+
             means = np.array(stats["mean"])
             stds = np.array(stats["std"])
 
             # Update weighted sums for mean and variance
             weighted_means += w_i * means
-            weighted_squares += w_i * (stds**2 + means**2)
+            weighted_squares += w_i * (stds ** 2 + means ** 2)
 
             # Collect min, max, q01, q99
             min_list.append(stats["min"])
@@ -1324,8 +1346,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         q01_array = np.array(q01_list)
         q99_array = np.array(q99_list)
         if percentile_mixing_method == "weighted_average":
-            weighted_q01 = np.average(q01_array, axis=0, weights=normalized_weights).tolist()
-            weighted_q99 = np.average(q99_array, axis=0, weights=normalized_weights).tolist()
+            weighted_q01 = np.average(q01_array, axis=0, weights=this_feature_dataset_weights).tolist()
+            weighted_q99 = np.average(q99_array, axis=0, weights=this_feature_dataset_weights).tolist()
             # std_q01 = np.std(q01_array, axis=0).tolist()
             # std_q99 = np.std(q99_array, axis=0).tolist()
             # print(modality)
@@ -1338,7 +1360,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             raise ValueError(f"Invalid percentile mixing method: {percentile_mixing_method}")
 
         # Store the overall statistics for the modality
-        overall_stats[modality] = {
+        return {
             "min": overall_min,
             "max": overall_max,
             "mean": overall_mean,
@@ -1346,53 +1368,13 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             "q01": weighted_q01,
             "q99": weighted_q99,
         }
-        
-
-
-    @staticmethod
-    def compute_overall_statistics(
-        per_task_stats: list[dict[str, dict[str, list[float] | np.ndarray]]],
-        dataset_sampling_weights: list[float] | np.ndarray,
-        percentile_mixing_method: str = "weighted_average",
-    ) -> dict[str, dict[str, list[float]]]:
-        """
-        Computes overall statistics from per-task statistics using dataset sample weights.
-
-        Args:
-            per_task_stats: List of per-task statistics.
-            Example format of one element in the per-task statistics list:
-                {
-                    "state.gripper": {
-                        "min": [...],
-                        "max": [...],
-                        "mean": [...],
-                        "std": [...],
-                        "q01": [...],
-                        "q99": [...],
-                    },
-                    ...
-                }
-            dataset_sampling_weights: List of sample weights for each task.
-            percentile_mixing_method: The method to mix the percentiles, either "weighted_average" or "weighted_std".
-
-        Returns:
-            A dict of overall statistics per modality.
-        """
-        # Normalize the sample weights to sum to 1
-        dataset_sampling_weights = np.array(dataset_sampling_weights)
-        normalized_weights = dataset_sampling_weights / dataset_sampling_weights.sum()
-
-        # Initialize overall statistics dict
-        overall_stats: dict[str, dict[str, list[float]]] = {}
-
-        # Get the list of modality keys
-        modality_keys = per_task_stats[0].keys()
-
-        for modality in modality_keys:
-            
-
-        return overall_stats
 
 
 if __name__ == "__main__":
-    stats = 
+    #  Test aggregating statistics.
+    stats = [
+        {"mean": [1, 2, 3], "std": [1, 2, 3], "min": [1, 2, 3], "max": [1, 2, 3], "q01": [1, 2, 3], "q99": [1, 2, 3]},
+        # {"mean": [4, 5, 6], "std": [4, 5, 6], "min": [4, 5, 6], "max": [4, 5, 6], "q01": [4, 5, 6], "q99": [4, 5, 6]},
+    ]
+    stats = LeRobotMultiDataset._aggregate_single_feature_stats(stats)
+    print(stats)
