@@ -173,6 +173,8 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
             datasets=datasets_instances,
+            uncommon_feature_handling=self.uncommon_feature_handling,
+            percentile_mixing_method=self.percentile_mixing_method,
             dataset_sampling_weights=self.dataset_sampling_weights,
             balance_dataset_weights=self.balance_dataset_weights,
             seed=self.seed,

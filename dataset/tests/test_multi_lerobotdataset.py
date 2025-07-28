@@ -2,14 +2,14 @@
 Test the multi-dataset config.
 
 python -m common.dataset.tests.test_multi_lerobotdataset\
-    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"}]'
+    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/package_glasses/"}]'
 """
 
-
+import logging
+from policy_learning.config import parser
 from common.dataset.dataset_configs import TrainLeRobotMultiDatasetConfig
 from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
-from policy_learning.config import parser
-import logging
+
 
 # Set logging level to debug.
 logging.basicConfig(level=logging.DEBUG)
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 @parser.wrap()
 def main(cfg: TrainLeRobotMultiDatasetConfig):
     print(cfg)
-    dataset = cfg.build(
+    multi_dataset = cfg.build(
         dataset_postprocess=None,
         n_obs_steps=1,
         action_horizon=50,
@@ -32,11 +32,25 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
         long_horizon_training=True,
     )
     # print(dataset)
-    # for dataset in dataset.datasets:
-    #     dataset.query_parquet_only = True  # For faster debugging.
-    for i in range(len(dataset)):
-        # logger.info(f"[LerobotMultiDataset] Item {i}: {dataset[i]}")
-        data = dataset[i]
+    print("Length of dataset: ", len(multi_dataset))
+    for i, dataset in enumerate(multi_dataset.datasets):
+        print(f"Length of dataset {i}: {len(dataset)}")
+
+    # Last of dataset 1
+    print("Getting last of dataset 1: ")
+    data = multi_dataset[243923-1]
+    for key, value in data.items():
+        try:
+            print(f"{key}: {value.shape}")
+        except:
+            print(f"{key}: {value}")
+    print("Getting first of dataset 2: ")
+    data = multi_dataset[243923]
+    for key, value in data.items():
+        try:
+            print(f"{key}: {value.shape}")
+        except:
+            print(f"{key}: {value}")
 
 
 if __name__ == "__main__":
