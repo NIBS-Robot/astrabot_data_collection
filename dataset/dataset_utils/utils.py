@@ -9,6 +9,7 @@ Description:
 - Added some customized metas, e.g. prompt augmentations, skill grounding, etc.
 """
 
+import os
 import re
 import importlib.resources
 import json
