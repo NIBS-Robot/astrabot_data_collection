@@ -2,12 +2,14 @@
 Test the multi-dataset config.
 
 python -m common.dataset.tests.test_multi_lerobotdataset\
-    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/package_glasses/"}]'
+    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/package_glasses/"}]'\
+    --uncommon_feature_handling='discard'
 """
 
 import logging
 from policy_learning.config import parser
 from common.dataset.dataset_configs import TrainLeRobotMultiDatasetConfig
+from common.robot_setups.robot_setup_configs import RobotSetupConfig
 from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
 
 
@@ -19,8 +21,12 @@ logger = logging.getLogger(__name__)
 @parser.wrap()
 def main(cfg: TrainLeRobotMultiDatasetConfig):
     print(cfg)
+    # Get the robot setup config  to get the dataset postprocess.
+    robot_setup_cfg = RobotSetupConfig.get_task_config("xarm_dual")
+    dataset_postprocess = robot_setup_cfg.data_transform.dataset_postprocessor
+
     multi_dataset = cfg.build(
-        dataset_postprocess=None,
+        dataset_postprocess=dataset_postprocess,
         n_obs_steps=1,
         action_horizon=50,
         sample_fps=15,

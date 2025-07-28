@@ -170,6 +170,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
                 action_relative_to_pose=action_relative_to_pose,
                 long_horizon_training=long_horizon_training,
             )
+            dataset_instance.set_run_dataset_postprocess(enable=False)
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
             datasets=datasets_instances,

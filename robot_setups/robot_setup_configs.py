@@ -48,6 +48,15 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
     description: str = field(default_factory=str)
     ext_sensor: SensorFeaturesConfig | None = None
 
+    def __post_init__(self):
+        if self.ignore_feature_keys is not None:
+            # Verify that the key to ignore is in the sensor features.
+            for key in self.ignore_feature_keys:
+                if key not in self.robot.features:
+                    if self.ext_sensor is not None and key in self.ext_sensor.obs_features:
+                        continue
+                    raise ValueError(f"Feature {key} not found in the robot features.")
+
     @classmethod
     def get_task_config(cls, robot_type: str) -> "RobotSetupConfig":
         """

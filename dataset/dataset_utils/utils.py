@@ -99,6 +99,14 @@ MAPPING_DTYPE = {
     FeatureType.ACTION: "float32",
 }
 
+DATASET_TORCH_DTYPE_MAPPING = {
+    "float32": torch.float32,
+    "int64": torch.int64,
+    "depth": torch.float32,
+    "video": torch.uint8,
+    "image": torch.uint8,
+}
+
 
 def prepare_timestamps(
     sample_rate: float, horizon: int, n_obs_steps: int

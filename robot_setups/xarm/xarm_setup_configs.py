@@ -94,7 +94,7 @@ class XarmDualSetupConfig(RobotSetupConfig):
 
     # Default to xarm_wsg config.
     robot: RobotConfig = field(default_factory=XarmDualConfig)
-    # External D455 camera.
+    # # External D455 camera. TODO: Deprecate this.
     # ext_sensor: SensorFeaturesConfig = field(
     #     default_factory=lambda: SensorFeaturesConfig(
     #         _obs_features={

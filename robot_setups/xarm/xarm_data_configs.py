@@ -245,7 +245,8 @@ class XarmDualDataCfg(DataTransformConfig):
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     )
                 ]
-            }
+            },
+            tolerant_missing_keys=True,
         )
     )
 
