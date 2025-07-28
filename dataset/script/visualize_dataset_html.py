@@ -1,9 +1,9 @@
 """
 Author: Zhexin Shen jefferyshen1015@gmail.com
 Date: 2025-06-13 14:49:35
-LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-06-13 15:02:39
-FilePath: /code/projects/robot_learning/robot_learning/dataset/script/visualize_dataset_html.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-28 14:52:08
+FilePath: /rndcode/projects/policy_learning/dataset/script/visualize_dataset_html.py
 Description:
 
 """
@@ -12,7 +12,6 @@ import argparse
 import csv
 import json
 import logging
-import re
 import shutil
 import tempfile
 from io import StringIO
@@ -21,7 +20,6 @@ import numpy as np
 import pandas as pd
 import requests
 from flask import Flask, redirect, render_template, request, url_for
-from lerobot import available_datasets
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from common.dataset.dataset_utils.utils import IterableNamespace
 from common.dataset.dataset_utils.utils import init_logging
@@ -165,7 +163,8 @@ def run_server(
 
         if dataset_param:
             dataset_namespace, dataset_name = dataset_param.split("/")
-            return redirect(        url_for(
+            return redirect(
+                url_for(
                     "show_episode",
                     dataset_namespace=dataset_namespace,
                     dataset_name=dataset_name,
@@ -181,7 +180,7 @@ def run_server(
         return render_template(
             "visualize_dataset_homepage.html",
             featured_datasets=featured_datasets,
-            lerobot_datasets=available_datasets,
+            # lerobot_datasets=available_datasets,
         )
 
     @app.route("/<string:dataset_namespace>/<string:dataset_name>")
@@ -257,7 +256,9 @@ def run_server(
                             dataset, LeRobotDatasetManager
                         ):
                             try:
-                                skill_desc = dataset.meta.get_skill_description(skill_id)
+                                skill_desc = dataset.meta.get_skill_description(
+                                    skill_id
+                                )
                                 available_skills[skill_id] = skill_desc
                             except (FileNotFoundError, KeyError, Exception) as e:
                                 logging.warning(
@@ -273,7 +274,12 @@ def run_server(
                     matches_skill = not skill_filter or skill_filter in ep_skills
                     matches_quality = not quality_filter or ep_quality == quality_filter
 
-                    if matches_task and matches_status and matches_skill and matches_quality:
+                    if (
+                        matches_task
+                        and matches_status
+                        and matches_skill
+                        and matches_quality
+                    ):
                         filtered_episodes.append(ep_index)
 
                     # Get current episode status and quality
@@ -296,7 +302,7 @@ def run_server(
             "smooth": "green",
             "fail": "red",
             "corrected": "yellow",
-            "unknown": "gray"
+            "unknown": "gray",
         }
 
         episode_data_csv_str, columns, ignored_columns = get_episode_data(
@@ -614,7 +620,7 @@ def visualize_dataset_html(
 
     if output_dir is None:
         output_dir = tempfile.mkdtemp(prefix="lerobot_visualize_dataset_")
-    
+
     output_dir = Path(output_dir)
     logging.info(f"Output directory: {output_dir}")
 
