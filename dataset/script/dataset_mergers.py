@@ -57,23 +57,23 @@ def merge_datasets_in_dir(base_folder: Path, target_repo_id: str):
             continue
             
         print(f"\nMerging dataset from {dataset_dirs[idx]}")
-        try:
-            print(f"Dataset episodes to merge: {merge_dataset.meta.total_episodes}")
-            print(f"Dataset frames to merge: {merge_dataset.meta.total_frames}")
-            print(f"Dataset tasks to merge: {len(merge_dataset.meta.tasks)}")
-            print(f"Dataset features: {len(merge_dataset.meta.info['features'])}")
+        #try:
+        print(f"Dataset episodes to merge: {merge_dataset.meta.total_episodes}")
+        print(f"Dataset frames to merge: {merge_dataset.meta.total_frames}")
+        print(f"Dataset tasks to merge: {len(merge_dataset.meta.tasks)}")
+        print(f"Dataset features: {len(merge_dataset.meta.info['features'])}")
+        
+        # Perform the merge
+        base_dataset.merge_lerobot_datasets(merge_dataset)
+        
+        print("Merge successful")
+        print(f"Current total episodes: {base_dataset.meta.total_episodes}")
+        print(f"Current total frames: {base_dataset.meta.total_frames}")
+        print(f"Current total tasks: {len(base_dataset.meta.tasks)}")
             
-            # Perform the merge
-            base_dataset.merge_lerobot_datasets(merge_dataset)
-            
-            print("Merge successful")
-            print(f"Current total episodes: {base_dataset.meta.total_episodes}")
-            print(f"Current total frames: {base_dataset.meta.total_frames}")
-            print(f"Current total tasks: {len(base_dataset.meta.tasks)}")
-            
-        except Exception as e:
-            print(f"Error merging dataset {dataset_dirs[idx]}: {str(e)}")
-            continue
+        # except Exception as e:
+        #     print(f"Error merging dataset {dataset_dirs[idx]}: {str(e)}")
+        #     continue
     
     print("\nMerge complete!")
     print(f"Final episodes: {base_dataset.meta.total_episodes}")
