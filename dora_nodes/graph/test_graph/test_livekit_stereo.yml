@@ -4,7 +4,6 @@ nodes:
       source: ../../../../robot_data_collection/node/teleop/streaming/fakedata_node.py
       inputs:
         tick: dora/timer/millis/20
-        stop: keyboard/esc
       outputs:
         - fake_stereo_left
         - fake_stereo_right
@@ -20,7 +19,6 @@ nodes:
       source: ../../sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
-        stop: keyboard/esc
       outputs:
         - image
       envs:
@@ -30,12 +28,11 @@ nodes:
         FPS: 30
         VISUALIZE: 0
 
-  - id: robot_livekit_publisher
+  - id: robot_livekit_node
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../../target/release/livekit-bridge-publisher
+      source: ../../../../../target/release/livekit-bridge
       inputs:
-        stop: keyboard/esc
         tick: dora/timer/millis/100
         video_image_left: fakedata_pub/fake_stereo_left
         # video_image_left: fakedata_pub/fake_stereo_left
@@ -46,8 +43,22 @@ nodes:
         data_large_dict: fakedata_pub/fake_large_dict
         # video_image_right: camera/image
         # data_image_left: camera/image
+      outputs:
+        - video_image_left
+        - video_image_right
+        # - video_images_right_eye
+        - data_test
+        - data_log
+        - data_dict
+        - data_large_dict
+        # - data_obs_buffer
+        # - teleop
+        # - data_skill_index
+        # - data_skill_initial_condition
+        # - data_skill_terminal_condition
       envs:
-        RUST_LOG: debug
+        LIVEKIT_BRIDGE_MODE: both
+        RUST_LOG: info
         FPS: 30
         TOKIO_WORKER_THREADS: 4
         LIVEKIT_SERVER_IP: 192.168.10.18
@@ -58,36 +69,22 @@ nodes:
         OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
 
-  - id: robot_livekit_subscriber
-    custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../../target/release/livekit-bridge-subscriber
-      inputs:
-        stop: keyboard/esc
-      outputs:
-        - video_image_left
-        - video_image_right
-        # - video_images_right_eye
-        # - data_test
-        # - data_log
-        # - data_dict
-        - data_large_dict
-        # - data_obs_buffer
-        # - teleop
-        # - data_skill_index
-        # - data_skill_initial_condition
-        # - data_skill_terminal_condition
-      envs:
-        RUST_LOG: debug
-        FPS: 30
-        TOKIO_WORKER_THREADS: 4
-        LIVEKIT_SERVER_IP: 192.168.10.18
-        LIVEKIT_SERVER_PORT: 7880
-        LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: cc-room
-        LIVEKIT_IDENTITY: cc_livekit_subscriber
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
-        # OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4317
+  # - id: robot_livekit_subscriber
+  #   custom:
+  #     build: cargo build -p livekit-dora-bridge -r
+  #     source: ../../../../../target/release/livekit-bridge
+  #     envs:
+  #       LIVEKIT_BRIDGE_MODE: subscriber
+  #       RUST_LOG: info
+  #       FPS: 30
+  #       TOKIO_WORKER_THREADS: 4
+  #       LIVEKIT_SERVER_IP: 192.168.10.18
+  #       LIVEKIT_SERVER_PORT: 7880
+  #       LIVEKIT_TOKEN_PORT: 5000
+  #       LIVEKIT_ROOM_NAME: cc-room
+  #       LIVEKIT_IDENTITY: cc_livekit_subscriber
+  #       OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+  #       # OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4317
 
   # - id: rerun_launcher
   #   custom:
@@ -121,14 +118,3 @@ nodes:
   #       DASHBOARD_NAME: dora_vis
   #       RECORDING_ID: dora_vis_id
   #       IMG_NAME: video_image_right
-
-  - id: keyboard
-    custom:
-      source: ../../keyboard/keyboard_node.py
-      inputs:
-        tick: dora/timer/millis/5
-      outputs:
-        - space
-        - backspace
-        - ctrl_l
-        - esc
