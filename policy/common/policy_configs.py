@@ -70,7 +70,8 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # TODO: Normalization parameters.
     normalization_mapping: Dict[str, NormalizationMode] = field(default_factory=dict)
 
-    # This is initialized in `policy.factory`.
+    # This is initialized in `policy.factory`, generated from the robot_setup_configs.
+    # To control input and output features explicitly, use ignore_input_features in the robot_setup_configs.
     input_features: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
     output_features: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
 
@@ -78,10 +79,6 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # `use_amp` determines whether to use Automatic Mixed Precision (AMP) for training and evaluation. With AMP,
     # automatic gradient scaling is used.
     use_amp: bool = False
-
-    # # Whether to use long horizon training.
-    # # TODO: Have moved to train config, left here for backward compatibility.
-    # long_horizon_training: bool | None = None
 
     # Override the data transforms set in robot_setup_configs,
     # if you are not happy with the default ones.
@@ -204,7 +201,12 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
         return {
             k: v
             for k, v in self.input_features.items()
-            if v.dtype == FeatureType.VISUAL or v.dtype == FeatureType.IMAGE or v.dtype == FeatureType.VIDEO or k.startswith(OBS_IMAGE_PREFIX)
+            if (
+                v.dtype == FeatureType.VISUAL
+                or k.startswith(OBS_IMAGE_PREFIX)
+                or v.dtype == FeatureType.IMAGE
+                or v.dtype == FeatureType.VIDEO
+            )
         }
 
     @property

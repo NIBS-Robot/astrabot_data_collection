@@ -159,16 +159,6 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
             )
         return model
 
-    # def generate_model_card(self, *args, **kwargs) -> ModelCard:
-    #     card = ModelCard.from_template(
-    #         card_data=self._hub_mixin_info.model_card_data,
-    #         template_str=self._hub_mixin_info.model_card_template,
-    #         repo_url=self._hub_mixin_info.repo_url,
-    #         docs_url=self._hub_mixin_info.docs_url,
-    #         **kwargs,
-    #     )
-    #     return card
-
     def set_normalizer(self, normalizer: LinearNormalizer):
         """
         Set the normalizer for the policy.
@@ -193,15 +183,6 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
         """
         raise NotImplementedError
 
-    # @abc.abstractmethod
-    # def reset(self):
-    #     """To be called whenever the environment is reset.
-
-    #     Does things like clearing caches.
-    #     """
-    #     raise NotImplementedError
-
-    # TODO(aliberts, rcadene): split into 'forward' and 'compute_loss'?
     @abc.abstractmethod
     def forward(self, batch: dict[str, Tensor]) -> tuple[Tensor, dict | None]:
         """_summary_
@@ -214,15 +195,6 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
                 is a Tensor, all other items should be logging-friendly, native Python types.
         """
         raise NotImplementedError
-
-    # @abc.abstractmethod
-    # def select_action(self, batch: dict[str, Tensor]) -> Tensor:
-    #     """Return one action to run in the environment (potentially in batch mode).
-
-    #     When the model uses a history of observations, or outputs a sequence of actions, this method deals
-    #     with caching.
-    #     """
-    #     raise NotImplementedError
 
     @abc.abstractmethod
     def predict_action(self, obs_dict: dict[str, Tensor]) -> ActionPredictionOutput:

@@ -1227,6 +1227,10 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
     def num_episodes(self) -> int:
         return sum(d.num_episodes for d in self.datasets)
 
+    # @cached_property
+    # def image_features(self) -> List[str]:
+    #     return [key for key in self.all_features if key.startswith("observation_images")]
+
     def sample_step(
         self, index: int,
     ) -> Tuple[int, int]:
