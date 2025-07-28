@@ -8,13 +8,24 @@ Description:
 - SmolVLA policy implementations.
 
 '''
-
+import math
+import logging
 import torch
 import torch.nn as nn
-from typing import Dict, Any
+import safetensors.torch
+import torch.nn.functional as F
+from typing import Dict, Any, List
 # from common.data_types import ActionType
-from common.constants import ACTION
+from common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 from transformers import AutoProcessor
+from policy_learning.policy.smolvla.utils import (
+    pad_vector,
+    pad_tensor,
+    sample_beta,
+    load_smolvla,
+    make_att_2d_masks,
+    create_sinusoidal_pos_embedding,
+)
 from common.data_structs import ActionPredictionOutput
 from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
@@ -38,11 +49,106 @@ class SmolVLAPolicy(PreTrainedPolicy):
         self.normalizer = LinearNormalizer()
         self.model = SmolVLAModel(config)
 
+    # HACK(aliberts, danaaubakirova): we overwrite this classmethod here to fix smolVLA-specific issues
+    @classmethod
+    def _load_as_safetensor(
+        cls,
+        model: "SmolVLAPolicy",
+        model_file: str,
+        map_location: str,
+        strict: bool,
+    ):
+        safetensors.torch.load_model(model, model_file, strict=strict, device=map_location)
+        return load_smolvla(
+            model,
+            model_file,
+            device=map_location,
+            checkpoint_keys_mapping="model._orig_mod.//model.",
+        )
+
     def init_weights(self):
         self.model.init_weights()
 
     def get_optim_params(self) -> Dict[str, Any]:
-        ...
+        self.parameters()
+
+    def prepare_images(self, batch: Dict[str, torch.Tensor]):
+        images = []
+        img_masks = []
+
+        num_valid_images = 0
+        for key in self.config.visual_features:
+            if key in batch:
+                img = batch[key][:, -1, :, :, :] if batch[key].ndim == 5 else batch[key]
+                # # The nromalization and padding is done in the dataset class.
+                # if self.config.resize_imgs_with_padding is not None:
+                #     img = resize_with_pad(img, *self.config.resize_imgs_with_padding, pad_value=0)
+
+                # Normalize from range [0,1] to [-1,1] as expacted by siglip
+                # img = img * 2.0 - 1.0
+
+                bsize = img.shape[0]
+                device = img.device
+                if f"{key}_padding_mask" in batch:
+                    mask = batch[f"{key}_padding_mask"].bool()
+                else:
+                    mask = torch.ones(bsize, dtype=torch.bool, device=device)
+                images.append(img)
+                img_masks.append(mask)
+                num_valid_images += 1
+            else:
+                img = torch.ones_like(img) * -1
+                mask = torch.zeros_like(mask)
+                images.append(img)
+                img_masks.append(mask)
+        assert num_valid_images > 0, "No valid images found in the batch"
+
+        # Create image features not present in the batch
+        # TODO: Doesn't quite understand the logic here.
+        # as fully 0 padded images.
+        # for num_empty_cameras in range(len(missing_img_keys)):
+        #     if num_empty_cameras >= self.config.empty_cameras:
+        #         break
+        #     img = torch.ones_like(img) * -1
+        #     mask = torch.zeros_like(mask)
+        #     images.append(img)
+        #     img_masks.append(mask)
+        return images, img_masks
+
+    def prepare_language(self, batch: Dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
+        """Tokenize the text input"""
+        device = batch[OBS_STATE_PREFIX].device
+        tasks: List[str] = batch[PROMPT_PREFIX]
+
+        # requires a newline at the end of the task description
+        tasks = [task if task.endswith("\n") else f"{task}\n" for task in tasks]
+
+        tokenized_prompt = self.language_tokenizer.__call__(
+            tasks,
+            padding=self.config.pad_language_to,
+            padding_side="right",
+            max_length=self.config.tokenizer_max_length,
+            return_tensors="pt",
+        )
+        lang_tokens = tokenized_prompt["input_ids"].to(device=device)
+        lang_masks = tokenized_prompt["attention_mask"].to(device=device, dtype=torch.bool)
+
+        return lang_tokens, lang_masks
+
+    def prepare_state(self, batch: Dict[str, torch.Tensor]) -> torch.Tensor:
+        """Pad state"""
+        state = (
+            batch[OBS_STATE_PREFIX][:, -1, :]  # Get rid of the obs_step dimension
+            if batch[OBS_STATE_PREFIX].ndim > 2
+            else batch[OBS_STATE_PREFIX]
+        )
+        state = pad_vector(state, self.config.max_state_dim)  # Basically pad to 32.
+        return state
+
+    def prepare_action(self, batch: Dict[str, torch.Tensor]) -> torch.Tensor:
+        """Pad action"""
+        actions = pad_vector(batch[ACTION], self.config.max_action_dim)
+        return actions
 
     @torch.no_grad
     def predict_action(
@@ -56,8 +162,15 @@ class SmolVLAPolicy(PreTrainedPolicy):
         queue is empty.
         """
         nbatch = self.normalizer(batch)
-        nactions = self.model.predict_action(nbatch)
+        images, img_masks = self.prepare_images(batch)
+        state = self.prepare_state(batch)
+        lang_tokens, lang_masks = self.prepare_language(batch)
+
+        nactions = self.model.predict_action(images, img_masks, lang_tokens, lang_masks, state)
+        # nactions = self.model.predict_action(nbatch)
         # nactions = nactions[:, :, :self.config.action_dim]  # exclude the padding dims
+        original_action_dim = self.config.action_feature[ACTION].shape[-1]
+        nactions = nactions[:, :, :original_action_dim]
         actions = self.normalizer[ACTION].unnormalize(nactions)
         return ActionPredictionOutput(action=actions, action_meta=None)
 
@@ -66,9 +179,34 @@ class SmolVLAPolicy(PreTrainedPolicy):
         batch: Dict[str, torch.Tensor],
     ) -> tuple[torch.Tensor, Dict[str, torch.Tensor] | None]:
         self.model.train()
-        nbatch = self.normalizer.normalize(batch)
-        losses, _ = self.model.forward(nbatch)
-        return losses, None
+        nbatch = self.normalizer.normalize(batch)  # Normalize the batch.
+
+        images, img_masks = self.prepare_images(nbatch)
+        state = self.prepare_state(nbatch)
+
+        lang_tokens, lang_masks = self.prepare_language(nbatch)
+        actions = self.prepare_action(nbatch)
+        # action_is_pad = batch.get("action_id_pad")
+        
+        
+        loss_dict = {}
+        losses = self.model.forward(images, img_masks, lang_tokens, lang_masks, state, actions)
+        loss_dict["losses_after_forward"] = losses.clone()
+
+        # if action_is_pad is not None:
+        #     in_episode_bound = ~action_is_pad
+        #     losses = losses * in_episode_bound.unsqueeze(-1)
+        #     loss_dict["losses_after_in_ep_bound"] = losses.clone()
+
+        # Remove padding
+        losses = losses[:, :, : self.config.max_action_dim]
+        loss_dict["losses_after_rm_padding"] = losses.clone()
+
+        # For backward pass
+        loss = losses.mean()
+        # For backward pass
+        loss_dict["loss"] = loss.item()
+        return loss, loss_dict
 
 
 class SmolVLAModel(nn.Module):
@@ -79,7 +217,7 @@ class SmolVLAModel(nn.Module):
             model_id=self.config.vlm_model_name,
             freeze_vision_encoder=self.config.freeze_vision_encoder,
             train_expert_only=self.config.train_expert_only,
-            load_vlm_weights=self.config.load_vlm_weights,
+            # load_vlm_weights=self.config.load_vlm_weights,
             attention_mode=self.config.attention_mode,
             num_expert_layers=self.config.num_expert_layers,
             num_vlm_layers=self.config.num_vlm_layers,
@@ -111,11 +249,13 @@ class SmolVLAModel(nn.Module):
         self.image_end_token = torch.tensor([self.fake_image_token], dtype=torch.long)
         self.prefix_length = self.config.prefix_length
 
-
-
         self.langauge_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
 
+    def init_weights(self):
+        self.vlm_with_expert.init_weights()
+
     def set_trainable_parameters(self):
+        # Set if we train the state projection layer.
         for params in self.state_proj.parameters():
             params.requires_grad = self.config.train_state_proj
 
@@ -134,8 +274,8 @@ class SmolVLAModel(nn.Module):
         time = time_beta * 0.999 + 0.001
         return time.to(dtype=torch.float32, device=device)
 
-        def embed_prefix(
-        self, images, img_masks, lang_tokens, lang_masks, state: torch.Tensor = None
+    def embed_prefix(
+        self, images: List[torch.Tensor], img_masks: List[torch.Tensor], lang_tokens: torch.Tensor, lang_masks: torch.Tensor, state: torch.Tensor = None
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Embed images with SigLIP and language tokens with embedding layer to prepare
         for SmolVLM transformer processing.
@@ -223,6 +363,7 @@ class SmolVLAModel(nn.Module):
             embs = pad_tensor(embs, self.prefix_length, pad_value=0)
             pad_masks = pad_tensor(pad_masks, self.prefix_length, pad_value=0)
             att_masks = pad_tensor(att_masks, self.prefix_length, pad_value=0)
+            logging.debug(f"Padding prefix to {self.prefix_length} tokens")
 
         att_masks = att_masks.expand(bsize, -1)
 
@@ -272,14 +413,19 @@ class SmolVLAModel(nn.Module):
         return embs, pad_masks, att_masks
 
     def forward(
-        self, images, img_masks, lang_tokens, lang_masks, state, actions, noise=None, time=None
-    ) -> Tensor:
+        self,
+        images: List[torch.Tensor],
+        img_masks: List[torch.Tensor],
+        lang_tokens: torch.Tensor,
+        lang_masks: torch.Tensor,
+        state: torch.Tensor,
+        actions: torch.Tensor,
+        # noise: torch.Tensor | None = None,
+        # time: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         """Do a full training forward pass and compute the loss (batch_size x num_steps x num_motors)"""
-        if noise is None:
-            noise = self.sample_noise(actions.shape, actions.device)
-
-        if time is None:
-            time = self.sample_time(actions.shape[0], actions.device)
+        noise = self.sample_noise(actions.shape, actions.device)
+        time = self.sample_time(actions.shape[0], actions.device)
 
         time_expanded = time[:, None, None]
         x_t = time_expanded * noise + (1 - time_expanded) * actions
@@ -309,11 +455,89 @@ class SmolVLAModel(nn.Module):
         losses = F.mse_loss(u_t, v_t, reduction="none")
         return losses
 
-    def forward(self, batch: Dict[str, torch.Tensor]):
-        return self.model(batch)
+    def predict_action(
+        self,
+        images: List[torch.Tensor],
+        img_masks: List[torch.Tensor],
+        lang_tokens: torch.Tensor,
+        lang_masks: torch.Tensor,
+        state: torch.Tensor,
+        # noise: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        """Do a full inference forward and compute the action (batch_size x num_steps x num_motors)"""
+        bsize = state.shape[0]
+        device = state.device
 
-    def init_weights(self):
-        self.model.init_weights()
+        # if noise is None:
+        actions_shape = (bsize, self.config.chunk_size, self.config.max_action_dim)
+        noise = self.sample_noise(actions_shape, device)
+
+        prefix_embs, prefix_pad_masks, prefix_att_masks = self.embed_prefix(
+            images, img_masks, lang_tokens, lang_masks, state=state
+        )
+        prefix_att_2d_masks = make_att_2d_masks(prefix_pad_masks, prefix_att_masks)
+        prefix_position_ids = torch.cumsum(prefix_pad_masks, dim=1) - 1
+        # Compute image and language key value cache
+        _, past_key_values = self.vlm_with_expert.forward(
+            attention_mask=prefix_att_2d_masks,
+            position_ids=prefix_position_ids,
+            past_key_values=None,
+            inputs_embeds=[prefix_embs, None],
+            use_cache=self.config.use_cache,
+            fill_kv_cache=True,
+        )
+        dt = -1.0 / self.config.num_steps
+        dt = torch.tensor(dt, dtype=torch.float32, device=device)
+
+        x_t = noise
+        time = torch.tensor(1.0, dtype=torch.float32, device=device)
+        while time >= -dt / 2:
+            expanded_time = time.expand(bsize)
+            v_t = self.denoise_step(
+                prefix_pad_masks,
+                past_key_values,
+                x_t,
+                expanded_time,
+            )
+            # Euler step
+            x_t += dt * v_t
+            time += dt
+        return x_t
+
+    def denoise_step(
+        self,
+        prefix_pad_masks,
+        past_key_values,
+        x_t,
+        timestep,
+    ):
+        """Apply one denoising step of the noise `x_t` at a given timestep."""
+        suffix_embs, suffix_pad_masks, suffix_att_masks = self.embed_suffix(x_t, timestep)
+
+        suffix_len = suffix_pad_masks.shape[1]
+        batch_size = prefix_pad_masks.shape[0]
+        prefix_len = prefix_pad_masks.shape[1]
+        prefix_pad_2d_masks = prefix_pad_masks[:, None, :].expand(batch_size, suffix_len, prefix_len)
+
+        suffix_att_2d_masks = make_att_2d_masks(suffix_pad_masks, suffix_att_masks)
+
+        full_att_2d_masks = torch.cat([prefix_pad_2d_masks, suffix_att_2d_masks], dim=2)
+        prefix_offsets = torch.sum(prefix_pad_masks, dim=-1)[:, None]
+        position_ids = prefix_offsets + torch.cumsum(suffix_pad_masks, dim=1) - 1
+
+        outputs_embeds, _ = self.vlm_with_expert.forward(
+            attention_mask=full_att_2d_masks,
+            position_ids=position_ids,
+            past_key_values=past_key_values,
+            inputs_embeds=[None, suffix_embs],
+            use_cache=self.config.use_cache,
+            fill_kv_cache=False,
+        )
+        suffix_out = outputs_embeds[1]
+        suffix_out = suffix_out[:, -self.config.chunk_size :]
+        suffix_out = suffix_out.to(dtype=torch.float32)
+        v_t = self.action_out_proj(suffix_out)
+        return v_t
 
 
     

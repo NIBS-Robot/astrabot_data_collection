@@ -48,7 +48,7 @@ class SmolVLMWithExpertModel(nn.Module):
     def __init__(
         self,
         model_id: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
-        load_vlm_weights: bool = True,
+        # load_vlm_weights: bool = True,
         train_expert_only: bool = True,
         freeze_vision_encoder: bool = False,
         attention_mode: str = "self_attn",
@@ -58,21 +58,9 @@ class SmolVLMWithExpertModel(nn.Module):
         expert_width_multiplier: float = 0.5,
     ):
         super().__init__()
-        # TODO: Use the init_weight logic as used by us.
-        if load_vlm_weights:
-            # Load pretrained VLM weights from Huggingface.
-            print(f"Loading  {model_id} weights ...")
-            self.vlm = AutoModelForImageTextToText.from_pretrained(
-                model_id,
-                device_map="auto",
-                torch_dtype="bfloat16",
-                low_cpu_mem_usage=True,
-            )
-            config = self.vlm.config
-        else:
-            # Initialize a new VLM model from scratch, than load the weights later.
-            config = AutoConfig.from_pretrained(model_id)
-            self.vlm = SmolVLMForConditionalGeneration(config=config)
+        self.model_id = model_id
+        config = AutoConfig.from_pretrained(model_id)
+        self.vlm = SmolVLMForConditionalGeneration(config=config)
         self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
             print(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
@@ -120,13 +108,22 @@ class SmolVLMWithExpertModel(nn.Module):
         self.train_expert_only = train_expert_only
         self.attention_mode = attention_mode
         self.expert_hidden_size = lm_expert_config.hidden_size
-        self.set_requires_grad()
+        self.set_trainable_parameters()
+
+    def init_weights(self):
+        # logging.info(f"Loading  {self.model_id} weights ...")
+        self.vlm = AutoModelForImageTextToText.from_pretrained(
+            self.model_id,
+            device_map="auto",
+            torch_dtype="bfloat16",
+            low_cpu_mem_usage=True,
+        )
+        self.config = self.vlm.config
 
     def get_vlm_model(self):
         return self.vlm.model
 
-    def set_requires_grad(self):
-        # TODO: Ensure we called.
+    def set_trainable_parameters(self):
         if self.freeze_vision_encoder:
             self.get_vlm_model().vision_model.eval()
             for params in self.get_vlm_model().vision_model.parameters():
@@ -159,7 +156,6 @@ class SmolVLMWithExpertModel(nn.Module):
                 params.requires_grad = False
 
     def train(self, mode: bool = True):
-        # TODO: Ensure we called this.
         super().train(mode)
 
         if self.freeze_vision_encoder:

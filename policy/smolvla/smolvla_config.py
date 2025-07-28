@@ -77,8 +77,8 @@ class SmolVLAConfig(PreTrainedConfig):
     use_cache: bool = True
 
     # Finetuning settings
-    freeze_vision_encoder: bool = True
-    train_expert_only: bool = True
+    freeze_vision_encoder: bool = False
+    train_expert_only: bool = False
     train_state_proj: bool = True
 
     # Training presets
@@ -94,7 +94,7 @@ class SmolVLAConfig(PreTrainedConfig):
 
     # Pretrained VLM model checkpoint if initialzing VLA from pretrained VLM.
     vlm_model_name: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"  # Select the VLM backbone.
-    load_vlm_weights: bool = False  # Set to True in case of training the expert from scratch. True when init from pretrained SmolVLA weights
+    # load_vlm_weights: bool = False  # Set to True in case of training the expert from scratch. True when init from pretrained SmolVLA weights
 
     add_image_special_tokens: bool = False  # Whether to use special image tokens around image features.
 
