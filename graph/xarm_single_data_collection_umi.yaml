@@ -37,14 +37,14 @@ nodes:
         # tick: dora/timer/millis/33
         stop: keyboard/esc
       outputs:
-        - teleop_XARM_MOBILE_SUBSCRIBER
+        - teleop_UMI_SUBSCRIBER
       envs:
         FPS: 30
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: umi-test-room
-        LIVEKIT_IDENTITY: XARM_MOBILE_SUBSCRIBER
+        LIVEKIT_IDENTITY: UMI_SUBSCRIBER
         OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: teleop
@@ -53,7 +53,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE_SUBSCRIBER
+        teleop_raw_data: robot_livekit_subscriber/teleop_UMI_SUBSCRIBER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -129,7 +129,7 @@ nodes:
       outputs:
         - action # 3 + 3 + 1 (pose + zyx_euler + gripper)
       envs:
-        IF_DETECT_GRIPPER: 0
+        IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
         CAMERA_INFO_PATH: /home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml
 

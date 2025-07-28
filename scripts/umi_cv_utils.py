@@ -1,11 +1,12 @@
-'''
+"""
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
 LastEditTime: 2025-07-24 14:39:06
 FilePath: /rndcode/projects/robot_data_collection/scripts/cv_utils.py
-Description: 
-'''
+Description:
+"""
+
 import numpy as np
 import pyarrow as pa
 from functools import wraps
@@ -13,9 +14,10 @@ import cv2
 import click
 import time
 import yaml
-import logging
 from termcolor import colored
 import matplotlib.pyplot as plt
+import timeit
+
 
 def image_check(shape: tuple):
     def decorator(func):
@@ -37,22 +39,27 @@ def image_check(shape: tuple):
 
             # Validate shape ends with desired channel dimension
             if image.shape[-1] != shape[-1]:
-                raise ValueError(f"Image must end with shape[-1]={shape[-1]}, got {image.shape}")
+                raise ValueError(
+                    f"Image must end with shape[-1]={shape[-1]}, got {image.shape}"
+                )
 
             return func(image, *args, **kwargs)
+
         return wrapper
+
     return decorator
+
 
 @image_check(shape=(..., 3))
 def detect_gripper_from_image(
-    image: np.ndarray, 
-    camera_info: dict, 
-    marker_length: float = 16.0, 
-    umi_max_width: float = 127.0,  
-    wsg_max_width: float = 145.0, 
+    image: np.ndarray,
+    camera_info: dict,
+    marker_length: float = 16.0,
+    umi_max_width: float = 127.0,
+    wsg_max_width: float = 145.0,
     if_debug: bool = False,
 ) -> float:
-    '''
+    """
     Detect the gripper from the image using ArUco markers.
 
     Args:
@@ -65,7 +72,7 @@ def detect_gripper_from_image(
 
     Returns:
         float: Gripper state in [0, 1] based on real-world distance between two markers.
-    '''
+    """
     # Gripper parameters
     width_ratio = wsg_max_width / umi_max_width
 
@@ -85,7 +92,7 @@ def detect_gripper_from_image(
     corners, ids, _ = detector.detectMarkers(image)
 
     if ids is None or len(ids) < 2:
-        logging.warning(colored("Less than two ArUco markers detected.", "red"))
+        print(colored("Less than two ArUco markers detected.", "red"))
         return 0.0
 
     # Pose estimation
@@ -106,28 +113,60 @@ def detect_gripper_from_image(
         center1 = tuple(np.mean(corners[0][0], axis=0).astype(int))
         center2 = tuple(np.mean(corners[1][0], axis=0).astype(int))
         cv2.line(vis, center1, center2, (0, 255, 0), 2)
-        cv2.putText(vis, f"{real_distance:.1f} mm", (center1[0]+200, center1[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 0), 2)
+        cv2.putText(
+            vis,
+            f"{real_distance:.1f} mm",
+            (center1[0] + 200, center1[1]),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 0, 0),
+            2,
+        )
 
-        logging.info(colored(f"Detected gripper distance: {real_distance:.1f} mm", "green"))
-        logging.info(colored(f"Normalized gripper state: {gripper_state:.2f}", "cyan"))
+        print(colored(f"Detected gripper distance: {real_distance:.1f} mm", "green"))
+        print(colored(f"Normalized gripper state: {gripper_state:.2f}", "cyan"))
 
         # Show using matplotlib (non-blocking)
         vis_rgb = cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)
         plt.imshow(vis_rgb)
         plt.title(f"Gripper State: {gripper_state:.2f}")
-        plt.axis('off')
+        plt.axis("off")
         plt.tight_layout()
         plt.show()
 
     return float(gripper_state)
 
+
 @click.command()
-@click.option('--chessboard-size', nargs=2, type=int, default=(10, 7),
-              metavar='<width> <height>', show_default=True, 
-              help='Number of inner corners per chessboard row and column')
-@click.option('--square-size', type=float, default=23, show_default=True, help='Chessboard square size in mm')
-@click.option('--show-corners/--no-show-corners', default=True, show_default=True, help='Show detected corners')
-@click.option('--max-images', type=int, default=20, show_default=True, help='Maximum number of images to capture')
+@click.option(
+    "--chessboard-size",
+    nargs=2,
+    type=int,
+    default=(10, 7),
+    metavar="<width> <height>",
+    show_default=True,
+    help="Number of inner corners per chessboard row and column",
+)
+@click.option(
+    "--square-size",
+    type=float,
+    default=23,
+    show_default=True,
+    help="Chessboard square size in mm",
+)
+@click.option(
+    "--show-corners/--no-show-corners",
+    default=True,
+    show_default=True,
+    help="Show detected corners",
+)
+@click.option(
+    "--max-images",
+    type=int,
+    default=20,
+    show_default=True,
+    help="Maximum number of images to capture",
+)
 def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
     """
     Two-stage camera calibration:
@@ -138,11 +177,13 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
     print(f"Chessboard inner corners: {chessboard_size}")
     print(f"Chessboard square size: {square_size} mm")
     print("Instructions:")
-    print(f"  - Press Enter to capture and save a frame for calibration ({max_images} required).")
+    print(
+        f"  - Press Enter to capture and save a frame for calibration ({max_images} required)."
+    )
     print("  - Press 'q' to quit early.")
     print("-" * 30)
 
-    images = []     # Saved images for calibration
+    images = []  # Saved images for calibration
     max_retries = 100
     retries = 0
     cap = cv2.VideoCapture(0)
@@ -158,13 +199,13 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
             time.sleep(0.1)
             retries += 1
             continue
-        retries = 0  
+        retries = 0
         h, w = img.shape[:2]
         scale_factor = 800 / w if w > 800 else 1.0
         display_img = cv2.resize(img, None, fx=scale_factor, fy=scale_factor)
-        cv2.imshow('Camera Preview', display_img)
+        cv2.imshow("Camera Preview", display_img)
         key = cv2.waitKey(1) & 0xFF
-        if key == ord('q'):
+        if key == ord("q"):
             print("Quitting without calibration.")
             cap.release()
             cv2.destroyAllWindows()
@@ -180,7 +221,9 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
 
     # Only now do detection and calibration
     objp = np.zeros((chessboard_size[0] * chessboard_size[1], 3), np.float32)
-    objp[:, :2] = np.mgrid[0:chessboard_size[0], 0:chessboard_size[1]].T.reshape(-1, 2)
+    objp[:, :2] = np.mgrid[0 : chessboard_size[0], 0 : chessboard_size[1]].T.reshape(
+        -1, 2
+    )
     objp = objp * square_size
     objpoints = []  # 3D points in real world space
     imgpoints = []  # 2D points in image plane.
@@ -191,34 +234,41 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         if image_size is None:
             image_size = gray.shape[::-1]
-        found, corners = cv2.findChessboardCorners(gray, chessboard_size, 
-                                                 cv2.CALIB_CB_ADAPTIVE_THRESH + 
-                                                 cv2.CALIB_CB_FAST_CHECK + 
-                                                 cv2.CALIB_CB_NORMALIZE_IMAGE)
+        found, corners = cv2.findChessboardCorners(
+            gray,
+            chessboard_size,
+            cv2.CALIB_CB_ADAPTIVE_THRESH
+            + cv2.CALIB_CB_FAST_CHECK
+            + cv2.CALIB_CB_NORMALIZE_IMAGE,
+        )
         if found:
             objpoints.append(objp)
             criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.001)
             corners2 = cv2.cornerSubPix(gray, corners, (11, 11), (-1, -1), criteria)
             imgpoints.append(corners2)
-            print(f"  [Valid] Frame {idx+1}: Corners found!")
+            print(f"  [Valid] Frame {idx + 1}: Corners found!")
             if show_corners:
                 cv2.drawChessboardCorners(img, chessboard_size, corners2, found)
                 h, w = img.shape[:2]
                 scale_factor = 800 / w if w > 800 else 1.0
                 display_img = cv2.resize(img, None, fx=scale_factor, fy=scale_factor)
-                cv2.imshow('Detected Corners', display_img)
+                cv2.imshow("Detected Corners", display_img)
                 cv2.waitKey(200)
         else:
-            print(f"  [Invalid] Frame {idx+1}: No corners detected.")
+            print(f"  [Invalid] Frame {idx + 1}: No corners detected.")
     if show_corners:
         cv2.destroyAllWindows()
 
     if len(objpoints) < 5:
-        print("\nError: Not enough valid images for calibration (less than 5). Please provide more clear chessboard images.")
+        print(
+            "\nError: Not enough valid images for calibration (less than 5). Please provide more clear chessboard images."
+        )
         return
 
     print(f"\nCalibrating camera using {len(objpoints)} valid images...")
-    ret, mtx, dist, rvecs, tvecs = cv2.calibrateCamera(objpoints, imgpoints, image_size, None, None)
+    ret, mtx, dist, rvecs, tvecs = cv2.calibrateCamera(
+        objpoints, imgpoints, image_size, None, None
+    )
 
     if ret:
         print("\nCalibration successful!")
@@ -230,22 +280,40 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
         print("=" * 50)
         mean_error = 0
         for i in range(len(objpoints)):
-            imgpoints2, _ = cv2.projectPoints(objpoints[i], rvecs[i], tvecs[i], mtx, dist)
+            imgpoints2, _ = cv2.projectPoints(
+                objpoints[i], rvecs[i], tvecs[i], mtx, dist
+            )
             error = cv2.norm(imgpoints[i], imgpoints2, cv2.NORM_L2) / len(imgpoints2)
             mean_error += error
         reprojection_error = mean_error / len(objpoints)
         print(f"\nMean Reprojection Error: {reprojection_error:.4f} pixels")
         print("(The closer this value is to 0, the more accurate the calibration)")
-        data = {
-            "camera_matrix": mtx.tolist(),
-            "distortion_coefficients": dist.tolist()
-        }
-        with open('camera_info.yaml', 'w') as f:
+        data = {"camera_matrix": mtx.tolist(), "distortion_coefficients": dist.tolist()}
+        with open("camera_info.yaml", "w") as f:
             yaml.dump(data, f, sort_keys=False)
-        print("\nCalibration results have been saved to 'camera_info.yaml' in OpenCV YAML format.")
+        print(
+            "\nCalibration results have been saved to 'camera_info.yaml' in OpenCV YAML format."
+        )
     else:
-        print("\nCalibration failed. Please check the chessboard parameters and image quality.")
- 
+        print(
+            "\nCalibration failed. Please check the chessboard parameters and image quality."
+        )
+
+
+def test_detect_gripper_from_image():
+    image = cv2.imread(
+        "/home/house1/junhao/rndcode/projects/robot_data_collection/scripts/test2.png"
+    )
+    camera_info = yaml.load(
+        open(
+            "/home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml"
+        ),
+        Loader=yaml.SafeLoader,
+    )
+    detect_gripper_from_image(image, camera_info, if_debug=True)
+
 
 if __name__ == "__main__":
-    calibrate_camera()
+    # 60fps takes 0.047 seconds at house1
+    duration = timeit.timeit(test_detect_gripper_from_image, number=10000)
+    print(f"Average time per call: {duration / 10:.6f} seconds")
