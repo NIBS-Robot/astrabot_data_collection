@@ -182,7 +182,7 @@ def main(cfg: TrainPipelineConfig):
         cfg=cfg.policy,
         device=device,
         ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        task_cfg=cfg.robot_setup,
         use_compile=cfg.torch_compile,
     )
 
@@ -308,7 +308,7 @@ def main(cfg: TrainPipelineConfig):
     )
 
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     # Logging for training metrics.
     train_tracker = None
