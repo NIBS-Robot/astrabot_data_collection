@@ -59,10 +59,9 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
     write_jsonlines(episodes, episodes_backup_path)
 
     dataset_convention = None
-    for episode in episodes:
+    for episode_idx, episode in enumerate(episodes):
         if "frame_labels" in episode:
-            print(f"Skipping {dataset_path} because it is already converted.")
-            return True
+            continue
         if "breakpoints" in episode and "skill_sequence" in episode and "task_status" in episode:
             if dataset_convention is None:
                 dataset_convention = "skill"
@@ -95,7 +94,7 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
         elif "skill_sequence" not in episode:
             if dataset_convention is None:
                 dataset_convention = "task"
-            quality = TASK_STATUS_MAP[episode.pop("task_status")]
+            quality = TASK_STATUS_MAP[episode.pop("task_status", "abort")]
             episode["quality"] = quality
             if dataset_convention != "task":
                 episode["quality"] = "abort"
@@ -115,7 +114,7 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
 
 
 if __name__ == "__main__":
-    dataset_root = "/home/hsy/nas/datasets/xarm_dual/zip_bag/zipping_bag"
+    dataset_root = "/scratch/hsy/datasets/package_glasses"
     # Use DFS to find all the dataset in the dataset root using is_dataset_root.
     # If a folder is a dataset, add to dataset_path_list and stop.
     # If not, continue to deeper folder.
