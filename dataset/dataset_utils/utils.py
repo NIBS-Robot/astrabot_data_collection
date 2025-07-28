@@ -698,7 +698,7 @@ def update_feature_meta_after_transform(
     return shape_meta
 
 
-def task_config_to_dataset_features(
+def sensor_to_dataset_features(
     cfg_features: Dict[str, PolicyFeatureMeta],
     sensor_preprocessor: DataTransform | List[DataTransform],
     convert_to_dataset_meta: bool = True,

@@ -9,7 +9,7 @@ Description:
 - Record dataset config for data collection - TODO.
 """
 
-from typing import Optional, Callable, Dict
+from typing import Optional, Callable, Dict, List
 from dataclasses import dataclass, field
 from common.utils.torchvision_util import ImageAugmentationsConfig
 import draccus
@@ -18,8 +18,6 @@ import abc
 
 @dataclass(frozen=True)
 class BaseDatasetConfig(draccus.ChoiceRegistry, abc.ABC):
-    repo_id: str = "base_dataset"
-    root: Optional[str] = None
     """
     Base class for dataset configs.
     """
@@ -31,6 +29,8 @@ class BaseDatasetConfig(draccus.ChoiceRegistry, abc.ABC):
 
 @dataclass(frozen=True)
 class RecordLeRobotDatasetConfig:
+    repo_id: str = "base_dataset"
+    root: Optional[str] = None
     episodes: list[int] | None = None
     fps: int = 30
     use_videos: bool = True
@@ -46,6 +46,8 @@ class RecordLeRobotDatasetConfig:
 @BaseDatasetConfig.register_subclass("lerobot")
 @dataclass(frozen=True)
 class TrainLeRobotDatasetConfig(BaseDatasetConfig):
+    repo_id: str = "lerobot_dataset"
+    root: Optional[str] = None
     episodes: Optional[list[int] | str] = None
     load_labels: list[str] = field(default_factory=lambda: ["smooth", "corrected"])
     # Image augmentation config.
@@ -103,64 +105,73 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         )
 
 
-@BaseDatasetConfig.register_subclass("train_mimic")
+@BaseDatasetConfig.register_subclass("lerobot_multi")
 @dataclass(frozen=True)
-class TrainMimicDatasetConfig(BaseDatasetConfig):
-    """
-    Configuration for RoboMimic/MimicGen datasets.
-    """
+class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
+    # TODO: refact this to per-single-dataset config with overrides.
+    roots: List[str] | None = None,
+    episodes: Dict[str, List[int] | str | None] | None = None,
+    image_augmentation: ImageAugmentationsConfig | None = None,
+    dataset_postprocess: Callable | None = None,
+    n_obs_steps: int | None = 1,
+    action_horizon: int | None = 1,
+    sample_fps: float | None = None,
+    use_relative_action: bool = False,
+    action_relative_to_pose: Dict[str, str] | None = None,
+    load_additional_info: bool = True,
+    load_prompt: bool = True,
+    # load_action_keys: List[str] | None = None,  # TODO: Remove this.
+    video_backend: str | None = "decord",
+    cache_frame_size: tuple[int, int] | None = None,
+    cache_video_workers: int | None = None,
+    validity_labels_filter: List[str] = [
+        "smooth",
+        "corrected",
+    ],  # This will be episode level filter.
+    normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
+    long_horizon_training: bool = True,  # Using the skill metadata for training.
 
-    # # Dataset paths and splits
-    # data_path: str = "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet"
-    # video_path: str = "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4"
-    # splits: Dict[str, str] = field(default_factory=lambda: {"train": "0:10"})
+    uncommon_feature_handling: str | None = "fill",
+    dataset_sampling_weights: List[float] | None = None,
+    balance_dataset_weights: bool = False,
+    seed: int = 42,
 
-    # # Video configuration
-    # fps: int = 20
-    # video_backend: str = "decord"
-    # cache_frame_size: Optional[tuple[int, int]] = None
-    # cache_video_workers: int = 4
+    def build(
+        self,
+        dataset_postprocess: Callable | None = None,
+        n_obs_steps: int | None = None,
+        action_horizon: int | None = None,
+        sample_fps: float | None = None,
+        use_relative_action: bool | None = None,
+        action_relative_to_pose: Dict[str, str] | None = None,
+        long_horizon_training: bool = False,
+    ):
+        from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
+        from common.utils.torchvision_util import ImageTransforms
 
-    # # Image augmentation
-    # image_transforms: ImageAugmentationsConfig = field(
-    #     default_factory=ImageAugmentationsConfig
-    # )
-
-    # # Feature configuration
-    # features: Dict[str, Dict] = field(default_factory=dict)
-
-    # def build(
-    #     self,
-    #     dataset_postprocess: Callable | None = None,
-    #     n_obs_steps: int | None = None,
-    #     action_horizon: int | None = None,
-    #     sample_fps: float | None = None,
-    #     use_relative_action: bool | None = None,
-    #     pi0: bool = False,
-    #     action_relative_to_pose: Dict[str, str] | None = None,
-    # ):
-    #     from robot_learning.dataset.mimic_dataset import MimicDataset
-    #     from policy_learning.utils.torchvision_util import ImageTransforms
-
-    #     image_augmentation = ImageTransforms(self.image_transforms)
-
-    #     return MimicDataset(
-    #         repo_id=self.repo_id,
-    #         root=self.root,
-    #         data_path=self.data_path,
-    #         video_path=self.video_path,
-    #         splits=self.splits,
-    #         fps=self.fps,
-    #         image_augmentation=image_augmentation,
-    #         dataset_postprocess=dataset_postprocess,
-    #         n_obs_steps=n_obs_steps,
-    #         action_horizon=action_horizon,
-    #         sample_fps=sample_fps,
-    #         use_relative_action=use_relative_action,
-    #         pi0=pi0,
-    #         action_relative_to_pose=action_relative_to_pose,
-    #         video_backend=self.video_backend,
-    #         cache_frame_size=self.cache_frame_size,
-    #         cache_video_workers=self.cache_video_workers,
-    #         features=self.features
-    #     )
+        image_augmentation = ImageTransforms(self.image_augmentation)
+        return LeRobotMultiDataset(
+            # repo_id=self.repo_id,
+            roots=self.roots,
+            episodes=self.episodes,
+            image_augmentation=image_augmentation,
+            dataset_postprocess=dataset_postprocess,
+            n_obs_steps=n_obs_steps,
+            action_horizon=action_horizon,
+            sample_fps=sample_fps,
+            use_relative_action=use_relative_action,
+            action_relative_to_pose=action_relative_to_pose,  # This should be embedded in the action_stats.json.
+            load_additional_info=self.load_additional_info,
+            load_prompt=self.load_prompt,
+            video_backend=self.video_backend,
+            cache_frame_size=self.cache_frame_size,
+            cache_video_workers=self.cache_video_workers,
+            validity_labels_filter=self.validity_labels_filter,  # TODO: Deprecate this.
+            normalize_images=self.normalize_images,
+            long_horizon_training=long_horizon_training,
+            # Control the dataset sampling.
+            uncommon_feature_handling=self.uncommon_feature_handling,
+            dataset_sampling_weights=self.dataset_sampling_weights,
+            balance_dataset_weights=self.balance_dataset_weights,
+            seed=self.seed,
+        )
