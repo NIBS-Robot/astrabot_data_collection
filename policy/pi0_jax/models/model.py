@@ -151,7 +151,7 @@ def preprocess_observation(
     observation: Observation,
     *,
     train: bool = False,
-    image_keys: Sequence[str] = IMAGE_KEYS,
+    image_keys: Sequence[str] | None = None,
     image_resolution: tuple[int, int] = IMAGE_RESOLUTION,
 ) -> Observation:
     """Preprocess the observations by performing image augmentations (if train=True), resizing (if necessary), and
@@ -168,8 +168,6 @@ def preprocess_observation(
     out_images = {}
     for key in image_keys:
         image = observation.images[key]
-        # print("image shape", image.shape)
-        # print("image dtype", image.dtype)
         if image.shape[1:3] != image_resolution:
             logger.info(
                 f"Resizing image {key} from {image.shape[1:3]} to {image_resolution}"

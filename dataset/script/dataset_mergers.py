@@ -12,7 +12,8 @@ from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDataset
 
 def merge_datasets_in_dir(base_folder: Path, target_repo_id: str):
     """
-    Merge all datasets found in the base folder into a single dataset
+    Merge all datasets found in the base folder into a single dataset.
+    The dataset with the maximum number of features will be used as the base dataset.
     
     Args:
         base_folder (Path): Path to folder containing all datasets
@@ -26,56 +27,59 @@ def merge_datasets_in_dir(base_folder: Path, target_repo_id: str):
 
     print(f"Found {len(dataset_dirs)} potential dataset directories")
     
-    # Initialize the first dataset as our base dataset
-    base_dataset = LeRobotDatasetManager(
-        repo_id=target_repo_id,
-        root=dataset_dirs[0],
-        tolerance_s=1e-4,
-        debug_sampling=True,
-        video_backend="pyav",
-        local_files_only=True
-    )
+    # First, initialize all datasets to find the one with max features
+    datasets = []
+    feature_counts = []
+    for dataset_dir in dataset_dirs:
+        dataset = LeRobotDatasetManager(
+            repo_id=f"{target_repo_id}_{dataset_dir.name}",
+            root=dataset_dir,
+            tolerance_s=1e-4,
+            debug_sampling=True,
+            video_backend="pyav",
+            local_files_only=True
+        )
+        datasets.append(dataset)
+        feature_counts.append(len(dataset.meta.info["features"]))
     
-    print(f"\nUsing {dataset_dirs[0]} as base dataset")
+    # Find the dataset with maximum features
+    max_features_idx = feature_counts.index(max(feature_counts))
+    base_dataset = datasets[max_features_idx]
+    
+    print(f"\nUsing {dataset_dirs[max_features_idx]} as base dataset (has maximum {feature_counts[max_features_idx]} features)")
     print(f"Initial episodes: {base_dataset.meta.total_episodes}")
     print(f"Initial frames: {base_dataset.meta.total_frames}")
     print(f"Initial tasks: {len(base_dataset.meta.tasks)}")
     
     # Merge each remaining dataset
-    for dataset_dir in dataset_dirs[1:]:
-        print(f"\nMerging dataset from {dataset_dir}")
-        
-        try:
-            # Initialize the dataset to merge
-            merge_dataset = LeRobotDatasetManager(
-                repo_id=f"{target_repo_id}_{dataset_dir.name}",
-                root=dataset_dir,
-                tolerance_s=1e-4,
-                debug_sampling=True,
-                video_backend="pyav",
-                local_files_only=True
-            )
-            
-            print(f"Dataset episodes: {merge_dataset.meta.total_episodes}")
-            print(f"Dataset frames: {merge_dataset.meta.total_frames}")
-            print(f"Dataset tasks: {len(merge_dataset.meta.tasks)}")
-            
-            # Perform the merge
-            base_dataset.merge_lerobot_datasets(merge_dataset)
-            
-            print("Merge successful")
-            print(f"Current total episodes: {base_dataset.meta.total_episodes}")
-            print(f"Current total frames: {base_dataset.meta.total_frames}")
-            print(f"Current total tasks: {len(base_dataset.meta.tasks)}")
-            
-        except Exception as e:
-            print(f"Error merging dataset {dataset_dir}: {str(e)}")
+    for idx, merge_dataset in enumerate(datasets):
+        if idx == max_features_idx:  # Skip the base dataset
             continue
+            
+        print(f"\nMerging dataset from {dataset_dirs[idx]}")
+        #try:
+        print(f"Dataset episodes to merge: {merge_dataset.meta.total_episodes}")
+        print(f"Dataset frames to merge: {merge_dataset.meta.total_frames}")
+        print(f"Dataset tasks to merge: {len(merge_dataset.meta.tasks)}")
+        print(f"Dataset features: {len(merge_dataset.meta.info['features'])}")
+        
+        # Perform the merge
+        base_dataset.merge_lerobot_datasets(merge_dataset)
+        
+        print("Merge successful")
+        print(f"Current total episodes: {base_dataset.meta.total_episodes}")
+        print(f"Current total frames: {base_dataset.meta.total_frames}")
+        print(f"Current total tasks: {len(base_dataset.meta.tasks)}")
+            
+        # except Exception as e:
+        #     print(f"Error merging dataset {dataset_dirs[idx]}: {str(e)}")
+        #     continue
     
     print("\nMerge complete!")
     print(f"Final episodes: {base_dataset.meta.total_episodes}")
     print(f"Final frames: {base_dataset.meta.total_frames}")
     print(f"Final tasks: {len(base_dataset.meta.tasks)}")
+    print(f"Final features: {len(base_dataset.meta.info['features'])}")
 
 
 def merge_list_of_datasets(dataset_dirs: list[str | Path], target_repo_id: str):

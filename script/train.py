@@ -4,7 +4,7 @@ Date: 2025-03-07 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-03-12 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train.py
-Description: 
+Description:
 
 1. Train
 
@@ -39,8 +39,8 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
 from policy_learning.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
@@ -57,7 +57,7 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
 
 
@@ -275,10 +275,13 @@ def main(cfg: TrainPipelineConfig):
             policy.eval()
             # step_id = get_step_identifier(step, cfg.steps)
             logging.info(f"Eval policy at step {step}")
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,
