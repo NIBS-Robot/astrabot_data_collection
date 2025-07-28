@@ -141,7 +141,7 @@ def main(cfg: TrainPipelineConfig):
         cfg=cfg.policy,
         device=device,
         ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        task_cfg=cfg.robot_setup,
         # env_cfg=None,  # TODO: reserved for simulators.
         use_compile=cfg.torch_compile,
     )
@@ -200,7 +200,7 @@ def main(cfg: TrainPipelineConfig):
         drop_last=False,
     )
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     train_metrics = {
         "loss": AverageMeter("loss", ":.3f"),
