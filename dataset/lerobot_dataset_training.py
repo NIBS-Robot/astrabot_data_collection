@@ -98,7 +98,8 @@ class LeRobotSingleDataset(BaseDataset):
         ],  # This will be episode level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
-        fill_missing_features: bool = False,  # TODO(policy): experimental design of handling missing features.
+        fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing features.
+        ignore_feature_keys: List[str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -138,6 +139,7 @@ class LeRobotSingleDataset(BaseDataset):
         self.action_relative_to_pose = action_relative_to_pose
         self.use_relative_action = use_relative_action
         self.normalize_images = normalize_images
+        self.ignore_feature_keys = ignore_feature_keys
         assert video_backend in [
             "decord",
             "cache_all",
@@ -768,6 +770,11 @@ class LeRobotSingleDataset(BaseDataset):
             # assert ep_idx == self.meta.episodes[ep_idx]["episode_index"]
             # task_description = self.meta.episodes[ep_idx]["tasks"][0]
             # item[PROMPT_PREFIX] = task_description
+        if self.ignore_feature_keys:
+            for key in self.ignore_feature_keys:
+                if key in item:
+                    del item[key]
+                    logging.debug(f"[LeRobotSingleDataset] Ignored feature: {key}.")
         if self.dataset_postprocess and self.run_dataset_postprocess:
             # As a part of the data processing pipeline in the robot setup config.
             # This can be overriden by policy config.
@@ -1014,6 +1021,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         percentile_mixing_method: str | None = "min_max",
         dataset_sampling_weights: List[float] | None = None,
         balance_dataset_weights: bool = False,
+        ignore_feature_keys: List[str] | None = None,
         seed: int = 42,
     ):
         """
@@ -1038,6 +1046,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
 
         self.seed = seed
         self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  #  Store merged stats.
+        self.ignore_feature_keys = ignore_feature_keys
 
         self.datasets = datasets
         for dataset in self.datasets:
@@ -1273,8 +1282,13 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         item = self.datasets[int(dataset_idx)][int(step_idx)]
         item = self._feature_conflict_handling(item, dataset_idx)
         dataset_postprocess = self.datasets[dataset_idx].dataset_postprocess
-        if dataset_postprocess:
+        if dataset_postprocess is not None:
             item = dataset_postprocess(item)
+        if self.ignore_feature_keys:
+            for key in self.ignore_feature_keys:
+                if key in item:
+                    del item[key]
+                    logging.debug(f"[LerobotMultiDataset] Ignored feature: {key}.")
         return item
 
     def __repr__(self):
