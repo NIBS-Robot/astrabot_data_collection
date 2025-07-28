@@ -413,30 +413,27 @@ class LeRobotSingleDataset(BaseDataset):
                 # Rolling back to old format.
                 skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
             assert skill_breakpoints is not None, f"No breakpoints found for episode {ep_idx}"
-
-            local_idx = idx - ep_start.item()
-
-            insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
-            if insert_pos == 0:
-                segment_start = 0
-                segment_end = skill_breakpoints[0]
-            elif insert_pos == len(skill_breakpoints):
-                segment_start = skill_breakpoints[-1]
-                segment_end = 0
+            if len(skill_breakpoints) == 0:
+                global_segment_start = ep_start.item()
+                global_segment_end = ep_end.item()
             else:
-                segment_start = skill_breakpoints[insert_pos - 1]
-                segment_end = skill_breakpoints[insert_pos]
+                local_idx = idx - ep_start.item()
 
-            # Use sub-task boundaries for padding calculation
-            ep_start_item = ep_start.item()
-            ep_end_item = ep_end.item()
+                insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
 
-            # Calculate segment boundaries
-            global_segment_start = ep_start_item + segment_start
-            if segment_end > 0:
-                global_segment_end = ep_start_item + segment_end
-            else:
-                global_segment_end = ep_end_item
+                if insert_pos == 0:
+                    segment_start = 0
+                    segment_end = skill_breakpoints[0]
+                elif insert_pos == len(skill_breakpoints):
+                    segment_start = skill_breakpoints[-1]
+                    segment_end = ep_end.item() - ep_start.item()
+                else:
+                    segment_start = skill_breakpoints[insert_pos - 1]
+                    segment_end = skill_breakpoints[insert_pos]
+
+                # Calculate segment boundaries
+                global_segment_start = ep_start.item() + segment_start
+                global_segment_end = ep_start.item() + segment_end
         else:
             global_segment_start = ep_start.item()
             global_segment_end = ep_end.item()
@@ -1026,7 +1023,6 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
 
         # Sample a certain percentage of the each of the datasets during training.
         self.dataset_lengths = np.array([len(dataset) for dataset in self.datasets])
-        logging.info(f"[LerobotMultiDataset] Dataset lengths: {self.dataset_lengths}")
         self.dataset_lengths_accumulated = np.cumsum(self.dataset_lengths)
 
         self.balance_dataset_weights = balance_dataset_weights
@@ -1234,7 +1230,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         else:
             dataset_idx, step_idx = self.sample_step(idx)
         logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
-        item = self.datasets[dataset_idx][step_idx]
+        item = self.datasets[int(dataset_idx)][int(step_idx)]
         item = self._feature_conflict_handling(item, dataset_idx)
         return item
 
@@ -1322,9 +1318,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             weighted_q99 = np.average(q99_array, axis=0, weights=this_feature_dataset_weights).tolist()
             # std_q01 = np.std(q01_array, axis=0).tolist()
             # std_q99 = np.std(q99_array, axis=0).tolist()
-            # print(modality)
-            # print(f"{std_q01=}, {std_q99=}")
-            # print(f"{weighted_q01=}, {weighted_q99=}")
+            # logging.debug(f"{std_q01=}, {std_q99=}")
+            # logging.debug(f"{weighted_q01=}, {weighted_q99=}")
         elif percentile_mixing_method == "min_max":
             weighted_q01 = np.min(q01_array, axis=0).tolist()
             weighted_q99 = np.max(q99_array, axis=0).tolist()
