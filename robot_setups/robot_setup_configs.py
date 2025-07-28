@@ -58,11 +58,11 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
                     raise ValueError(f"Feature {key} not found in the robot features.")
 
     @classmethod
-    def get_task_config(cls, robot_type: str) -> "RobotSetupConfig":
+    def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
         """
         Get the task config for the given robot type.
         """
-        return cls.get_choice_class(robot_type)()
+        return cls.get_choice_class(robot_type)(**kwargs)
 
     @cached_property
     def sensor_features(self) -> Dict[str, PolicyFeatureMeta]:

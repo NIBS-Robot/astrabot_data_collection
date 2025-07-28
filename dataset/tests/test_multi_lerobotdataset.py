@@ -22,7 +22,13 @@ logger = logging.getLogger(__name__)
 def main(cfg: TrainLeRobotMultiDatasetConfig):
     print(cfg)
     # Get the robot setup config  to get the dataset postprocess.
-    robot_setup_cfg = RobotSetupConfig.get_task_config("xarm_dual")
+    ignore_feature_keys = ["observation_states_ee_pose_left", "observation_states_ee_pose_right"]
+    robot_setup_cfg = RobotSetupConfig.get_task_config(
+        "xarm_dual",
+        ignore_feature_keys=ignore_feature_keys
+    )
+    print("resolved dataset config: ", robot_setup_cfg)
+    print("dataset postprocess: ", robot_setup_cfg.data_transform.dataset_postprocessor)
     dataset_postprocess = robot_setup_cfg.data_transform.dataset_postprocessor
 
     multi_dataset = cfg.build(
@@ -36,6 +42,7 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
             "action_right": "observation_states_ee_pose_right",
         },
         long_horizon_training=True,
+        ignore_feature_keys=ignore_feature_keys,
     )
     # print(dataset)
     print("Length of dataset: ", len(multi_dataset))
@@ -50,6 +57,7 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
             print(f"{key}: {value.shape}")
         except:
             print(f"{key}: {value}")
+
     print("Getting first of dataset 2: ")
     data = multi_dataset[243923]
     for key, value in data.items():

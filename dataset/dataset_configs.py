@@ -77,6 +77,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         use_relative_action: bool | None = None,
         action_relative_to_pose: Dict[str, str] | None = None,
         long_horizon_training: bool = False,
+        ignore_feature_keys: List[str] | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
@@ -104,6 +105,8 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             validity_labels_filter=self.load_labels,
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
+            ignore_feature_keys=ignore_feature_keys,
+            
         )
 
 
@@ -138,7 +141,6 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
                 "The number of datasets and sampling weights must match."
         for dataset_config in self.datasets:
             # Override the configs, so that we don't need to pass them to each dataset instance.
-            print(f"[LerobotMultiDatasetConfig] Override the configs with: {self.load_additional_info=}, {self.load_prompt=}, {self.image_transforms=}, {self.video_backend=}, {self.cache_frame_size=}, {self.cache_video_workers=}, {self.quality_filter=}, {self.normalize_images=}")
             dataset_config.load_additional_info = self.load_additional_info
             dataset_config.load_prompt = self.load_prompt
             dataset_config.image_transforms = self.image_transforms
@@ -158,6 +160,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         use_relative_action: bool | None = None,
         action_relative_to_pose: Dict[str, str] | None = None,
         long_horizon_training: bool = False,
+        ignore_feature_keys: List[str] | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
 
@@ -171,6 +174,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
                 use_relative_action=use_relative_action,
                 action_relative_to_pose=action_relative_to_pose,
                 long_horizon_training=long_horizon_training,
+                ignore_feature_keys=None,
             )
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
@@ -179,15 +183,16 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             percentile_mixing_method=self.percentile_mixing_method,
             dataset_sampling_weights=self.dataset_sampling_weights,
             balance_dataset_weights=self.balance_dataset_weights,
+            ignore_feature_keys=ignore_feature_keys,
             seed=self.seed,
         )
         
-@BaseDatasetConfig.register_subclass("train_mimic")
-@dataclass(frozen=True)
-class TrainMimicDatasetConfig(BaseDatasetConfig):
-    """
-    Configuration for RoboMimic/MimicGen datasets.
-    """
+# @BaseDatasetConfig.register_subclass("train_mimic")
+# @dataclass(frozen=True)
+# class TrainMimicDatasetConfig(BaseDatasetConfig):
+#     """
+#     Configuration for RoboMimic/MimicGen datasets.
+#     """
 
     # # Dataset paths and splits
     # data_path: str = "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet"
