@@ -16,7 +16,7 @@ import draccus
 import abc
 
 
-@dataclass(frozen=True)
+@dataclass
 class BaseDatasetConfig(draccus.ChoiceRegistry, abc.ABC):
     """
     Base class for dataset configs.
@@ -27,7 +27,7 @@ class BaseDatasetConfig(draccus.ChoiceRegistry, abc.ABC):
         pass
 
 
-@dataclass(frozen=True)
+@dataclass
 class RecordLeRobotDatasetConfig:
     repo_id: str = "base_dataset"
     root: Optional[str] = None
@@ -44,7 +44,7 @@ class RecordLeRobotDatasetConfig:
 
 
 @BaseDatasetConfig.register_subclass("lerobot")
-@dataclass(frozen=True)
+@dataclass
 class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     repo_id: str = "lerobot_dataset"
     root: Optional[str] = None
@@ -66,7 +66,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     load_prompt: bool = False
     local_files_only: bool = True
     download_videos: bool = False
-    use_imagenet_stats: bool = False
+    use_imagenet_stats: bool = False  # TODO: Remove this.
 
     def build(
         self,
@@ -99,42 +99,53 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             video_backend=self.video_backend,
             cache_frame_size=self.cache_frame_size,
             cache_video_workers=self.cache_video_workers,
-            validity_labels_filter=self.load_labels,  # TODO: Deprecate this.
+            validity_labels_filter=self.load_labels,
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
         )
 
 
 @BaseDatasetConfig.register_subclass("lerobot_multi")
-@dataclass(frozen=True)
+@dataclass
 class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     # TODO: refact this to per-single-dataset config with overrides.
-    roots: List[str] | None = None,
-    episodes: Dict[str, List[int] | str | None] | None = None,
-    image_augmentation: ImageAugmentationsConfig | None = None,
-    dataset_postprocess: Callable | None = None,
-    n_obs_steps: int | None = 1,
-    action_horizon: int | None = 1,
-    sample_fps: float | None = None,
-    use_relative_action: bool = False,
-    action_relative_to_pose: Dict[str, str] | None = None,
-    load_additional_info: bool = True,
-    load_prompt: bool = True,
+    datasets: List[TrainLeRobotDatasetConfig]
+    load_additional_info: bool = True
+    load_prompt: bool = True
+    image_transforms: ImageAugmentationsConfig= field(
+        default_factory=ImageAugmentationsConfig
+    )
     # load_action_keys: List[str] | None = None,  # TODO: Remove this.
-    video_backend: str | None = "decord",
-    cache_frame_size: tuple[int, int] | None = None,
-    cache_video_workers: int | None = None,
-    validity_labels_filter: List[str] = [
-        "smooth",
-        "corrected",
-    ],  # This will be episode level filter.
-    normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
-    long_horizon_training: bool = True,  # Using the skill metadata for training.
+    video_backend: str | None = "decord"
+    cache_frame_size: tuple[int, int] | None = None
+    cache_video_workers: int | None = None
+    quality_filter: List[str] = field(default_factory=lambda: ["smooth", "corrected"])
+    normalize_images: bool = True  # Whether to normalize the images from 0-255 to 0-1.
 
-    uncommon_feature_handling: str | None = "fill",
-    dataset_sampling_weights: List[float] | None = None,
-    balance_dataset_weights: bool = False,
-    seed: int = 42,
+    uncommon_feature_handling: str | None = "fill"
+    percentile_mixing_method: str | None = "min_max"
+    dataset_sampling_weights: List[float] | None = None
+    balance_dataset_weights: bool = False
+    seed: int = 42
+
+    def __post_init__(self):
+        # Override the configs.
+        assert len(self.datasets) > 0, "At least one dataset is required."
+        if self.dataset_sampling_weights is not None:
+            assert len(self.datasets) == len(self.dataset_sampling_weights), \
+                "The number of datasets and sampling weights must match."
+        for dataset_config in self.datasets:
+            # Override the configs, so that we don't need to pass them to each dataset instance.
+            print(f"[LerobotMultiDatasetConfig] Override the configs with: {self.load_additional_info=}, {self.load_prompt=}, {self.image_transforms=}, {self.video_backend=}, {self.cache_frame_size=}, {self.cache_video_workers=}, {self.quality_filter=}, {self.normalize_images=}")
+            dataset_config.load_additional_info = self.load_additional_info
+            dataset_config.load_prompt = self.load_prompt
+            dataset_config.image_transforms = self.image_transforms
+            dataset_config.video_backend = self.video_backend
+            dataset_config.cache_frame_size = self.cache_frame_size
+            dataset_config.cache_video_workers = self.cache_video_workers
+            dataset_config.load_labels = self.quality_filter
+            dataset_config.normalize_images = self.normalize_images
+        
 
     def build(
         self,
@@ -147,31 +158,23 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         long_horizon_training: bool = False,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
-        from common.utils.torchvision_util import ImageTransforms
 
-        image_augmentation = ImageTransforms(self.image_augmentation)
+        datasets_instances = []
+        for dataset_config in self.datasets:
+            dataset_instance = dataset_config.build(
+                dataset_postprocess=dataset_postprocess,
+                n_obs_steps=n_obs_steps,
+                action_horizon=action_horizon,
+                sample_fps=sample_fps,
+                use_relative_action=use_relative_action,
+                action_relative_to_pose=action_relative_to_pose,
+                long_horizon_training=long_horizon_training,
+            )
+            datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
-            # repo_id=self.repo_id,
-            roots=self.roots,
-            episodes=self.episodes,
-            image_augmentation=image_augmentation,
-            dataset_postprocess=dataset_postprocess,
-            n_obs_steps=n_obs_steps,
-            action_horizon=action_horizon,
-            sample_fps=sample_fps,
-            use_relative_action=use_relative_action,
-            action_relative_to_pose=action_relative_to_pose,  # This should be embedded in the action_stats.json.
-            load_additional_info=self.load_additional_info,
-            load_prompt=self.load_prompt,
-            video_backend=self.video_backend,
-            cache_frame_size=self.cache_frame_size,
-            cache_video_workers=self.cache_video_workers,
-            validity_labels_filter=self.validity_labels_filter,  # TODO: Deprecate this.
-            normalize_images=self.normalize_images,
-            long_horizon_training=long_horizon_training,
-            # Control the dataset sampling.
-            uncommon_feature_handling=self.uncommon_feature_handling,
+            datasets=datasets_instances,
             dataset_sampling_weights=self.dataset_sampling_weights,
             balance_dataset_weights=self.balance_dataset_weights,
             seed=self.seed,
         )
+        

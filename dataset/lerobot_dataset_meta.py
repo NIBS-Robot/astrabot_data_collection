@@ -108,6 +108,7 @@ class LeRobotDatasetMetadata:
             # If training involves skills, load the skill metadata from the dataset.
             # For data collection we don't quite need to load the skill meta, just the skill ids.
             self.skills = load_skills_metadata(self.root, self.skill_ids)
+        logging.debug(f"[LeRobotDatasetMetadata] Skills loaded: {self.skills}")
 
         # Training related metadata
         # TODO: This needs to be refactored.
