@@ -1,9 +1,9 @@
 """
 Author: jinhong.yu
 Date: 2025-01-09 16:42:51
-LastEditors: jinhong.yu yjh849625800@gmail.com
-LastEditTime: 2025-06-18 17:11:17
-FilePath: /code/projects/robot_learning/robot_learning/data_collection_dora/node/teleop/teleop_livekit_node.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-25 16:23:33
+FilePath: /rndcode/projects/robot_data_collection/node/teleop/teleop_livekit_node.py
 Description:
 
 """
@@ -130,7 +130,7 @@ class TeleopAllInOneNode:
                                     data["Axis_HandTrigger_R"] >= 0.5
                                     and data["isSafe_R"]
                                 )
-                                # print(f"[Teleop] Action_R: {data[data_name][-1]}")
+                                # print(f"[Teleop] Action_R: {data[data_name]}")
                                 self.is_valid["Action_R"] = new_is_valid
                                 # if (
                                 #     not PUBLISH_NULL_ACTION
@@ -141,9 +141,7 @@ class TeleopAllInOneNode:
                                 self.node.send_output(
                                     data_name,
                                     pa.array(data[data_name]),
-                                    metadata={
-                                        "is_valid": self.is_valid["Action_R"]
-                                    },
+                                    metadata={"is_valid": self.is_valid["Action_R"]},
                                 )
                             elif data_name.startswith("Action_L"):
                                 self.is_valid["Action_L"] = (
@@ -159,9 +157,7 @@ class TeleopAllInOneNode:
                                 self.node.send_output(
                                     data_name,
                                     pa.array(data[data_name]),
-                                    metadata={
-                                        "is_valid": self.is_valid["Action_L"]
-                                    },
+                                    metadata={"is_valid": self.is_valid["Action_L"]},
                                 )
                             elif data_name.startswith("isActive_Head"):
                                 self.is_valid["Action_Head"] = data["isActive_Head"]
