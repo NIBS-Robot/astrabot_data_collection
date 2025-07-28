@@ -31,17 +31,17 @@ nodes:
         # data_actions_right: control_right/action
         data_boardcast: recorder/data_collection_instruction
       outputs:
-        - teleop_XARM_MOBILE_PUBLISHER
+        - teleop_XARM_MOBILE
       envs:
-        # RUST_LOG: info
+        RUST_LOG: info
         FPS: 30
-        TOKIO_WORKER_THREADS: 5
+        TOKIO_WORKER_THREADS: 8
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: policy-room2
-        LIVEKIT_IDENTITY: XARM_MOBILE_PUBLISHER
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+        LIVEKIT_IDENTITY: XARM_MOBILE
+        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: teleop
     custom:
@@ -49,7 +49,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: livekit_bridge/teleop_XARM_MOBILE_PUBLISHER
+        teleop_raw_data: livekit_bridge/teleop_XARM_MOBILE
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
