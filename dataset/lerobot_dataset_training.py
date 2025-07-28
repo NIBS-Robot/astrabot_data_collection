@@ -33,6 +33,7 @@ from common.dataset.dataset_utils.utils import (
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     ACTION_STATS_PATH,
+    DATASET_TORCH_DTYPE_MAPPING,
     check_delta_timestamps,
     check_timestamps_sync,
     check_version_compatibility,
@@ -61,7 +62,6 @@ from common.constants import (
     ACTION,
     OBS_PREFIX,
     PROMPT_PREFIX,
-    DATASET_DTYPE_MAPPING,
 )
 from common.data_structs import PoseGripperAction
 from common.utils.transform_util import Transform
@@ -130,6 +130,9 @@ class LeRobotSingleDataset(BaseDataset):
         self.tolerance_s = tolerance_s
         self.image_transforms = image_augmentation
         self.dataset_postprocess = dataset_postprocess
+        self.run_dataset_postprocess = True
+        self.n_obs_steps = n_obs_steps
+        self.action_horizon = action_horizon
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
         self.action_relative_to_pose = action_relative_to_pose
@@ -232,6 +235,21 @@ class LeRobotSingleDataset(BaseDataset):
         check_timestamps_sync(
             self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
         )
+
+    def set_run_dataset_postprocess(self, enable: bool):
+        """
+        Set the dataset postprocess.
+        """
+        self.run_dataset_postprocess = enable
+
+    def set_dataset_postprocess(
+        self,
+        dataset_postprocess: Callable | None=None,
+    ):
+        """
+        Set the dataset postprocess.
+        """
+        self.dataset_postprocess = dataset_postprocess
 
     def set_epoch(self, epoch: int):
         """
@@ -748,7 +766,9 @@ class LeRobotSingleDataset(BaseDataset):
             # assert ep_idx == self.meta.episodes[ep_idx]["episode_index"]
             # task_description = self.meta.episodes[ep_idx]["tasks"][0]
             # item[PROMPT_PREFIX] = task_description
-        if self.dataset_postprocess:
+        if self.dataset_postprocess and self.run_dataset_postprocess:
+            # As a part of the data processing pipeline in the robot setup config.
+            # This can be overriden by policy config.
             item = self.dataset_postprocess(item)
         return item
 
@@ -1018,6 +1038,10 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  #  Store merged stats.
 
         self.datasets = datasets
+        for dataset in self.datasets:
+            # We run the postprocessing in the getitem method here.
+            dataset.set_run_dataset_postprocess(False)
+
         self.dataset_lengths: List[int] = [len(dataset) for dataset in self.datasets]
         self._check_dataset_feature_alignment()
 
@@ -1103,9 +1127,21 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             for key in missing:
                 ref_shape = next(iter(feature_shapes[key].values()))
                 ref_dtype = next(iter(feature_dtypes[key].values()))
+                # convert to filling shape and dtype.
+                # 1. obs_steps
+                # Get the first dataset's obs_steps. All datasets should have the same obs_steps.
+                
+                # TODO: Hardcoded for images now.
+                if len(ref_shape) == 3 and ref_shape[-1] == 3:
+                    # convert to channel first.
+                    ref_shape = (ref_shape[2], ref_shape[0], ref_shape[1])
+
+                n_obs_steps = self.datasets[0].n_obs_steps
+                ref_shape = (n_obs_steps, *ref_shape)
+
                 missing_info[key] = {
                     "shape": ref_shape,
-                    "dtype": DATASET_DTYPE_MAPPING[ref_dtype] if isinstance(ref_dtype, str) else ref_dtype
+                    "dtype": DATASET_TORCH_DTYPE_MAPPING[ref_dtype] if isinstance(ref_dtype, str) else ref_dtype
                 }
             if len(missing_info) > 0:
                 self.dataset_missing_features[dataset_index] = missing_info
@@ -1207,15 +1243,17 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         match self.uncommon_feature_handling:
             case "fill":
                 if dataset_idx in self.dataset_missing_features:
-                    logging.debug(
-                        f"[LerobotMultiDataset] Filling missing features for dataset {dataset_idx}."
-                    )
                     for key, value in self.dataset_missing_features[dataset_idx].items():
-                        item[key] = torch.zeros(value["shape"], dtype=value["dtype"])
+                        item[key] = torch.zeros(
+                            value["shape"],
+                            dtype=value["dtype"],
+                        )
+                        logging.debug(f"[LerobotMultiDataset] Filled missing feature: {key} with shape {item[key].shape} and dtype {item[key].dtype}.")
             case "discard":
                 for key in self.uncommon_features:
                     if key in item:
                         del item[key]
+                        logging.debug(f"[LerobotMultiDataset] Discarded uncommon feature: {key}.")
             case _:
                 raise ValueError(f"Invalid uncommon feature handling method: {self.uncommon_feature_handling}.")
         return item
@@ -1232,6 +1270,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
         item = self.datasets[int(dataset_idx)][int(step_idx)]
         item = self._feature_conflict_handling(item, dataset_idx)
+        dataset_postprocess = self.datasets[dataset_idx].dataset_postprocess
+        if dataset_postprocess:
+            item = dataset_postprocess(item)
         return item
 
     def __repr__(self):
