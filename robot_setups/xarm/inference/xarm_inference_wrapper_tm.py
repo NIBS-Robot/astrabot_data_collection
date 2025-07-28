@@ -104,7 +104,7 @@ class XarmInferenceWrapper(BaseInferenceWrapper):
         # self.shape_meta = shape_meta
         self.n_obs_steps = self.cfg.n_obs_steps
         self.n_action_steps = 14
-        self.action_relative_to_pose = self.cfg.task.dataset.action_relative_to_pose
+        self.action_relative_to_pose = self.cfg.robot_setup.dataset.action_relative_to_pose
         self.abs_action = self.action_relative_to_pose is None
         print(f"[XarmInferenceWrapper] Loaded. Action is absolute: {self.abs_action}")
 
