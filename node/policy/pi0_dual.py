@@ -85,13 +85,36 @@ def process_observation(
 
     try:
         # Make sure the images are properly reshaped and processed before passing to the model
-        head_img = np.array(obs_dict["observation_images_head"]).reshape(480, 640, 3)
+        if "observation_images_head" in obs_dict:
+            head_img = np.array(obs_dict["observation_images_head"]).reshape(480, 640, 3)
+        else:
+            head_img = np.array(obs_dict["observation_images_right_eye"]).reshape(480, 640, 3)
         left_wrist_img = np.array(obs_dict["observation_images_left_wrist"]).reshape(
             480, 640, 3
         )
         right_wrist_img = np.array(obs_dict["observation_images_right_wrist"]).reshape(
             480, 640, 3
         )
+        if np.array(obs_dict["observation_states_ee_pose_left"]).shape == (6,):
+            ee_pose_left = Transform.convert(
+                        obs_dict["observation_states_ee_pose_left"],
+                        from_rep="euler",
+                        to_rep="rotation_6d",
+                        seq="ZYX",
+                        degrees=False,
+                        euler_in_rpy=True,
+                    )
+            ee_pose_right = Transform.convert(
+                        obs_dict["observation_states_ee_pose_right"],
+                        from_rep="euler",
+                        to_rep="rotation_6d",
+                        seq="ZYX",
+                        degrees=False,
+                        euler_in_rpy=True,
+                    )
+        else:
+            ee_pose_left = obs_dict["observation_states_ee_pose_left"]
+            ee_pose_right = obs_dict["observation_states_ee_pose_right"]
         # Format observation with the resized images
         observation = {
             "image": {
@@ -104,18 +127,14 @@ def process_observation(
                 "left_wrist_0_rgb": np.True_,
                 "right_wrist_0_rgb": np.True_,
             },
-            "observation_states_ee_pose_left": np.array(
-                obs_dict["observation_states_ee_pose_left"]
-            ),
+            "observation_states_ee_pose_left": ee_pose_left,
             "observation_states_joint_angle_left": np.array(
                 obs_dict["observation_states_joint_angle_left"]
             ),
             "observation_states_gripper_position_left": np.array(
                 obs_dict["observation_states_gripper_position_left"]
             ),
-            "observation_states_ee_pose_right": np.array(
-                obs_dict["observation_states_ee_pose_right"]
-            ),
+            "observation_states_ee_pose_right": ee_pose_right,
             "observation_states_joint_angle_right": np.array(
                 obs_dict["observation_states_joint_angle_right"]
             ),
@@ -131,9 +150,9 @@ def process_observation(
             print(f"observation[{key}] dtype: {observation['image'][key].dtype}")
         if prompt:
             observation["prompt"] = prompt
-
+        print(f"[Policy Node] prompt and type: {prompt}, {type(prompt)}")
         # Run policy inference
-        result = policy.infer(observation)
+        result, _ = policy.infer(observation)
         action_pred = result["actions"]
 
         # Prepare state vector as expected by the model
@@ -222,6 +241,7 @@ def main():
             match dora_id:
                 case "obs_dict":
                     obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
+                    #print(f"[Policy Node] obs_dict: {obs_dict}")
                     time_start = time.time()
                     action_pred, state = process_observation(
                         policy, norm_stats, obs_dict, prompt
@@ -250,6 +270,8 @@ def main():
                     break
                 case "language_input":
                     prompt = event["value"].to_numpy(zero_copy_only=False)[0]
+                    if isinstance(prompt, dict):
+                        prompt = prompt["skill_instruction"]
                     print(f"[Policy Node] Updating prompt to: {prompt}")
                 case "voice_input":
                     prompt = event["value"].to_numpy(zero_copy_only=False)[0]
