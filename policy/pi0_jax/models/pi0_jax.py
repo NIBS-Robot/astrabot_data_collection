@@ -65,6 +65,10 @@ def posemb_sincos(
 class Pi0(_model.BaseModel):
     def __init__(self, policy: Any, rngs: nnx.Rngs):
         super().__init__(policy._config.action_dim, policy._config.action_horizon, policy._config.max_token_len)
+        
+        # read image_keys from config
+        self.image_keys = policy.image_keys
+        
         paligemma_config = _gemma.get_config(policy._config.paligemma_variant)
         action_expert_config = _gemma.get_config(policy._config.action_expert_variant)
         # TODO: rewrite gemma in NNX. For now, use bridge.
@@ -163,7 +167,10 @@ class Pi0(_model.BaseModel):
         self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
     ) -> at.Float[at.Array, "*b ah"]:
         preprocess_rng, noise_rng, time_rng = jax.random.split(rng, 3)
-        observation = _model.preprocess_observation(preprocess_rng, observation, train=train)
+        # use image_keys from config
+        observation = _model.preprocess_observation(
+            preprocess_rng, observation, train=train, image_keys=self.image_keys
+        )
 
         batch_shape = actions.shape[:-2]
         noise = jax.random.normal(noise_rng, actions.shape)
@@ -194,7 +201,8 @@ class Pi0(_model.BaseModel):
         *,
         num_steps: int | at.Int[at.Array, ""] = 10,
     ) -> _model.Actions:
-        observation = _model.preprocess_observation(None, observation, train=False)
+        # use image_keys from config
+        observation = _model.preprocess_observation(None, observation, train=False, image_keys=self.image_keys)
         # note that we use the convention more common in diffusion literature, where t=1 is noise and t=0 is the target
         # distribution. yes, this is the opposite of the pi0 paper, and I'm sorry.
         dt = -1.0 / num_steps

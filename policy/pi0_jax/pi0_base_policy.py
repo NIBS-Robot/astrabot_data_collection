@@ -136,8 +136,8 @@ class Pi0JaxPolicy(PreTrainedPolicy):
                 print(f"inputs[{key}] shape: {value.shape}")
                 print(f"inputs[{key}] dtype: {value.dtype}")
 
-        # for key, value in inputs.items():
-        #     print_shape_dtype(key, value)
+        for key, value in inputs.items():
+            print_shape_dtype(key, value)
 
         # print("After model preprocessor")
         # Apply input transforms
@@ -407,6 +407,11 @@ class Pi0JaxPolicy(PreTrainedPolicy):
     def metadata(self) -> dict[str, Any]:
         return self._metadata
 
+    @property
+    def image_keys(self) -> list[str]:
+        """Get image keys from config."""
+        return self._config.image_keys
+
     def inputs_spec(
         self, *, batch_size: int = 1
     ) -> tuple[_model.Observation, _model.Actions]:
@@ -415,18 +420,14 @@ class Pi0JaxPolicy(PreTrainedPolicy):
         )
         image_mask_spec = jax.ShapeDtypeStruct([batch_size], jnp.bool_)
 
+        # Use image_keys from config instead of hardcoded values
+        images = {key: image_spec for key in self.image_keys}
+        image_masks = {key: image_mask_spec for key in self.image_keys}
+
         with at.disable_typechecking():
             observation_spec = _model.Observation(
-                images={
-                    "base_0_rgb": image_spec,
-                    "left_wrist_0_rgb": image_spec,
-                    "right_wrist_0_rgb": image_spec,
-                },
-                image_masks={
-                    "base_0_rgb": image_mask_spec,
-                    "left_wrist_0_rgb": image_mask_spec,
-                    "right_wrist_0_rgb": image_mask_spec,
-                },
+                images=images,
+                image_masks=image_masks,
                 state=jax.ShapeDtypeStruct(
                     [batch_size, self._config.action_dim], jnp.float32
                 ),
