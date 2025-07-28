@@ -78,7 +78,9 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         action_relative_to_pose: Dict[str, str] | None = None,
         long_horizon_training: bool = False,
     ):
-        from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
+        from policy_learning.dataset.lerobot_dataset_training import (
+            LeRobotSingleDataset,
+        )
         from common.utils.torchvision_util import ImageTransforms
 
         image_augmentation = ImageTransforms(self.image_transforms)
@@ -180,3 +182,64 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             seed=self.seed,
         )
         
+@BaseDatasetConfig.register_subclass("train_mimic")
+@dataclass(frozen=True)
+class TrainMimicDatasetConfig(BaseDatasetConfig):
+    """
+    Configuration for RoboMimic/MimicGen datasets.
+    """
+
+    # # Dataset paths and splits
+    # data_path: str = "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet"
+    # video_path: str = "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4"
+    # splits: Dict[str, str] = field(default_factory=lambda: {"train": "0:10"})
+
+    # # Video configuration
+    # fps: int = 20
+    # video_backend: str = "decord"
+    # cache_frame_size: Optional[tuple[int, int]] = None
+    # cache_video_workers: int = 4
+
+    # # Image augmentation
+    # image_transforms: ImageAugmentationsConfig = field(
+    #     default_factory=ImageAugmentationsConfig
+    # )
+
+    # # Feature configuration
+    # features: Dict[str, Dict] = field(default_factory=dict)
+
+    # def build(
+    #     self,
+    #     dataset_postprocess: Callable | None = None,
+    #     n_obs_steps: int | None = None,
+    #     action_horizon: int | None = None,
+    #     sample_fps: float | None = None,
+    #     use_relative_action: bool | None = None,
+    #     pi0: bool = False,
+    #     action_relative_to_pose: Dict[str, str] | None = None,
+    # ):
+    #     from robot_learning.dataset.mimic_dataset import MimicDataset
+    #     from common.utils.torchvision_util import ImageTransforms
+
+    #     image_augmentation = ImageTransforms(self.image_transforms)
+
+    #     return MimicDataset(
+    #         repo_id=self.repo_id,
+    #         root=self.root,
+    #         data_path=self.data_path,
+    #         video_path=self.video_path,
+    #         splits=self.splits,
+    #         fps=self.fps,
+    #         image_augmentation=image_augmentation,
+    #         dataset_postprocess=dataset_postprocess,
+    #         n_obs_steps=n_obs_steps,
+    #         action_horizon=action_horizon,
+    #         sample_fps=sample_fps,
+    #         use_relative_action=use_relative_action,
+    #         pi0=pi0,
+    #         action_relative_to_pose=action_relative_to_pose,
+    #         video_backend=self.video_backend,
+    #         cache_frame_size=self.cache_frame_size,
+    #         cache_video_workers=self.cache_video_workers,
+    #         features=self.features
+    #     )
