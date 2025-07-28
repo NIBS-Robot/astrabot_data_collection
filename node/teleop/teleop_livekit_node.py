@@ -204,6 +204,11 @@ class TeleopAllInOneNode:
                 #         self.prev_text = text_received
                 #         print(f"Sending text: {text_received}")
                 #         self.send_boardcast_info(text_received, "teleop-boardcast")
+                elif event["id"] == "keyboard_event":
+                    keyboard_event = event["value"][0].as_py()
+                    print(f"[Teleop] Trigger: kb_{keyboard_event}")
+                    self.node.send_output(f"kb_{keyboard_event}", pa.array([0]))
+                    
                 if event["id"] == "stop":
                     self.stop()
                     break
