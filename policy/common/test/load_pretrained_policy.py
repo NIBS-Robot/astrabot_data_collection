@@ -1,4 +1,4 @@
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 import argparse
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from common.utils.utils_fn import init_logging

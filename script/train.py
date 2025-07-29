@@ -13,7 +13,7 @@ python policy_learning_pipline/robot_learning/script/train.py \
     --dataset.cache_video_frames="all" \
     --dataset.cache_frame_size=[240,320] \
     --policy.type="diffpo_unet" \
-    --task.type="xarm_wsg"
+    --robot_setup.type="xarm_wsg"
 
 
 python robot_learning/script/train.py \
@@ -22,7 +22,7 @@ python robot_learning/script/train.py \
     --dataset.cache_frame_size=[240,320] \
     --policy.path="/data/hsy/h" \
     --policy.type="pi0" \
-    --task.type="xarm_wsg"
+    --robot_setup.type="xarm_wsg"
 """
 
 import torch
@@ -41,7 +41,7 @@ from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.wandb_utils import WandBLogger
 from common.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (

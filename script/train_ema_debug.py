@@ -30,7 +30,7 @@ from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.wandb_utils import WandBLogger
 from common.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (

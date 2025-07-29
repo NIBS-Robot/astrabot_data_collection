@@ -65,6 +65,7 @@ class SmolVLMWithExpertModel(nn.Module):
         if num_vlm_layers > 0:
             print(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
             self.get_vlm_model().text_model.layers = self.get_vlm_model().text_model.layers[:num_vlm_layers]
+        self.set_num_vlm_layers = num_vlm_layers
         self.num_vlm_layers = len(self.get_vlm_model().text_model.layers)
 
         self.config = config
@@ -114,11 +115,16 @@ class SmolVLMWithExpertModel(nn.Module):
         # logging.info(f"Loading  {self.model_id} weights ...")
         self.vlm = AutoModelForImageTextToText.from_pretrained(
             self.model_id,
-            device_map="auto",
+            # device_map="auto",  # Have problem with multi-gpu training
             torch_dtype="bfloat16",
             low_cpu_mem_usage=True,
         )
+        if self.set_num_vlm_layers > 0:
+            # print(f"Reducing the number of VLM layers to {self.set_num_vlm_layers} ...")
+            self.get_vlm_model().text_model.layers = self.get_vlm_model().text_model.layers[:self.set_num_vlm_layers]
+        self.num_vlm_layers = len(self.get_vlm_model().text_model.layers)
         self.config = self.vlm.config
+        self.set_trainable_parameters()  # Important to call this after setting the number of VLM layers
 
     def get_vlm_model(self):
         return self.vlm.model
@@ -142,14 +148,35 @@ class SmolVLMWithExpertModel(nn.Module):
                 last_layers.append(self.num_vlm_layers - 2)
             frozen_layers = [
                 "lm_head",
-                "text_model.model.norm.weight",
+                "text_model.norm.weight",
             ]
             for layer in last_layers:
-                frozen_layers.append(f"text_model.model.layers.{layer}.")
-
+                frozen_layers.append(f"text_model.layers.{layer}.post_attention_layernorm.weight")
+                frozen_layers.append(f"text_model.layers.{layer}.mlp.down_proj.weight")
+                frozen_layers.append(f"text_model.layers.{layer}.mlp.up_proj.weight")
+                frozen_layers.append(f"text_model.layers.{layer}.mlp.gate_proj.weight")
+                frozen_layers.append(f"text_model.layers.{layer}.self_attn.o_proj.weight")
+                frozen_layers.append(f"text_model.layers.{layer}.self_attn.q_proj.weight")
+            """
+            Frozen layers:
+            lm_head.weight
+            model.vlm_with_expert.vlm.model.text_model.norm.weight,
+            model.vlm_with_expert.vlm.model.text_model.layers.15.post_attention_layernorm.weight,
+            model.vlm_with_expert.vlm.model.text_model.layers.15.mlp.down_proj.weight,
+            model.vlm_with_expert.vlm.model.text_model.layers.15.mlp.up_proj.weight,
+            model.vlm_with_expert.vlm.model.text_model.layers.15.mlp.gate_proj.weight,
+            model.vlm_with_expert.vlm.model.text_model.layers.15.self_attn.o_proj.weight,
+            model.vlm_with_expert.vlm.model.text_model.layers.15.self_attn.q_proj.weight
+            """
+            count_frozen = 0
             for name, params in self.vlm.named_parameters():
                 if any(k in name for k in frozen_layers):
+                    print(f"VLM freezing {name} ...")
                     params.requires_grad = False
+                    count_frozen += 1
+                # else:
+                #     print(f"VLM training {name} ...")
+            print(f"Number of frozen layers: {count_frozen}")
         # To avoid unused params issue with distributed training
         for name, params in self.lm_expert.named_parameters():
             if "lm_head" in name:

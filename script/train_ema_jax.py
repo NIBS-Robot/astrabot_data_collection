@@ -9,7 +9,7 @@ CUDA_VISIBLE_DEVICES=4,5,6,7 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 python policy_l
     --dataset.load_prompt true \
     --dataloader.collate_fn jax_prompt_collator \
     --policy.type=pi0_jax \
-    --task.type xarm_dual_pi0jax \
+    --robot_setup.type xarm_dual_pi0jax \
     --wandb.project pack_glass_box_zip \
     --job_name pack_glass_box_zip \
     --dataloader.batch_size 32 \

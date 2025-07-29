@@ -11,9 +11,11 @@ Description: Configuration for SmolVLA policy.
 from common.data_transform_fn import (
     DataTransformConfig,
     ImagePaddingResize,
+    DictModalityTransform,
 )
 from common.data_types import ActionType
 from dataclasses import dataclass, field
+from common.constants import OBS_IMAGE_PREFIX
 from common.data_structs import PolicyFeatureMeta
 from policy_learning.training.optim import AdamWConfig
 from common.data_types import FeatureType, NormalizationMode
@@ -50,7 +52,17 @@ class SmolVLAConfig(PreTrainedConfig):
     resize_imgs_with_padding: tuple[int, int] = (512, 512)
     data_transform_override: DataTransformConfig = field(
         default_factory=lambda: DataTransformConfig.create_override_config(
-            dataset_postprocessor=ImagePaddingResize(target_shape=(512, 512)),
+            dataset_postprocessor=DictModalityTransform(
+                transform_fn={
+                    OBS_IMAGE_PREFIX: [
+                        ImagePaddingResize(
+                            target_shape=(512, 512),
+                            pad_value=0,
+                            pad_mode="bottom",
+                        )
+                    ],
+                }
+            ),
         )
     )
 
@@ -112,6 +124,8 @@ class SmolVLAConfig(PreTrainedConfig):
     min_period: float = 4e-3  # sensitivity range for the timestep used in sine-cosine positional encoding
     max_period: float = 4.0
 
+    use_amp: bool = True
+
     def __post_init__(self):
         super().__post_init__()
 
@@ -121,10 +135,10 @@ class SmolVLAConfig(PreTrainedConfig):
                 f"The chunk size is the upper bound for the number of action steps per model invocation. Got "
                 f"{self.n_action_steps} for `n_action_steps` and {self.chunk_size} for `chunk_size`."
             )
-        if self.use_delta_joint_actions_aloha:
-            raise NotImplementedError(
-                "`use_delta_joint_actions_aloha` is used by smolvla for aloha real models. It is not ported yet in LeRobot."
-            )
+        # if self.use_delta_joint_actions_aloha:
+        #     raise NotImplementedError(
+        #         "`use_delta_joint_actions_aloha` is used by smolvla for aloha real models. It is not ported yet in LeRobot."
+        #     )
 
     def validate_features(self) -> None:
         # TODO: See how to handle this.

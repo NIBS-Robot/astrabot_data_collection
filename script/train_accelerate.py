@@ -17,7 +17,7 @@ CUDA_VISIBLE_DEVICES=1,2,6 accelerate launch --num_processes=3 robot_learning/sc
 --dataloader.collate_fn=prompts_as_list \
 --policy.path=outputs/train/2025-04-27/10-14-34_pali_unstack600_ema_grad1/checkpoints/0124999/pretrained_model_ema/ \
 --policy.use_relative_action=true \
---task.type=xarm_mobile_dual \
+--robot_setup.type=xarm_mobile_dual \
 --wandb.project=pali_dit \
 --job_name=pali_unstack600_ema_grad1_acc \
 --dataloader.batch_size=4 \
@@ -148,8 +148,8 @@ def main(cfg: TrainPipelineConfig):
     policy = make_policy(
         cfg=cfg.policy,
         device=device,
-        ds_meta=dataset.meta,
-        task_cfg=cfg.robot_setup,
+        dataset_stats=dataset.stats,
+        robot_setup=cfg.robot_setup,
         # env_cfg=None,
         use_compile=cfg.torch_compile,
     )
@@ -371,11 +371,7 @@ def main(cfg: TrainPipelineConfig):
 
                 with (
                     torch.no_grad(),
-                    (
-                        torch.autocast(device_type=device.type)
-                        if cfg.policy.use_amp
-                        else nullcontext()
-                    ),
+                    accelerator.autocast() if cfg.policy.use_amp else nullcontext(),
                 ):
                     eval_policy_trajectory_plot(
                         step=step,

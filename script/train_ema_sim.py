@@ -16,7 +16,7 @@ MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa CUDA_VISIBLE_DEVICES=0\
     --dataset.load_additional_info true \
     --dataset.load_prompt_keys false \
     --policy.type=diffpo_dit --policy.freq=10\
-    --task.type=mimic_singlearm \
+    --robot_setup.type=mimic_singlearm \
     --wandb.project=test_sim \
     --job_name=vit_lang_dit \
     --dataloader.batch_size=10 \
@@ -34,7 +34,7 @@ CUDA_VISIBLE_DEVICES=1\
     --dataset.load_additional_info true \
     --dataset.load_prompt_keys false \
     --policy.type=diffpo_dit --policy.freq=10\
-    --task.type=mimic_singlearm \
+    --robot_setup.type=mimic_singlearm \
     --wandb.project=test_sim \
     --job_name=vit_lang_dit \
     --dataloader.batch_size=10 \
@@ -64,7 +64,7 @@ from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.wandb_utils import WandBLogger
 from common.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (

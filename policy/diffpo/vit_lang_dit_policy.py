@@ -20,7 +20,7 @@ CUDA_VISIBLE_DEVICES=3 python robot_learning/script/train_ema.py \
 --dataloader.collate_fn prompts_as_list \
 --policy.type diffpo_dit \
 --policy.use_relative_action true \
---task.type xarm_dual \
+--robot_setup.type xarm_dual \
 --wandb.project vit_dit \
 --job_name lang_test \
 --dataloader.batch_size 32 \
