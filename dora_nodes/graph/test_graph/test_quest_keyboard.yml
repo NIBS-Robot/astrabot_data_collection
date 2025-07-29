@@ -73,7 +73,9 @@ nodes:
         - Fun_status_fail
         - Fun_exit
 
-        - keyboard_event
+        - kb_A
+        - kb_RightShift
+        # - ... 
       envs:
         GRIPPER_MODE: 0
 
