@@ -4,7 +4,7 @@ nodes:
       build: cargo build -p livekit-dora-bridge -r
       source: /home/house1/livekit-bridge-subscriber
       inputs:
-        # tick: dora/timer/millis/33 
+        # tick: dora/timer/millis/33
         stop: teleop/Fun_exit
       outputs:
         - teleop_TEST_XARM # output_name: teleop_{LIVEKIT_IDENTITY}
@@ -14,9 +14,9 @@ nodes:
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: keyboard-room  
+        LIVEKIT_ROOM_NAME: keyboard-room
         LIVEKIT_IDENTITY: TEST_XARM_RECEIVER
-        
+
   - id: teleop
     custom:
       source: ../../../../robot_data_collection/node/teleop/teleop_livekit_node.py
@@ -27,7 +27,7 @@ nodes:
         keyboard_event: robot_livekit_subscriber/teleop_keyboard_event
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -75,7 +75,7 @@ nodes:
 
         - kb_A
         - kb_RightShift
-        # - ... 
+        # - ...
       envs:
         GRIPPER_MODE: 0
 
@@ -113,12 +113,12 @@ nodes:
   #   custom:
   #     source: ../../../data_collection_dora/node/teleop/streaming/livekit_streaming/livekit_video_publisher_node.py
   #     inputs:
-  #       image: camera/image # This determines the frequency of the sensor data sent! 
+  #       image: camera/image # This determines the frequency of the sensor data sent!
   #       stop: keyboard/esc
   #     envs:
   #       LIVEKIT_URL: ws://192.168.10.13:7880
   #       LIVEKIT_ROOM_NAME: my-room
-  
+
   # - id: control_left
   #   custom:
   #     source: ../../../robot/xarm/nodes/xarm_dual_control_node.py
@@ -135,7 +135,7 @@ nodes:
   #     envs:
   #       XARM_IP: 192.168.10.241 # TODO: specify the ip address.
   #       TELEOP_MODE: 1
-        
+
   # - id: control_right
   #   custom:
   #     source: ../../../robot/xarm/nodes/xarm_dual_control_node.py
@@ -153,13 +153,13 @@ nodes:
   #       XARM_IP: 192.168.10.245 # TODO: specify the ip address.
   #       TELEOP_MODE: 1
 
-  
+
 
   # - id: livekit_video_subscriber
   #   custom:
   #     source: ../../data_collection_dora/node/teleop/streaming/livekit_streaming/livekit_subscriber_node.py
   #     inputs:
-  #       tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
+  #       tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
   #       stop: keyboard/esc
   #     outputs:
   #       - image
