@@ -136,6 +136,9 @@ policy = Pi0JaxPolicy(
     task=task_cfg,  # Pass the instantiated task config object
 )
 
+tokenizer = _tokenizer.PaligemmaTokenizer(48)
+model_preprocessor = task_cfg.data_transform.model_preprocessor
+
 # Get example data
 example = make_xarm_example()
 
@@ -169,6 +172,7 @@ if "state" not in example:
     example["state"] = pad_to_dim(example["state"], 32)
 # Run inference
 start_time = time.time()
+
 result, action_without_normalization = policy.infer_unified(
     example,
     past_action_chunk=None,
@@ -180,6 +184,7 @@ result, action_without_normalization = policy.infer_unified(
     use_rtc=False,
     warm_up=True,
 )
+
 end_time = time.time()
 print(f"Time taken: {end_time - start_time} seconds")
 past_action_chunk = action_without_normalization

@@ -13,23 +13,27 @@ import os
 import shutil
 from termcolor import colored
 from pathlib import Path
-from typing import Callable, Dict, List, Any
+from collections import defaultdict
 import datasets
 import numpy as np
 import torch
 import torch.utils
 from datasets import load_dataset
 from tqdm import tqdm
+from functools import cached_property
+# from collections import defaultdict
 from common.dataset.base_dataset import BaseDataset
 from common.utils.pytorch_util import dict_apply
 from common.dataset.dataset_utils.normalize_util import (
     array_to_stats,
     calculate_dataset_statistics,
 )
+from typing import Callable, Dict, List, Any, Tuple, Set
 from common.dataset.dataset_utils.utils import (
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     ACTION_STATS_PATH,
+    DATASET_TORCH_DTYPE_MAPPING,
     check_delta_timestamps,
     check_timestamps_sync,
     check_version_compatibility,
@@ -41,6 +45,7 @@ from common.dataset.dataset_utils.utils import (
     write_json,
     prepare_timestamps,
     serialize_dict,
+    safe_hash,
 )
 from common.dataset.dataset_utils.video_utils import (
     get_frames_by_indices,
@@ -54,9 +59,10 @@ from common.dataset.dataset_utils.video_cache import (
 from common.utils.torchvision_util import ImageTransforms
 from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 from common.constants import (
-    OBS_PREFIX,
     ACTION,
+    OBS_PREFIX,
     PROMPT_PREFIX,
+    OBS_IMAGE_PREFIX,
 )
 from common.data_structs import PoseGripperAction
 from common.utils.transform_util import Transform
@@ -87,16 +93,14 @@ class LeRobotSingleDataset(BaseDataset):
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
-        # TODO: Refactor this to some:
-        # 1. episode_filter - labeled in episodes.jsonl {"episode_labels": {"quality": "good"}}
-        # 2. chunk_filter - label as breakpoints in episodes.jsonl {"chunk_labels": {"skill_breakpoint": [...]}}
         validity_labels_filter: List[str] = [
             "smooth",
             "corrected",
         ],  # This will be episode level filter.
-        # skills_filter: List[str] | None = None, # This is something like a chunk level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
+        fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing features.
+        ignore_feature_keys: List[str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -104,7 +108,6 @@ class LeRobotSingleDataset(BaseDataset):
             repo_id (str): The repository ID of the dataset.
             root (str | Path | None, optional): The root directory of the dataset. Defaults to None.
             episodes (List[int] | str | None, optional): The episodes to load. Defaults to None.
-            image_augmentation (ImageTransforms | None, optional): The image augmentation to apply. Defaults to None.
             dataset_postprocess (Callable | None, optional): The dataset postprocess to apply. Defaults to None.
             n_obs_steps (int | None, optional): The number of observation steps. Defaults to 1.
             action_horizon (int | None, optional): The action horizon. Defaults to 1.
@@ -129,11 +132,15 @@ class LeRobotSingleDataset(BaseDataset):
         self.tolerance_s = tolerance_s
         self.image_transforms = image_augmentation
         self.dataset_postprocess = dataset_postprocess
+        self.run_dataset_postprocess = True
+        self.n_obs_steps = n_obs_steps
+        self.action_horizon = action_horizon
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
         self.action_relative_to_pose = action_relative_to_pose
         self.use_relative_action = use_relative_action
         self.normalize_images = normalize_images
+
         assert video_backend in [
             "decord",
             "cache_all",
@@ -160,6 +167,20 @@ class LeRobotSingleDataset(BaseDataset):
         self.dataset_action_rep = self.meta.action_repr
         self.dataset_pose_rep = self.meta.pose_repr
         self.query_parquet_only = False  # load only low-dim features.
+        self.fill_missing_features = fill_missing_features
+
+        self.ignore_feature_keys = ignore_feature_keys
+        # Separate to ignore video_keys
+        self.ignore_video_keys = []  # Skip video query to save time
+        self.ignore_state_keys = []
+        if ignore_feature_keys is not None:
+            for key in ignore_feature_keys:
+                if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
+                    self.ignore_video_keys.append(key)
+                else:
+                    self.ignore_state_keys.append(key)
+            logging.debug(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
+            logging.debug(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -200,10 +221,10 @@ class LeRobotSingleDataset(BaseDataset):
             self.delta_timestamps = prepare_timestamps(
                 sample_fps, action_horizon, n_obs_steps
             )
-            logging.info(f"delta_timestamps: {self.delta_timestamps}")
+
             check_delta_timestamps(self.delta_timestamps, self.fps, self.tolerance_s)
             self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
-            logging.info(f"delta_indices: {self.delta_indices}")
+            logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
@@ -219,12 +240,56 @@ class LeRobotSingleDataset(BaseDataset):
             self.consolidate()
 
         # Action stats is related to the policy setup so should be computed here.
-        self._prepare_action_stats(sample_fps, action_horizon, n_obs_steps)
+        self._prepare_action_stats(
+            sample_fps=sample_fps,
+            action_horizon=action_horizon,
+            n_obs_steps=n_obs_steps,
+            use_relative_action=use_relative_action,
+        )
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
         check_timestamps_sync(
             self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
         )
+
+    def set_run_dataset_postprocess(self, enable: bool):
+        """
+        Set the dataset postprocess.
+        """
+        self.run_dataset_postprocess = enable
+
+    def set_dataset_postprocess(
+        self,
+        dataset_postprocess: Callable | None=None,
+    ):
+        """
+        Set the dataset postprocess.
+        """
+        self.dataset_postprocess = dataset_postprocess
+
+    def set_epoch(self, epoch: int):
+        """
+        Set the epoch for the dataset.
+        No actual use... just for compatibility with multi-dataset.
+        """
+        self.epoch = epoch
+
+    @property
+    def stats(self) -> Dict[str, Dict[str, torch.Tensor]]:
+        """
+        Stats Meta:
+        {
+            "key_1": {
+                "min": torch.Tensor,
+                "max": torch.Tensor,
+                "mean": torch.Tensor,
+                "std": torch.Tensor,
+                "q01": torch.Tensor,
+                "q99": torch.Tensor,
+            }
+        }
+        """
+        return self.meta.stats
 
     @property
     def fps(self) -> int:
@@ -377,35 +442,34 @@ class LeRobotSingleDataset(BaseDataset):
             # Get skill_breakpoints for this episode - safely access with default None
             # TODO(Siyuan): Udpate the way of getting breakpoints after the skill breakpoint labeling is updated.
             try:
-                skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"]["breakpoints"]
+                skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"][
+                    "breakpoints"
+                ]
             except KeyError:
                 # Rolling back to old format.
                 skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
             assert skill_breakpoints is not None, f"No breakpoints found for episode {ep_idx}"
-
-            local_idx = idx - ep_start.item()
-
-            insert_pos = np.searchsorted(skill_breakpoints, local_idx, side='right')
-            if insert_pos == 0:
-                segment_start = 0
-                segment_end = skill_breakpoints[0]
-            elif insert_pos == len(skill_breakpoints):
-                segment_start = skill_breakpoints[-1]
-                segment_end = 0
+            if len(skill_breakpoints) == 0:
+                global_segment_start = ep_start.item()
+                global_segment_end = ep_end.item()
             else:
-                segment_start = skill_breakpoints[insert_pos - 1]
-                segment_end = skill_breakpoints[insert_pos]
+                local_idx = idx - ep_start.item()
 
-            # Use sub-task boundaries for padding calculation
-            ep_start_item = ep_start.item()
-            ep_end_item = ep_end.item()
+                insert_pos = np.searchsorted(skill_breakpoints, local_idx, side="right")
 
-            # Calculate segment boundaries
-            global_segment_start = ep_start_item + segment_start
-            if segment_end > 0:
-                global_segment_end = ep_start_item + segment_end
-            else:
-                global_segment_end = ep_end_item
+                if insert_pos == 0:
+                    segment_start = 0
+                    segment_end = skill_breakpoints[0]
+                elif insert_pos == len(skill_breakpoints):
+                    segment_start = skill_breakpoints[-1]
+                    segment_end = ep_end.item() - ep_start.item()
+                else:
+                    segment_start = skill_breakpoints[insert_pos - 1]
+                    segment_end = skill_breakpoints[insert_pos]
+
+                # Calculate segment boundaries
+                global_segment_start = ep_start.item() + segment_start
+                global_segment_end = ep_start.item() + segment_end
         else:
             global_segment_start = ep_start.item()
             global_segment_end = ep_end.item()
@@ -506,7 +570,12 @@ class LeRobotSingleDataset(BaseDataset):
             query_result[key] = key_query_result
         return query_result
 
-    def _get_video_frames(self, ep_idx: int, query_indices: List[int]) -> Dict:
+    def _get_video_frames(
+        self,
+        ep_idx: int,
+        query_indices: List[int],
+        # ignore_video_keys: List[str] = [],
+    ) -> Dict:
         """
         Get video frames from the video cache.
 
@@ -515,12 +584,29 @@ class LeRobotSingleDataset(BaseDataset):
         """
         item = {}
         for video_key in self.meta.video_keys:
+            if video_key in self.ignore_video_keys:
+                logging.debug(f"[LeRobotSingleDataset] Ignoring video key: {video_key}")
+                continue
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
-            frames = get_frames_by_indices(
-                video_path.as_posix(),
-                query_indices,
-                self.video_backend,
-            )
+            if video_path.exists():
+                frames = get_frames_by_indices(
+                    video_path.as_posix(),
+                    query_indices,
+                    self.video_backend,
+                )
+            else:
+                if self.fill_missing_features:
+                    # Get original video shape from features:
+                    video_shape = self.meta.info[video_key]["shape"]  # (H, W, C)
+                    frames = torch.zeros(
+                        len(query_indices),
+                        video_shape[2],
+                        video_shape[0],
+                        video_shape[1],
+                        dtype=torch.uint8,
+                    )  # (T, C, H, W)
+                else:
+                    raise FileNotFoundError(f"Video file not found: {video_path}")
             item[video_key] = frames
         return item
 
@@ -644,6 +730,7 @@ class LeRobotSingleDataset(BaseDataset):
         ep_index_loaded = (
             self.episodes.index(ep_idx) if self.episodes is not None else ep_idx
         )
+        # 1. Get low dim features
         if self.delta_indices is not None:
             # delta indices must be set if using multiple steps of observations.
             query_result, padding, _ = self._get_hf_dataset(
@@ -663,12 +750,14 @@ class LeRobotSingleDataset(BaseDataset):
                 item[key] = val
         if self.query_parquet_only:
             # Filter out unused fields that might cause variable length issues
-            filtered_item = {}
-            for key, value in item.items():
-                # TODO: Remove the state field in simulator.
-                if key != "states":  # Exclude states field as it's not used in training
-                    filtered_item[key] = value
-            return filtered_item
+            # filtered_item = {}
+            # for key, value in item.items():
+            #     # TODO: Remove the state field in simulator.
+            #     # if key != "states":  # Exclude states field as it's not used in training
+            #     filtered_item[key] = value
+            # return filtered_item
+            return item
+        # 2. Get video frames
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
             if self.cache_video_frames:
@@ -676,6 +765,7 @@ class LeRobotSingleDataset(BaseDataset):
                     ep_idx, query_video_indices
                 )
             else:
+                # The missing video frames will be filled with zeros inside of `_get_video_frames`.
                 video_frames = self._get_video_frames(ep_idx, query_video_indices)
             if self.normalize_images:
                 video_frames = dict_apply(
@@ -683,29 +773,46 @@ class LeRobotSingleDataset(BaseDataset):
                 )
             item = {**item, **video_frames}
             if self.image_transforms:
-                # Transform the images.
+                # Image augmentation is done here.
                 for cam in self.meta.camera_keys:
+                    if cam in self.ignore_video_keys:
+                        continue
                     item[cam] = self.image_transforms(item[cam])
+        # 3. Get prompt from skill or task metadata.
         if self.load_prompt:
             if self.load_additional_info:
                 # Task id and skill ids are both loaded in item.
-                task_idx = item.pop("task_index").item()
-                skill_id = item.get("skill_id", None)
+                # Important to pop them out to avoid collate fn issue.
+                lerobot_task_index = item.pop("task_index").item()
+                skill_identifier = item.pop("skill_id")
+                task_identifier = item.pop("task_id")
             else:
                 # Need to grab the task index from the hf dataset.
-                task_idx = hf_dataset_item["task_index"].item()
-                skill_id = hf_dataset_item["skill_id"]
+                lerobot_task_index = hf_dataset_item["task_index"].item()
+                skill_identifier = hf_dataset_item["skill_id"]
+                task_identifier = hf_dataset_item["task_id"]
 
-            if skill_id is not None and skill_id != "none":
+            if skill_identifier is not None and skill_identifier != "none":
                 # for long horizon tasks, we use the skill description.
-                item[PROMPT_PREFIX] = self.meta.get_skill_description(skill_id)
-            else:
-                item[PROMPT_PREFIX] = self.meta.get_task_description(task_idx)
+                item[PROMPT_PREFIX] = self.meta.get_skill_description(skill_identifier)
+            elif lerobot_task_index is not None and lerobot_task_index != "none":
+                item[PROMPT_PREFIX] = self.meta.get_task_description(lerobot_task_index)
+            elif task_identifier is not None and task_identifier != "none":
+                item[PROMPT_PREFIX] = self.meta.get_task_description(task_identifier)
             # # As an alternative, we can use the task description from episode metadata.
             # assert ep_idx == self.meta.episodes[ep_idx]["episode_index"]
             # task_description = self.meta.episodes[ep_idx]["tasks"][0]
             # item[PROMPT_PREFIX] = task_description
-        if self.dataset_postprocess:
+        if self.ignore_feature_keys:
+            # video keys are ignored in _get_video_frames__
+            for key in self.ignore_state_keys:
+                if key in item:
+                    del item[key]
+                    logging.debug(f"[LeRobotSingleDataset] Ignored feature: {key}.")
+        if self.dataset_postprocess and self.run_dataset_postprocess:
+            # As a part of the data processing pipeline in the robot setup config.
+            # This can be overriden by policy config.
+            # run_dataset_postprocess is controlled by multi-dataset config.
             item = self.dataset_postprocess(item)
         return item
 
@@ -732,24 +839,31 @@ class LeRobotSingleDataset(BaseDataset):
         )
 
     def _prepare_action_stats(
-        self, sample_fps: float, action_horizon: int, n_obs_steps: int
+        self,
+        sample_fps: float,
+        action_horizon: int,
+        n_obs_steps: int,
+        use_relative_action: bool,
     ):
         """
-        Prepare action stats for action as action may be converted to relative action.
+        Prepare stats for action.
+        Action stats may be related to number of observation steps and action horizon if using relative action.
+
+        Args:
+            sample_fps: The sample fps of the dataset.
+            action_horizon: The action horizon of the dataset.
+            n_obs_steps: The number of observation steps of the dataset.
         """
-        if self.use_relative_action:
-            logging.info(colored("Using relative action.", "red", attrs=["bold"]))
-        else:
-            logging.info(colored("Using absolute action.", "green", attrs=["bold"]))
-        if self.use_relative_action:
+
+        if use_relative_action:
+            logging.info(colored("[LeRobotSingleDataset] Using relative action.", "green", attrs=["bold"]))
             relative_action_stats = self._get_rel_action_stats(
                 sample_fps, action_horizon, n_obs_steps
             )
             for action_key in relative_action_stats:
                 self.meta.stats[action_key] = relative_action_stats[action_key]
-        # else:
-        #     for action_key in self.meta.action_keys:
-        #         self._get_abs_action_stats(action_key)
+        else:
+            logging.info(colored("[LeRobotSingleDataset] Using absolute action.", "green", attrs=["bold"]))
 
     @torch.no_grad()
     def _get_rel_action_stats(
@@ -809,7 +923,7 @@ class LeRobotSingleDataset(BaseDataset):
             all_rel_actions = torch.cat(relative_action_dict[action_key], dim=0)
             # Generate stats.
             stats = array_to_stats(all_rel_actions)
-            logging.info(f"stats for {action_key}: {stats}")
+            logging.debug(f"stats for {action_key}: {stats}")
             relative_action_stats[action_key] = stats
             this_stats_meta = {
                 "rep": self.dataset_action_rep,
@@ -934,186 +1048,407 @@ class LeRobotSingleDataset(BaseDataset):
         write_json(serialized_stats, self.root / STATS_PATH)
 
 
-# # TODO: Adapt this to our needs.
-# class MultiLeRobotDataset(torch.utils.data.Dataset):
-#     """A dataset consisting of multiple underlying `LeRobotDataset`s.
+class LeRobotMultiDataset(torch.utils.data.Dataset):
+    def __init__(
+        self,
+        datasets: List[LeRobotSingleDataset],
+        uncommon_feature_handling: str | None = "fill",
+        percentile_mixing_method: str | None = "min_max",
+        dataset_sampling_weights: List[float] | None = None,
+        balance_dataset_weights: bool = False,
+        ignore_feature_keys: List[str] | None = None,
+        seed: int = 42,
+    ):
+        """
+        TODO: 
+        [] Handling of merged stats - need a quicker way of checking.
+        [√] Handling of missing features - determine the keys to fill for each dataset.
+        [] Handling of different action representations - need to convert to the same representation.
+        [] Dataset sanity check for each of the datasets in the list.
+        [] Frame rate checking.
 
-#     The underlying `LeRobotDataset`s are effectively concatenated, and this class adopts much of the API
-#     structure of `LeRobotDataset`.
-#     """
-#     # TODO(dataset): Add docstring
-#     def __init__(
-#         self,
-#         repo_ids: List[str],
-#         root: str | Path | None = None,
-#         episodes: Dict | None = None,
-#         image_transforms: Callable | None = None,
-#         delta_timestamps: Dictlist[float]] | None = None,
-#         tolerances_s: Dict | None = None,
-#         download_videos: bool = True,
-#         local_files_only: bool = False,
-#         video_backend: str | None = None,
-#     ):
-#         super().__init__()
-#         self.repo_ids = repo_ids
-#         self.root = Path(root) if root else LEROBOT_HOME
-#         self.tolerances_s = tolerances_s if tolerances_s else {repo_id: 1e-4 for repo_id in repo_ids}
-#         # Construct the underlying datasets passing everything but `transform` and `delta_timestamps` which
-#         # are handled by this class.
-#         self._datasets = [
-#             LeRobotDataset(
-#                 repo_id,
-#                 root=self.root / repo_id,
-#                 episodes=episodes[repo_id] if episodes else None,
-#                 image_transforms=image_transforms,
-#                 delta_timestamps=delta_timestamps,
-#                 tolerance_s=self.tolerances_s[repo_id],
-#                 download_videos=download_videos,
-#                 local_files_only=local_files_only,
-#                 video_backend=video_backend,
-#             )
-#             for repo_id in repo_ids
-#         ]
 
-#         # Disable any data keys that are not common across all of the datasets. Note: we may relax this
-#         # restriction in future iterations of this class. For now, this is necessary at least for being able
-#         # to use PyTorch's default DataLoader collate function.
-#         self.disabled_features = set()
-#         intersection_features = set(self._datasets[0].features)
-#         for ds in self._datasets:
-#             intersection_features.intersection_update(ds.features)
-#         if len(intersection_features) == 0:
-#             raise RuntimeError(
-#                 "Multiple datasets were provided but they had no keys common to all of them. "
-#                 "The multi-dataset functionality currently only keeps common keys."
-#             )
-#         for repo_id, ds in zip(self.repo_ids, self._datasets, strict=True):
-#             extra_keys = set(ds.features).difference(intersection_features)
-#             logging.warning(
-#                 f"keys {extra_keys} of {repo_id} were disabled as they are not contained in all the "
-#                 "other datasets."
-#             )
-#             self.disabled_features.update(extra_keys)
+        uncommon_feature_handling:
+            - fill: Fill the missing keys with null values.
+            - discard: Discard the missing keys.
+            - disable: No 
+        """
+        super().__init__()
+        assert uncommon_feature_handling in ["fill", "discard", "disable"], \
+            f"Invalid uncommon feature handling method: {uncommon_feature_handling}."
+        self.uncommon_feature_handling = uncommon_feature_handling
+        # Make the datasets.
 
-#         self.image_transforms = image_transforms
-#         self.delta_timestamps = delta_timestamps
-#         self.stats = aggregate_stats(self._datasets)
+        self.seed = seed
+        self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  #  Store merged stats.
+        self.ignore_feature_keys = ignore_feature_keys
 
-#     @property
-#     def repo_id_to_index(self):
-#         """Return a mapping from dataset repo_id to a dataset index automatically created by this class.
+        self.datasets = datasets
+        for dataset in self.datasets:
+            # We run the postprocessing in the getitem method here.
+            dataset.set_run_dataset_postprocess(False)
+            logging.info(f"[LerobotMultiDataset] Dataset with skill ids: {dataset.meta.skill_ids}")
 
-#         This index is incorporated as a data key in the dictionary returned by `__getitem__`.
-#         """
-#         return {repo_id: i for i, repo_id in enumerate(self.repo_ids)}
+        self.dataset_lengths: List[int] = [len(dataset) for dataset in self.datasets]
+        self._check_dataset_feature_alignment()
 
-#     @property
-#     def repo_index_to_id(self):
-#         """Return the inverse mapping if repo_id_to_index."""
-#         return {v: k for k, v in self.repo_id_to_index}
+        # Sample a certain percentage of the each of the datasets during training.
+        self.dataset_lengths = np.array([len(dataset) for dataset in self.datasets])
+        self.dataset_lengths_accumulated = np.cumsum(self.dataset_lengths)
 
-#     @property
-#     def fps(self) -> int:
-#         """Frames per second used during data collection.
+        self.balance_dataset_weights = balance_dataset_weights
 
-#         NOTE: Fow now, this relies on a check in __init__ to make sure all sub-datasets have the same info.
-#         """
-#         return self._datasets[0].meta.info["fps"]
+        if dataset_sampling_weights is not None:
+            dataset_sampling_weights = np.array(dataset_sampling_weights)
+            self.primary_dataset_indices = dataset_sampling_weights == 1.0
+            if not any(self.primary_dataset_indices):
+                raise ValueError(
+                    "[LerobotMultiDataset] No primary dataset found. "
+                    "Please set the dataset sampling weights to 1.0 for at least one dataset."
+                )
+            if self.balance_dataset_weights:
+                dataset_sampling_weights *= self.dataset_lengths
+            self.dataset_sampling_weights = dataset_sampling_weights / dataset_sampling_weights.sum()  # Normalized weights.
+        else:
+            self.primary_dataset_indices = None
+            self.dataset_sampling_weights = None
+        logging.info(f"[LerobotMultiDataset] Primary dataset indices: {self.primary_dataset_indices}")
+        logging.info(f"[LerobotMultiDataset] Dataset sampling weights: {self.dataset_sampling_weights}")
 
-#     @property
-#     def video(self) -> bool:
-#         """Returns True if this dataset loads video frames from mp4 files.
 
-#         Returns False if it only loads images from png files.
+        # update the the dataset metadata, including:
+        # - Merge dataset stats.
+        # - TODO: How to handle the action stats? We may use per dataset action stats
+        #    (actually if its relative action there will be no need for per dataset action stats.)
+        # - 
+        self._merge_metadata(percentile_mixing_method=percentile_mixing_method)
+        self.set_epoch(0)
 
-#         NOTE: Fow now, this relies on a check in __init__ to make sure all sub-datasets have the same info.
-#         """
-#         return self._datasets[0].meta.info.get("video", False)
+    @property
+    def stats(self) -> Dict[str, Dict[str, torch.Tensor]]:
+        return self._stats
 
-#     @property
-#     def features(self) -> datasets.Features:
-#         features = {}
-#         for dataset in self._datasets:
-#             features.update({k: v for k, v in dataset.hf_features.items() if k not in self.disabled_features})
-#         return features
+    def _check_dataset_feature_alignment(self):
+        """
+        Check the feature alignment of the datasets.
 
-#     @property
-#     def camera_keys(self) -> List[str]:
-#         """Keys to access image and video stream from cameras."""
-#         keys = []
-#         for key, feats in self.features.items():
-#             if isinstance(feats, (datasets.Image, VideoFrame)):
-#                 keys.append(key)
-#         return keys
+        We assert that the shapes should must be the same for all the datasets that share the same feature.
+        We also check for missing keys.
+        """
 
-#     @property
-#     def video_frame_keys(self) -> List[str]:
-#         """Keys to access video frames that requires to be decoded into images.
+        self.all_features: Set[str] = set()
+        for dataset in self.datasets:
+            # Aggregate all the feature keys to determine the missing keys.
+            self.all_features.update(dataset.features.keys())
 
-#         Note: It is empty if the dataset contains images only,
-#         or equal to `self.cameras` if the dataset contains videos only,
-#         or can even be a subset of `self.cameras` in a case of a mixed image/video dataset.
-#         """
-#         video_frame_keys = []
-#         for key, feats in self.features.items():
-#             if isinstance(feats, VideoFrame):
-#                 video_frame_keys.append(key)
-#         return video_frame_keys
+        # Collect shapes and dtypes
+        feature_shapes = defaultdict(dict)
+        feature_dtypes = defaultdict(dict)
+        for dataset_index, dataset in enumerate(self.datasets):
+            for feat, meta in dataset.features.items():
+                feature_shapes[feat][dataset_index] = meta.get("shape")
+                feature_dtypes[feat][dataset_index] = meta.get("dtype")
 
-#     @property
-#     def num_frames(self) -> int:
-#         """Number of samples/frames."""
-#         return sum(d.num_frames for d in self._datasets)
+        # Check for shape mismatches
+        shape_mismatches = {}
+        for feat, dataset_shapes in feature_shapes.items():
+            shapes = set(dataset_shapes.values())
+            if len(shapes) > 1:
+                shape_mismatches[feat] = dataset_shapes
 
-#     @property
-#     def num_episodes(self) -> int:
-#         """Number of episodes."""
-#         return sum(d.num_episodes for d in self._datasets)
+        # TODO: In the future, do some shape filling.
+        assert len(shape_mismatches) == 0, \
+            f"Shape mismatch found in datasets: {shape_mismatches}."
 
-#     @property
-#     def tolerance_s(self) -> float:
-#         """Tolerance in seconds used to discard loaded frames when their timestamps
-#         are not close enough from the requested frames. It is only used when `delta_timestamps`
-#         is provided or when loading video frames from mp4 files.
-#         """
-#         # 1e-4 to account for possible numerical error
-#         return 1 / self.fps - 1e-4
+        # Missing key report with shape and dtypes.
+        self.dataset_missing_features: Dict[int, Dict[str, Dict[str, Any]]] = {}
 
-#     def __len__(self):
-#         return self.num_frames
+        self.uncommon_features: Set[str] = set()
+        for dataset_index, dataset in enumerate(self.datasets):
+            # TODO: This implementation is assuming that the action features are the same across datasets.
+            # TODO: In the future there should be some action remapping shape remapping.
+            present_keys = set(dataset.features.keys())
+            missing = self.all_features - present_keys
+            missing_info = {}
 
-#     def __getitem__(self, idx: int) -> Dictstr, torch.Tensor]:
-#         if idx >= len(self):
-#             raise IndexError(f"Index {idx} out of bounds.")
-#         # Determine which dataset to get an item from based on the index.
-#         start_idx = 0
-#         dataset_idx = 0
-#         for dataset in self._datasets:
-#             if idx >= start_idx + dataset.num_frames:
-#                 start_idx += dataset.num_frames
-#                 dataset_idx += 1
-#                 continue
-#             break
-#         else:
-#             raise AssertionError("We expect the loop to break out as long as the index is within bounds.")
-#         item = self._datasets[dataset_idx][idx - start_idx]
-#         item["dataset_index"] = torch.tensor(dataset_idx)
-#         for data_key in self.disabled_features:
-#             if data_key in item:
-#                 del item[data_key]
+            for key in missing:
+                ref_shape = next(iter(feature_shapes[key].values()))
+                ref_dtype = next(iter(feature_dtypes[key].values()))
+                # convert to filling shape and dtype.
+                # 1. obs_steps
+                # Get the first dataset's obs_steps. All datasets should have the same obs_steps.
+                
+                # TODO: Hardcoded for images now.
+                if len(ref_shape) == 3 and ref_shape[-1] == 3:
+                    # convert to channel first.
+                    ref_shape = (ref_shape[2], ref_shape[0], ref_shape[1])
 
-#         return item
+                n_obs_steps = self.datasets[0].n_obs_steps
+                ref_shape = (n_obs_steps, *ref_shape)
 
-#     def __repr__(self):
-#         return (
-#             f"{self.__class__.__name__}(\n"
-#             f"  Repository IDs: '{self.repo_ids}',\n"
-#             f"  Number of Samples: {self.num_frames},\n"
-#             f"  Number of Episodes: {self.num_episodes},\n"
-#             f"  Type: {'video (.mp4)' if self.video else 'image (.png)'},\n"
-#             f"  Recorded Frames per Second: {self.fps},\n"
-#             f"  Camera Keys: {self.camera_keys},\n"
-#             f"  Video Frame Keys: {self.video_frame_keys if self.video else 'N/A'},\n"
-#             f"  Transformations: {self.image_transforms},\n"
-#             f")"
-#         )
+                missing_info[key] = {
+                    "shape": ref_shape,
+                    "dtype": DATASET_TORCH_DTYPE_MAPPING[ref_dtype] if isinstance(ref_dtype, str) else ref_dtype
+                }
+            if len(missing_info) > 0:
+                self.dataset_missing_features[dataset_index] = missing_info
+                self.uncommon_features.update(missing_info.keys())
+
+        if len(self.dataset_missing_features) > 0:
+            logging.warning(f"[LerobotMultiDataset] Missing keys found in datasets: {self.dataset_missing_features}.")
+            if self.uncommon_feature_handling == "fill":
+                logging.info("[LerobotMultiDataset] Will fill null values for the missing keys.")
+            elif self.uncommon_feature_handling == "discard":
+                logging.info("[LerobotMultiDataset] Will discard keys that are not shared across datasets.")
+            else:
+                # TODO: Action feature is very likely to be unshared.
+                logging.warning("[LerobotMultiDataset] No handling of uncommon features - may cause issues.")
+
+    def _merge_metadata(self, percentile_mixing_method: str = "min_max"):
+        # Stage 1: Merge the stats:
+        # - Create a aggregated state dicts:
+        stats_aggregated = defaultdict(list)
+
+        for dataset_index, dataset in enumerate(self.datasets):
+            for key, value in dataset.meta.stats.items():
+                if self.uncommon_feature_handling == "discard" and key in self.uncommon_features:
+                    # If we ignore the uncommon features, we will not aggregate them.
+                    logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
+                    continue
+                stats_aggregated[key].append(value)
+            # Handle missing features for this dataset if we are filling them.
+            if self.uncommon_feature_handling == "fill" and dataset_index in self.dataset_missing_features:
+                logging.debug(
+                    f"[LerobotMultiDataset] Filling {self.dataset_missing_features[dataset_index]} for dataset {dataset_index} when computing stats."
+                )
+                for key in self.dataset_missing_features[dataset_index].keys():
+                    stats_aggregated[key].append(None)
+        # logging.info(f"[LerobotMultiDataset] Stats aggregated: {stats_aggregated}")
+        for key, values in stats_aggregated.items():
+            assert len(values) == len(self.datasets), \
+                f"Number of datasets ({len(self.datasets)}) does not match the number of values ({len(values)}) for key: {key}."
+            self._stats[key] = self._aggregate_single_feature_stats(
+                values,
+                self.dataset_sampling_weights,
+                percentile_mixing_method=percentile_mixing_method,
+            )
+        # logging.info(f"[LerobotMultiDataset] Merged stats: {self._stats}")
+        return
+
+    def cache_video(self):
+        for dataset in self.datasets:
+            dataset.cache_video()
+
+    def __len__(self):
+        if self.dataset_sampling_weights is not None:
+            # Sample a dataset index based on the sampling weights.
+            return int(
+                (
+                    (
+                        self.dataset_lengths / self.dataset_sampling_weights
+                    )[self.primary_dataset_indices]
+                ).max()
+            )
+        else:
+            return self.num_frames
+
+    def set_epoch(self, epoch: int):
+        self.epoch = epoch
+
+    @property
+    def num_datasets(self) -> int:
+        return len(self.datasets)
+
+    @cached_property
+    def num_frames(self) -> int:
+        return sum(d.num_frames for d in self.datasets)
+
+    @cached_property
+    def num_episodes(self) -> int:
+        return sum(d.num_episodes for d in self.datasets)
+
+    # @cached_property
+    # def image_features(self) -> List[str]:
+    #     return [key for key in self.all_features if key.startswith("observation_images")]
+
+    def sample_step(
+        self, index: int,
+    ) -> Tuple[int, int]:
+        """
+        If the sampling weights are provided, we will:
+        - Sample dataset based on the sampling weights.
+        - Sample a step from the dataset.
+        """
+        seed = safe_hash((self.epoch, index, self.seed))  # During training.
+        rng = np.random.default_rng(seed)
+        # Sample dataset
+        dataset_index = rng.choice(len(self.datasets), p=self.dataset_sampling_weights)
+
+        # Sample trajectory
+        step_index = rng.choice(self.dataset_lengths[dataset_index])
+        return dataset_index, step_index
+
+    def _feature_conflict_handling(self, item: Dict[str, Any], dataset_idx: int) -> Dict[str, Any]:
+        """
+        TODO: Currently this method is only handling key level conflict, not shape conflict.
+        """
+        if self.uncommon_feature_handling is None:
+            return item
+
+        match self.uncommon_feature_handling:
+            case "fill":
+                if dataset_idx in self.dataset_missing_features:
+                    for key, value in self.dataset_missing_features[dataset_idx].items():
+                        if key in self.ignore_feature_keys:
+                            # Not filling keys declared in the ignore_feature_keys.
+                            continue
+                        item[key] = torch.zeros(
+                            value["shape"],
+                            dtype=value["dtype"],
+                        )
+                        logging.debug(f"[LerobotMultiDataset] Filled missing feature: {key} with shape {item[key].shape} and dtype {item[key].dtype}.")
+            case "discard":
+                for key in self.uncommon_features:
+                    if key in item:
+                        del item[key]
+                        logging.debug(f"[LerobotMultiDataset] Discarded uncommon feature: {key}.")
+            case _:
+                raise ValueError(f"Invalid uncommon feature handling method: {self.uncommon_feature_handling}.")
+        return item
+
+    def __getitem__(self, idx: int) -> Dict[str, Any]:
+        if self.dataset_sampling_weights is None:
+            # Sample a dataset index based on the sampling weights.
+            # Search the accumulated dataset lengths to find the dataset index.
+            dataset_idx = np.searchsorted(self.dataset_lengths_accumulated, idx+1)
+            index_offset = 0 if dataset_idx == 0 else self.dataset_lengths_accumulated[dataset_idx-1]
+            step_idx = idx - index_offset
+        else:
+            dataset_idx, step_idx = self.sample_step(idx)
+        logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
+        item = self.datasets[int(dataset_idx)][int(step_idx)]
+        item = self._feature_conflict_handling(item, dataset_idx)
+
+        # As the filled missing features are not post-processed, we need to do it here.
+        this_dataset_postprocess = self.datasets[dataset_idx].dataset_postprocess
+        if this_dataset_postprocess is not None:
+            item = this_dataset_postprocess(item)
+        # if self.ignore_feature_keys:
+        #     for key in self.ignore_feature_keys:
+        #         if key in item:
+        #             del item[key]
+        #             logging.debug(f"[LerobotMultiDataset] Ignored feature: {key}.")
+        return item
+
+    def __repr__(self):
+        return f"""{self.__class__.__name__}(
+            datasets={self.datasets},
+            num_datasets={self.num_datasets},
+            num_frames={self.num_frames},
+            num_episodes={self.num_episodes},
+        )"""
+
+    @staticmethod
+    def _aggregate_single_feature_stats(
+        feature_stats_per_dataset: List[Dict[str, torch.Tensor]],
+        dataset_sampling_weights: List[float] | None = None,
+        percentile_mixing_method: str = "min_max",
+    ) -> Dict[str, torch.Tensor]:
+        # Number of dimensions (assuming consistent across tasks)
+        feature_shape = feature_stats_per_dataset[0]["mean"].shape
+
+        # Initialize accumulators for means and variances
+        weighted_means = torch.zeros(feature_shape)
+        weighted_squares = torch.zeros(feature_shape)
+
+        # Collect min, max, q01, q99 from all tasks
+        min_list = []
+        max_list = []
+        q01_list = []
+        q99_list = []
+
+        # fill none with 0
+        dataset_sampling_weights = (
+            dataset_sampling_weights
+            if dataset_sampling_weights is not None
+            else torch.ones(len(feature_stats_per_dataset))
+        )
+        this_feature_dataset_weights = torch.tensor(
+            [
+                dataset_sampling_weights[dataset_index]
+                if stat is not None
+                else 0
+                for dataset_index, stat in enumerate(feature_stats_per_dataset)
+            ]
+        )
+        # Rule out the datasets that contributes nothing to this features.
+        # Renormalize the weights to sum to 1.
+        this_feature_dataset_weights /= this_feature_dataset_weights.sum()
+
+
+        for dataset_index, stats in enumerate(feature_stats_per_dataset):
+            w_i = this_feature_dataset_weights[dataset_index]
+            if w_i == 0:
+                continue
+
+            means = stats["mean"]
+            stds = stats["std"]
+
+            # Update weighted sums for mean and variance
+            weighted_means += w_i * means
+            weighted_squares += w_i * (stds ** 2 + means ** 2)
+
+            # Collect min, max, q01, q99
+            min_list.append(stats["min"])
+            max_list.append(stats["max"])
+            q01_list.append(stats["q01"])
+            q99_list.append(stats["q99"])
+
+        # Compute overall mean
+        overall_mean = weighted_means
+
+        # Compute overall variance and std deviation
+        overall_variance = weighted_squares - weighted_means**2
+        overall_std = torch.sqrt(overall_variance)
+
+        # Compute overall min and max per dimension
+        overall_min = torch.min(torch.stack(min_list), dim=0).values
+        overall_max = torch.max(torch.stack(max_list), dim=0).values
+
+        # Compute overall q01 and q99 per dimension
+        # Use weighted average of per-task quantiles
+        q01_array = torch.stack(q01_list)
+        q99_array = torch.stack(q99_list)
+        if percentile_mixing_method == "weighted_average":
+            raise NotImplementedError("Weighted average is not implemented for multi-dataset stats aggregation.")
+            weighted_q01 = torch.av(q01_array, axis=0, weights=this_feature_dataset_weights).tolist()
+            weighted_q99 = np.average(q99_array, axis=0, weights=this_feature_dataset_weights).tolist()
+            # std_q01 = np.std(q01_array, axis=0).tolist()
+            # std_q99 = np.std(q99_array, axis=0).tolist()
+            # logging.debug(f"{std_q01=}, {std_q99=}")
+            # logging.debug(f"{weighted_q01=}, {weighted_q99=}")
+        elif percentile_mixing_method == "min_max":
+            weighted_q01 = torch.min(q01_array, dim=0).values
+            weighted_q99 = torch.max(q99_array, dim=0).values
+        else:
+            raise ValueError(f"Invalid percentile mixing method: {percentile_mixing_method}")
+
+        # Store the overall statistics for the modality
+        return {
+            "min": overall_min,
+            "max": overall_max,
+            "mean": overall_mean,
+            "std": overall_std,
+            "q01": weighted_q01,
+            "q99": weighted_q99,
+        }
+
+
+if __name__ == "__main__":
+    #  Test aggregating statistics.
+    stats = [
+        {"mean": [1, 2, 3], "std": [1, 2, 3], "min": [1, 2, 3], "max": [1, 2, 3], "q01": [1, 2, 3], "q99": [1, 2, 3]},
+        # {"mean": [4, 5, 6], "std": [4, 5, 6], "min": [4, 5, 6], "max": [4, 5, 6], "q01": [4, 5, 6], "q99": [4, 5, 6]},
+    ]
+    stats = LeRobotMultiDataset._aggregate_single_feature_stats(stats)
+    print(stats)

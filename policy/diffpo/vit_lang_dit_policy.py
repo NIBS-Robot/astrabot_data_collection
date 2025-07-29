@@ -20,7 +20,7 @@ CUDA_VISIBLE_DEVICES=3 python robot_learning/script/train_ema.py \
 --dataloader.collate_fn prompts_as_list \
 --policy.type diffpo_dit \
 --policy.use_relative_action true \
---task.type xarm_dual \
+--robot_setup.type xarm_dual \
 --wandb.project vit_dit \
 --job_name lang_test \
 --dataloader.batch_size 32 \
@@ -46,10 +46,16 @@ from policy_learning.policy.modules.observation_encoders.state_action_encoders i
 from common.constants import OBS_STATE_PREFIX
 from torch.nn import functional as F
 from typing import Dict, Any
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 
 
 def get_1d_sincos_pos_embed_from_grid(

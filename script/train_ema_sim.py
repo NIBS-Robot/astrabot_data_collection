@@ -1,7 +1,7 @@
 """
 Author: junhao.tu
 Date: 2025-06-07 13:50:06
-LastEditors: junhao.tu 
+LastEditors: junhao.tu
 LastEditTime: 2025-06-16 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train.py
 Description: Training script with EMA support with simulation data
@@ -16,7 +16,7 @@ MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa CUDA_VISIBLE_DEVICES=0\
     --dataset.load_additional_info true \
     --dataset.load_prompt_keys false \
     --policy.type=diffpo_dit --policy.freq=10\
-    --task.type=mimic_singlearm \
+    --robot_setup.type=mimic_singlearm \
     --wandb.project=test_sim \
     --job_name=vit_lang_dit \
     --dataloader.batch_size=10 \
@@ -34,7 +34,7 @@ CUDA_VISIBLE_DEVICES=1\
     --dataset.load_additional_info true \
     --dataset.load_prompt_keys false \
     --policy.type=diffpo_dit --policy.freq=10\
-    --task.type=mimic_singlearm \
+    --robot_setup.type=mimic_singlearm \
     --wandb.project=test_sim \
     --job_name=vit_lang_dit \
     --dataloader.batch_size=10 \
@@ -44,6 +44,7 @@ CUDA_VISIBLE_DEVICES=1\
 
 # 5090 server is not available due to nvidia driver issue.
 """
+
 import os
 import torch
 from torch.utils.data import DataLoader
@@ -61,9 +62,9 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (
@@ -79,13 +80,17 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.utils.logging_utils import AverageMeter, MetricsTracker
+
 # from robot_learning.script.eval import eval_policy_trajectory_plot
 # from policy_learning.policy.modules.ema.ema_model import EMAModel
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
+
 # from policy_learning.training.collate.dataset_collate_fn import BaseCollator
 # from safetensors.torch import save_model
-from robot_learning.simulation.env.robomimic.robomimic_image_runner import RobomimicImageRunner
+from robot_learning.simulation.env.robomimic.robomimic_image_runner import (
+    RobomimicImageRunner,
+)
 from robot_learning.simulation.env.robomimic.utils.utils import get_sim_meta
 
 
@@ -198,7 +203,7 @@ def main(cfg: TrainPipelineConfig):
         cfg=cfg.policy,
         device=device,
         ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        task_cfg=cfg.robot_setup,
         # env_cfg=None,
         use_compile=cfg.torch_compile,
     )
@@ -259,7 +264,7 @@ def main(cfg: TrainPipelineConfig):
         fps=cfg.env.fps,
         crf=cfg.env.crf,
         abs_action=cfg.env.abs_action,
-        )
+    )
     # logging.info(f"Runner type: {cfg.env.type}")
 
     step = 0  # Global step
@@ -281,7 +286,9 @@ def main(cfg: TrainPipelineConfig):
     logging.info(f"{dataset.num_episodes=}")
     logging.info(f"{num_learnable_params=} ({format_big_number(num_learnable_params)})")
     logging.info(f"{num_total_params=} ({format_big_number(num_total_params)})")
-    logging.info(f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024 ** 3} GiB.")
+    logging.info(
+        f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024**3} GiB."
+    )
 
     # Cache video frames to speed up sampling.
     # Caching itself takes time, so we do it after loading the model.
@@ -298,7 +305,7 @@ def main(cfg: TrainPipelineConfig):
         collate_fn=cfg.dataloader.collate_fn,
     )
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     train_metrics = {
         "loss": AverageMeter("loss", ":.3f"),
@@ -378,7 +385,8 @@ def main(cfg: TrainPipelineConfig):
             (train_tracker.steps + 1) % cfg.save_freq == 0 or (step + 1) == cfg.steps
         ) and last_save_step != train_tracker.steps
         is_rollout_step = (
-            cfg.env.rollout_every > 0 and (train_tracker.steps + 1) % cfg.env.rollout_every == 0
+            cfg.env.rollout_every > 0
+            and (train_tracker.steps + 1) % cfg.env.rollout_every == 0
         ) and last_rollout_step != train_tracker.steps
         step += 1
 
@@ -424,16 +432,20 @@ def main(cfg: TrainPipelineConfig):
                 rollout_model = policy
             rollout_model.eval()
             # rollout_batch = model_preprocessor(copy.deepcopy(sampled_batch))
-            
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 # Run rollout and get results
                 rollout_results = runner.run(policy=rollout_model)
                 # Log rollout results to wandb
                 wandb_logger.log_rollout(rollout_results, step)
+
 
 if __name__ == "__main__":
     init_logging()
