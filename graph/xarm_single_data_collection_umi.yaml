@@ -175,7 +175,7 @@ nodes:
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
         # TODO: change this to the name of the collector.
-        COLLECTOR_NAME: Yu-chin
+        COLLECTOR_NAME: Junhao
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1

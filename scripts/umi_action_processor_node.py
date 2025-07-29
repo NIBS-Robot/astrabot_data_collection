@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-28 18:05:44
+LastEditTime: 2025-07-29 15:07:34
 FilePath: /rndcode/projects/robot_data_collection/scripts/umi_action_processor_node.py
 Description:
 """
@@ -12,6 +12,7 @@ import dora
 import pyarrow as pa
 from robot_data_collection.scripts.umi_cv_utils import (
     detect_gripper_from_image,
+    reset_gripper_interpolator,
 )
 from robot_data_collection.scripts.umi_data_utils import (
     quest_action_to_umi_action,
@@ -36,6 +37,10 @@ def main():
         raise FileNotFoundError(f"Camera info file not found: {camera_info_path}")
     with open(camera_info_path, "r") as f:
         camera_info = yaml.load(f, Loader=yaml.SafeLoader)
+
+    # Initialize gripper interpolator
+    reset_gripper_interpolator(0.0)
+
     cached_image = None
     cached_action = None
     for event in node:
@@ -66,14 +71,19 @@ def main():
                             # Reshape the flattened image data to the correct shape (480, 640, 3)
                             image_reshaped = np.array(cached_image).reshape(480, 640, 3)
                             gripper_value = detect_gripper_from_image(
-                                image_reshaped, camera_info
+                                image_reshaped, camera_info, use_interpolation=True
                             )
                             action[-1] = float(gripper_value)
                             # print(f"[umi_action_processor_node detect gripper] Sending action: {action}")
                             node.send_output("action", pa.array(action))
                         else:
-                            # if detect gripper but no image, set gripper to 0
-                            action[-1] = 0.0
+                            # if detect gripper but no image, use interpolated state
+                            gripper_value = detect_gripper_from_image(
+                                np.zeros((480, 640, 3), dtype=np.uint8),
+                                camera_info,
+                                use_interpolation=True,
+                            )
+                            action[-1] = float(gripper_value)
                             # print(f"[umi_action_processor_node not detect gripper] Sending action: {action}")
                             node.send_output("action", pa.array(action))
                     else:
