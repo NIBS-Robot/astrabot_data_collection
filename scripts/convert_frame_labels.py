@@ -114,7 +114,7 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
 
 
 if __name__ == "__main__":
-    dataset_root = "/scratch/hsy/datasets/package_glasses"
+    dataset_root = "/home/zhexin/Data/Packing_test/packing_stage_1"
     # Use DFS to find all the dataset in the dataset root using is_dataset_root.
     # If a folder is a dataset, add to dataset_path_list and stop.
     # If not, continue to deeper folder.
