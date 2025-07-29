@@ -67,22 +67,22 @@ class SmolVLAPolicy(PreTrainedPolicy):
         self.normalizer = LinearNormalizer()
         self.model = SmolVLAModel(config)
 
-    # HACK(aliberts, danaaubakirova): we overwrite this classmethod here to fix smolVLA-specific issues
-    @classmethod
-    def _load_as_safetensor(
-        cls,
-        model: "SmolVLAPolicy",
-        model_file: str,
-        map_location: str,
-        strict: bool,
-    ):
-        safetensors.torch.load_model(model, model_file, strict=strict, device=map_location)
-        return load_smolvla(
-            model,
-            model_file,
-            device=map_location,
-            checkpoint_keys_mapping="model._orig_mod.//model.",
-        )
+    # # HACK(aliberts, danaaubakirova): we overwrite this classmethod here to fix smolVLA-specific issues
+    # @classmethod
+    # def _load_as_safetensor(
+    #     cls,
+    #     model: "SmolVLAPolicy",
+    #     model_file: str,
+    #     map_location: str,
+    #     strict: bool,
+    # ):
+    #     safetensors.torch.load_model(model, model_file, strict=strict, device=map_location)
+    #     return load_smolvla(
+    #         model,
+    #         model_file,
+    #         device=map_location,
+    #         checkpoint_keys_mapping="model._orig_mod.//model.",
+    #     )
 
     def init_weights(self):
         self.model.init_weights()

@@ -102,12 +102,6 @@ class EMAConfig:
 
 @dataclass
 class TrainPipelineConfig(HubMixin):
-    """
-    Usage:
-    python train.py --policy.path=local/dir
-    python train.py --policy.path=https://huggingface.co/user/repo/blob/main/train_config.json
-    """
-
     # Training dataset config.
     dataset: BaseDatasetConfig = field(default_factory=TrainLeRobotDatasetConfig)
     # Task setup config.
