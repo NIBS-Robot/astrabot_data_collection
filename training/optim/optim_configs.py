@@ -1,18 +1,4 @@
-#!/usr/bin/env python
 
-# Copyright 2024 The HuggingFace Inc. team. All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 import abc
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -35,6 +21,10 @@ from common.utils.io_utils import deserialize_json_into_object
 
 @dataclass
 class OptimizerConfig(draccus.ChoiceRegistry, abc.ABC):
+    """
+    Base optimizer config class. Registers all optimizer configs.
+    """
+
     lr: float
     weight_decay: float
     grad_clip_norm: float
@@ -99,6 +89,9 @@ class SGDConfig(OptimizerConfig):
 
 
 def save_optimizer_state(optimizer: torch.optim.Optimizer, save_dir: Path) -> None:
+    """
+    Saves the optimizer state to a directory for resuming training.
+    """
     state = optimizer.state_dict()
     param_groups = state.pop("param_groups")
     flat_state = flatten_dict(state)
@@ -109,6 +102,9 @@ def save_optimizer_state(optimizer: torch.optim.Optimizer, save_dir: Path) -> No
 def load_optimizer_state(
     optimizer: torch.optim.Optimizer, save_dir: Path
 ) -> torch.optim.Optimizer:
+    """
+    Loads the optimizer state from a directory for resuming training.
+    """
     current_state_dict = optimizer.state_dict()
     flat_state = load_file(save_dir / OPTIMIZER_STATE)
     state = unflatten_dict(flat_state)

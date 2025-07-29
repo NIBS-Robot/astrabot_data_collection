@@ -10,10 +10,12 @@ Description:
 
 from common.dataset.dataset_configs import TrainLeRobotDatasetConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
-from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
+from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset, LeRobotMultiDataset
 
 
-def make_training_dataset(cfg: TrainPipelineConfig) -> LeRobotSingleDataset:
+def make_training_dataset(
+    cfg: TrainPipelineConfig
+) -> LeRobotSingleDataset | LeRobotMultiDataset:
     """
     Generate  a dataset for training.
     Handles the logic of setting up delta timestamps and image transforms before creating a dataset.
@@ -27,37 +29,26 @@ def make_training_dataset(cfg: TrainPipelineConfig) -> LeRobotSingleDataset:
     Returns:
         LeRobotDataset | MultiLeRobotDataset
     """
-    if isinstance(cfg.dataset.root, str):
-        dataset_config: TrainLeRobotDatasetConfig = cfg.dataset
-        # Single dataset training.
-        dataset = dataset_config.build(
-            dataset_postprocess=cfg.task.data_transform.dataset_postprocessor,
-            n_obs_steps=cfg.policy.n_obs_steps,
-            action_horizon=cfg.policy.chunk_size,
-            sample_fps=cfg.policy.freq,
-            use_relative_action=cfg.policy.use_relative_action,
-            action_relative_to_pose=cfg.task.robot.action_relative_to_pose,
-            long_horizon_training=cfg.long_horizon_training,
-        )
-    else:
-        raise NotImplementedError("The MultiLeRobotDataset isn't supported for now.")
-        # dataset = MultiLeRobotDataset(
-        #     cfg.dataset.repo_id,
-        #     # TODO(aliberts): add proper support for multi dataset
-        #     # delta_timestamps=delta_timestamps,
-        #     image_transforms=image_transforms,
-        #     video_backend=cfg.dataset.video_backend,
-        # )
-        # logging.info(
-        #     "Multiple datasets were provided. Applied the following index mapping to the provided datasets: "
-        #     f"{pformat(dataset.repo_id_to_index , indent=2)}"
-        # )
+    # if isinstance(cfg.dataset.root, str):
+    dataset_config: TrainLeRobotDatasetConfig = cfg.dataset
+    # Single dataset training.
+    dataset = dataset_config.build(
+        dataset_postprocess=cfg.robot_setup.data_transform.dataset_postprocessor,
+        n_obs_steps=cfg.policy.n_obs_steps,
+        action_horizon=cfg.policy.chunk_size,
+        sample_fps=cfg.policy.freq,
+        use_relative_action=cfg.policy.use_relative_action,
+        action_relative_to_pose=cfg.robot_setup.robot.action_relative_to_pose,
+        long_horizon_training=cfg.long_horizon_training,
+        ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
+    )
+
     return dataset
 
 
 # def make_recording_dataset(cfg: RecordPipelineConfig):
-#     # lerobot_features = make_lerobot_feature_meta(cfg.task.features)
-#     repo_id = f"{cfg.task.robot.name}/{cfg.task.name}"
+#     # lerobot_features = make_lerobot_feature_meta(cfg.robot_setup.features)
+#     repo_id = f"{cfg.robot_setup.robot.name}/{cfg.robot_setup.name}"
 #     # print(repo_id)
 #     if cfg.resume_dir:
 #         # resuming collection from a existing dataset.
@@ -81,7 +72,7 @@ def make_training_dataset(cfg: TrainPipelineConfig) -> LeRobotSingleDataset:
 #             repo_id=repo_id,
 #             fps=cfg.dataset.fps,
 #             root=Path(cfg.output_root) / create_dir,
-#             task_setup=cfg.task,
+#             task_setup=cfg.robot_setup,
 #             video_backend=cfg.dataset.video_backend,
 #             image_writer_threads=8,  # TODO: Use the number of cameras.
 #             image_writer_processes=0,

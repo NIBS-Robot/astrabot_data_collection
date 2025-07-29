@@ -23,19 +23,38 @@ from typing import Dict, Any, List
 from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
 
 
-class EpisodeLevelSampler(torch.utils.data.Sampler):
+class EpisodeLabelSampler(torch.utils.data.Sampler):
     def __init__(
         self,
         dataset: LeRobotSingleDataset,
     ):
         pass
 
-class FrameLevelSampler(torch.utils.data.Sampler):
+class EpisodeFrameSampler(torch.utils.data.Sampler):
     def __init__(
         self,
         dataset: LeRobotSingleDataset,
+        field: str,
+        filter_pattern: Dict[str, List[Any]],
     ):
-        pass
+        """
+        Sample dataset with the 'frame_label' field in `episodes.jsonl`.
+
+        The frame_label is a dictionary with the following keys:
+        "field_labels": {
+            "field_name_1": {
+                "label_name_1": [label_value_1, label_value_2, ...],
+                "label_name_2": [label_value_1, label_value_2, ...],
+                ...
+                "breakpoints": [breakpoint_1, breakpoint_2, ...]
+            },
+            "field_name_2": ...
+        }
+        """
+        super().__init__(dataset)
+        self.episode_meta = 
+        
+        
 
 class ChunkLevelSampler(torch.utils.data.Sampler):
     def __init__(
