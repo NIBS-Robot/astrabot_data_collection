@@ -1199,7 +1199,6 @@ class LeRobotDatasetManager(BaseDataset):
             self.meta.total_frames + other_dataset.meta.total_frames
         )
         self.meta.info["total_videos"] += other_dataset.meta.info["total_videos"]
-        breakpoint()
         # self.meta.info["episodes"] = self.meta.episodes + other_dataset.meta.episodes
         # print(self.meta.total_frames)
         # self.meta.info["episodes"] = self.meta.episodes + other_dataset.meta.episodes

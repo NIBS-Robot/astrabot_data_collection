@@ -43,7 +43,7 @@ nodes:
 
   - id: control_left
     custom:
-      source: ../../robot/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../robot/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop/Action_L
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -59,7 +59,7 @@ nodes:
         TELEOP_MODE: 1
   - id: control_right
     custom:
-      source: ../../robot/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../robot/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop/Action_R
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.

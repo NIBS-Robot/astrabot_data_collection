@@ -56,8 +56,10 @@ def main():
 
             # Handle observation data
             if dora_id == "obs_dict":
+                print(f"[Recorder Node] obs_dict_recorder: {event}")
                 if not recorder.episode_start:
                     continue
+                #print(f"[Recorder Node] obs_dict_recorder: {event}")
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
                 recorder.add_frame(obs_dict)
 
