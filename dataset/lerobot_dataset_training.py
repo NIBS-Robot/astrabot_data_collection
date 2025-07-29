@@ -1299,6 +1299,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             case "fill":
                 if dataset_idx in self.dataset_missing_features:
                     for key, value in self.dataset_missing_features[dataset_idx].items():
+                        if key in self.ignore_feature_keys:
+                            # Not filling keys declared in the ignore_feature_keys.
+                            continue
                         item[key] = torch.zeros(
                             value["shape"],
                             dtype=value["dtype"],

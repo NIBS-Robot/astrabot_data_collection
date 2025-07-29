@@ -23,7 +23,7 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
     print(cfg)
     # Get the robot setup config  to get the dataset postprocess.
     ignore_feature_keys = [
-        "observation_images_left_eye",
+        # "observation_images_left_eye",
         "observation_images_chest",
         "observation_states_joint_angle_right",
         "observation_states_joint_angle_left",
