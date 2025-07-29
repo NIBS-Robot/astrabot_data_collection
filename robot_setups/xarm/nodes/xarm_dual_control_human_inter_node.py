@@ -1,8 +1,8 @@
 '''
 Author: zhexin.shen jefferyshen1015@gmail.com
 Date: 2025-03-20 13:57:40
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 11:21:16
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-25 17:39:50
 FilePath: /rndcode/projects/common/robot_setups/xarm/nodes/xarm_dual_control_human_inter_node.py
 Description: 1. v2 control node explicitly separate the teleop and policy control.
 
@@ -48,6 +48,7 @@ def main():
                     else:
                         robot.set_new_origin()
                     print("[xarm_dual_interference] Teleop mode: ", teleop_mode)
+                    node.send_output("teleop_mode", pa.array([teleop_mode]))
             if dora_id == "action_policy":
                 if teleop_mode:
                     continue

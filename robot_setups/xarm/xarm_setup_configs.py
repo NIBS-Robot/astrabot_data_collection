@@ -49,15 +49,15 @@ class XarmWsgSetupConfig(RobotSetupConfig):
     # Default to xarm_wsg config.
     robot: RobotConfig = field(default_factory=XarmWsgConfig)
     # External D455 camera.
-    ext_sensor: SensorFeaturesConfig = field(
-        default_factory=lambda: SensorFeaturesConfig(
-            _obs_features={
-                f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
-                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-                )
-            }
-        )
-    )
+    # ext_sensor: SensorFeaturesConfig = field(
+    #     default_factory=lambda: SensorFeaturesConfig(
+    #         _obs_features={
+    #             f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
+    #                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+    #             )
+    #         }
+    #     )
+    # )
     # Dataflow pipeline config.
     data_transform: DataTransformConfig = field(default_factory=XarmDataCfg)
 
@@ -72,15 +72,15 @@ class XarmWsgJointSetupConfig(RobotSetupConfig):
     # Default to xarm_wsg config.
     robot: RobotConfig = field(default_factory=XarmWsgJointConfig)
     # External D455 camera.
-    ext_sensor: SensorFeaturesConfig = field(
-        default_factory=lambda: SensorFeaturesConfig(
-            _obs_features={
-                f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
-                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-                )
-            }
-        )
-    )
+    # ext_sensor: SensorFeaturesConfig = field(
+    #     default_factory=lambda: SensorFeaturesConfig(
+    #         _obs_features={
+    #             f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
+    #                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+    #             )
+    #         }
+    #     )
+    # )
     # Dataflow pipeline config.
     data_transform: DataTransformConfig = field(default_factory=XarmJointDataCfg)
 
@@ -94,7 +94,7 @@ class XarmDualSetupConfig(RobotSetupConfig):
 
     # Default to xarm_wsg config.
     robot: RobotConfig = field(default_factory=XarmDualConfig)
-    # External D455 camera.
+    # # External D455 camera. TODO: Deprecate this.
     # ext_sensor: SensorFeaturesConfig = field(
     #     default_factory=lambda: SensorFeaturesConfig(
     #         _obs_features={
@@ -144,16 +144,16 @@ class XarmDualPI0JaxSetupConfig(RobotSetupConfig):
 
     # Default to xarm_wsg config.
     robot: RobotConfig = field(default_factory=XarmDualConfig)
-    # External D455 camera.
-    ext_sensor: SensorFeaturesConfig = field(
-        default_factory=lambda: SensorFeaturesConfig(
-            _obs_features={
-                f"{OBS_IMAGE_PREFIX}_{'head'}": PolicyFeatureMeta(
-                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-                )
-            }
-        )
-    )
+    # TODO: This is outdated, update or remove this.
+    # ext_sensor: SensorFeaturesConfig = field(
+    #     default_factory=lambda: SensorFeaturesConfig(
+    #         _obs_features={
+    #             f"{OBS_IMAGE_PREFIX}_{'head'}": PolicyFeatureMeta(
+    #                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+    #             )
+    #         }
+    #     )
+    # )
     data_transform: DataTransformConfig = field(default_factory=XarmDualPI0DataCfg)
 
 

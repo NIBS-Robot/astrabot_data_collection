@@ -39,7 +39,7 @@ from common.data_types import PoseControlRepr, RotationRepr
 
 
 @DataTransformConfig.register_subclass("xarm")
-@dataclass(frozen=True)
+@dataclass
 class XarmDataCfg(DataTransformConfig):
     # 1. Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
@@ -115,7 +115,7 @@ class XarmDataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_joint")
-@dataclass(frozen=True)
+@dataclass
 class XarmJointDataCfg(DataTransformConfig):
     """
     Joint angle control data config for xarm.
@@ -199,7 +199,7 @@ class XarmJointDataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_dual")
-@dataclass(frozen=True)
+@dataclass
 class XarmDualDataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
@@ -245,7 +245,8 @@ class XarmDualDataCfg(DataTransformConfig):
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     )
                 ]
-            }
+            },
+            tolerant_missing_keys=True,
         )
     )
 
@@ -282,7 +283,7 @@ class XarmDualDataCfg(DataTransformConfig):
 
 
 # @DataTransformConfig.register_subclass("xarm_dual_gr00t")
-# @dataclass(frozen=True)
+# @dataclass
 # class XarmDualGR00TDataCfg(DataTransformConfig):
 #     # Conversion of the two rotation repr from raw sensor data.
 #     sensor_preprocessor: DataTransform = field(
@@ -379,7 +380,7 @@ class XarmDualDataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_dual_pi0jax")
-@dataclass(frozen=True)
+@dataclass
 class XarmDualPI0DataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data
     sensor_preprocessor: DataTransform = field(
@@ -482,7 +483,7 @@ class XarmDualPI0DataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_mobile_dual")
-@dataclass(frozen=True)
+@dataclass
 class XarmMobileDualDataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
@@ -570,7 +571,7 @@ class XarmMobileDualDataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_mobile_dual_mask")
-@dataclass(frozen=True)
+@dataclass
 class XarmMobileDualMaskDataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
@@ -659,7 +660,7 @@ class XarmMobileDualMaskDataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_mobile_dual_pi0")
-@dataclass(frozen=True)
+@dataclass
 class XarmMobileDualPI0DataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
@@ -747,7 +748,7 @@ class XarmMobileDualPI0DataCfg(DataTransformConfig):
 
 
 # @DataTransformConfig.register_subclass("xarm_mobile_dual_gr00t")
-# @dataclass(frozen=True)
+# @dataclass
 # class XarmMobileDualGR00TDataCfg(DataTransformConfig):
 #     # Conversion of the two rotation repr from raw sensor data.
 #     sensor_preprocessor: DataTransform = field(
@@ -846,7 +847,7 @@ class XarmMobileDualPI0DataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_mobile_dual_pi0_jax")
-@dataclass(frozen=True)
+@dataclass
 class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
@@ -958,7 +959,7 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
 
 
 @DataTransformConfig.register_subclass("xarm_dual_joint")
-@dataclass(frozen=True)
+@dataclass
 class XarmDualJointDataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(

@@ -43,6 +43,9 @@ class XarmWsgConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{'gopro'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
+            f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),
             OBS_STATE_JOINT: PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(7,), fps=50
             ),
@@ -61,7 +64,7 @@ class XarmWsgConfig(RobotConfig):
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,
                 shape=(7,),
-                fps=75,
+                fps=200,
             )
         }
     )
@@ -91,6 +94,9 @@ class XarmWsgJointConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{'gopro'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
+            f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),
             OBS_STATE_JOINT: PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(7,), fps=50
             ),
@@ -108,7 +114,7 @@ class XarmWsgJointConfig(RobotConfig):
             f"{ACTION_PREFIX}": PolicyFeatureMeta(
                 dtype=ActionType.JOINT,
                 shape=(7,),
-                fps=75,
+                fps=200,
             )
         }
     )
@@ -170,13 +176,13 @@ class XarmDualConfig(RobotConfig):
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,  # TODO: This is not enough to define EULER.
                 shape=(7,),
-                fps=75,
+                fps=200,
             ),
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,
                 shape=(7,),
-                fps=75,
+                fps=200,
             ),
         }
     )
@@ -245,13 +251,13 @@ class XarmMobileDualConfig(RobotConfig):
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,
                 shape=(7,),
-                fps=75,
+                fps=200,
             ),
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,
                 shape=(7,),
-                fps=75,
+                fps=200,
             ),
         }
     )
@@ -323,13 +329,13 @@ class XarmMobileDualMaskConfig(RobotConfig):
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,
                 shape=(7,),
-                fps=75,
+                fps=200,
             ),
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
                 rep=PoseControlRepr.EULER,
                 shape=(7,),
-                fps=75,
+                fps=200,
             ),
         }
     )
