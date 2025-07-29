@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 from abc import ABC, abstractmethod
 from loguru import logger
+from typing import Any
 import deprecated
 
 
@@ -82,7 +83,7 @@ class DoraImageCodec:
                 raise ValueError(f"Unsupported image encoding: {encoding_str}")
 
     @staticmethod
-    def decode(event: dict[str, any]) -> Image.Image:
+    def decode(event: dict[str, Any]) -> Image.Image:
         """
         Decode a Dora image input event to a PIL Image.
 
