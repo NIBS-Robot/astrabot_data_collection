@@ -11,7 +11,7 @@ CUDA_VISIBLE_DEVICES=1,2,7 accelerate launch --num_processes=3 train_accelerate.
     --dataset.root=/scratch/shared-data/package_glasses_0702 \
     --policy.type=diffpo_dit \
     --policy.use_relative_action=true \
-    --task.type=xarm_dual \
+    --robot_setup.type=xarm_dual \
     --wandb.project=diffpo_dit \
     --job_name=glass_packing_accelerate \
     --dataloader.batch_size=4 \

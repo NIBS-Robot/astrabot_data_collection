@@ -23,14 +23,15 @@ from typing import Any
 from termcolor import colored
 from common.utils.pytorch_util import dict_apply, optimizer_to
 import logging
+
 # from common.utils.utils_fn import init_logging
 from robot_learning.dataset.dataset_sampler import RefinedSamplerByRate
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (
@@ -49,7 +50,7 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAModel
 
@@ -163,7 +164,7 @@ def main(cfg: TrainPipelineConfig):
         cfg=cfg.policy,
         device=device,
         ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        task_cfg=cfg.robot_setup,
         # env_cfg=None,
         use_compile=cfg.torch_compile,
     )
@@ -230,7 +231,7 @@ def main(cfg: TrainPipelineConfig):
         persistent_workers=cfg.dataloader.persistent_workers,
     )
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     train_metrics = {
         "loss": AverageMeter("loss", ":.3f"),
@@ -335,10 +336,13 @@ def main(cfg: TrainPipelineConfig):
             eval_model = ema_model if ema is not None else policy
             eval_model.eval()
             eval_batch = model_preprocessor(copy.deepcopy(sampled_batch))
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,

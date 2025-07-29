@@ -249,7 +249,7 @@ CUDA_VISIBLE_DEVICES=3 XLA_PYTHON_CLIENT_MEM_FRACTION=0.95 uv run robot_learning
     --dataset.load_prompt_keys true \
     --dataloader.collate_fn jax_prompt_collator \
     --policy.type=pi0_jax \
-    --task.type xarm_mobile_dual_pi0jax \
+    --robot_setup.type xarm_mobile_dual_pi0jax \
     --wandb.project pi0_jax_project \
     --job_name experiment_name \
     --dataloader.batch_size 32 \
@@ -428,10 +428,10 @@ The task configurations are specified in training commands:
 
 ```bash
 # Dual arm setup
-python train_ema_jax.py --task.type=xarm_dual_pi0jax ...
+python train_ema_jax.py --robot_setup.type=xarm_dual_pi0jax ...
 
 # Mobile dual arm setup  
-python train_ema_jax.py --task.type=xarm_mobile_dual_pi0jax ...
+python train_ema_jax.py --robot_setup.type=xarm_mobile_dual_pi0jax ...
 ```
 
 The task configuration automatically sets up:

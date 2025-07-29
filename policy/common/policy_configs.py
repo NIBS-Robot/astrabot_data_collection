@@ -8,13 +8,13 @@ Description:
 
 """
 
-import abc
 import os
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Type, TypeVar, Dict
+import abc
 import logging
 import draccus
+from pathlib import Path
+from typing import Type, TypeVar, Dict
+from dataclasses import dataclass, field
 from huggingface_hub import hf_hub_download
 from huggingface_hub.constants import CONFIG_NAME
 from huggingface_hub.errors import HfHubHTTPError
@@ -28,6 +28,7 @@ from common.constants import (
 from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin
+from common.data_transform_fn import DataTransformConfig
 from common.data_types import FeatureType, NormalizationMode
 from common.data_structs import PolicyFeatureMeta
 from common.utils.utils_fn import (
@@ -69,7 +70,8 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # TODO: Normalization parameters.
     normalization_mapping: Dict[str, NormalizationMode] = field(default_factory=dict)
 
-    # This is initialized in `policy.factory`.
+    # This is initialized in `policy.factory`, generated from the robot_setup_configs.
+    # To control input and output features explicitly, use ignore_input_features in the robot_setup_configs.
     input_features: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
     output_features: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
 
@@ -78,9 +80,9 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # automatic gradient scaling is used.
     use_amp: bool = False
 
-    # Whether to use long horizon training.
-    # TODO: Have moved to train config, left here for backward compatibility.
-    long_horizon_training: bool | None = None
+    # Override the data transforms set in robot_setup_configs,
+    # if you are not happy with the default ones.
+    data_transform_override: DataTransformConfig | None = None
 
     def __post_init__(self):
         self.pretrained_path = None  # initialized by draccus.
@@ -199,7 +201,12 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
         return {
             k: v
             for k, v in self.input_features.items()
-            if v.dtype == FeatureType.VISUAL or v.dtype == FeatureType.IMAGE or v.dtype == FeatureType.VIDEO or k.startswith(OBS_IMAGE_PREFIX)
+            if (
+                v.dtype == FeatureType.VISUAL
+                or k.startswith(OBS_IMAGE_PREFIX)
+                or v.dtype == FeatureType.IMAGE
+                or v.dtype == FeatureType.VIDEO
+            )
         }
 
     @property

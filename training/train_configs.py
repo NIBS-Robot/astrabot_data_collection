@@ -102,16 +102,10 @@ class EMAConfig:
 
 @dataclass
 class TrainPipelineConfig(HubMixin):
-    """
-    Usage:
-    python train.py --policy.path=local/dir
-    python train.py --policy.path=https://huggingface.co/user/repo/blob/main/train_config.json
-    """
-
     # Training dataset config.
     dataset: BaseDatasetConfig = field(default_factory=TrainLeRobotDatasetConfig)
     # Task setup config.
-    task: RobotSetupConfig | None = None
+    robot_setup: RobotSetupConfig | None = None
     # Reserved for simulators.
     env: EnvRunnerConfig | None = None
     # Policy config.
@@ -166,24 +160,30 @@ class TrainPipelineConfig(HubMixin):
         if self.debug:
             logging.warning(
                 colored(
-                    "Debug mode is enabled. Overriding training config.",
+                    "Debug mode is enabled. Overriding training config with: "
+                    f"steps={self.steps}, eval_freq={self.eval_freq} "
+                    f"log_freq={self.log_freq}, "
+                    f"save_freq={self.save_freq}, wandb.enable={self.wandb.enable}, "
+                    f"job_name={self.job_name}",
                     "yellow",
                     attrs=["bold"],
                 )
             )
             self.steps = 20
             self.eval_freq = 20
-            self.eval_every = 20
-            self.rollout_every = 20
-            self.val_every = 20
-            self.checkpoint_every = 20
+            # self.rollout_every = 20
             self.log_freq = 10
             self.save_freq = 20
             self.wandb.enable = False
             self.job_name = (
                 "debug" if self.job_name is None else self.job_name + "_debug"
             )
-            self.dataset.episodes = "0:5"
+            # self.dataset.episodes = "0:5"  # Not competible with multi-dataset training
+
+        # data transform config override, if exists in policy config
+        if self.policy.data_transform_override is not None:
+            self.robot_setup.data_transform.update(self.policy.data_transform_override)
+            logging.info(f"data transform overriden by policy: {self.robot_setup.data_transform}")
 
     def validate(self):
         # HACK: We parse again the cli args here to get the pretrained paths if there was some.
@@ -236,10 +236,10 @@ class TrainPipelineConfig(HubMixin):
             train_dir = f"{now:%Y-%m-%d}/{now:%H-%M-%S}_{self.job_name}"
             self.output_dir = Path(f"{OUTPUT_DIR}/train") / train_dir
 
-        if isinstance(self.dataset.repo_id, list):
-            raise NotImplementedError(
-                "LeRobotMultiDataset is not currently implemented."
-            )
+        # if isinstance(self.dataset.repo_id, list):
+        #     raise NotImplementedError(
+        #         "LeRobotMultiDataset is not currently implemented."
+        #     )
 
         if not self.use_policy_training_preset and (
             self.optimizer is None or self.scheduler is None

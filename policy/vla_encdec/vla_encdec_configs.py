@@ -56,7 +56,7 @@ class PaliGemmaDiTConfig(PreTrainedConfig):
     --dataloader.collate_fn=prompts_as_list \
     --policy.type=paligemma_dit \
     --policy.use_relative_action=true \
-    --task.type=xarm_mobile_dual \
+    --robot_setup.type=xarm_mobile_dual \
     --wandb.project=pali_dit \
     --job_name=pali_unstack600_acc \
     --dataloader.batch_size=4 \

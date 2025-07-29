@@ -14,7 +14,7 @@ Diffusion Policy with ViT+DiT and target mask support for multi-object grasping
 #     --dataset.episode 0:1 \
 #     --dataloader.collate_fn prompts_as_list \
 #     --policy.type=diffpo_dit_mask \
-#     --task.type xarm_mobile_dual \
+#     --robot_setup.type xarm_mobile_dual \
 #     --wandb.project long_horizon \
 #     --job_name vit_mask_dit \
 #     --dataloader.batch_size 32 \
@@ -45,10 +45,16 @@ from policy_learning.policy.modules.observation_encoders.state_action_encoders i
     SingleEmbodimentMLP,
 )
 from common.constants import OBS_STATE_PREFIX
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 
 
 class CrossAttentionMaskFusion(nn.Module):

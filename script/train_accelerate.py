@@ -17,23 +17,26 @@ CUDA_VISIBLE_DEVICES=1,2,6 accelerate launch --num_processes=3 robot_learning/sc
 --dataloader.collate_fn=prompts_as_list \
 --policy.path=outputs/train/2025-04-27/10-14-34_pali_unstack600_ema_grad1/checkpoints/0124999/pretrained_model_ema/ \
 --policy.use_relative_action=true \
---task.type=xarm_mobile_dual \
+--robot_setup.type=xarm_mobile_dual \
 --wandb.project=pali_dit \
 --job_name=pali_unstack600_ema_grad1_acc \
 --dataloader.batch_size=4 \
 --dataloader.num_workers=16
 """
+
 # import os
 import torch
 from torch.utils.data import DataLoader
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
+
 # from torch.amp import GradScaler
 from tqdm import tqdm
 import time
 import copy
 from contextlib import nullcontext
 from typing import Any
+
 # from termcolor import colored
 from common.utils.pytorch_util import optimizer_to
 import logging
@@ -41,7 +44,8 @@ from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.wandb_utils import WandBLogger
-# from policy_learning.utils.random_utils import set_seed
+
+# from common.utils.random_utils import set_seed
 from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from policy_learning.config import parser
@@ -75,11 +79,11 @@ def step_training(
 ) -> tuple[MetricsTracker, dict]:
     start_time = time.perf_counter()
     policy.train()
-    
+
     # No need to move batch to device with Accelerate, it's handled automatically
     with accelerator.autocast() if use_amp else nullcontext():
         loss, output_dict = policy.forward(batch)
-    
+
     # Accelerate handles backward automatically with the correct scaling
     accelerator.backward(loss)
 
@@ -104,7 +108,9 @@ def step_training(
             train_metrics.loss = loss.detach().item()
             train_metrics.global_step = step
             train_metrics.lr = optimizer.param_groups[0]["lr"]
-            train_metrics.grad_norm = grad_norm.item() if hasattr(grad_norm, "item") else grad_norm
+            train_metrics.grad_norm = (
+                grad_norm.item() if hasattr(grad_norm, "item") else grad_norm
+            )
             train_metrics.update_s = time.perf_counter() - start_time
             train_metrics.step()
 
@@ -120,7 +126,9 @@ def main(cfg: TrainPipelineConfig):
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
-        mixed_precision="bf16" if cfg.policy.use_amp else "no",  # Explicitly set mixed precision
+        mixed_precision="bf16"
+        if cfg.policy.use_amp
+        else "no",  # Explicitly set mixed precision
     )
 
     # Make the dataset:
@@ -140,8 +148,8 @@ def main(cfg: TrainPipelineConfig):
     policy = make_policy(
         cfg=cfg.policy,
         device=device,
-        ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        dataset_stats=dataset.stats,
+        robot_setup=cfg.robot_setup,
         # env_cfg=None,
         use_compile=cfg.torch_compile,
     )
@@ -169,7 +177,7 @@ def main(cfg: TrainPipelineConfig):
     optimizer, lr_scheduler = make_optimizer_and_scheduler(cfg, policy)
     optimizer = optimizer_to(optimizer, device)
     # grad_scaler = GradScaler(device, enabled=cfg.policy.use_amp)
-    
+
     checkpoint_manager = CheckpointManager(
         total_steps=cfg.steps,
         output_dir=cfg.output_dir,
@@ -196,17 +204,21 @@ def main(cfg: TrainPipelineConfig):
         logging.info(f"Training for {cfg.steps} steps")
         logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")
         logging.info(f"{dataset.num_episodes=}")
-        logging.info(f"{num_learnable_params=} ({format_big_number(num_learnable_params)})")
+        logging.info(
+            f"{num_learnable_params=} ({format_big_number(num_learnable_params)})"
+        )
         logging.info(f"{num_total_params=} ({format_big_number(num_total_params)})")
         # Output the VRAM usage of the policy
         if device.type == "cuda":
-            logging.info(f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024 ** 3} GiB.")
+            logging.info(
+                f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024**3} GiB."
+            )
 
     # Cache video frames to speed up sampling on the main process
     if accelerator.is_main_process:
         dataset.cache_video()
     accelerator.wait_for_everyone()
-    
+
     # Create dataloader
     dataloader = DataLoader(
         dataset,
@@ -223,9 +235,9 @@ def main(cfg: TrainPipelineConfig):
     policy, optimizer, dataloader, lr_scheduler = accelerator.prepare(
         policy, optimizer, dataloader, lr_scheduler
     )
-    
+
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     # Logging for training metrics.
     train_tracker = None
@@ -241,7 +253,9 @@ def main(cfg: TrainPipelineConfig):
             "dataloading_s": AverageMeter("data_s", ":.3f"),
         }
         main_process_num_frames = len(dataloader) * cfg.dataloader.batch_size
-        main_process_num_episodes = int(dataset.num_episodes * (main_process_num_frames / dataset.num_frames))
+        main_process_num_episodes = int(
+            dataset.num_episodes * (main_process_num_frames / dataset.num_frames)
+        )
         # logging.info(f"Number of epochs per epoch in main process: {main_process_num_episodes}")
         # logging.info(f"Number of frames per epoch in main process: {main_process_num_frames}")
         train_tracker = MetricsTracker(
@@ -251,7 +265,6 @@ def main(cfg: TrainPipelineConfig):
             metrics=train_metrics,
             initial_step=step,
         )
-
 
     # Sample a batch for rollout test.
     resample_freq = cfg.resample_freq
@@ -263,10 +276,12 @@ def main(cfg: TrainPipelineConfig):
 
     # Use tqdm only on main process
     if accelerator.is_main_process:
-        pbar = tqdm(range(step, cfg.steps), desc="Training", total=cfg.steps, leave=False)
+        pbar = tqdm(
+            range(step, cfg.steps), desc="Training", total=cfg.steps, leave=False
+        )
     else:
         pbar = range(step, cfg.steps)
-        
+
     for _ in pbar:
         start_time = time.perf_counter()
         batch = next(dl_iter)
@@ -274,7 +289,9 @@ def main(cfg: TrainPipelineConfig):
             train_tracker.dataloading_s = time.perf_counter() - start_time
 
         # Resample a batch for rollout test - only on main process
-        if accelerator.is_main_process and (sampled_batch is None or step % resample_freq == 0):
+        if accelerator.is_main_process and (
+            sampled_batch is None or step % resample_freq == 0
+        ):
             sampled_batch = {}
             # Sample a single batch for rollout test.
             for key, value in batch.items():
@@ -305,7 +322,8 @@ def main(cfg: TrainPipelineConfig):
                 cfg.log_freq > 0 and (train_tracker.steps + 1) % cfg.log_freq == 0
             ) and last_log_step != train_tracker.steps
             is_saving_step = (
-                (train_tracker.steps + 1) % cfg.save_freq == 0 or (step + 1) == cfg.steps
+                (train_tracker.steps + 1) % cfg.save_freq == 0
+                or (step + 1) == cfg.steps
             ) and last_save_step != train_tracker.steps
             is_eval_step = (
                 cfg.eval_freq > 0 and (train_tracker.steps + 1) % cfg.eval_freq == 0
@@ -316,7 +334,7 @@ def main(cfg: TrainPipelineConfig):
                 last_log_step = train_tracker.steps
                 if isinstance(pbar, tqdm):
                     pbar.set_postfix(train_tracker.to_dict())
-                
+
                 # Log with accelerator
                 log_dict = train_tracker.to_dict()
                 if output_dict:
@@ -341,22 +359,19 @@ def main(cfg: TrainPipelineConfig):
 
             if is_eval_step and accelerator.is_main_process:
                 last_eval_step = train_tracker.steps
-                
+
                 # Get model for evaluation
                 if ema is not None:
                     eval_model = ema.model
                 else:
                     eval_model = accelerator.unwrap_model(policy)
-                    
+
                 eval_model.eval()
-                eval_batch = model_preprocessor(
-                    copy.deepcopy(sampled_batch)
-                )
-                
-                with torch.no_grad(), (
-                    torch.autocast(device_type=device.type)
-                    if cfg.policy.use_amp
-                    else nullcontext()
+                eval_batch = model_preprocessor(copy.deepcopy(sampled_batch))
+
+                with (
+                    torch.no_grad(),
+                    accelerator.autocast() if cfg.policy.use_amp else nullcontext(),
                 ):
                     eval_policy_trajectory_plot(
                         step=step,
@@ -366,10 +381,10 @@ def main(cfg: TrainPipelineConfig):
                         output_dir=cfg.output_dir / "eval",
                         wandb_logger=wandb_logger,
                     )
-    
+
     # Make sure all processes have completed
     accelerator.wait_for_everyone()
-    
+
     # End wandb run
     # if accelerator.is_main_process:
     accelerator.end_training()

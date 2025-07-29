@@ -1,9 +1,9 @@
 '''
 Author: Lerobot
 Date: 2025-02-14 04:30:50
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-06 18:34:26
-FilePath: /robot_learning/robot_learning/training/optim/factory.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-25 12:21:08
+FilePath: /rndcode/projects/policy_learning/training/optim/factory.py
 Description: 
 ChangeLog: 
 

@@ -20,7 +20,7 @@ CUDA_VISIBLE_DEVICES=7 python policy_learning_pipline/bos_learning/script/train_
 --dataset.load_additional_info true\
 --dataset.load_prompt_keys true\
 --dataset.root "/scratch/hsy/code/policy_learning_pipline/data/xarm_wsg/cof_800_new"\
---task.type "xarm_wsg"\
+--robot_setup.type "xarm_wsg"\
 --wandb.project "pi0_debug"\
 --job_name "coffee"
 ```
@@ -40,7 +40,7 @@ Here is the brief explanation of some of the key training args:
 - `--dataset.load_prompt_keys`: Whether to load the task description from the dataset. For VLA training, this should be set to `True`.
 - `--dataloader.batch_size`: The batch size.
 - `--dataloader.num_workers`: The number of workers for the dataloader.
-- `--task.type`: Task config that defines the input / output metadata of the task, the data transforms, etc. Each dataset has a corresponding task config which should be registered in `task/__init__.py`.
+- `--robot_setup.type`: Task config that defines the input / output metadata of the task, the data transforms, etc. Each dataset has a corresponding task config which should be registered in `task/__init__.py`.
 - `--wandb.project`: The project name for wandb logging.
 - `--job_name`: The name of the job for wandb logging.
 
