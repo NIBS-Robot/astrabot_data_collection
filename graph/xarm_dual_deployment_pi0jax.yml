@@ -161,10 +161,25 @@ nodes:
   #       CONFIG_NAME: pi0_xarm_dual
   #       DEFAULT_PROMPT: "Pour the breans from the cup to the target, and place the cup on the holder"
   
-  # Test policy.
+  # # Single policy.
+  # - id: policy
+  #   custom:
+  #     source: ../node/policy/pi0_dual.py
+  #     inputs:
+  #       obs_dict: obs_buffer/obs_dict
+  #       stop: keyboard/esc
+  #       language_input: language_input_node/language_input
+  #     outputs:
+  #       - action_pred
+  #     envs:
+  #       CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/190000
+  #       N_ACTION_STEPS: 10
+  #       DEFAULT_PROMPT: "zip blue travel bag in the center of the head camera frame"
+
+  # Multi policy.
   - id: policy
     custom:
-      source: ../node/policy/pi0_dual.py
+      source: ../node/policy/pi0_dual_multi_policy.py
       inputs:
         obs_dict: obs_buffer/obs_dict
         stop: keyboard/esc
@@ -172,9 +187,11 @@ nodes:
       outputs:
         - action_pred
       envs:
-        CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/190000
+        CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/
         N_ACTION_STEPS: 10
-        DEFAULT_PROMPT: "zip blue travel bag in the center of the head camera frame"
+        DEFAULT_PROMPT: "Open the blue travel bag in the center of the head camera frame"
+        START_POLICY_INDEX: 1
+  
 
   - id: action_buffer
     custom:
