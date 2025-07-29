@@ -174,7 +174,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
                 use_relative_action=use_relative_action,
                 action_relative_to_pose=action_relative_to_pose,
                 long_horizon_training=long_horizon_training,
-                ignore_feature_keys=None,
+                ignore_feature_keys=ignore_feature_keys,
             )
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
