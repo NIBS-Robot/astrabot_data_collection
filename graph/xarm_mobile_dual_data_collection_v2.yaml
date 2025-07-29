@@ -3,16 +3,16 @@
 # @LastEditors: Zhexin Shen
 # @LastEditTime: 2025-02-18 15:06:00
 # @FilePath: /policy_learning_pipline/robot_learning/data_collection_dora/graph/xarm_dual_data_collection_gripper_pause.yml
-# @Description: 
+# @Description:
 
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
 nodes:
-  - id: robot_livekit_publisher
+  - id: livekit_bridge
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../target/release/livekit-bridge-publisher
+      source: ../../../target/release/livekit-bridge
       inputs:
-        tick: dora/timer/millis/33 
+        tick: dora/timer/millis/33
         stop: keyboard/esc
         video_images_left_eye: head_camera/left_image
         video_images_right_eye: head_camera/right_image
@@ -30,33 +30,17 @@ nodes:
         # data_actions_left: control_left/action
         # data_actions_right: control_right/action
         data_boardcast: recorder/data_collection_instruction
-      envs:
-        # RUST_LOG: info
-        FPS: 30
-        TOKIO_WORKER_THREADS: 4
-        LIVEKIT_SERVER_IP: 192.168.10.18
-        LIVEKIT_SERVER_PORT: 7880
-        LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: policy-room2
-        LIVEKIT_IDENTITY: XARM_MOBILE_PUBLISHER
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
-
-  - id: robot_livekit_subscriber
-    custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: ../../../target/release/livekit-bridge-subscriber
-      inputs:
-        # tick: dora/timer/millis/33 
-        stop: keyboard/esc
       outputs:
-        - teleop_XARM_MOBILE_PUBLISHER
+        - teleop_XARM_MOBILE
       envs:
+        RUST_LOG: info
         FPS: 30
+        TOKIO_WORKER_THREADS: 8
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: policy-room2
-        LIVEKIT_IDENTITY: XARM_MOBILE_SUBSCRIBER
+        LIVEKIT_IDENTITY: XARM_MOBILE
         # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: teleop
@@ -65,10 +49,10 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE_PUBLISHER
+        teleop_raw_data: livekit_bridge/teleop_XARM_MOBILE
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -188,7 +172,7 @@ nodes:
       source: ../../common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
-        
+
         stop: keyboard/esc
       outputs:
         - left_image
@@ -226,7 +210,7 @@ nodes:
     custom:
       source: ../../common/dora_nodes/sensors/single_realsense_node.py
       inputs:
-        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
+        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
       outputs:
         - image
@@ -240,7 +224,7 @@ nodes:
     custom:
       source: ../../common/dora_nodes/sensors/single_realsense_node.py
       inputs:
-        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
+        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
       outputs:
         - image
@@ -355,7 +339,7 @@ nodes:
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 1
-        TASK_ID: xarm_mobile_dual:serve_pasta 
+        TASK_ID: xarm_mobile_dual:serve_pasta
         FPS: 30
 
   # - id: plot
@@ -367,4 +351,3 @@ nodes:
   #       queue_size: 1
   #     text: recorder/initial_condition
   #     stop: keyboard/esc
-

@@ -1,12 +1,13 @@
 """
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-15 23:29:30
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-14 16:01:19
-FilePath: /code/projects/robot_learning/robot_learning/data_collection_dora/node/recorders/dataset_recorder_node.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-25 19:42:39
+FilePath: /rndcode/projects/robot_data_collection/node/recorders/dataset_recorder_node.py
 Description:
 - Lerobot dataset recorder node. Added support for draccus configs. v.07/14/2025
 """
+
 import os
 import dora
 import pyarrow as pa
@@ -53,7 +54,6 @@ def main():
     for event in node:
         if event["type"] == "INPUT":
             dora_id = event["id"]
-
             # Handle observation data
             if dora_id == "obs_dict":
                 if not recorder.episode_start:
@@ -70,7 +70,7 @@ def main():
                     if recorder.send_instruction:
                         node.send_output(
                             "data_collection_instruction",
-                            pa.array([recorder.data_collection_instruction])
+                            pa.array([recorder.data_collection_instruction]),
                         )
 
             # Set current skill.
@@ -78,12 +78,12 @@ def main():
                 skill_meta = event["value"][0].as_py()
                 recorder.set_current_skill(
                     skill_id=skill_meta["skill_id"],
-                    skill_instruction=skill_meta["skill_instruction"]
+                    skill_instruction=skill_meta["skill_instruction"],
                 )
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
-                        pa.array([recorder.data_collection_instruction])
+                        pa.array([recorder.data_collection_instruction]),
                     )
 
             # Handle episode status
@@ -93,7 +93,7 @@ def main():
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
-                        pa.array([recorder.data_collection_instruction])
+                        pa.array([recorder.data_collection_instruction]),
                     )
 
             # Handle termination
@@ -102,7 +102,7 @@ def main():
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
-                        pa.array([recorder.data_collection_instruction])
+                        pa.array([recorder.data_collection_instruction]),
                     )
                 break
 
