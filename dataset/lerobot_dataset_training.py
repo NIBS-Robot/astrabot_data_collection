@@ -1085,11 +1085,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
 
         self.datasets = datasets
         for dataset in self.datasets:
-            # We run the postprocessing in the getitem method here.
+            # We run the postprocessing in the __getitem__ method of the multi-dataset.
             dataset.set_run_dataset_postprocess(False)
-            logging.info(f"[LerobotMultiDataset] Dataset with skill ids: {dataset.meta.skill_ids}")
 
-        self.dataset_lengths: List[int] = [len(dataset) for dataset in self.datasets]
         self._check_dataset_feature_alignment()
 
         # Sample a certain percentage of the each of the datasets during training.
