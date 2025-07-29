@@ -10,7 +10,7 @@ python train_ema.py \
     --dataset.load_additional_info true \
     --policy.type diffpo_dit \
     --policy.use_relative_action true \
-    --task.type xarm_mobile_dual \
+    --robot_setup.type xarm_mobile_dual \
     --wandb.project diffpo_dit \
     --job_name test \
     --dataloader.batch_size 64 \

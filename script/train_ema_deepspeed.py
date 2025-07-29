@@ -22,7 +22,7 @@ deepspeed --include=localhost:3,5,7 robot_learning/script/train_ema_deepspeed.py
     --policy.path="/scratch/wty/lerobot/ckpts/pi0" \
     --policy.use_relative_action=true \
     --policy.freq=15 \
-    --task.type="xarm_wsg" \
+    --robot_setup.type="xarm_wsg" \
     --job_name="xarm_coffee_800_reverse" \
     --dataloader.batch_size=16 \
     --dataloader.num_workers=8
@@ -48,7 +48,7 @@ from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.wandb_utils import WandBLogger
 from common.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (

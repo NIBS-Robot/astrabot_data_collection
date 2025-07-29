@@ -139,7 +139,18 @@ class LeRobotSingleDataset(BaseDataset):
         self.action_relative_to_pose = action_relative_to_pose
         self.use_relative_action = use_relative_action
         self.normalize_images = normalize_images
+
         self.ignore_feature_keys = ignore_feature_keys
+        # Separate to ignore video_keys
+        self.ignore_video_keys = []  # Skip video query to save time
+        self.ignore_state_keys = []
+        for key in ignore_feature_keys:
+            if key in self.meta.video_keys:
+                self.ignore_video_keys.append(key)
+            else:
+                self.ignore_state_keys.append(key)
+        
+
         assert video_backend in [
             "decord",
             "cache_all",
@@ -207,10 +218,10 @@ class LeRobotSingleDataset(BaseDataset):
             self.delta_timestamps = prepare_timestamps(
                 sample_fps, action_horizon, n_obs_steps
             )
-            logging.info(f"delta_timestamps: {self.delta_timestamps}")
+
             check_delta_timestamps(self.delta_timestamps, self.fps, self.tolerance_s)
             self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
-            logging.info(f"delta_indices: {self.delta_indices}")
+            logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
@@ -556,7 +567,12 @@ class LeRobotSingleDataset(BaseDataset):
             query_result[key] = key_query_result
         return query_result
 
-    def _get_video_frames(self, ep_idx: int, query_indices: List[int]) -> Dict:
+    def _get_video_frames(
+        self,
+        ep_idx: int,
+        query_indices: List[int],
+        ignore_video_keys: List[str] = [],
+    ) -> Dict:
         """
         Get video frames from the video cache.
 
@@ -565,6 +581,8 @@ class LeRobotSingleDataset(BaseDataset):
         """
         item = {}
         for video_key in self.meta.video_keys:
+            if video_key in ignore_video_keys:
+                continue
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
             if video_path.exists():
                 frames = get_frames_by_indices(
@@ -708,6 +726,7 @@ class LeRobotSingleDataset(BaseDataset):
         ep_index_loaded = (
             self.episodes.index(ep_idx) if self.episodes is not None else ep_idx
         )
+        # 1. Get low dim features
         if self.delta_indices is not None:
             # delta indices must be set if using multiple steps of observations.
             query_result, padding, _ = self._get_hf_dataset(
@@ -727,12 +746,14 @@ class LeRobotSingleDataset(BaseDataset):
                 item[key] = val
         if self.query_parquet_only:
             # Filter out unused fields that might cause variable length issues
-            filtered_item = {}
-            for key, value in item.items():
-                # TODO: Remove the state field in simulator.
-                if key != "states":  # Exclude states field as it's not used in training
-                    filtered_item[key] = value
-            return filtered_item
+            # filtered_item = {}
+            # for key, value in item.items():
+            #     # TODO: Remove the state field in simulator.
+            #     # if key != "states":  # Exclude states field as it's not used in training
+            #     filtered_item[key] = value
+            # return filtered_item
+            return item
+        # 2. Get video frames
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
             if self.cache_video_frames:
@@ -748,24 +769,30 @@ class LeRobotSingleDataset(BaseDataset):
                 )
             item = {**item, **video_frames}
             if self.image_transforms:
-                # Transform the images.
+                # Image augmentation is done here.
                 for cam in self.meta.camera_keys:
                     item[cam] = self.image_transforms(item[cam])
+        # 3. Get prompt from skill or task metadata.
         if self.load_prompt:
             if self.load_additional_info:
                 # Task id and skill ids are both loaded in item.
-                task_idx = item.pop("task_index").item()
-                skill_id = item.get("skill_id", None)
+                # Important to pop them out to avoid collate fn issue.
+                lerobot_task_index = item.pop("task_index").item()
+                skill_identifier = item.pop("skill_id")
+                task_identifier = item.pop("task_id")
             else:
                 # Need to grab the task index from the hf dataset.
-                task_idx = hf_dataset_item["task_index"].item()
-                skill_id = hf_dataset_item["skill_id"]
+                lerobot_task_index = hf_dataset_item["task_index"].item()
+                skill_identifier = hf_dataset_item["skill_id"]
+                task_identifier = hf_dataset_item["task_id"]
 
-            if skill_id is not None and skill_id != "none":
+            if skill_identifier is not None and skill_identifier != "none":
                 # for long horizon tasks, we use the skill description.
-                item[PROMPT_PREFIX] = self.meta.get_skill_description(skill_id)
-            else:
-                item[PROMPT_PREFIX] = self.meta.get_task_description(task_idx)
+                item[PROMPT_PREFIX] = self.meta.get_skill_description(skill_identifier)
+            elif lerobot_task_index is not None and lerobot_task_index != "none":
+                item[PROMPT_PREFIX] = self.meta.get_task_description(lerobot_task_index)
+            elif task_identifier is not None and task_identifier != "none":
+                item[PROMPT_PREFIX] = self.meta.get_task_description(task_identifier)
             # # As an alternative, we can use the task description from episode metadata.
             # assert ep_idx == self.meta.episodes[ep_idx]["episode_index"]
             # task_description = self.meta.episodes[ep_idx]["tasks"][0]
@@ -888,7 +915,7 @@ class LeRobotSingleDataset(BaseDataset):
             all_rel_actions = torch.cat(relative_action_dict[action_key], dim=0)
             # Generate stats.
             stats = array_to_stats(all_rel_actions)
-            logging.info(f"stats for {action_key}: {stats}")
+            logging.debug(f"stats for {action_key}: {stats}")
             relative_action_stats[action_key] = stats
             this_stats_meta = {
                 "rep": self.dataset_action_rep,
@@ -1052,6 +1079,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         for dataset in self.datasets:
             # We run the postprocessing in the getitem method here.
             dataset.set_run_dataset_postprocess(False)
+            logging.info(f"[LerobotMultiDataset] Dataset with skill ids: {dataset.meta.skill_ids}")
 
         self.dataset_lengths: List[int] = [len(dataset) for dataset in self.datasets]
         self._check_dataset_feature_alignment()
@@ -1199,6 +1227,10 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         # logging.info(f"[LerobotMultiDataset] Merged stats: {self._stats}")
         return
 
+    def cache_video(self):
+        for dataset in self.datasets:
+            dataset.cache_video()
+
     def __len__(self):
         if self.dataset_sampling_weights is not None:
             # Sample a dataset index based on the sampling weights.
@@ -1305,16 +1337,16 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
 
     @staticmethod
     def _aggregate_single_feature_stats(
-        feature_stats_per_dataset: List[Dict[str, List[float] | np.ndarray | torch.Tensor]],
+        feature_stats_per_dataset: List[Dict[str, torch.Tensor]],
         dataset_sampling_weights: List[float] | None = None,
         percentile_mixing_method: str = "min_max",
-    ):
+    ) -> Dict[str, torch.Tensor]:
         # Number of dimensions (assuming consistent across tasks)
         feature_shape = feature_stats_per_dataset[0]["mean"].shape
 
         # Initialize accumulators for means and variances
-        weighted_means = np.zeros(feature_shape)
-        weighted_squares = np.zeros(feature_shape)
+        weighted_means = torch.zeros(feature_shape)
+        weighted_squares = torch.zeros(feature_shape)
 
         # Collect min, max, q01, q99 from all tasks
         min_list = []
@@ -1326,9 +1358,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         dataset_sampling_weights = (
             dataset_sampling_weights
             if dataset_sampling_weights is not None
-            else np.ones(len(feature_stats_per_dataset))
+            else torch.ones(len(feature_stats_per_dataset))
         )
-        this_feature_dataset_weights = np.array(
+        this_feature_dataset_weights = torch.tensor(
             [
                 dataset_sampling_weights[dataset_index]
                 if stat is not None
@@ -1346,8 +1378,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             if w_i == 0:
                 continue
 
-            means = np.array(stats["mean"])
-            stds = np.array(stats["std"])
+            means = stats["mean"]
+            stds = stats["std"]
 
             # Update weighted sums for mean and variance
             weighted_means += w_i * means
@@ -1360,30 +1392,31 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             q99_list.append(stats["q99"])
 
         # Compute overall mean
-        overall_mean = weighted_means.tolist()
+        overall_mean = weighted_means
 
         # Compute overall variance and std deviation
         overall_variance = weighted_squares - weighted_means**2
-        overall_std = np.sqrt(overall_variance).tolist()
+        overall_std = torch.sqrt(overall_variance)
 
         # Compute overall min and max per dimension
-        overall_min = np.min(np.array(min_list), axis=0).tolist()
-        overall_max = np.max(np.array(max_list), axis=0).tolist()
+        overall_min = torch.min(torch.stack(min_list), dim=0).values
+        overall_max = torch.max(torch.stack(max_list), dim=0).values
 
         # Compute overall q01 and q99 per dimension
         # Use weighted average of per-task quantiles
-        q01_array = np.array(q01_list)
-        q99_array = np.array(q99_list)
+        q01_array = torch.stack(q01_list)
+        q99_array = torch.stack(q99_list)
         if percentile_mixing_method == "weighted_average":
-            weighted_q01 = np.average(q01_array, axis=0, weights=this_feature_dataset_weights).tolist()
+            raise NotImplementedError("Weighted average is not implemented for multi-dataset stats aggregation.")
+            weighted_q01 = torch.av(q01_array, axis=0, weights=this_feature_dataset_weights).tolist()
             weighted_q99 = np.average(q99_array, axis=0, weights=this_feature_dataset_weights).tolist()
             # std_q01 = np.std(q01_array, axis=0).tolist()
             # std_q99 = np.std(q99_array, axis=0).tolist()
             # logging.debug(f"{std_q01=}, {std_q99=}")
             # logging.debug(f"{weighted_q01=}, {weighted_q99=}")
         elif percentile_mixing_method == "min_max":
-            weighted_q01 = np.min(q01_array, axis=0).tolist()
-            weighted_q99 = np.max(q99_array, axis=0).tolist()
+            weighted_q01 = torch.min(q01_array, dim=0).values
+            weighted_q99 = torch.max(q99_array, dim=0).values
         else:
             raise ValueError(f"Invalid percentile mixing method: {percentile_mixing_method}")
 

@@ -14,7 +14,7 @@ Diffusion Policy with ViT+DiT and target mask support for multi-object grasping
 #     --dataset.episode 0:1 \
 #     --dataloader.collate_fn prompts_as_list \
 #     --policy.type=diffpo_dit_mask \
-#     --task.type xarm_mobile_dual \
+#     --robot_setup.type xarm_mobile_dual \
 #     --wandb.project long_horizon \
 #     --job_name vit_mask_dit \
 #     --dataloader.batch_size 32 \

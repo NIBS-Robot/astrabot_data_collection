@@ -22,7 +22,7 @@ uv run robot_learning/script/train_jax_sim.py \
   --dataloader.collate_fn=jax_prompt_collator \
   --policy.type=pi0_jax \
   --policy.freq=10 \
-  --task.type=mimic_singlearm_pi0_jax \
+  --robot_setup.type=mimic_singlearm_pi0_jax \
   --wandb.project=pi0_jax_merge_datasets \
   --job_name=mimic_singlearm_pi0_jax \
   --dataloader.batch_size=32 \

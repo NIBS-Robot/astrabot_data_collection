@@ -19,7 +19,7 @@ script/train_accelerate_sim.py \
 --policy.type=diffpo_dit \
 --policy.freq=10 \
 --policy.use_relative_action=true \
---task.type=mimic_singlearm \
+--robot_setup.type=mimic_singlearm \
 --wandb.project=test_sim \
 --job_name=vit_lang_dit_acc \
 --dataloader.batch_size=10 \
@@ -41,7 +41,7 @@ script/train_accelerate_sim.py \
 --policy.type=diffpo_dit \
 --policy.freq=10 \
 --policy.use_relative_action=true \
---task.type=mimic_singlearm \
+--robot_setup.type=mimic_singlearm \
 --wandb.project=test_sim \
 --job_name=vit_lang_dit_acc \
 --dataloader.batch_size=10 \

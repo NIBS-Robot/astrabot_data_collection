@@ -7,6 +7,24 @@ FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
 
+CUDA_VISIBLE_DEVICES=5,6,7 accelerate launch --num_processes=1 projects/policy_learning/script/train_accelerate.py \
+--steps=200000 \
+--ema.use_ema=true \
+--policy.type=smolvla \
+--policy.use_relative_action=true \
+--long_horizon_training=true \
+--dataset.type=lerobot_multi \
+--dataset.datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/zipping_bag/"}]' \
+--dataset.load_additional_info=false \
+--dataset.load_prompt=true \
+--dataset.uncommon_feature_handling='discard' \
+--dataloader.collate_fn=prompts_as_list \
+--robot_setup.type=xarm_dual \
+--robot_setup.ignore_feature_keys='["observation_states_joint_angle_right", "observation_states_joint_angle_left","observation_images_left_eye","observation_images_chest"]' \
+--wandb.project=smolvla \
+--job_name=debug \
+--dataloader.batch_size=16 \
+--dataloader.num_workers=16
 '''
 import math
 import logging
@@ -70,7 +88,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         self.model.init_weights()
 
     def get_optim_params(self) -> Dict[str, Any]:
-        self.parameters()
+        return self.parameters()
 
     def prepare_images(self, batch: Dict[str, torch.Tensor]):
         images = []
@@ -123,7 +141,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         # requires a newline at the end of the task description
         tasks = [task if task.endswith("\n") else f"{task}\n" for task in tasks]
 
-        tokenized_prompt = self.language_tokenizer.__call__(
+        tokenized_prompt = self.model.language_tokenizer.__call__(
             tasks,
             padding=self.config.pad_language_to,
             padding_side="right",
@@ -191,7 +209,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         
         loss_dict = {}
         losses = self.model.forward(images, img_masks, lang_tokens, lang_masks, state, actions)
-        loss_dict["losses_after_forward"] = losses.clone()
+        loss_dict["losses_after_forward"] = losses.clone().item()  # This is for wandb logging
 
         # if action_is_pad is not None:
         #     in_episode_bound = ~action_is_pad
@@ -200,7 +218,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
 
         # Remove padding
         losses = losses[:, :, : self.config.max_action_dim]
-        loss_dict["losses_after_rm_padding"] = losses.clone()
+        loss_dict["losses_after_rm_padding"] = losses.clone().item()  # This is for wandb logging
 
         # For backward pass
         loss = losses.mean()
@@ -249,7 +267,7 @@ class SmolVLAModel(nn.Module):
         self.image_end_token = torch.tensor([self.fake_image_token], dtype=torch.long)
         self.prefix_length = self.config.prefix_length
 
-        self.langauge_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
+        self.language_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
 
     def init_weights(self):
         self.vlm_with_expert.init_weights()

@@ -14,7 +14,7 @@ CUDA_VISIBLE_DEVICES=7 python robot_learning/script/train_ema.py\
     --dataset.load_prompt_keys true \
     --policy.type=gemma_dit \
     --policy.use_relative_action=true \
-    --task.type="xarm_dual" \
+    --robot_setup.type="xarm_dual" \
     --task.data_transform.type="xarm_dual_gr00t"\
     --wandb.project="gemma_dit"\
     --job_name="gemma_dit_train"\

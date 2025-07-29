@@ -15,7 +15,7 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from policy_learning.policy.factory import make_policy
 from robot_learning.config import parser
 from common.utils.utils_fn import (
     get_safe_torch_device,
