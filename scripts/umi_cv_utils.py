@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-29 16:20:15
+LastEditTime: 2025-07-29 17:10:57
 FilePath: /rndcode/projects/robot_data_collection/scripts/umi_cv_utils.py
 Description:
 """
@@ -228,8 +228,10 @@ def detect_gripper_from_image(
     image: np.ndarray,
     camera_info: dict,
     marker_length: float = 16.0,
-    umi_max_width: float = 127.0,
-    wsg_max_width: float = 145.0,
+    umi_min_width: float = 45.0,
+    umi_max_width: float = 130.0,
+    # wsg_min_width: float = 45.0,
+    # wsg_max_width: float = 145.0,
     if_debug: bool = False,
     use_interpolation: bool = True,
 ) -> float:
@@ -248,8 +250,6 @@ def detect_gripper_from_image(
     Returns:
         float: Gripper state in [0, 1] based on real-world distance between two markers.
     """
-    # Gripper parameters
-    width_ratio = wsg_max_width / umi_max_width
 
     # Intrinsics
     K = np.array(camera_info["camera_matrix"]).reshape(3, 3)
@@ -294,7 +294,7 @@ def detect_gripper_from_image(
     try:
         real_distance = np.linalg.norm(tvec1 - tvec2)
         gripper_state = np.clip(
-            1 - real_distance * width_ratio / wsg_max_width, 0.0, 1.0
+            (umi_max_width - real_distance) / (umi_max_width - umi_min_width), 0.0, 1.0
         )
     except Exception as e:
         print(colored(f"Error in distance calculation: {e}", "red"))
