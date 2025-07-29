@@ -60,6 +60,7 @@ def view_parquet(parquet_path: Path, num_rows: int = 185, keys: list = None):
     for key in data_dict.keys():
         value = data_dict[key]
         print(f"  - {key}: shape {np.array(value).shape}")
+        
 
 def main():
     args = parse_args()

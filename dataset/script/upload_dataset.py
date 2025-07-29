@@ -30,6 +30,12 @@ def setup_logging(verbose=False):
             logging.StreamHandler(sys.stdout)
         ]
     )
+    
+    # Suppress boto3/botocore debug logging even in verbose mode
+    logging.getLogger('boto3').setLevel(logging.WARNING)
+    logging.getLogger('botocore').setLevel(logging.WARNING)
+    logging.getLogger('urllib3').setLevel(logging.WARNING)
+    logging.getLogger('s3transfer').setLevel(logging.WARNING)
 
 def validate_arguments(args):
     """Validate command line arguments"""
