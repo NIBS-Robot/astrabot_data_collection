@@ -62,6 +62,7 @@ from common.constants import (
     ACTION,
     OBS_PREFIX,
     PROMPT_PREFIX,
+    OBS_IMAGE_PREFIX,
 )
 from common.data_structs import PoseGripperAction
 from common.utils.transform_util import Transform
@@ -140,17 +141,6 @@ class LeRobotSingleDataset(BaseDataset):
         self.use_relative_action = use_relative_action
         self.normalize_images = normalize_images
 
-        self.ignore_feature_keys = ignore_feature_keys
-        # Separate to ignore video_keys
-        self.ignore_video_keys = []  # Skip video query to save time
-        self.ignore_state_keys = []
-        for key in ignore_feature_keys:
-            if key in self.meta.video_keys:
-                self.ignore_video_keys.append(key)
-            else:
-                self.ignore_state_keys.append(key)
-        
-
         assert video_backend in [
             "decord",
             "cache_all",
@@ -178,6 +168,19 @@ class LeRobotSingleDataset(BaseDataset):
         self.dataset_pose_rep = self.meta.pose_repr
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
+
+        self.ignore_feature_keys = ignore_feature_keys
+        # Separate to ignore video_keys
+        self.ignore_video_keys = []  # Skip video query to save time
+        self.ignore_state_keys = []
+        if ignore_feature_keys is not None:
+            for key in ignore_feature_keys:
+                if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
+                    self.ignore_video_keys.append(key)
+                else:
+                    self.ignore_state_keys.append(key)
+            logging.debug(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
+            logging.debug(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -571,7 +574,7 @@ class LeRobotSingleDataset(BaseDataset):
         self,
         ep_idx: int,
         query_indices: List[int],
-        ignore_video_keys: List[str] = [],
+        # ignore_video_keys: List[str] = [],
     ) -> Dict:
         """
         Get video frames from the video cache.
@@ -581,7 +584,8 @@ class LeRobotSingleDataset(BaseDataset):
         """
         item = {}
         for video_key in self.meta.video_keys:
-            if video_key in ignore_video_keys:
+            if video_key in self.ignore_video_keys:
+                logging.debug(f"[LeRobotSingleDataset] Ignoring video key: {video_key}")
                 continue
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
             if video_path.exists():
@@ -771,6 +775,8 @@ class LeRobotSingleDataset(BaseDataset):
             if self.image_transforms:
                 # Image augmentation is done here.
                 for cam in self.meta.camera_keys:
+                    if cam in self.ignore_video_keys:
+                        continue
                     item[cam] = self.image_transforms(item[cam])
         # 3. Get prompt from skill or task metadata.
         if self.load_prompt:
@@ -798,13 +804,15 @@ class LeRobotSingleDataset(BaseDataset):
             # task_description = self.meta.episodes[ep_idx]["tasks"][0]
             # item[PROMPT_PREFIX] = task_description
         if self.ignore_feature_keys:
-            for key in self.ignore_feature_keys:
+            # video keys are ignored in _get_video_frames__
+            for key in self.ignore_state_keys:
                 if key in item:
                     del item[key]
                     logging.debug(f"[LeRobotSingleDataset] Ignored feature: {key}.")
         if self.dataset_postprocess and self.run_dataset_postprocess:
             # As a part of the data processing pipeline in the robot setup config.
             # This can be overriden by policy config.
+            # run_dataset_postprocess is controlled by multi-dataset config.
             item = self.dataset_postprocess(item)
         return item
 
@@ -1317,14 +1325,16 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
         item = self.datasets[int(dataset_idx)][int(step_idx)]
         item = self._feature_conflict_handling(item, dataset_idx)
-        dataset_postprocess = self.datasets[dataset_idx].dataset_postprocess
-        if dataset_postprocess is not None:
-            item = dataset_postprocess(item)
-        if self.ignore_feature_keys:
-            for key in self.ignore_feature_keys:
-                if key in item:
-                    del item[key]
-                    logging.debug(f"[LerobotMultiDataset] Ignored feature: {key}.")
+
+        # As the filled missing features are not post-processed, we need to do it here.
+        this_dataset_postprocess = self.datasets[dataset_idx].dataset_postprocess
+        if this_dataset_postprocess is not None:
+            item = this_dataset_postprocess(item)
+        # if self.ignore_feature_keys:
+        #     for key in self.ignore_feature_keys:
+        #         if key in item:
+        #             del item[key]
+        #             logging.debug(f"[LerobotMultiDataset] Ignored feature: {key}.")
         return item
 
     def __repr__(self):
