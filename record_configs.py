@@ -34,7 +34,7 @@ class RecordPipelineConfig:
 #     from robot_learning.config.factory import *
 
 #     cfg = RecordPipelineConfig()
-#     cfg.task = get_task_config("xarm_wsg")
+#     cfg.robot_setup = get_task_config("xarm_wsg")
 #     with open("record_configs.yaml", "w") as f:
 #         draccus.dump(cfg, f)
 #     print(cfg)
