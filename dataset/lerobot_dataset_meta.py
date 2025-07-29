@@ -411,7 +411,7 @@ class LeRobotDatasetMetadata:
     ) -> str:
         """Get the skill description for a given skill ID."""
         skill_meta = self.skills[skill_id]
-        return skill_meta.get_prompt()
+        return skill_meta.get_minimal_prompt()
 
     # def get_prompts_from_skill_sequence(
     #     self,

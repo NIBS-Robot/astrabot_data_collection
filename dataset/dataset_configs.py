@@ -115,7 +115,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
 class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     # TODO: refact this to per-single-dataset config with overrides.
     datasets: List[TrainLeRobotDatasetConfig]
-    load_additional_info: bool = True
+    load_additional_info: bool = False
     load_prompt: bool = True
     image_transforms: ImageAugmentationsConfig= field(
         default_factory=ImageAugmentationsConfig

@@ -25,7 +25,7 @@ from common.data_types import PoseControlRepr
 
 
 @DataTransformConfig.register_subclass("umi")
-@dataclass(frozen=True)
+@dataclass
 class UmiDataCfg(DataTransformConfig):
     sensor_preprocessor: DataTransform = field(
         default_factory=lambda: DictMatchedTransform(

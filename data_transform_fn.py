@@ -169,6 +169,41 @@ class DictSharedTransform(DataTransform):
         return data
 
 
+@DataTransform.register_subclass("dict_modality")
+@dataclass(frozen=True)
+class DictModalityTransform(DataTransform):
+    """
+    TODO: This is experimental. Slow implementation.
+
+    Usage:
+    transform: {
+        "MODALITY_PREFIX": [
+            "transform_fn_1",
+            "transform_fn_2",
+            ...
+        ]
+    }
+    """
+
+    transform_fn: Dict[str, List[DataTransform]] = field(
+        default_factory=dict
+    )
+    # If True, will not raise error if the key is not found in the data.
+    tolerant_missing_keys: bool = True
+
+    def __call__(
+        self,
+        data: Dict[str, np.ndarray | torch.Tensor],
+        **kwargs
+    ) -> Dict[str, np.ndarray | torch.Tensor]:
+        
+        for modality, fn_list in self.transform_fn.items():
+            for key in data.keys():
+                if key.startswith(modality):
+                    for fn in fn_list:
+                        data[key] = fn(data[key], **kwargs)
+        return data
+
 # ============================== Pose conversion Transform ==============================
 # Provide a unified interface for pose conversion by wrapping the Transform.convert.
 # @DataTransform.register_subclass("pose")
@@ -641,7 +676,8 @@ class RepackDictTransform(DataTransform):
                         if not self.tolerant_missing_keys:
                             raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
                         else:
-                            excluded_keys.add(key)
+                            if self.exclude is None:
+                                excluded_keys.add(key)
                             continue
                     popped_data_backup[key] = data.pop(key)
                 value = copy.deepcopy(popped_data_backup[key])
@@ -853,9 +889,14 @@ class ImagePaddingResize(DataTransform):
 
     target_shape: tuple[int, int]
     pad_value: int = 0
-    pad_mode: str = (
-        "top"  # "center", "top", "bottom" position of the image placed in the image.
-    )
+    # "center", "top", "bottom" position of the image placed in the image.
+    pad_mode: str = "top"
+
+    def __post_init__(self):
+        if self.pad_mode not in ["top", "center", "bottom"]:
+            raise ValueError(
+                f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
+            )
 
     def __call__(self, img: np.ndarray | torch.Tensor, **kwargs) -> np.ndarray | torch.Tensor:
         # Convert numpy array to torch tensor if needed
@@ -867,26 +908,17 @@ class ImagePaddingResize(DataTransform):
         # if img.ndim != 4:
         #     raise ValueError(f"(b,c,h,w) expected, but {img.shape}")
 
-        # Validate pad_mode
-        if self.pad_mode not in ["top", "center", "bottom"]:
-            raise ValueError(
-                f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
-            )
-
         cur_height, cur_width = img.shape[-2:]  # (h, w)
-        # print(f"@=> Current image shape: {img.shape}")
         # Calculate resize dimensions maintaining aspect ratio
         ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
         resized_height = int(cur_height / ratio)
         resized_width = int(cur_width / ratio)
-        # print(f"@=> Resized image shape: {resized_height}, {resized_width}")
         # Resize image
         resized_img = v2.functional.resize(img, size=(resized_height, resized_width))
 
         # Calculate total padding needed
         pad_height = max(0, int(self.target_shape[0] - resized_height))
         pad_width = max(0, int(self.target_shape[1] - resized_width))
-        # print(f"@=> Pad height: {pad_height}, pad width: {pad_width}")
 
         # Calculate padding for each side based on pad_mode
         pad_left = pad_width // 2
@@ -1051,7 +1083,7 @@ class AddFieldsTransform(DataTransform):
         return result
 
 
-@dataclass(frozen=True)
+@dataclass
 class DataTransformConfig(draccus.ChoiceRegistry):
     """
     This is the data processing pipeline that defines the data processing
@@ -1100,6 +1132,7 @@ class DataTransformConfig(draccus.ChoiceRegistry):
         if other.output_processor is not None:
             self.output_processor = other.output_processor
 
+    @classmethod
     def create_override_config(
         self,
         *,
@@ -1119,28 +1152,6 @@ class DataTransformConfig(draccus.ChoiceRegistry):
             output_processor=output_processor,
         )
 
-    # def apply_deploy_preprocess(
-    #     self,
-    #     data: Dict[str, np.ndarray],
-    #     device: torch.device
-    # ) -> Dict[str, np.ndarray | torch.Tensor]:
-    #     data = self.sensor_preprocessor(data)
-    #     data = self.model_preprocessor(data)
-    #     return data
 
-    # def apply_train_preprocess(
-    #     self,
-    #     data: Dict[str, Any],
-    #     device: torch.device
-    # ) -> Dict[str, Any]:
-    #     data = self.model_preprocessor(data)
-    #     return data
-
-    # def apply_record_preprocess(self, data: Dict[str, Any]) -> Dict[str, Any]:
-    #     data = self.sensor_preprocessor(data)
-    #     return data
-
-    # def apply_deploy_postprocess(self, data: Dict[str, Any]) -> Dict[str, Any]:
-    #     data = self.output_processor(data)
-    #     return data
+DataTransformConfig.register_subclass("default", DataTransformConfig)
 
