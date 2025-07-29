@@ -16,7 +16,7 @@ CUDA_VISIBLE_DEVICES=2,3,4,5 python robot_learning/script/train_lora.py \
     --policy.lora_r=8 \
     --policy.lora_alpha=16 \
     --policy.lora_dropout=0.1 \
-    --task.type="xarm_wsg" \
+    --robot_setup.type="xarm_wsg" \
     --job_name="xarm_coffee_800_lora"
 """
 
@@ -34,9 +34,9 @@ import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.utils.wandb_utils import WandBLogger
-from policy_learning.utils.random_utils import set_seed
-from policy_learning.factory import make_policy
+from common.utils.wandb_utils import WandBLogger
+from common.utils.random_utils import set_seed
+from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from robot_learning.config import parser
 from common.utils.utils_fn import (
@@ -52,7 +52,7 @@ from common.utils.train_utils import (
     update_last_checkpoint,
 )
 from common.dataset.dataset_utils.utils import cycle
-from policy_learning.utils.logging_utils import AverageMeter, MetricsTracker
+from common.utils.logging_utils import AverageMeter, MetricsTracker
 from robot_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAModel
 
@@ -136,7 +136,7 @@ def main(cfg: TrainPipelineConfig):
         cfg=cfg.policy,
         device=device,
         ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        task_cfg=cfg.robot_setup,
         # env_cfg=None,
         use_compile=cfg.torch_compile,
     )
@@ -191,7 +191,7 @@ def main(cfg: TrainPipelineConfig):
         drop_last=False,
     )
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     train_metrics = {
         "loss": AverageMeter("loss", ":.3f"),
@@ -281,10 +281,13 @@ def main(cfg: TrainPipelineConfig):
             eval_model = ema.averaged_model if ema is not None else policy
             eval_model.eval()
             logging.info(f"Eval policy at step {step}")
-            with torch.no_grad(), (
-                torch.autocast(device_type=device.type)
-                if cfg.policy.use_amp
-                else nullcontext()
+            with (
+                torch.no_grad(),
+                (
+                    torch.autocast(device_type=device.type)
+                    if cfg.policy.use_amp
+                    else nullcontext()
+                ),
             ):
                 eval_policy_trajectory_plot(
                     step=step,

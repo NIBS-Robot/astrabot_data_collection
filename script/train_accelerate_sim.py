@@ -1,4 +1,4 @@
-'''
+"""
 Author: junhao.tu
 Date: 2025-06-05 21:29:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
@@ -19,7 +19,7 @@ script/train_accelerate_sim.py \
 --policy.type=diffpo_dit \
 --policy.freq=10 \
 --policy.use_relative_action=true \
---task.type=mimic_singlearm \
+--robot_setup.type=mimic_singlearm \
 --wandb.project=test_sim \
 --job_name=vit_lang_dit_acc \
 --dataloader.batch_size=10 \
@@ -41,7 +41,7 @@ script/train_accelerate_sim.py \
 --policy.type=diffpo_dit \
 --policy.freq=10 \
 --policy.use_relative_action=true \
---task.type=mimic_singlearm \
+--robot_setup.type=mimic_singlearm \
 --wandb.project=test_sim \
 --job_name=vit_lang_dit_acc \
 --dataloader.batch_size=10 \
@@ -50,19 +50,21 @@ script/train_accelerate_sim.py \
 --env.type=mimic
 
 # 5090 server is not available due to nvidia driver issue.
-'''
+"""
 
 # import os
 import torch
 from torch.utils.data import DataLoader
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
+
 # from torch.amp import GradScaler
 from tqdm import tqdm
 import time
 import copy
 from contextlib import nullcontext
 from typing import Any
+
 # from termcolor import colored
 from common.utils.pytorch_util import optimizer_to
 import logging
@@ -70,7 +72,8 @@ from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
 from common.utils.wandb_utils import WandBLogger
-# from policy_learning.utils.random_utils import set_seed
+
+# from common.utils.random_utils import set_seed
 from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from policy_learning.config import parser
@@ -84,6 +87,7 @@ from common.utils.train_utils import (
 )
 from common.dataset.dataset_utils.utils import cycle
 from common.utils.logging_utils import AverageMeter, MetricsTracker
+
 # from robot_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 import accelerate
@@ -92,6 +96,7 @@ from simulation.env.robomimic.robomimic_image_runner import RobomimicImageRunner
 from simulation.env.robomimic.utils.utils import get_sim_meta
 from simulation.env.robomimic.robomimic_task_configs import MimicSingleArmTaskConfig
 from simulation.env.robomimic.robomimic_data_configs import MimicSingleArmDataConfig
+
 
 def step_training(
     policy: PreTrainedPolicy,
@@ -107,11 +112,11 @@ def step_training(
 ) -> tuple[MetricsTracker, dict]:
     start_time = time.perf_counter()
     policy.train()
-    
+
     # No need to move batch to device with Accelerate, it's handled automatically
     with accelerator.autocast() if use_amp else nullcontext():
         loss, output_dict = policy.forward(batch)
-    
+
     # Accelerate handles backward automatically with the correct scaling
     accelerator.backward(loss)
 
@@ -136,7 +141,9 @@ def step_training(
             train_metrics.loss = loss.detach().item()
             train_metrics.global_step = step
             train_metrics.lr = optimizer.param_groups[0]["lr"]
-            train_metrics.grad_norm = grad_norm.item() if hasattr(grad_norm, "item") else grad_norm
+            train_metrics.grad_norm = (
+                grad_norm.item() if hasattr(grad_norm, "item") else grad_norm
+            )
             train_metrics.update_s = time.perf_counter() - start_time
             train_metrics.step()
 
@@ -152,7 +159,9 @@ def main(cfg: TrainPipelineConfig):
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
-        mixed_precision="bf16" if cfg.policy.use_amp else "no",  # Explicitly set mixed precision
+        mixed_precision="bf16"
+        if cfg.policy.use_amp
+        else "no",  # Explicitly set mixed precision
     )
 
     # Make the dataset:
@@ -173,7 +182,7 @@ def main(cfg: TrainPipelineConfig):
         cfg=cfg.policy,
         device=device,
         ds_meta=dataset.meta,
-        task_cfg=cfg.task,
+        task_cfg=cfg.robot_setup,
         use_compile=cfg.torch_compile,
     )
 
@@ -199,7 +208,7 @@ def main(cfg: TrainPipelineConfig):
 
     optimizer, lr_scheduler = make_optimizer_and_scheduler(cfg, policy)
     optimizer = optimizer_to(optimizer, device)
-    
+
     checkpoint_manager = CheckpointManager(
         total_steps=cfg.steps,
         output_dir=cfg.output_dir,
@@ -215,7 +224,7 @@ def main(cfg: TrainPipelineConfig):
         # init a runner for each task
         for runner_task_name in task_runners:
             runner_env_meta = copy.deepcopy(env_meta)
-            runner_env_meta['env_name'] = runner_task_name
+            runner_env_meta["env_name"] = runner_task_name
 
             logging.info(f"Setting up runner for task {runner_task_name}")
             runner = RobomimicImageRunner(
@@ -237,7 +246,7 @@ def main(cfg: TrainPipelineConfig):
                 crf=cfg.env.crf,
                 abs_action=cfg.env.abs_action,
                 device_num=cfg.env.device_num,
-                )
+            )
             runners.append(runner)
             logging.info(f"Initialized runner for task {runner_task_name}")
         logging.info(f"Initialized {len(runners)} runners for simulation")
@@ -261,23 +270,27 @@ def main(cfg: TrainPipelineConfig):
         logging.info(f"Training for {cfg.steps} steps")
         logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")
         logging.info(f"{dataset.num_episodes=}")
-        logging.info(f"{num_learnable_params=} ({format_big_number(num_learnable_params)})")
+        logging.info(
+            f"{num_learnable_params=} ({format_big_number(num_learnable_params)})"
+        )
         logging.info(f"{num_total_params=} ({format_big_number(num_total_params)})")
         # Output the VRAM usage of the policy
         if device.type == "cuda":
-            logging.info(f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024 ** 3} GiB.")
+            logging.info(
+                f"VRAM usage of the policy: {torch.cuda.memory_allocated() / 1024**3} GiB."
+            )
 
     # Cache video frames to speed up sampling on the main process
     if accelerator.is_main_process:
         dataset.cache_video()
     accelerator.wait_for_everyone()
-    
+
     # Create dataloader
     # if accelerator.is_main_process:
     #     logging.info(f"Using collate function: {cfg.dataloader.collate_fn}")
     #     if cfg.dataloader.collate_fn is not None:
     #         logging.info(f"Collate function type: {type(cfg.dataloader.collate_fn)}")
-    
+
     dataloader = DataLoader(
         dataset,
         num_workers=cfg.dataloader.num_workers,
@@ -293,9 +306,9 @@ def main(cfg: TrainPipelineConfig):
     policy, optimizer, dataloader, lr_scheduler = accelerator.prepare(
         policy, optimizer, dataloader, lr_scheduler
     )
-    
+
     dl_iter = cycle(dataloader)
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     # Logging for training metrics.
     train_tracker = None
@@ -310,7 +323,9 @@ def main(cfg: TrainPipelineConfig):
             "dataloading_s": AverageMeter("data_s", ":.3f"),
         }
         main_process_num_frames = len(dataloader) * cfg.dataloader.batch_size
-        main_process_num_episodes = int(dataset.num_episodes * (main_process_num_frames / dataset.num_frames))
+        main_process_num_episodes = int(
+            dataset.num_episodes * (main_process_num_frames / dataset.num_frames)
+        )
         train_tracker = MetricsTracker(
             batch_size=cfg.dataloader.batch_size,
             num_frames=main_process_num_frames,
@@ -329,10 +344,12 @@ def main(cfg: TrainPipelineConfig):
 
     # Use tqdm only on main process
     if accelerator.is_main_process:
-        pbar = tqdm(range(step, cfg.steps), desc="Training", total=cfg.steps, leave=False)
+        pbar = tqdm(
+            range(step, cfg.steps), desc="Training", total=cfg.steps, leave=False
+        )
     else:
         pbar = range(step, cfg.steps)
-        
+
     for _ in pbar:
         start_time = time.perf_counter()
         batch = next(dl_iter)
@@ -340,7 +357,9 @@ def main(cfg: TrainPipelineConfig):
             train_tracker.dataloading_s = time.perf_counter() - start_time
 
         # Resample a batch for rollout test - only on main process
-        if accelerator.is_main_process and (sampled_batch is None or step % resample_freq == 0):
+        if accelerator.is_main_process and (
+            sampled_batch is None or step % resample_freq == 0
+        ):
             sampled_batch = {}
             # Sample a single batch for rollout test.
             for key, value in batch.items():
@@ -371,10 +390,12 @@ def main(cfg: TrainPipelineConfig):
                 cfg.log_freq > 0 and (train_tracker.steps + 1) % cfg.log_freq == 0
             ) and last_log_step != train_tracker.steps
             is_saving_step = (
-                (train_tracker.steps + 1) % cfg.save_freq == 0 or (step + 1) == cfg.steps
+                (train_tracker.steps + 1) % cfg.save_freq == 0
+                or (step + 1) == cfg.steps
             ) and last_save_step != train_tracker.steps
             is_rollout_step = (
-                cfg.env.rollout_every > 0 and (train_tracker.steps + 1) % cfg.env.rollout_every == 0
+                cfg.env.rollout_every > 0
+                and (train_tracker.steps + 1) % cfg.env.rollout_every == 0
             ) and last_rollout_step != train_tracker.steps
             step += 1
 
@@ -383,7 +404,7 @@ def main(cfg: TrainPipelineConfig):
                 last_log_step = train_tracker.steps
                 if isinstance(pbar, tqdm):
                     pbar.set_postfix(train_tracker.to_dict())
-                
+
                 # Log with accelerator
                 log_dict = train_tracker.to_dict()
                 if output_dict:
@@ -398,23 +419,28 @@ def main(cfg: TrainPipelineConfig):
                     rollout_model = ema.model
                 else:
                     rollout_model = accelerator.unwrap_model(policy)
-                
+
                 rollout_model.eval()
-                
-                with torch.no_grad(), (
-                    torch.autocast(device_type=device.type)
-                    if cfg.policy.use_amp
-                    else nullcontext()
+
+                with (
+                    torch.no_grad(),
+                    (
+                        torch.autocast(device_type=device.type)
+                        if cfg.policy.use_amp
+                        else nullcontext()
+                    ),
                 ):
                     # Use parallel rollout instead of sequential
                     logging.info(f"Starting parallel rollout for {len(runners)} tasks")
                     all_rollout_results = RobomimicImageRunner.run_parallel_rollout(
                         runners=runners,
                         policy=rollout_model,
-                        max_workers=getattr(cfg.env, 'parallel_workers', None),
-                        use_process_pool=getattr(cfg.env, 'use_process_pool', False)  # Default to False to avoid pickling issues
+                        max_workers=getattr(cfg.env, "parallel_workers", None),
+                        use_process_pool=getattr(
+                            cfg.env, "use_process_pool", False
+                        ),  # Default to False to avoid pickling issues
                     )
-                    
+
                     # Log results for each task
                     for env_name, rollout_results in all_rollout_results.items():
                         logging.info(f"Logging rollout results for task {env_name}")
@@ -433,10 +459,10 @@ def main(cfg: TrainPipelineConfig):
                     scheduler=lr_scheduler,
                     ema_model=ema.model if ema is not None else None,
                 )
-    
+
     # Make sure all processes have completed
     accelerator.wait_for_everyone()
-    
+
     # End wandb run
     accelerator.end_training()
 

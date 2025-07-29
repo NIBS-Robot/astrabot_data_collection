@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang
 Date: 2025-01-23 18:05:27
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-16 17:16:52
-FilePath: /code_new/projects/policy_learning/policy/diffpo/diffpo_unet_policy.py
+LastEditTime: 2025-07-24 12:20:01
+FilePath: /rndcode/projects/policy_learning/policy/diffpo/diffpo_unet_policy.py
 Description: Flow matching diffusion policy using U-Net model.
 
 '''
@@ -24,16 +24,23 @@ from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.diffpo.diffpo_config import DiffPoUnetConfig
 from common.data_structs import ActionPredictionOutput
-from transformers.trainer import (
-    ALL_LAYERNORM_LAYERS,
-    get_parameter_names,
-)
 from common.utils.utils_fn import format_big_number
 from policy_learning.policy.common.utils import (
     get_device_from_parameters,
     get_dtype_from_parameters,
 )
 from einops import reduce
+
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers > 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 
 
 class DiffPoUnetModel(nn.Module):

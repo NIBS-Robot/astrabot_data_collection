@@ -22,7 +22,7 @@ uv run robot_learning/script/train_jax_sim.py \
   --dataloader.collate_fn=jax_prompt_collator \
   --policy.type=pi0_jax \
   --policy.freq=10 \
-  --task.type=mimic_singlearm_pi0_jax \
+  --robot_setup.type=mimic_singlearm_pi0_jax \
   --wandb.project=pi0_jax_merge_datasets \
   --job_name=mimic_singlearm_pi0_jax \
   --dataloader.batch_size=32 \
@@ -602,7 +602,7 @@ def main(cfg: TrainPipelineConfig):
         persistent_workers=cfg.dataloader.num_workers > 0,
         collate_fn=cfg.dataloader.collate_fn,
     )
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     # TODO (Jihai): need refactor this part.
     # This part is used to load the normalization stats.
@@ -614,7 +614,7 @@ def main(cfg: TrainPipelineConfig):
     norm_stats = _normalize.load(_download.maybe_download(data_assets_dir))
     print("norm_stats: ", norm_stats)
     # pi0_config = Pi0JaxConfig()
-    # input_features, output_features = cfg.task.policy_features
+    # input_features, output_features = cfg.robot_setup.policy_features
     # logging.info(colored(f"Policy input features: {input_features}", "blue"))
     # logging.info(colored(f"Policy output features: {output_features}", "blue"))
     # kwargs = {}
