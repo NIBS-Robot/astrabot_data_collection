@@ -8,18 +8,20 @@ Description:
 1. This is currently a simple version to convert the original task config to the new task config.
 2. We will need to take planning elements into account in the future.
 """
+import logging
 import draccus
-from typing import Any, Dict
+from typing import Any, Dict, List
 from dataclasses import dataclass, field
 from common.data_structs import PolicyFeatureMeta
 from common.robot_setups import RobotConfig, SensorFeaturesConfig
 from common.data_transform_fn import DataTransformConfig
 from common.dataset.dataset_utils.utils import (
-    task_config_to_dataset_features,
+    sensor_to_dataset_features,
     dataset_to_policy_features,
 )  # TODO(code): dataset - where to put this?
 # from robot_planning.task.task_manager import TaskManager
 # from robot_planning.task.task_metadata import TaskMetadata
+from functools import cached_property
 
 
 @dataclass
@@ -38,50 +40,70 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
     # The data transform config of this task.
     data_transform: DataTransformConfig = field(default_factory=DataTransformConfig)
 
+    # For some policy learning tasks, we need to ignore some features.
+    ignore_feature_keys: List[str] | None = None
+
     # TODO: deprecate these fields, left here for backward compatibility.
     name: str = field(default_factory=str)
     description: str = field(default_factory=str)
     ext_sensor: SensorFeaturesConfig | None = None
 
+    def __post_init__(self):
+        if self.ignore_feature_keys is not None:
+            # Verify that the key to ignore is in the sensor features.
+            for key in self.ignore_feature_keys:
+                if key not in self.robot.features:
+                    if self.ext_sensor is not None and key in self.ext_sensor.obs_features:
+                        continue
+                    raise ValueError(f"Feature {key} not found in the robot features.")
+
     @classmethod
-    def get_task_config(cls, robot_type: str) -> "RobotSetupConfig":
+    def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
         """
         Get the task config for the given robot type.
         """
-        return cls.get_choice_class(robot_type)()
+        return cls.get_choice_class(robot_type)(**kwargs)
 
-    @property
+    @cached_property
     def sensor_features(self) -> Dict[str, PolicyFeatureMeta]:
         """
         The all features including the `observation` and `action` features.
         """
         if self.ext_sensor is None:
-            return self.robot.features
+            feature: Dict[str, PolicyFeatureMeta] = self.robot.features
         else:
-            return {
+            feature: Dict[str, PolicyFeatureMeta] = {
                 **self.ext_sensor.obs_features,
                 **self.robot.features,
             }
+        if self.ignore_feature_keys is not None:
+            feature = feature.copy()
+            for key in self.ignore_feature_keys:
+                if key in feature:
+                    feature.pop(key)
+                else:
+                    logging.warning(f"Feature {key} not found in the robot features.")
+        return feature
 
-    @property
+    @cached_property
     def dataset_features(self) -> Dict[str, Any]:
         """
         The all features including the `observation` and `action` features.
-        This can be used to create the dataset feature meta.
+        This can be used to create the dataset feature meta for lerobot dataset.
         """
-        return task_config_to_dataset_features(
-            self.sensor_features,
+        return sensor_to_dataset_features(
+            self.sensor_features,  # Will not include the ignored features.
             self.data_transform.sensor_preprocessor,
             convert_to_dataset_meta=True,
         )
 
-    @property
+    @cached_property
     def policy_features(self) -> Dict[str, PolicyFeatureMeta]:
         """
         The features of the task that can be used to create the policy.
         """
         return dataset_to_policy_features(
-            task_config_to_dataset_features(
+            sensor_to_dataset_features(
                 self.sensor_features,
                 self.data_transform.sensor_preprocessor,
                 convert_to_dataset_meta=False,
@@ -89,15 +111,6 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
             self.data_transform.dataset_postprocessor,
             self.data_transform.model_preprocessor,
         )
-
-    # @property
-    # def task_meta(self) -> TaskMetadata:
-    #     """
-    #     The metadata of the task.
-
-    #     TODO: Update this after the task graph is implemented - getting the task graph from the task id.
-    #     """
-    #     return TaskManager.get_task_metadata(self.task_id)
 
     @property
     def actions(self) -> dict[str, PolicyFeatureMeta]:

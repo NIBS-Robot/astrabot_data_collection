@@ -368,7 +368,7 @@ def __getitem__(self, index):
 ```
 for batch in dataloader:
     ...
-    model_preprocessor = cfg.task.data_transform.model_preprocessor
+    model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
     batch = model_preprocessor(batch)
     action = model(batch)
     ...

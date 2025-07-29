@@ -9,12 +9,14 @@ Description:
 2.  All the transforms should be frozen dataclasses that can be serialized;
     Can also be called as functions.
 """
-
-import numpy as np
+import copy
 import torch
-import torchvision.transforms.v2 as v2
-import torch.nn.functional as F
+import draccus
+import numpy as np
 from typing import Any, Union
+import torch.nn.functional as F
+from typing import Dict, List, Tuple
+import torchvision.transforms.v2 as v2
 from dataclasses import dataclass, field
 from common.data_types import (
     RotationRepr,
@@ -24,9 +26,7 @@ from common.data_types import (
 from common.constants import OBS_STATE_POSE, ACTION_PREFIX
 from common.data_structs import PoseGripperAction, PolicyFeatureMeta
 from common.utils.transform_util import Transform
-import draccus
-from typing import Dict, List
-import copy
+
 
 # from common.constants import (
 #     IMAGE_DEFAULT_RAW_SHAPE,
@@ -106,19 +106,20 @@ class DictMatchedTransform(DataTransform):
 
     Strict mapping from key to transform.
     """
-
     transform_fn: Dict[str, List[DataTransform]] = field(default_factory=dict)
+    # If True, will not raise error if the key is not found in the data.
+    tolerant_missing_keys: bool = True
 
     def __call__(self, data: Dict, **kwargs) -> Dict:
         for key, fn_list in self.transform_fn.items():
             if key not in data:
-                continue
-            # if isinstance(fn_list, List):
+                if not self.tolerant_missing_keys:
+                    raise ValueError(f"Key {key} not found in the data.")
+                else:
+                    continue
+
             for fn in fn_list:
                 data[key] = fn(data[key], **kwargs)
-            # else:
-            #     data[key] = fn_list(data[key], **kwargs)
-            # data[key] = fn(data[key])
         return data
 
 
@@ -135,30 +136,73 @@ class DictSharedTransform(DataTransform):
     transform_fn: Dict[tuple[str, ...], List[DataTransform]] = field(
         default_factory=dict
     )
+    # If True, will not raise error if the key is not found in the data.
+    tolerant_missing_keys: bool = True
 
     def __call__(self, data: Dict, **kwargs) -> Dict:
         for keys, fn_list in self.transform_fn.items():
-            if isinstance(keys, tuple | List):
+            if isinstance(keys, Tuple | List):
                 for key in keys:
+                    if key not in data:
+                        if not self.tolerant_missing_keys:
+                            raise ValueError(f"Key {key} not found in the data.")
+                        else:
+                            continue
                     if isinstance(fn_list, List):
                         for fn in fn_list:
                             data[key] = fn(data[key], **kwargs)
-                    # elif isinstance(fn_list, DataTransform):
-                    #     data[key] = fn_list(data[key], **kwargs)
                     else:
                         raise ValueError(f"Unsupported fn_list type: {type(fn_list)}")
             elif isinstance(keys, str):
                 if isinstance(fn_list, List):
+                    if key not in data:
+                        if not self.tolerant_missing_keys:
+                            raise ValueError(f"Key {key} not found in the data.")
+                        else:
+                            continue
                     for fn in fn_list:
                         data[keys] = fn(data[keys], **kwargs)
-                # elif isinstance(fn_list, DataTransform):
-                #     data[keys] = fn_list(data[keys], **kwargs)
                 else:
                     raise ValueError(f"Unsupported fn_list type: {type(fn_list)}")
             else:
                 raise ValueError(f"Unsupported keys type: {type(keys)}")
         return data
 
+
+@DataTransform.register_subclass("dict_modality")
+@dataclass(frozen=True)
+class DictModalityTransform(DataTransform):
+    """
+    TODO: This is experimental. Slow implementation.
+
+    Usage:
+    transform: {
+        "MODALITY_PREFIX": [
+            "transform_fn_1",
+            "transform_fn_2",
+            ...
+        ]
+    }
+    """
+
+    transform_fn: Dict[str, List[DataTransform]] = field(
+        default_factory=dict
+    )
+    # If True, will not raise error if the key is not found in the data.
+    tolerant_missing_keys: bool = True
+
+    def __call__(
+        self,
+        data: Dict[str, np.ndarray | torch.Tensor],
+        **kwargs
+    ) -> Dict[str, np.ndarray | torch.Tensor]:
+        
+        for modality, fn_list in self.transform_fn.items():
+            for key in data.keys():
+                if key.startswith(modality):
+                    for fn in fn_list:
+                        data[key] = fn(data[key], **kwargs)
+        return data
 
 # ============================== Pose conversion Transform ==============================
 # Provide a unified interface for pose conversion by wrapping the Transform.convert.
@@ -561,6 +605,7 @@ class MapDictTransform(DataTransform):
 class RepackDictTransform(DataTransform):
     """
     Repack the dictionary into a new dictionary.
+    TODO: Support tolerant_missing_keys.
 
     Pattern: Specify the keys to compose.
     Exclude: Specify the keys to exclude.
@@ -590,8 +635,10 @@ class RepackDictTransform(DataTransform):
     """
 
     pattern: Dict[str, tuple | str]
-    exclude: List[str] = field(default_factory=list)
+    exclude: List[str] | Tuple[str, ...] | None = None  # Record missing keys.
     transform_fn: Dict = field(default_factory=dict)
+
+    tolerant_missing_keys: bool = True
 
     def __call__(
         self,
@@ -602,10 +649,11 @@ class RepackDictTransform(DataTransform):
         output = {}
         popped_data_backup = {}  # In case a key is needed multiple times.
         for output_key, pattern in self.pattern.items():
-            # TODO: This logic is not correct.
             if eval_mode and output_key.startswith(ACTION_PREFIX):
+                # TODO: This is a hack. need to change to using tolerant_missing_keys.
                 continue
             if isinstance(pattern, str):
+                # The case of mapping a single key to a single key.
                 if pattern not in popped_data_backup:
                     # This is a hack to avoid popping the same key multiple times.
                     popped_data_backup[pattern] = data.pop(pattern)
@@ -617,18 +665,31 @@ class RepackDictTransform(DataTransform):
 
             # Collect arrays to concatenate
             arrays = []
+            if self.exclude is None:
+                excluded_keys = set()
+
             for key in keys_to_concat:
                 # Convert to numpy array if needed
                 if key not in popped_data_backup:
                     if key not in data:
-                        raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
+                        # TODO: This handle - add to exclude list.
+                        if not self.tolerant_missing_keys:
+                            raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
+                        else:
+                            if self.exclude is None:
+                                excluded_keys.add(key)
+                            continue
                     popped_data_backup[key] = data.pop(key)
                 value = copy.deepcopy(popped_data_backup[key])
                 if isinstance(value, torch.Tensor):
                     arrays.append(value)
                 else:
                     # # handle lists
-                    arrays.append(np.asarray(value))  # ??
+                    arrays.append(np.asarray(value))  # TODO: This is weird.
+
+            if self.exclude is None:
+                # logging.debug(f"excluded_state_keys: {excluded_keys}")
+                object.__setattr__(self, "exclude", excluded_keys)
 
             if len(arrays) == 0:
                 continue
@@ -649,15 +710,34 @@ def resolve_composed_keys(
 ) -> Dict[str, tuple[str, ...]]:
     """
     Resolve the composed keys and their corresponding tuples in the data dictionary.
+    We have an assumption here that there is only one RepackDictTransform in the transform chain.
     """
+    def exclude_any(pattern: tuple, exclude_keys: tuple) -> tuple:
+        banned = set(exclude_keys)          # O(m)
+        return tuple(x for x in pattern if x not in banned)  # O(n)
 
     if isinstance(transform, RepackDictTransform):
-        return transform.get_composed_keys()
+        composed_keys = transform.get_composed_keys().copy()
+        exclude_keys = transform.exclude
     elif isinstance(transform, CompositeDataTransform):
         for tf in transform.transforms:
             if isinstance(tf, RepackDictTransform):
-                return tf.get_composed_keys()
-    return {}
+                composed_keys = tf.get_composed_keys().copy()
+                exclude_keys = tf.exclude
+                break
+    if len(exclude_keys) > 0:
+        for output_key, pattern in composed_keys.items():
+            filtered_pattern = exclude_any(pattern, exclude_keys)
+            if (
+                len(filtered_pattern) == 0
+                or (len(filtered_pattern) == 1 and isinstance(filtered_pattern[0], int | float))
+            ):
+                # This is the only key exists in the pattern, hence remove the output key.
+                composed_keys.pop(output_key)
+            else:
+                composed_keys[output_key] = filtered_pattern
+
+    return composed_keys
 
 
 @DataTransform.register_subclass("split_dict")
@@ -809,9 +889,14 @@ class ImagePaddingResize(DataTransform):
 
     target_shape: tuple[int, int]
     pad_value: int = 0
-    pad_mode: str = (
-        "top"  # "center", "top", "bottom" position of the image placed in the image.
-    )
+    # "center", "top", "bottom" position of the image placed in the image.
+    pad_mode: str = "top"
+
+    def __post_init__(self):
+        if self.pad_mode not in ["top", "center", "bottom"]:
+            raise ValueError(
+                f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
+            )
 
     def __call__(self, img: np.ndarray | torch.Tensor, **kwargs) -> np.ndarray | torch.Tensor:
         # Convert numpy array to torch tensor if needed
@@ -823,26 +908,17 @@ class ImagePaddingResize(DataTransform):
         # if img.ndim != 4:
         #     raise ValueError(f"(b,c,h,w) expected, but {img.shape}")
 
-        # Validate pad_mode
-        if self.pad_mode not in ["top", "center", "bottom"]:
-            raise ValueError(
-                f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
-            )
-
         cur_height, cur_width = img.shape[-2:]  # (h, w)
-        # print(f"@=> Current image shape: {img.shape}")
         # Calculate resize dimensions maintaining aspect ratio
         ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
         resized_height = int(cur_height / ratio)
         resized_width = int(cur_width / ratio)
-        # print(f"@=> Resized image shape: {resized_height}, {resized_width}")
         # Resize image
         resized_img = v2.functional.resize(img, size=(resized_height, resized_width))
 
         # Calculate total padding needed
         pad_height = max(0, int(self.target_shape[0] - resized_height))
         pad_width = max(0, int(self.target_shape[1] - resized_width))
-        # print(f"@=> Pad height: {pad_height}, pad width: {pad_width}")
 
         # Calculate padding for each side based on pad_mode
         pad_left = pad_width // 2
@@ -1007,7 +1083,7 @@ class AddFieldsTransform(DataTransform):
         return result
 
 
-@dataclass(frozen=True)
+@dataclass
 class DataTransformConfig(draccus.ChoiceRegistry):
     """
     This is the data processing pipeline that defines the data processing
@@ -1025,45 +1101,57 @@ class DataTransformConfig(draccus.ChoiceRegistry):
     # 1. Sensor Preprocessor
     # Process the raw sensor data, including:
     #   - Rotation Repr conversion, if applicable.
-    sensor_preprocessor: DataTransform = field(default_factory=EmptyDataTransform)
+    sensor_preprocessor: DataTransform | None = field(default_factory=EmptyDataTransform)
     # 2. Dataset Postprocessor
     # Process the data coming out of LeRobot Dataset.
     # Should not change the structure of the data struct.
     #   - Image Resizing, cropping, etc. Augmentations are applied in dataset, not here.
     #   - repr conversion, if applicable.
     #   - action relativity processing, if applicable.
-    dataset_postprocessor: DataTransform = field(default_factory=EmptyDataTransform)
+    dataset_postprocessor: DataTransform | None = field(default_factory=EmptyDataTransform)
     # 3. Model Preprocessor
     # Process the data coming inside of Model.
     #   - Repacking the observation dictionary.
-    model_preprocessor: DataTransform = field(default_factory=EmptyDataTransform)
+    model_preprocessor: DataTransform | None = field(default_factory=EmptyDataTransform)
     # 4. Action Postprocessor
     # Process the action coming out of Model.
     # For instance, if the action needs repr conversion, relativity processing, split of multi-robot action, etc.
-    output_processor: DataTransform = field(default_factory=EmptyDataTransform)
+    output_processor: DataTransform | None = field(default_factory=EmptyDataTransform)
 
-    # def apply_deploy_preprocess(
-    #     self,
-    #     data: Dict[str, np.ndarray],
-    #     device: torch.device
-    # ) -> Dict[str, np.ndarray | torch.Tensor]:
-    #     data = self.sensor_preprocessor(data)
-    #     data = self.model_preprocessor(data)
-    #     return data
+    def update(self, other: "DataTransformConfig"):
+        """
+        Override the current transform with another transform.
+        Used for policy-specific data transform.
+        """
+        if other.sensor_preprocessor is not None:
+            self.sensor_preprocessor = other.sensor_preprocessor
+        if other.dataset_postprocessor is not None:
+            self.dataset_postprocessor = other.dataset_postprocessor
+        if other.model_preprocessor is not None:
+            self.model_preprocessor = other.model_preprocessor
+        if other.output_processor is not None:
+            self.output_processor = other.output_processor
 
-    # def apply_train_preprocess(
-    #     self,
-    #     data: Dict[str, Any],
-    #     device: torch.device
-    # ) -> Dict[str, Any]:
-    #     data = self.model_preprocessor(data)
-    #     return data
+    @classmethod
+    def create_override_config(
+        self,
+        *,
+        sensor_preprocessor: DataTransform | None = None,
+        dataset_postprocessor: DataTransform | None = None,
+        model_preprocessor: DataTransform | None = None,
+        output_processor: DataTransform | None = None,
+    ) -> "DataTransformConfig":
+        """
+        Create a new data transform config for overriding the current transform.
+        We have an assumption that override happens only if the transform is not None.
+        """
+        return DataTransformConfig(
+            sensor_preprocessor=sensor_preprocessor,
+            dataset_postprocessor=dataset_postprocessor,
+            model_preprocessor=model_preprocessor,
+            output_processor=output_processor,
+        )
 
-    # def apply_record_preprocess(self, data: Dict[str, Any]) -> Dict[str, Any]:
-    #     data = self.sensor_preprocessor(data)
-    #     return data
 
-    # def apply_deploy_postprocess(self, data: Dict[str, Any]) -> Dict[str, Any]:
-    #     data = self.output_processor(data)
-    #     return data
+DataTransformConfig.register_subclass("default", DataTransformConfig)
 

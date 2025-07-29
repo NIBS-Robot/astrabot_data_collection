@@ -9,10 +9,12 @@ Description:
 - Added some customized metas, e.g. prompt augmentations, skill grounding, etc.
 """
 
+import os
 import re
 import importlib.resources
 import json
 import shutil
+import hashlib
 import logging
 import textwrap
 from collections.abc import Iterator
@@ -96,6 +98,14 @@ MAPPING_DTYPE = {
     FeatureType.VISUAL: "video",
     FeatureType.STATE: "float32",
     FeatureType.ACTION: "float32",
+}
+
+DATASET_TORCH_DTYPE_MAPPING = {
+    "float32": torch.float32,
+    "int64": torch.int64,
+    "depth": torch.float32,
+    "video": torch.uint8,
+    "image": torch.uint8,
 }
 
 
@@ -568,6 +578,17 @@ def get_hf_features_from_features(features: Dict) -> datasets.Features:
     return datasets.Features(hf_features)
 
 
+def safe_hash(input_tuple):
+    # keep 128 bits of the hash
+    tuple_string = repr(input_tuple).encode("utf-8")
+    sha256 = hashlib.sha256()
+    sha256.update(tuple_string)
+
+    seed = int(sha256.hexdigest(), 16)
+
+    return seed & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+
+
 def init_dummy_features(
     features: Dict[str, PolicyFeatureMeta | Dict],
     is_tensor: bool = False,
@@ -686,7 +707,7 @@ def update_feature_meta_after_transform(
     return shape_meta
 
 
-def task_config_to_dataset_features(
+def sensor_to_dataset_features(
     cfg_features: Dict[str, PolicyFeatureMeta],
     sensor_preprocessor: DataTransform | List[DataTransform],
     convert_to_dataset_meta: bool = True,

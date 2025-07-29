@@ -94,7 +94,7 @@ class RealmanInferenceWrapper(BaseInferenceWrapper):
         # self.shape_meta = shape_meta
         self.n_obs_steps = self.cfg.n_obs_steps
         self.n_action_steps = self.cfg.n_action_steps
-        self.action_relative_to_pose = self.cfg.task.dataset.action_relative_to_pose
+        self.action_relative_to_pose = self.cfg.robot_setup.dataset.action_relative_to_pose
         self.abs_action = self.action_relative_to_pose is None
 
     @torch.no_grad()

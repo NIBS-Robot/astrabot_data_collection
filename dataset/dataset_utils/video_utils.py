@@ -33,7 +33,7 @@ def get_frames_by_indices(
     indices: list[int] | np.ndarray,
     video_backend: str = "decord",
     video_backend_kwargs: dict = {},
-) -> np.ndarray:
+) -> torch.Tensor:
     if video_backend == "decord":
         vr = decord.VideoReader(video_path, **video_backend_kwargs)
         frames = vr.get_batch(indices)

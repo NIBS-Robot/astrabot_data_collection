@@ -36,7 +36,7 @@ from common.constants import (
 
 
 @DataTransformConfig.register_subclass("evt1c_arm")
-@dataclass(frozen=True)
+@dataclass
 class EVT1CArmDataCfg(DataTransformConfig):
     """
     Data transform config for EVT1C arms-only.

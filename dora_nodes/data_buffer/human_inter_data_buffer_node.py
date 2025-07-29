@@ -16,13 +16,13 @@ import pyarrow as pa
 from common.robot_setups import RobotSetupConfig
 from common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
+    DataBufferMode,
 )
 
 
 def main():
     # ============================Env var setup============================
-    dataset_config = str(os.getenv("DATASET_CONFIG"))
-    dataset_config = yaml.safe_load(open(dataset_config, "r"))
+    data_buffer_mode = DataBufferMode(os.getenv("MODE", "data_collection"))
     obs_step = int(os.getenv("OBS_STEP", "1"))  # Must be specified for deployment.
     robot_type = str(os.getenv("ROBOT_TYPE"))
     sample_fps = float(
@@ -66,6 +66,7 @@ def main():
                 if event["value"][0].as_py():
                     teleop_mode = not teleop_mode
             elif dora_id in buffer_features.keys():
+                #print(event)
                 value = event["value"].to_numpy()
                 data_buffer.put(key=dora_id, value=value)
             # ====================Tick is the sampling timer====================
@@ -76,6 +77,7 @@ def main():
                     # Not in teleop mode, do not publish the buffer.
                     continue
                 frame = data_buffer.get_last()  # Get data involving the actions.
+                #print(f"[obs_buffer_node] frame: {frame}")
                 node.send_output("obs_dict_recorder", pa.array([frame]))
             # ====================Replan trigger====================
             # This is used to sample the latest multi-timestep frames during replan.

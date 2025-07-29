@@ -108,6 +108,7 @@ class LeRobotDatasetMetadata:
             # If training involves skills, load the skill metadata from the dataset.
             # For data collection we don't quite need to load the skill meta, just the skill ids.
             self.skills = load_skills_metadata(self.root, self.skill_ids)
+        logging.debug(f"[LeRobotDatasetMetadata] Skills loaded: {self.skills}")
 
         # Training related metadata
         # TODO: This needs to be refactored.
@@ -410,7 +411,7 @@ class LeRobotDatasetMetadata:
     ) -> str:
         """Get the skill description for a given skill ID."""
         skill_meta = self.skills[skill_id]
-        return skill_meta.get_prompt()
+        return skill_meta.get_minimal_prompt()
 
     # def get_prompts_from_skill_sequence(
     #     self,
@@ -607,9 +608,9 @@ class LeRobotDatasetMetadata:
         repo_id: str,
         fps: int,
         root: str | Path | None = None,
-        robot_type: str | None = None,
+        robot_type: str | None = None,  # Override the robot type from the robot setup.
         task_setup: RobotSetupConfig | None = None,
-        features: dict | None = None,
+        features: dict | None = None,  # Override the features from the robot setup.
         use_videos: bool = True,
         use_depth: bool = False,
         skill_sequence: list[str] | None = None,
