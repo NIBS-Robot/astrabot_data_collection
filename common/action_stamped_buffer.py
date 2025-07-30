@@ -17,7 +17,7 @@ import time
 # from typing import Dict
 # import numba
 from collections import deque
-from common.utils.action_util import (
+from robot_common.utils.action_util import (
     interpolate_action_with_gripper,
     interpolate_joint_angles_with_gripper,
     interpolate_smoothing_joint_angles_with_gripper,

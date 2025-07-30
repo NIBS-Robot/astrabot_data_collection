@@ -10,7 +10,7 @@ Description:
 
 import os
 import yaml
-from common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
+from robot_common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
 import dora
 import hydra
 import pyarrow as pa
