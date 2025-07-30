@@ -12,7 +12,7 @@ from matplotlib import pyplot as plt
 import numpy as np
 from scipy.spatial.transform import Rotation
 import pyarrow as pa
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 
 
 def plot_specific_transform(ax, R, translation):

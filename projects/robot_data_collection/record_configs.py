@@ -9,8 +9,8 @@ Description: TODO: not in use.
 '''
 
 from dataclasses import dataclass, field
-from common.robot_setups import RobotSetupConfig
-from common.dataset.dataset_configs import RecordLeRobotDatasetConfig
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.dataset.dataset_configs import RecordLeRobotDatasetConfig
 
 
 @dataclass
@@ -34,7 +34,7 @@ class RecordPipelineConfig:
 #     from robot_learning.config.factory import *
 
 #     cfg = RecordPipelineConfig()
-#     cfg.task = get_task_config("xarm_wsg")
+#     cfg.robot_setup = get_task_config("xarm_wsg")
 #     with open("record_configs.yaml", "w") as f:
 #         draccus.dump(cfg, f)
 #     print(cfg)

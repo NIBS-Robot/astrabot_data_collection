@@ -11,7 +11,7 @@ import os
 import dora
 import pyarrow as pa
 from robot_data_collection.dataset_recorders import LeRobotDatasetRecorder
-from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from robot_common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 
 
 @safe_stop_image_writer  # Wait for the image writer to finish before terminating.
@@ -56,8 +56,10 @@ def main():
 
             # Handle observation data
             if dora_id == "obs_dict":
+                print(f"[Recorder Node] obs_dict_recorder: {event}")
                 if not recorder.episode_start:
                     continue
+                #print(f"[Recorder Node] obs_dict_recorder: {event}")
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
                 recorder.add_frame(obs_dict)
 

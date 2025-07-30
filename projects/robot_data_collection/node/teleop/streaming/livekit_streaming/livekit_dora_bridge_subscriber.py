@@ -43,7 +43,7 @@ from asyncio import Event, Lock
 import pyarrow as pa
 import requests
 from loguru import logger
-from common.utils.dora import DoraImageCodec, RGB8
+from robot_common.utils.dora import DoraImageCodec, RGB8
 
 LIVEKIT_SERVER_IP: str = os.environ.get("LIVEKIT_SERVER_IP", "192.168.10.13")
 LIVEKIT_SERVER_PORT: str = os.environ.get("LIVEKIT_SERVER_PORT", "7880")

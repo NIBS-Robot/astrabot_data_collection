@@ -2,7 +2,7 @@
 import rerun as rr
 import os
 from dora import Node
-from common.utils.utils_fn import force_getenv
+from robot_common.utils.utils_fn import force_getenv
 
 
 class RerunLaunchNode:

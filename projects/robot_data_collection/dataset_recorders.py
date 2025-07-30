@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-07-14 12:43:20
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-07-14 13:00:00
-FilePath: /code/projects/robot_learning/robot_learning/data_collection_dora/dataset_recorders.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-25 20:18:12
+FilePath: /rndcode/projects/robot_data_collection/dataset_recorders.py
 Description:
 - Refactored dataset recorder using the new config system. - v.07/14/2025
 """
@@ -15,9 +15,9 @@ import shutil
 import numpy as np
 from typing import Dict, List
 from pathlib import Path
-from common.utils.utils_fn import log_say
-from common.robot_setups import RobotSetupConfig
-from common.data_types import DatasetEpisodeQuality
+from robot_common.utils.utils_fn import log_say
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from enum import Enum
 
@@ -45,9 +45,7 @@ def parse_dora_graph_path(dora_graph_path: str, config_path: str) -> str:
         else:
             # Fallback to dataset config directory
             config_dir = os.path.dirname(os.path.abspath(config_path))
-            config_relative_path = os.path.join(
-                config_dir, dora_graph_path
-            )
+            config_relative_path = os.path.join(config_dir, dora_graph_path)
             if os.path.exists(config_relative_path):
                 dora_graph_path = config_relative_path
                 print(
@@ -72,7 +70,7 @@ def get_episode_quality(skill_quality_list: List[str]) -> str:
     if not skill_quality_list:
         return "N/A"
     unique_qualities = set(skill_quality_list)
-    
+
     # 5. If only 'abort' exists, return 'abort'.
     if unique_qualities == {"abort"}:
         return "abort"
@@ -134,22 +132,27 @@ class LeRobotDatasetRecorder:
         # Get dora graph path from environment
         self.dora_graph_path = dora_graph_path
         self.human_interference_mode = False
-        print(
+        self.send_instruction = send_instruction
+        self.log(
             f"[{robot_type}_recorder] DORA_GRAPH_PATH from env: {self.dora_graph_path}"
         )
 
         # Resolve absolute path. TODO: Make this a util function.
         if self.dora_graph_path and skill_config_path:
             # If path is relative, resolve it
-            self.dora_graph_path = parse_dora_graph_path(self.dora_graph_path, skill_config_path)
-        print(f"[{robot_type}_recorder] Final dora_graph_path: {self.dora_graph_path}")
+            self.dora_graph_path = parse_dora_graph_path(
+                self.dora_graph_path, skill_config_path
+            )
+        self.log(
+            f"[{robot_type}_recorder] Final dora_graph_path: {self.dora_graph_path}"
+        )
 
         # Initialize dataset parameters
         self.task_id = task_id
 
         # Initialize task setup config from the robot type used.
         self.task_setup_config = RobotSetupConfig.get_task_config(robot_type)
-        print(f"[dataset_recorder] Using task setup from {robot_type}.")
+        self.log(f"[dataset_recorder] Using task setup from {robot_type}.")
 
         self.raw_features = {
             **self.task_setup_config.sensor_features,
@@ -182,8 +185,6 @@ class LeRobotDatasetRecorder:
         # Log current skill id and skill instruction.
         self.current_skill_id = None
         self.current_skill_instruction = None
-
-        self.send_instruction = send_instruction
         if self.send_instruction:
             self.data_collection_instruction = "Preset"
 
@@ -217,13 +218,15 @@ class LeRobotDatasetRecorder:
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
             self.episode_saved = self.dataset.meta.info["total_episodes"]
             self.episode_count = self.episode_saved
-            print(
+            self.log(
                 f"[{self.robot_type}_recorder] Resuming from: {self.root} with {self.episode_saved} episodes saved."
             )
         else:
-            self.root = Path(DEFAULT_DATASET_ROOT.format(time.strftime("%Y-%m-%d_%H-%M-%S")))
+            self.root = Path(
+                DEFAULT_DATASET_ROOT.format(time.strftime("%Y-%m-%d_%H-%M-%S"))
+            )
             dataset_features = self.task_setup_config.dataset_features
-            print(f"[dataset_recorder] dataset_features: {dataset_features}")
+            self.log(f"[dataset_recorder] dataset_features: {dataset_features}")
             self.dataset = LeRobotDatasetManager.create(
                 repo_id=repo_id,
                 fps=fps,
@@ -244,8 +247,9 @@ class LeRobotDatasetRecorder:
             self.episode_count = 0  # Number of epsiode started.
         # Initialize audio recorder if needed
         if self.use_audio:
-            from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
-            print(f"[{self.robot_type}_recorder] Using audio recorder.")
+            from robot_common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
+
+            self.log(f"[{self.robot_type}_recorder] Using audio recorder.")
             self.audio_folder = self.dataset.root / "audio"
             os.makedirs(self.audio_folder, exist_ok=True)
             self.audio_recorder = AudioRecorder()
@@ -258,8 +262,9 @@ class LeRobotDatasetRecorder:
     @property
     def pending_save_episode(self):
         if self.episode_count != self.episode_saved:
-            assert self.episode_count == self.episode_saved + 1, \
+            assert self.episode_count == self.episode_saved + 1, (
                 f"Episode count {self.episode_count} is not equal to episode saved {self.episode_saved} + 1."
+            )
             return True
         else:
             return False
@@ -274,17 +279,19 @@ class LeRobotDatasetRecorder:
         for key in obs_dict.keys():
             # Recover to original shape.
             obs_dict[key] = obs_dict[key].reshape(self.raw_features[key].shape)
-            # print(f"[lerobotdataset_recorder] reshape {key} to {self.sensor_features[key].shape}")
+            # self.log(f"[lerobotdataset_recorder] reshape {key} to {self.sensor_features[key].shape}")
         obs_dict = self.sensor_preprocessor(obs_dict)
         # for key, value in obs_dict.items():
-        #     print(f"[dataset_recorder] Saved {key}: {value.shape}")
+        #     self.log(f"[dataset_recorder] Saved {key}: {value.shape}")
         obs_dict["task_id"] = str(self.task_id)
         assert self.current_skill_id is not None
         if self.human_interference_mode:
-            obs_dict["skill_id"] = str(self.current_skill_id)+"_recover"
+            obs_dict["skill_id"] = str(self.current_skill_id) + "_recover"
         else:
             obs_dict["skill_id"] = str(self.current_skill_id)
         # obs_dict["skill_instruction"] = str(self.current_skill_instruction)
+        # for key in obs_dict.keys():
+        #     print(f"[dataset_recorder] Adding frame: {key}: {obs_dict[key].shape}")
         self.dataset.add_frame(obs_dict)
         self.episode_frame_count += 1
 
@@ -293,13 +300,17 @@ class LeRobotDatasetRecorder:
             # Handle the exception of no frame recorded for the first skill,
             # Then we make the new skill as the first skill.
             self.episode_skill_labels["skill_sequence"] = [self.current_skill_id]
-            self.log(f"No frame recorded for previous skill, Setting the new skill as the first skill.")
+            self.log(
+                "No frame recorded for previous skill, Setting the new skill as the first skill."
+            )
         else:
             # Append the next skill to the skill sequence.
             self.episode_skill_labels["skill_sequence"].append(self.current_skill_id)
             # Label the previous skill.
             self.episode_skill_labels["breakpoints"].append(self.episode_frame_count)
-            self.episode_skill_labels["skill_quality"].append(quality)  # TODO (C.C): handle skill status internally
+            self.episode_skill_labels["skill_quality"].append(
+                quality
+            )  # TODO (C.C): handle skill status internally
 
     def set_current_skill(self, skill_id: str, skill_instruction: str):
         """Set the current skill ID."""
@@ -321,28 +332,40 @@ class LeRobotDatasetRecorder:
             # Handle post-recording sanity checks.
             if self.pending_save_episode:
                 # Potentially an unsaved episode.
-                self.log(f"Episode {self.episode_count} is not saved. Please label and save it.")
+                self.log(
+                    f"Episode {self.episode_count} is not saved. Please label and save it."
+                )
                 self.episode_start = False
                 return self.episode_start
 
             # Handle pre-recording sanity checks.
             if len(self.episode_skill_labels["skill_sequence"]) == 0:
-                self.log(f"No initial skill id set. Please set the initial skill id first.")
+                self.log(
+                    "No initial skill id set. Please set the initial skill id first."
+                )
                 self.episode_start = False
                 return self.episode_start
-            assert len(self.episode_skill_labels["skill_sequence"]) == 1, \
+            assert len(self.episode_skill_labels["skill_sequence"]) == 1, (
                 f"Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
-            assert self.episode_skill_labels["skill_sequence"][0] == self.current_skill_id, \
+            )
+            assert (
+                self.episode_skill_labels["skill_sequence"][0] == self.current_skill_id
+            ), (
                 f"Initial skill id is not set. Current skill label: {self.episode_skill_labels}"
-            assert len(self.episode_skill_labels["skill_quality"]) == 0, \
+            )
+            assert len(self.episode_skill_labels["skill_quality"]) == 0, (
                 f"Current skill label: {self.episode_skill_labels}"
-            assert len(self.episode_skill_labels["breakpoints"]) == 0, \
+            )
+            assert len(self.episode_skill_labels["breakpoints"]) == 0, (
                 f"Current skill label: {self.episode_skill_labels}"
+            )
 
             self.episode_count += 1  # Record number of episodes, not index of episodes.
             if self.use_audio:
                 self.audio_recorder.start()
-            self.log(f"Episode {self.episode_count - 1} started. {self.current_skill_instruction}")
+            self.log(
+                f"Episode {self.episode_count - 1} started. {self.current_skill_instruction}"
+            )
             self.episode_start = True
         elif self.episode_start:
             if self.episode_frame_count == 0:
@@ -350,7 +373,9 @@ class LeRobotDatasetRecorder:
                 self.episode_start = False
                 self._abort_episode()
             else:
-                self.log(f"Episode {self.episode_count - 1} stopped, label the episode and save it.")
+                self.log(
+                    f"Episode {self.episode_count - 1} stopped, label the episode and save it."
+                )
                 self.episode_start = False
             if self.use_audio:
                 self.audio_recorder.stop_recording()
@@ -364,18 +389,28 @@ class LeRobotDatasetRecorder:
         if self.use_audio:
             # TODO: Move this inside of the dataset_manager!
             audio_file_path = (
-                self.audio_folder / f"chunk_{chunk:03d}"
+                self.audio_folder
+                / f"chunk_{chunk:03d}"
                 / f"episode_{self.episode_count:06d}.wav"
             )
             if audio_file_path.exists():
                 os.remove(audio_file_path)
-                print(f"[{self.robot_type}_recorder] Deleted audio file: {audio_file_path}")
+                self.log(
+                    f"[{self.robot_type}_recorder] Deleted audio file: {audio_file_path}"
+                )
         if self.use_depth:
             for depth_key in SVO2_DIR_MAP.keys():
-                depth_file_path = self.depth_folder / f"chunk_{chunk:03d}" / depth_key / f"episode_{self.episode_count:06d}.svo2"
+                depth_file_path = (
+                    self.depth_folder
+                    / f"chunk_{chunk:03d}"
+                    / depth_key
+                    / f"episode_{self.episode_count:06d}.svo2"
+                )
                 if depth_file_path.exists():
                     os.remove(depth_file_path)
-                    print(f"[{self.robot_type}_recorder] Deleted depth data: {depth_file_path}")
+                    self.log(
+                        f"[{self.robot_type}_recorder] Deleted depth data: {depth_file_path}"
+                    )
         self.episode_count -= 1
         self.episode_frame_count = 0
         self.episode_skill_labels = {
@@ -385,15 +420,16 @@ class LeRobotDatasetRecorder:
         }
 
     def save_episode(self, quality: str):
-        assert quality in DatasetEpisodeQuality._value2member_map_, \
+        assert quality in DatasetEpisodeQuality._value2member_map_, (
             f"Invalid quality: {quality}. Valid qualities: {DatasetEpisodeQuality._value2member_map_.keys()}"
+        )
         """Save the current episode with the given status."""
         if not self.episode_start and self.pending_save_episode:
             # There is an episode to save.
             if self.episode_frame_count == 0:
                 # If no frame is recorded, abort the episode.
                 self._abort_episode()
-                self.log(f"No frame recorded.")
+                self.log("No frame recorded.")
             elif quality == DatasetEpisodeQuality.ABORT:
                 # If the episode is labeled as aborted, abort the episode.
                 self.log(f"Episode {self.episode_count - 1} aborted.")
@@ -403,7 +439,9 @@ class LeRobotDatasetRecorder:
                 self.episode_skill_labels["skill_quality"].append(quality)
 
                 # Determine the quality of the entire episode.
-                episode_quality = get_episode_quality(self.episode_skill_labels["skill_quality"])
+                episode_quality = get_episode_quality(
+                    self.episode_skill_labels["skill_quality"]
+                )
 
                 # Prepare additional metadata.
                 additional_metadata = {
@@ -413,7 +451,7 @@ class LeRobotDatasetRecorder:
                     "collection_time": time.strftime("%Y-%m-%d %H:%M:%S"),
                     "frame_labels": {
                         "skill": self.episode_skill_labels,
-                    }
+                    },
                 }
 
                 # Save the episode.
@@ -425,41 +463,68 @@ class LeRobotDatasetRecorder:
 
                 # If the episode is not saved, clear the episode buffer and decrement the episode count.
                 if not save_status:
-                    self.log(f"Episode {self.episode_count - 1} failed to save, aborting.")
+                    self.log(
+                        f"Episode {self.episode_count - 1} failed to save, aborting."
+                    )
                     self._abort_episode()
                     self.log(f"Error saving episode {self.episode_count - 1} aborted.")
                 else:
                     # TODO: May move these to the dataset class?
                     if self.use_audio:
-                        chunk = self.dataset.meta.get_episode_chunk(self.episode_count-1)
+                        chunk = self.dataset.meta.get_episode_chunk(
+                            self.episode_count - 1
+                        )
                         audio_chunk_dir = self.audio_folder / f"chunk_{chunk:03d}"
                         audio_chunk_dir.mkdir(exist_ok=True)
-                        audio_file_path = audio_chunk_dir / f"episode_{self.episode_count-1:06d}.wav"
+                        audio_file_path = (
+                            audio_chunk_dir
+                            / f"episode_{self.episode_count - 1:06d}.wav"
+                        )
                         self.audio_recorder.save(audio_file_path)
-                        print(f"[{self.robot_type}_recorder] Audio saved to {audio_file_path}")
+                        self.log(
+                            f"[{self.robot_type}_recorder] Audio saved to {audio_file_path}"
+                        )
 
                     if self.use_depth:
-                        chunk = self.dataset.meta.get_episode_chunk(self.episode_count-1)
+                        chunk = self.dataset.meta.get_episode_chunk(
+                            self.episode_count - 1
+                        )
                         depth_chunk_dir = self.depth_folder / f"chunk_{chunk:03d}"
                         depth_chunk_dir.mkdir(exist_ok=True)
                         for key, svo2_dir in SVO2_DIR_MAP.items():
                             # Get the latest svo2 file from the source directory
-                            assert svo2_dir.exists(), f"Depth data folder {svo2_dir} does not exist."
-                            svo2_files = [f for f in svo2_dir.iterdir() if f.suffix == '.svo2']
+                            assert svo2_dir.exists(), (
+                                f"Depth data folder {svo2_dir} does not exist."
+                            )
+                            svo2_files = [
+                                f for f in svo2_dir.iterdir() if f.suffix == ".svo2"
+                            ]
                             # get latest svo2 file in the corresponding key folder.
-                            latest_svo2 = max(svo2_files, key=lambda x: x.stat().st_ctime)
+                            latest_svo2 = max(
+                                svo2_files, key=lambda x: x.stat().st_ctime
+                            )
                             # source_path = svo2_dir / latest_svo2
                             # Create destination path with 6-digit episode number in the chunk directory
                             dest_path = depth_chunk_dir / key
                             if not dest_path.exists():
                                 dest_path.mkdir(exist_ok=True)
                             # Copy the file
-                            shutil.move(latest_svo2, dest_path / f"episode_{self.episode_count-1:06d}.svo2")
-                            print(f"[{self.robot_type}_recorder] Depth data {key} saved to {dest_path}")
+                            shutil.move(
+                                latest_svo2,
+                                dest_path
+                                / f"episode_{self.episode_count - 1:06d}.svo2",
+                            )
+                            self.log(
+                                f"[{self.robot_type}_recorder] Depth data {key} saved to {dest_path}"
+                            )
 
                     self.episode_saved += 1
-                    assert not self.pending_save_episode, "No episode to save, should not happen."
-                    self.log(f"Episode {self.episode_count - 1} saved, labeled as {quality}.")
+                    assert not self.pending_save_episode, (
+                        "No episode to save, should not happen."
+                    )
+                    self.log(
+                        f"Episode {self.episode_count - 1} saved, labeled as {quality}."
+                    )
                     self.episode_frame_count = 0
                     self.episode_skill_labels = {
                         "skill_sequence": [],
