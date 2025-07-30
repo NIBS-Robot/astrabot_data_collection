@@ -3,7 +3,7 @@
  # @Author: Si-Yuan Huang siyuan.huang@astrabot.com
  # @Date: 2025-07-25 11:38:11
  # @LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
- # @LastEditTime: 2025-07-25 11:45:38
+ # @LastEditTime: 2025-07-30 16:04:13
  # @FilePath: /robot_packages/scripts/release/push_robot_data_collection.sh
  # @Description: 
  # 
@@ -37,5 +37,5 @@ fi
 
 
 git subtree push --prefix=projects/robot_data_collection robot_data_collection main
-git subtree push --prefix=projects/common robot_common main
+git subtree push --prefix=projects/robot_common robot_common main
 

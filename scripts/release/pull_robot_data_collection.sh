@@ -3,8 +3,8 @@
  # @Author: Si-Yuan Huang siyuan.huang@astrabot.com
  # @Date: 2025-07-25 10:28:47
  # @LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
- # @LastEditTime: 2025-07-25 11:24:54
- # @FilePath: /rndcode/scripts/release/pull_robot_data_collection.sh
+ # @LastEditTime: 2025-07-30 16:04:28
+ # @FilePath: /robot_packages/scripts/release/pull_robot_data_collection.sh
  # @Description: 
  # 
 ### 
@@ -34,5 +34,5 @@ git fetch robot_data_collection main
 echo "Pulling robot_data_collection from robot_data_collection remote..."
 git subtree pull --prefix=projects/robot_data_collection robot_data_collection main
 
-echo "Pulling robot_common from robot_common remote..."
-git subtree pull --prefix=projects/common robot_common main
+# echo "Pulling robot_common from robot_common remote..."
+# git subtree pull --prefix=projects/robot_common robot_common main
