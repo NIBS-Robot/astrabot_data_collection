@@ -678,6 +678,7 @@ class LeRobotDatasetManager(BaseDataset):
         self.consolidated = False
 
         if self.live_upload:
+            self.consolidate()
             self.episode_waiting_queue.put(episode_index)
         return True
 
@@ -699,7 +700,7 @@ class LeRobotDatasetManager(BaseDataset):
         """
         This function is used to upload the episode to the object storage.
         """
-        self.consolidate()
+        #self.consolidate()
         # find all files related to the episode
         episode_str = f"{episode_index:06d}"
         files_to_upload = []
@@ -708,7 +709,8 @@ class LeRobotDatasetManager(BaseDataset):
                 files_to_upload.append(path)
 
         # always sync meta folder
-        files_to_upload += [self.root / "meta"]
+        # Add all files in meta folder
+        folders_to_upload = [self.root / "meta"]
 
         # upload files to object storage
         if files_to_upload:
@@ -732,12 +734,18 @@ class LeRobotDatasetManager(BaseDataset):
                         # Get relative path from dataset root
                         rel_path = file_path.relative_to(self.root)
                         # Add include filter for this specific path
-                        filter_rules.extend(["--filter", f"+ {rel_path}"])
+                        filter_rules.extend(["--include", f"{rel_path}"])
                     else:
                         logging.warning(f"File/directory not found: {file_path}")
-
-                # Add exclude all rule at the end
-                filter_rules.extend(["--filter", "- *"])
+                        
+                for folder_path in folders_to_upload:
+                    if folder_path.exists():
+                        # Get relative path from dataset root
+                        rel_path = folder_path.relative_to(self.root)
+                        # Add include filter for this specific path
+                        filter_rules.extend(["--include", f"{rel_path}/**"])
+                    else:
+                        logging.warning(f"File/directory not found: {folder_path}")
 
                 # Configure rclone options as a list of arguments
                 rclone_args = [
@@ -757,10 +765,10 @@ class LeRobotDatasetManager(BaseDataset):
                 logging.info(
                     f"Uploading episode {episode_index} files to remote storage"
                 )
-                logging.debug(
+                print(
                     f"Rclone sync with filters: {str(self.root)} -> {remote_base}"
                 )
-                logging.debug(f"Filter rules: {filter_rules}")
+                print(f"Filter rules: {filter_rules}")
 
                 # Use rclone Python API to sync with filters
                 # This will sync only the files/directories specified in include_filters
@@ -932,7 +940,7 @@ class LeRobotDatasetManager(BaseDataset):
 
     def consolidate(
         self,
-        run_compute_stats: bool = True,
+        run_compute_stats: bool = False,
         keep_image_files: bool = False,
         **kwargs,
     ) -> None:
