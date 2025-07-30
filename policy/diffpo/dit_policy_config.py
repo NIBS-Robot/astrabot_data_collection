@@ -1,6 +1,6 @@
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
-from common.data_types import NormalizationMode
-from common.data_types import FeatureType
+from robot_common.data_types import NormalizationMode
+from robot_common.data_types import FeatureType
 from dataclasses import dataclass, field
 from policy_learning.policy.modules.action_head.diffusion.scheduler.configs import (
     SchedulerConfig,
@@ -8,7 +8,7 @@ from policy_learning.policy.modules.action_head.diffusion.scheduler.configs impo
 )
 from policy_learning.training.optim.schedulers import DiffuserSchedulerConfig
 from policy_learning.training.optim import AdamWConfig
-from common.data_types import ActionType
+from robot_common.data_types import ActionType
 from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoderConfig
 from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiTConfig
 from policy_learning.policy.modules.language import LlamaEncoderConfig

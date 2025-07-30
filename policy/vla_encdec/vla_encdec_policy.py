@@ -13,7 +13,7 @@ Description: VLA Encoder-Decoder Policy Implementation.
 import torch
 import torch.nn as nn
 from torch import Tensor
-from common.constants import (
+from robot_common.constants import (
     ACTION,
     PROMPT_PREFIX,
 )
@@ -28,11 +28,11 @@ except ImportError:
     # For transformers >= 4.52.x
     from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
     from transformers.trainer_pt_utils import get_parameter_names
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from policy_learning.policy.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig
-from common.data_types import FeatureType
+from robot_common.data_types import FeatureType
 
 
 def prepare_images(

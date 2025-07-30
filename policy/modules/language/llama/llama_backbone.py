@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
-from common.constants import PROMPT_PREFIX
+from robot_common.constants import PROMPT_PREFIX
 from transformers import AutoTokenizer, LlamaModel
 from policy_learning.policy.modules.module_config import ModuleConfig
 from policy_learning.policy.modules.language.utils.embedding_cache import (

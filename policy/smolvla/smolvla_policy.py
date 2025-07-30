@@ -33,8 +33,8 @@ import torch.nn as nn
 import safetensors.torch
 import torch.nn.functional as F
 from typing import Dict, Any, List
-# from common.data_types import ActionType
-from common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
+# from robot_common.data_types import ActionType
+from robot_common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 from transformers import AutoProcessor
 from policy_learning.policy.smolvla.utils import (
     pad_vector,
@@ -44,7 +44,7 @@ from policy_learning.policy.smolvla.utils import (
     make_att_2d_masks,
     create_sinusoidal_pos_embedding,
 )
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
