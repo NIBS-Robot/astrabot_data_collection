@@ -25,14 +25,14 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
 
 # ================Quest publishers===============
   - id: robot_livekit_subscriber
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../../livekit-bridge-subscriber
+      source: ../../../../../livekit-bridge-subscriber # replace
       inputs:
         # tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -131,7 +131,7 @@ nodes:
       envs:
         IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
-        CAMERA_INFO_PATH: /home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml
+        CAMERA_INFO_PATH: ../config/xarm_umi/camera_info.yaml
 
 # ================Data recorder===============
   - id: data_buffer
@@ -146,7 +146,7 @@ nodes:
         - obs_dict
       envs:
         MODE: data_collection
-        ROBOT_TYPE: umi
+        ROBOT_TYPE: xarm_umi
         DATA_RETRIVAL_LATENCY: "0.001"
 
   - id: recorder
@@ -171,16 +171,16 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        ROBOT_TYPE: umi
-        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        ROBOT_TYPE: xarm_umi
+        SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
         # TODO: change this to the name of the collector.
         COLLECTOR_NAME: Junhao
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 0
-        TASK_ID: xarm_mobile_dual:chess_play
+        TASK_ID: xarm_umi:pick_place_chess
         FPS: 30
 # ================Keyboard Node===============
   - id: keyboard
