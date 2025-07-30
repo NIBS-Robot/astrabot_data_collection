@@ -1,7 +1,7 @@
 import json
 from typing import List
 from pathlib import Path
-from common.dataset.dataset_utils.utils import load_jsonlines, write_jsonlines
+from robot_common.dataset.dataset_utils.utils import load_jsonlines, write_jsonlines
 
 
 TASK_STATUS_MAP = {

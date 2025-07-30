@@ -15,9 +15,9 @@ import shutil
 import numpy as np
 from typing import Dict, List
 from pathlib import Path
-from common.utils.utils_fn import log_say
-from common.robot_setups import RobotSetupConfig
-from common.data_types import DatasetEpisodeQuality
+from robot_common.utils.utils_fn import log_say
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from enum import Enum
 
@@ -247,7 +247,7 @@ class LeRobotDatasetRecorder:
             self.episode_count = 0  # Number of epsiode started.
         # Initialize audio recorder if needed
         if self.use_audio:
-            from common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
+            from robot_common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
 
             self.log(f"[{self.robot_type}_recorder] Using audio recorder.")
             self.audio_folder = self.dataset.root / "audio"
