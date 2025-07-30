@@ -17,14 +17,14 @@ import numpy as np
 import pyrealsense2 as rs
 from typing import Optional, Tuple, List
 
-from common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
+from robot_common.robot_setups.xarm.control.xarm_dual_new_origin import XarmDualRobot
 from policy_learning.transporter_net.non_equi_transporter import (
     TransporterAgent as non_equi_agent,
 )
 from policy_learning.transporter_net.equivariant_transporter import (
     TransporterAgent as equ_agent,
 )
-from common.utils.fused_heightmap import get_fused_heightmap
+from robot_common.utils.fused_heightmap import get_fused_heightmap
 import policy_learning.transporter_net.utils.utils as utils
 import matplotlib.pyplot as plt
 from policy_learning.transporter_net.utils.dataset_stats import load_stats
