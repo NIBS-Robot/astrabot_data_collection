@@ -5,7 +5,7 @@ import zarr
 import numpy as np
 import torch
 import torch.nn as nn
-from common.utils.pytorch_util import dict_apply, dict_getattr_nested
+from robot_common.utils.pytorch_util import dict_apply, dict_getattr_nested
 from policy_learning.policy.common.dict_of_tensor_mixin import DictOfTensorMixin
 import logging
 
@@ -199,8 +199,8 @@ class SingleFieldLinearNormalizer(DictOfTensorMixin):
 
         # check
         for x in [offset] + list(input_stats_dict.values()):
-            assert x.shape == scale.shape
-            assert x.dtype == scale.dtype
+            assert x.shape == scale.shape, f"{x.shape} != {scale.shape}"
+            assert x.dtype == scale.dtype, f"{x.dtype} != {scale.dtype}"
 
         params_dict = nn.ParameterDict(
             {

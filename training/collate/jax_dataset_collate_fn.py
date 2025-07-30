@@ -6,7 +6,7 @@ Description: JAX-compatible collate functions for DataLoader
 import numpy as np
 import jax
 from typing import Dict, List, Any
-from common.constants import PROMPT_PREFIX
+from robot_common.constants import PROMPT_PREFIX
 from policy_learning.training.collate.dataset_collate_fn import BaseCollator
 from dataclasses import dataclass
 

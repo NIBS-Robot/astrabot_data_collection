@@ -24,7 +24,7 @@ from policy_learning.policy.modules.observation_encoders.state_action_encoders i
     SingleEmbodimentMLP,
     ActionEncoder
 )
-from common.constants import ACTION, OBS_STATE_PREFIX
+from robot_common.constants import ACTION, OBS_STATE_PREFIX
 import torch.nn.functional as F
 
 

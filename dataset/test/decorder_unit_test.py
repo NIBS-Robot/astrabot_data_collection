@@ -12,7 +12,7 @@ import logging
 from tqdm import tqdm
 
 from robot_learning.dataset.lerobot_dataset import LeRobotDataset
-#from common.dataset.dataset_utils.video_utils import decode_video_frames_torchvision
+#from robot_common.dataset.dataset_utils.video_utils import decode_video_frames_torchvision
 
 class DecordTest(unittest.TestCase):
     def setUp(self):

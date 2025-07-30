@@ -23,16 +23,16 @@ from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin
 
-# from common.utils.utils_fn import auto_select_torch_device, is_amp_available
+# from robot_common.utils.utils_fn import auto_select_torch_device, is_amp_available
 from policy_learning.config import parser
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
-from common.dataset.dataset_configs import (
+from robot_common.dataset.dataset_configs import (
     BaseDatasetConfig,
     TrainLeRobotDatasetConfig,
 )
-from common.robot_setups import RobotSetupConfig
+from robot_common.robot_setups import RobotSetupConfig
 from policy_learning.training.collate.dataset_collate_fn import BaseCollator
-from common.constants import OUTPUT_DIR
+from robot_common.constants import OUTPUT_DIR
 # from robot_learning.simulation.env.robomimic.robomimic_env_config import MimicEnvRunnerConfig
 
 # The file to save the train config.
@@ -178,12 +178,6 @@ class TrainPipelineConfig(HubMixin):
             self.job_name = (
                 "debug" if self.job_name is None else self.job_name + "_debug"
             )
-            # self.dataset.episodes = "0:5"  # Not competible with multi-dataset training
-
-        # data transform config override, if exists in policy config
-        if self.policy.data_transform_override is not None:
-            self.robot_setup.data_transform.update(self.policy.data_transform_override)
-            logging.info(f"data transform overriden by policy: {self.robot_setup.data_transform}")
 
     def validate(self):
         # HACK: We parse again the cli args here to get the pretrained paths if there was some.
@@ -216,11 +210,10 @@ class TrainPipelineConfig(HubMixin):
             self.policy.pretrained_path = policy_path
             self.checkpoint_path = policy_path.parent
 
-        # if not self.job_name:
-        #     if self.env is None:
-        #         self.job_name = f"{self.policy.type}"
-        #     else:
-        #         self.job_name = f"{self.env.type}_{self.policy.type}"
+        # data transform config override, if exists in policy config
+        if self.policy.data_transform_override is not None:
+            self.robot_setup.data_transform.update(self.policy.data_transform_override)
+            logging.info(f"data transform overriden by policy: {self.robot_setup.data_transform}")
 
         if (
             not self.resume
@@ -235,11 +228,6 @@ class TrainPipelineConfig(HubMixin):
             now = dt.datetime.now()
             train_dir = f"{now:%Y-%m-%d}/{now:%H-%M-%S}_{self.job_name}"
             self.output_dir = Path(f"{OUTPUT_DIR}/train") / train_dir
-
-        # if isinstance(self.dataset.repo_id, list):
-        #     raise NotImplementedError(
-        #         "LeRobotMultiDataset is not currently implemented."
-        #     )
 
         if not self.use_policy_training_preset and (
             self.optimizer is None or self.scheduler is None
