@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-26 20:18:26
-LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-22 16:35:21
-FilePath: /code/projects/robot_learning/robot_learning/dataset/script/consolidate_dataset.py
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-07-30 17:17:27
+FilePath: /rndcode/projects/policy_learning/dataset/script/consolidate_dataset.py
 Description: Consolidate the dataset after data collection.
 - Convert the images to video.
 - Convert the depth images to zarr.
@@ -73,7 +73,7 @@ dataset = LeRobotDatasetManager(
 )
 
 dataset.consolidate(
-    run_compute_stats=True,
+    run_compute_stats=False,
     keep_image_files=True,
 )
 
