@@ -1,4 +1,6 @@
-import json
+"""
+python -m robot_data_collection.scripts.convert_frame_labels --dataset_root /scratch/hsy/datasets/package_glasses
+"""
 from typing import List
 from pathlib import Path
 from robot_common.dataset.dataset_utils.utils import load_jsonlines, write_jsonlines
@@ -94,10 +96,11 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
         elif "skill_sequence" not in episode:
             if dataset_convention is None:
                 dataset_convention = "task"
-            quality = TASK_STATUS_MAP[episode.pop("task_status", "abort")]
-            episode["quality"] = quality
             if dataset_convention != "task":
                 episode["quality"] = "abort"
+            else:
+                quality = TASK_STATUS_MAP[episode.pop("task_status", "abort")]
+                episode["quality"] = quality
             episode["frame_labels"] = {
                 "skill": {
                     "skill_sequence": [],
@@ -114,7 +117,11 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
 
 
 if __name__ == "__main__":
-    dataset_root = "/scratch/hsy/datasets/package_glasses"
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset_root", type=str, default="/scratch/hsy/datasets/package_glasses")
+    args = parser.parse_args()
+    dataset_root = args.dataset_root
     # Use DFS to find all the dataset in the dataset root using is_dataset_root.
     # If a folder is a dataset, add to dataset_path_list and stop.
     # If not, continue to deeper folder.
