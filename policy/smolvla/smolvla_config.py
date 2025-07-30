@@ -21,6 +21,7 @@ from policy_learning.training.optim import AdamWConfig
 from robot_common.data_types import FeatureType, NormalizationMode
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.training.optim.schedulers import CosineDecayWithWarmupSchedulerConfig
+from robot_common.data_transform_fn import OverrideDataTransformConfig
 
 
 @PreTrainedConfig.register_subclass("smolvla")
@@ -51,7 +52,7 @@ class SmolVLAConfig(PreTrainedConfig):
     # TODO
     resize_imgs_with_padding: tuple[int, int] = (512, 512)
     data_transform_override: DataTransformConfig = field(
-        default_factory=lambda: DataTransformConfig.create_override_config(
+        default_factory=lambda: OverrideDataTransformConfig(
             dataset_postprocessor=DictModalityTransform(
                 transform_fn={
                     OBS_IMAGE_PREFIX: [
@@ -101,7 +102,7 @@ class SmolVLAConfig(PreTrainedConfig):
     optimizer_grad_clip_norm: float = 10
 
     scheduler_warmup_steps: int = 1_000
-    scheduler_decay_steps: int = 30_000
+    scheduler_decay_steps: int = 200_000
     scheduler_decay_lr: float = 2.5e-6
 
     # Pretrained VLM model checkpoint if initialzing VLA from pretrained VLM.

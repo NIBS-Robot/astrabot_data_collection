@@ -30,7 +30,7 @@ import math
 import logging
 import torch
 import torch.nn as nn
-import safetensors.torch
+# import safetensors.torch
 import torch.nn.functional as F
 from typing import Dict, Any, List
 # from robot_common.data_types import ActionType
@@ -209,7 +209,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         
         loss_dict = {}
         losses = self.model.forward(images, img_masks, lang_tokens, lang_masks, state, actions)
-        loss_dict["losses_after_forward"] = losses.clone().item()  # This is for wandb logging
+        # loss_dict["losses_after_forward"] = losses.clone()
 
         # if action_is_pad is not None:
         #     in_episode_bound = ~action_is_pad
@@ -218,7 +218,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
 
         # Remove padding
         losses = losses[:, :, : self.config.max_action_dim]
-        loss_dict["losses_after_rm_padding"] = losses.clone().item()  # This is for wandb logging
+        # loss_dict["losses_after_rm_padding"] = losses.clone().item()  # This is for wandb logging
 
         # For backward pass
         loss = losses.mean()
