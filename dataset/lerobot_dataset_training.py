@@ -75,7 +75,7 @@ LEROBOT_HOME = Path(os.getenv("LEROBOT_HOME", "~/.cache/dataset")).expanduser()
 class LeRobotSingleDataset(BaseDataset):
     def __init__(
         self,
-        repo_id: str,
+        repo_id: str | None = None,
         *,
         root: str | Path | None = None,
         episodes: List[int] | str | None = None,
@@ -99,15 +99,20 @@ class LeRobotSingleDataset(BaseDataset):
         ],  # This will be episode level filter.
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
-        fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing features.
+
+        fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
         ignore_feature_keys: List[str] | None = None,
+
+        # TODO(policy): experimental design of remapping the feature key and stats key when training with multiple setups.
+        feature_key_remapping: Dict[str, str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
 
         Args:
-            repo_id (str): The repository ID of the dataset.
+            repo_id (str | None, optional): The repository ID of the dataset. Defaults to None.
             root (str | Path | None, optional): The root directory of the dataset. Defaults to None.
             episodes (List[int] | str | None, optional): The episodes to load. Defaults to None.
+            image_augmentation (ImageTransforms | None, optional): The image augmentation. Defaults to None.
             dataset_postprocess (Callable | None, optional): The dataset postprocess to apply. Defaults to None.
             n_obs_steps (int | None, optional): The number of observation steps. Defaults to 1.
             action_horizon (int | None, optional): The action horizon. Defaults to 1.
@@ -117,14 +122,18 @@ class LeRobotSingleDataset(BaseDataset):
             action_relative_to_pose (Dict[str, str] | None, optional): The action relative to pose. Defaults to None.
             load_additional_info (bool, optional): Whether to load additional info. Defaults to True.
             load_prompt (bool, optional): Whether to load the prompt. Defaults to True.
+            video_backend (str | None, optional): The video backend. Defaults to "decord".
             cache_frame_size (tuple[int, int] | None, optional): The cache frame size. Only works with cache_video_frames. Defaults to None.
             cache_video_workers (int | None, optional): The cache video workers. Only works with cache_video_frames. Defaults to None.
             validity_labels_filter (List[str], optional): The validity labels filter. Defaults to [ "success", "recovered", ].
             normalize_images (bool, optional): Whether to normalize the images. Defaults to True.
             long_horizon_training (bool, optional): Whether to use long horizon training. Defaults to True.
+            fill_missing_features (bool, optional): Whether to fill missing features. Defaults to True.
+            ignore_feature_keys (List[str] | None, optional): The feature keys to ignore. Defaults to None.
+            feature_key_remapping (Dict[str, str] | None, optional): The feature key remapping. Defaults to None.
         """
         super().__init__()
-        self.repo_id = repo_id
+        self.repo_id = repo_id if repo_id is not None else "lerobot_dataset"
         if isinstance(root, str):
             self.root = Path(root)
         else:
@@ -137,7 +146,6 @@ class LeRobotSingleDataset(BaseDataset):
         self.action_horizon = action_horizon
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
-        self.action_relative_to_pose = action_relative_to_pose
         self.use_relative_action = use_relative_action
         self.normalize_images = normalize_images
 
@@ -169,7 +177,24 @@ class LeRobotSingleDataset(BaseDataset):
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
 
-        self.ignore_feature_keys = ignore_feature_keys
+        # Feature key remapping. TODO: Current implementation has some strong assumptions:
+        # - Assumption: the data postprocess is the same for all datasets, operation is on the remapped keys.
+        # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
+        self.feature_key_remapping = feature_key_remapping
+        self.ignore_feature_keys = (
+            ignore_feature_keys
+            if self.feature_key_remapping is None
+            else [self._inverse_remap_feature_key(key) for key in ignore_feature_keys]
+        )
+
+        if action_relative_to_pose is not None and self.feature_key_remapping is not None:
+            # update the key-value in action_relative_to_pose to the remapped keys.
+            action_relative_to_pose = {
+                self._remap_feature_key(k): self._remap_feature_key(v)
+                for k, v in action_relative_to_pose.items()
+            }
+        self.action_relative_to_pose = action_relative_to_pose
+
         # Separate to ignore video_keys
         self.ignore_video_keys = []  # Skip video query to save time
         self.ignore_state_keys = []
@@ -252,6 +277,52 @@ class LeRobotSingleDataset(BaseDataset):
             self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
         )
 
+    def _remap_feature_key(self, original_key: str) -> str:
+        """
+        Remap the feature key to the new key.
+        If the key is not in the remapping, return the original key.
+        If the remapping is None, return the original key.
+        If the key is not in the remapping, return the original key.
+        """
+        if self.feature_key_remapping is None:
+            return original_key
+        return self.feature_key_remapping.get(original_key, original_key)
+
+    def _inverse_remap_feature_key(self, remapped_key: str) -> str:
+        """
+        Inverse the feature key remapping.
+        """
+        if self.feature_key_remapping is None:
+            return remapped_key
+        return {v: k for k, v in self.feature_key_remapping.items()}.get(remapped_key, remapped_key)
+
+    def _remap_feature_dict(self, feature_dict: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Remap the feature dict, either for feature dictionary or stats dictionary in the structure of:
+        {
+            "key_1": ...,
+            "key_2": ...,
+            ...
+        }
+
+        with the feature key remapping:
+        {
+            "key_1": "new_key_1",
+            "key_2": "new_key_2",
+            ...
+        }
+        the feature dict will be remapped to:
+        {
+            "new_key_1": ...,
+            "new_key_2": ...,
+            ...
+        }
+        """
+        for original_key, remapped_key in self.feature_key_remapping.items():
+            if original_key in feature_dict:
+                feature_dict[remapped_key] = feature_dict.pop(original_key)
+        return feature_dict
+
     def set_run_dataset_postprocess(self, enable: bool):
         """
         Set the dataset postprocess.
@@ -286,10 +357,20 @@ class LeRobotSingleDataset(BaseDataset):
                 "std": torch.Tensor,
                 "q01": torch.Tensor,
                 "q99": torch.Tensor,
-            }
+            }, ...
         }
         """
-        return self.meta.stats
+        if self.feature_key_remapping is None:
+            return self.meta.stats
+        else:
+            return {
+                self._remap_feature_key(k): v
+                for k, v in self.meta.stats.items()
+            }
+
+    # @property
+    # def info(self) -> Dict[str, Any]:
+    #     return self.meta.info
 
     @property
     def fps(self) -> int:
@@ -314,9 +395,15 @@ class LeRobotSingleDataset(BaseDataset):
             else self.meta.total_episodes
         )
 
-    @property
+    @cached_property
     def features(self) -> Dict[str, Dict]:
-        return self.meta.features
+        if self.feature_key_remapping is None:
+            return self.meta.features
+        else:
+            return {
+                self._remap_feature_key(k): v
+                for k, v in self.meta.features.items()
+            }
 
     @property
     def hf_features(self) -> datasets.Features:
@@ -324,7 +411,7 @@ class LeRobotSingleDataset(BaseDataset):
         if self.hf_dataset is not None:
             return self.hf_dataset.features
         else:
-            return get_hf_features_from_features(self.features)
+            return get_hf_features_from_features(self.meta.features)
 
     def cache_video(self):
         """
@@ -622,7 +709,7 @@ class LeRobotSingleDataset(BaseDataset):
             idx (int): Global frame index in the dataset.
             ep_index_in_dataset (int): this is the #th episode loaded in the dataset,
                 not the actual episode index.
-            action_relative_to_pose (str | None, optional): Override the action_relative_to_pose attribute if provided.
+            ep_idx (int): Actual episode index.
         Returns:
             tuple[Dict, Dict]: query_result, padding
         """
@@ -736,14 +823,17 @@ class LeRobotSingleDataset(BaseDataset):
             query_result, padding, _ = self._get_hf_dataset(
                 idx, ep_index_loaded, ep_idx
             )
+
             if self.use_relative_action:
                 for action_key, pose_key in self.action_relative_to_pose.items():
                     query_result[action_key] = self._get_relative_action(
-                        parent_pose=query_result[pose_key][-1],
+                        parent_pose=query_result[pose_key][self.n_obs_steps-1], # The last observation step.
                         action=query_result[action_key],
                         action_rep=self.dataset_action_rep,
                         pose_rep=self.dataset_pose_rep,
+                        parent_pose_is_action=pose_key.endswith(ACTION),
                     )
+
             if self.load_additional_info:
                 item = {**item, **padding}
             for key, val in query_result.items():
@@ -799,21 +889,23 @@ class LeRobotSingleDataset(BaseDataset):
                 item[PROMPT_PREFIX] = self.meta.get_task_description(lerobot_task_index)
             elif task_identifier is not None and task_identifier != "none":
                 item[PROMPT_PREFIX] = self.meta.get_task_description(task_identifier)
-            # # As an alternative, we can use the task description from episode metadata.
-            # assert ep_idx == self.meta.episodes[ep_idx]["episode_index"]
-            # task_description = self.meta.episodes[ep_idx]["tasks"][0]
-            # item[PROMPT_PREFIX] = task_description
+
         if self.ignore_feature_keys:
             # video keys are ignored in _get_video_frames__
             for key in self.ignore_state_keys:
                 if key in item:
                     del item[key]
-                    logging.debug(f"[LeRobotSingleDataset] Ignored feature: {key}.")
+
         if self.dataset_postprocess and self.run_dataset_postprocess:
-            # As a part of the data processing pipeline in the robot setup config.
-            # This can be overriden by policy config.
-            # run_dataset_postprocess is controlled by multi-dataset config.
+            # - As a part of the data processing pipeline in the robot setup config.
+            # - This can be overriden by policy config.
+            # - run_dataset_postprocess is controlled by multi-dataset config.
+            # - If the dataset is a multi-dataset, the postprocess will be applied outside of this class.
             item = self.dataset_postprocess(item)
+
+        if self.feature_key_remapping is not None:
+            # Remap the feature keys to the remapped keys.
+            item = self._remap_feature_dict(item)
         return item
 
     def _get_relative_action(
@@ -822,12 +914,20 @@ class LeRobotSingleDataset(BaseDataset):
         action: torch.Tensor,
         action_rep: str,
         pose_rep: str,
+        parent_pose_is_action: bool = False,
     ) -> torch.Tensor:
         """
         Convert pose gripper action to relative action.
+
+        TODO: Use the conversion class.
+        TODO: We have a strong assumption here that the last dimension of
+            the parent pose is the gripper pose if it is an action.
         """
         action_cls = PoseGripperAction.from_rep(action, from_rep=action_rep)
-        pose_tf = Transform.from_rep(parent_pose, from_rep=pose_rep)
+        if not parent_pose_is_action:
+            pose_tf = Transform.from_rep(parent_pose, from_rep=pose_rep)
+        else:
+            pose_tf = Transform.from_rep(parent_pose[..., :-1], from_rep=pose_rep)
         action_cls.to_relative(pose_tf)
         return action_cls.to_rep(action_rep).astype(np.float32)
 
@@ -877,6 +977,8 @@ class LeRobotSingleDataset(BaseDataset):
         )
 
         relative_action_stats = {}
+
+        # Get the existing action stats from meta.
         for action_key, pose_key in self.action_relative_to_pose.items():
             if (
                 self.meta.action_stats is not None
@@ -894,6 +996,8 @@ class LeRobotSingleDataset(BaseDataset):
                             action_stat_dict["stats"], lambda x: torch.tensor(x)
                         )
                         break
+
+        # Get the missing action stats keys.
         missing_action_stats_keys = [
             action_key
             for action_key in self.meta.action_keys
@@ -905,13 +1009,13 @@ class LeRobotSingleDataset(BaseDataset):
             f"Preparing relative action stats for {missing_action_stats_keys}."
         )
         this_dataloader = self._get_self_dataloader(
-            batch_size=256, shuffle=False, num_workers=16
+            batch_size=128, shuffle=False, num_workers=32
         )
         relative_action_dict = dict([(key, []) for key in missing_action_stats_keys])
         # Disable video frame loading.
         self.query_parquet_only = True
 
-        for batch in tqdm(this_dataloader):
+        for batch in tqdm(this_dataloader, desc="Computing relative action stats"):
             # (B*T, action_dim)
             for action_key in missing_action_stats_keys:
                 batch_action = batch[action_key].flatten(start_dim=0, end_dim=-2)
@@ -1060,18 +1164,16 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         seed: int = 42,
     ):
         """
-        TODO: 
-        [] Handling of merged stats - need a quicker way of checking.
-        [√] Handling of missing features - determine the keys to fill for each dataset.
-        [] Handling of different action representations - need to convert to the same representation.
-        [] Dataset sanity check for each of the datasets in the list.
-        [] Frame rate checking.
-
-
-        uncommon_feature_handling:
-            - fill: Fill the missing keys with null values.
-            - discard: Discard the missing keys.
-            - disable: No 
+        Multi-dataset class for training.
+        
+        Args:
+            datasets: List of LeRobotSingleDataset instances.
+            uncommon_feature_handling: How to handle the uncommon features.
+            percentile_mixing_method: How to mix the stats of the datasets.
+            dataset_sampling_weights: Sampling weights for the datasets.
+            balance_dataset_weights: Whether to balance the dataset weights.
+            ignore_feature_keys: List of feature keys to ignore.
+            seed: Random seed for the dataset when weights are used.
         """
         super().__init__()
         assert uncommon_feature_handling in ["fill", "discard", "disable"], \
@@ -1181,7 +1283,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     # convert to channel first.
                     ref_shape = (ref_shape[2], ref_shape[0], ref_shape[1])
 
-                n_obs_steps = self.datasets[0].n_obs_steps
+                n_obs_steps = self.datasets[dataset_index].n_obs_steps
                 ref_shape = (n_obs_steps, *ref_shape)
 
                 missing_info[key] = {
@@ -1208,7 +1310,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         stats_aggregated = defaultdict(list)
 
         for dataset_index, dataset in enumerate(self.datasets):
-            for key, value in dataset.meta.stats.items():
+            for key, value in dataset.stats.items():
                 if self.uncommon_feature_handling == "discard" and key in self.uncommon_features:
                     # If we ignore the uncommon features, we will not aggregate them.
                     logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
