@@ -199,8 +199,8 @@ class SingleFieldLinearNormalizer(DictOfTensorMixin):
 
         # check
         for x in [offset] + list(input_stats_dict.values()):
-            assert x.shape == scale.shape
-            assert x.dtype == scale.dtype
+            assert x.shape == scale.shape, f"{x.shape} != {scale.shape}"
+            assert x.dtype == scale.dtype, f"{x.dtype} != {scale.dtype}"
 
         params_dict = nn.ParameterDict(
             {
