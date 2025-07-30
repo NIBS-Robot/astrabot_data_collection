@@ -1140,18 +1140,16 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         seed: int = 42,
     ):
         """
-        TODO: 
-        [] Handling of merged stats - need a quicker way of checking.
-        [√] Handling of missing features - determine the keys to fill for each dataset.
-        [] Handling of different action representations - need to convert to the same representation.
-        [] Dataset sanity check for each of the datasets in the list.
-        [] Frame rate checking.
-
-
-        uncommon_feature_handling:
-            - fill: Fill the missing keys with null values.
-            - discard: Discard the missing keys.
-            - disable: No 
+        Multi-dataset class for training.
+        
+        Args:
+            datasets: List of LeRobotSingleDataset instances.
+            uncommon_feature_handling: How to handle the uncommon features.
+            percentile_mixing_method: How to mix the stats of the datasets.
+            dataset_sampling_weights: Sampling weights for the datasets.
+            balance_dataset_weights: Whether to balance the dataset weights.
+            ignore_feature_keys: List of feature keys to ignore.
+            seed: Random seed for the dataset when weights are used.
         """
         super().__init__()
         assert uncommon_feature_handling in ["fill", "discard", "disable"], \
