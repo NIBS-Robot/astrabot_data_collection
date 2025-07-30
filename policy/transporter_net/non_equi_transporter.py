@@ -13,7 +13,7 @@ import torch
 from policy_learning.transporter_net.non_equi_transport import Transport
 from policy_learning.transporter_net.utils import utils
 from policy_learning.transporter_net.non_equi_attention import Attention
-# from common.utils.fused_heightmap import get_fused_heightmap
+# from robot_common.utils.fused_heightmap import get_fused_heightmap
 
 import os
 import sys

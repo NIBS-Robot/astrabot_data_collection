@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch import Tensor
-from common.constants import (
+from robot_common.constants import (
     ACTION,
     OBS_STATE_PREFIX,
     PROMPT_PREFIX,
@@ -21,7 +21,7 @@ from common.constants import (
 from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.gemma_dit.gemma_dit_config import GemmaDiTConfig
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from policy_learning.policy.modules.observation_encoders.state_action_encoders import (
     ActionEncoder,

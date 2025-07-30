@@ -15,7 +15,7 @@ import torch
 # import torch.nn.functional as F  # noqa: N812
 from torch import Tensor
 from transformers import AutoTokenizer
-from common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
+from robot_common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 
 # from policy_learning.common.normalize import Normalize, Unnormalize
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
@@ -25,7 +25,7 @@ from policy_learning.pi0.pi0_config import PI0FlowConfig
 from policy_learning.pi0.model.pi0_flow_model import PI0FlowMatching
 from policy_learning.pi0.pi0_config import PI0FlowLoRAConfig
 from policy_learning.pi0.model.pi0_flow_model_lora import PI0FlowMatchingLoRA
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 import logging
 

@@ -8,17 +8,17 @@ Description: Configuration for SmolVLA policy.
 
 '''
 # from typing import Optional
-from common.data_transform_fn import (
+from robot_common.data_transform_fn import (
     DataTransformConfig,
     ImagePaddingResize,
     DictModalityTransform,
 )
-from common.data_types import ActionType
+from robot_common.data_types import ActionType
 from dataclasses import dataclass, field
-from common.constants import OBS_IMAGE_PREFIX
-from common.data_structs import PolicyFeatureMeta
+from robot_common.constants import OBS_IMAGE_PREFIX
+from robot_common.data_structs import PolicyFeatureMeta
 from policy_learning.training.optim import AdamWConfig
-from common.data_types import FeatureType, NormalizationMode
+from robot_common.data_types import FeatureType, NormalizationMode
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.training.optim.schedulers import CosineDecayWithWarmupSchedulerConfig
 

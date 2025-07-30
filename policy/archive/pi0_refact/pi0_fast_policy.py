@@ -39,7 +39,7 @@
 # from torch import Tensor, nn
 # from transformers import AutoTokenizer
 
-# from common.constants import (
+# from robot_common.constants import (
 #     ACTION,
 #     OBS_STATE_PREFIX,
 #     PROMPT_PREFIX

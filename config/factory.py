@@ -9,8 +9,8 @@ Get registered policy, robot and task configs.
 
 '''
 
-import common.robot_setups as robot
-import common.robot_setups as task
+import robot_common.robot_setups as robot
+import robot_common.robot_setups as task
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 
 def get_robot_config(type: str, **kwargs) -> robot.RobotConfig:

@@ -25,13 +25,13 @@ CUDA_VISIBLE_DEVICES=7 python robot_learning/script/train_ema.py\
 from dataclasses import dataclass, field
 from policy_learning.training.optim.optim_configs import AdamWConfig
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
-from common.data_types import (
+from robot_common.data_types import (
     FeatureType,
     NormalizationMode,
     ActionType,
 )
 # from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
-from common.constants import OBS_STATE_PREFIX
+from robot_common.constants import OBS_STATE_PREFIX
 # from policy_learning.gr00t.model.action_head import ActionHeadConfig
 from policy_learning.training.optim.schedulers import DiffuserSchedulerConfig
 from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiTConfig

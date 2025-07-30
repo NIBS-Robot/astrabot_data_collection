@@ -20,7 +20,7 @@ from huggingface_hub.errors import HfHubHTTPError
 from safetensors.torch import load_model as load_model_as_safetensor
 from safetensors.torch import save_model as save_model_as_safetensor
 from torch import Tensor, nn
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.common.hub import HubMixin
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
