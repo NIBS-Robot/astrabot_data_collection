@@ -29,16 +29,16 @@ from botocore.exceptions import ClientError, NoCredentialsError
 from botocore.config import Config
 import mimetypes
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from common.dataset.base_dataset import BaseDataset
+from robot_common.dataset.base_dataset import BaseDataset
 
-# from common.dataset.dataset_utils.normalize_util import (
+# from robot_common.dataset.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
 # )
-from common.dataset.dataset_utils.image_writer import (
+from robot_common.dataset.dataset_utils.image_writer import (
     AsyncImageWriter,
     write_image,
 )
-from common.dataset.dataset_utils.utils import (
+from robot_common.dataset.dataset_utils.utils import (
     DEFAULT_CHUNK_SIZE,
     SKILLS_PATH,
     DEFAULT_IMAGE_PATH,
@@ -52,13 +52,13 @@ from common.dataset.dataset_utils.utils import (
     write_json,
     write_parquet,
 )
-from common.dataset.dataset_utils.video_utils import (
+from robot_common.dataset.dataset_utils.video_utils import (
     decode_video_frames_torchvision,
     encode_video_frames_cv2,
     encode_video_frames,
     decode_all_video_frames_torchvision,
 )
-from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 import concurrent.futures
 from tqdm import tqdm
 
@@ -1055,8 +1055,8 @@ class LeRobotDatasetManager(BaseDataset):
         print(f"Inconsistent episodes: {inconsistent_episodes}")
         # TODO: label these episodes as invalid.
         if update_meta:
-            from common.dataset.lerobot_dataset_meta import EPISODES_PATH
-            from common.dataset.dataset_utils.utils import write_jsonlines
+            from robot_common.dataset.lerobot_dataset_meta import EPISODES_PATH
+            from robot_common.dataset.dataset_utils.utils import write_jsonlines
 
             for ep_idx in inconsistent_episodes:
                 # Exclude these episodes from training.
