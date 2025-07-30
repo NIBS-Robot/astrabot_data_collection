@@ -1,10 +1,17 @@
-"""
+'''
+Author: Si-Yuan Huang siyuan.huang@astrabot.com
+Date: 2025-07-30 05:25:28
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-07-30 20:46:21
+FilePath: /rndcode/projects/policy_learning/dataset/test/test_multi_lerobotdataset.py
+Description: 
+
 Test the multi-dataset config.
 
-python -m common.dataset.tests.test_multi_lerobotdataset\
-    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/zipping_bag/"}]'\
+python -m policy_learning.dataset.test.test_multi_lerobotdataset \
+    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/serve_pasta_0612/"}]'\
     --uncommon_feature_handling='discard'
-"""
+'''
 
 import logging
 from policy_learning.config import parser
@@ -23,7 +30,7 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
     print(cfg)
     # Get the robot setup config  to get the dataset postprocess.
     ignore_feature_keys = [
-        # "observation_images_left_eye",
+        "observation_images_left_eye",
         "observation_images_chest",
         "observation_states_joint_angle_right",
         "observation_states_joint_angle_left",
