@@ -1,0 +1,145 @@
+"""
+Author: JihaiZhao jihai518@gmail.com
+Date: 2025-07-30 14:36:14
+LastEditors: JihaiZhao jihai518@gmail.com
+LastEditTime: 2025-07-30 15:52:50
+FilePath: /rndcode/projects/robot_policy_deploy/common/deploy_policy_pi0.py
+Description:
+"""
+
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
+from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
+from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+from policy_learning.policy.pi0_jax import transforms
+from policy_learning.policy.pi0_jax.models import tokenizer as _tokenizer
+from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+import jax.numpy as jnp
+import numpy as np
+from robot_common.utils.transform_util import Transform
+
+
+# Helper functions
+def pad_to_dim(array, target_dim):
+    current_dim = array.shape[-1]
+    if current_dim >= target_dim:
+        return array[..., :target_dim]
+    padding = np.zeros(
+        array.shape[:-1] + (target_dim - current_dim,), dtype=array.dtype
+    )
+    return np.concatenate([array, padding], axis=-1)
+
+
+class Pi0DeployPolicyWrapper:
+    def __init__(
+        self,
+        cfg: Pi0JaxConfig,
+        checkpoint_dir: str,
+        robot_setup_config: RobotSetupConfig,
+    ):
+        self.cfg = cfg
+        policy = Pi0JaxPolicy(model=None, config=cfg)
+        model_instance = policy.load(
+            _model.restore_params(checkpoint_dir / "params", dtype=jnp.bfloat16)
+        )
+        norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
+
+        task_cfg = robot_setup_config
+
+        self.tokenizer = _tokenizer.PaligemmaTokenizer(48)
+
+        # Initialize policy
+        self.policy = Pi0JaxPolicy(
+            model_instance,
+            output_transforms=[
+                transforms.Unnormalize(norm_stats, use_quantiles=False),
+            ],
+            config=_pi0_jax_config.Pi0JaxConfig(),
+            task=task_cfg,  # Pass the instantiated task config object
+        )
+        self.sensor_preprocessor = task_cfg.data_transform.sensor_preprocessor
+        self.dataset_postprocessor = task_cfg.data_transform.dataset_postprocessor
+        self.model_preprocessor = task_cfg.data_transform.model_preprocessor
+
+    def predict_action(self, batch: dict[str,]):
+        if np.array(batch["observation_states_ee_pose_left"]).shape == (6,):
+            batch["observation_states_ee_pose_left"] = Transform.convert(
+                batch["observation_states_ee_pose_left"],
+                from_rep="euler",
+                to_rep="rotation_6d",
+                seq="ZYX",
+                degrees=False,
+                euler_in_rpy=True,
+            )
+            batch["observation_states_ee_pose_right"] = Transform.convert(
+                batch["observation_states_ee_pose_right"],
+                from_rep="euler",
+                to_rep="rotation_6d",
+                seq="ZYX",
+                degrees=False,
+                euler_in_rpy=True,
+            )
+        if "prompt" in batch:
+            # Tokenize the prompt
+            tokens, masks = self.tokenizer.tokenize(batch["prompt"])
+
+            # Stack into batch tensors and ensure correct data types
+            batch["tokenized_prompt"] = jnp.array(np.stack(tokens), dtype=jnp.int32)
+            batch["tokenized_prompt_mask"] = jnp.array(np.stack(masks), dtype=jnp.bool_)
+
+            # Remove the original prompt key to avoid JAX processing string data
+            del batch["prompt"]
+
+        batch = self.dataset_postprocessor(batch)
+        batch = self.model_preprocessor(batch)
+        # Process images - ensure correct format
+        if "image" in batch:
+            for key in batch["image"]:
+                # Check the shape of the image
+                img = batch["image"][key]
+                print("img shape: ", img.shape)
+                if len(img.shape) == 3 and img.shape[0] == 3:  # (C, H, W) -> (H, W, C)
+                    batch["image"][key] = jnp.transpose(img, (1, 2, 0))
+        if "state" in batch:
+            batch["state"] = pad_to_dim(batch["state"], 32)
+
+        result, _ = self.policy.infer(batch)
+
+        action_pred_left = result["actions"][..., :10]
+        action_pred_right = result["actions"][..., 10:]
+        pose_tf_left = Transform.from_rep(
+            action_pred_left[..., :9],
+            from_rep="rotation_6d",
+        )
+        pose_tf_right = Transform.from_rep(
+            action_pred_right[..., :9],
+            from_rep="rotation_6d",
+        )
+
+        if self.cfg.use_relative_action:
+            print("use relative action")
+            pose_left = batch["state"][..., :9]
+            pose_right = batch["state"][..., 10:19]
+            pose_left_tf = Transform.from_rep(pose_left, from_rep="rotation_6d")
+            pose_right_tf = Transform.from_rep(pose_right, from_rep="rotation_6d")
+
+            pose_tf_left = pose_tf_left.to_absolute(pose_left_tf)
+            pose_tf_right = pose_tf_right.to_absolute(pose_right_tf)
+
+        target_pose_left = pose_tf_left.to_rep(
+            "euler", seq="ZYX", degrees=False, euler_in_rpy=True
+        )
+        target_pose_right = pose_tf_right.to_rep(
+            "euler", seq="ZYX", degrees=False, euler_in_rpy=True
+        )
+
+        action_pred_euler = np.hstack(
+            [
+                target_pose_left,
+                action_pred_left[..., -1:],
+                target_pose_right,
+                action_pred_right[..., -1:],
+            ]
+        )
+        return action_pred_euler
