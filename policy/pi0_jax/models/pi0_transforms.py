@@ -13,8 +13,8 @@ import numpy as np
 import random
 # import logging
 
-from common.data_transform_fn import DataTransform
-from common.constants import (
+from robot_common.data_transform_fn import DataTransform
+from robot_common.constants import (
     PROMPT_PREFIX,
 )
 from policy_learning.policy.pi0_jax.transforms import (

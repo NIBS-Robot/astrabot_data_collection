@@ -20,9 +20,9 @@ from pathlib import Path
 import draccus
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LambdaLR, LRScheduler
-from common.constants import SCHEDULER_STATE
-from common.dataset.dataset_utils.utils import write_json
-from common.utils.io_utils import deserialize_json_into_object
+from robot_common.constants import SCHEDULER_STATE
+from robot_common.dataset.dataset_utils.utils import write_json
+from robot_common.utils.io_utils import deserialize_json_into_object
 
 
 @dataclass

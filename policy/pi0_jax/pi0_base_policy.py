@@ -27,7 +27,7 @@ from policy_learning.policy.pi0_jax.models import model as _model
 from policy_learning.policy.pi0_jax.shared import array_typing as at
 from policy_learning.policy.pi0_jax.shared import nnx_utils
 from policy_learning.policy.pi0_jax.training import weight_loaders
-from common.robot_setups import RobotSetupConfig
+from robot_common.robot_setups import RobotSetupConfig
 import policy_learning.policy.pi0_jax.models.model as _model
 import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 import orbax.checkpoint as ocp
@@ -36,7 +36,7 @@ import dataclasses
 import abc
 from typing import Dict
 
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 
 Filter: TypeAlias = nnx.filterlib.Filter
 

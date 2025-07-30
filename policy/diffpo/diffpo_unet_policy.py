@@ -15,7 +15,7 @@ import torch.nn.functional as F
 import numpy as np
 from dataclasses import asdict
 from typing import Dict
-from common.constants import ACTION
+from robot_common.constants import ACTION
 from policy_learning.policy.modules.action_head.diffusion.unet.conditional_unet1d import (
     ConditionalUnet1D,
 )
@@ -23,8 +23,8 @@ from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.diffpo.diffpo_config import DiffPoUnetConfig
-from common.data_structs import ActionPredictionOutput
-from common.utils.utils_fn import format_big_number
+from robot_common.data_structs import ActionPredictionOutput
+from robot_common.utils.utils_fn import format_big_number
 from policy_learning.policy.common.utils import (
     get_device_from_parameters,
     get_dtype_from_parameters,

@@ -64,8 +64,8 @@ from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.dataset.factory import make_training_dataset
 from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
 from policy_learning.config import parser
-from common.constants import PROMPT_PREFIX
-from common.utils.wandb_utils import WandBLogger
+from robot_common.constants import PROMPT_PREFIX
+from robot_common.utils.wandb_utils import WandBLogger
 import policy_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
 
 # Pi0-JAX imports

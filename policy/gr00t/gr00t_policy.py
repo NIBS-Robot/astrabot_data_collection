@@ -23,8 +23,8 @@ from policy_learning.policy.gr00t.model.action_head import (
 )
 from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackbone
 from policy_learning.policy.gr00t.gr00t_config import GR00TN1Config
-from common.constants import ACTION
-from common.data_structs import ActionPredictionOutput
+from robot_common.constants import ACTION
+from robot_common.data_structs import ActionPredictionOutput
 from transformers.feature_extraction_utils import BatchFeature
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
@@ -38,9 +38,9 @@ except ImportError:
     # For transformers >= 4.52.x
     from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
     from transformers.trainer_pt_utils import get_parameter_names
-from common.utils.pytorch_util import dict_apply
+from robot_common.utils.pytorch_util import dict_apply
 from policy_learning.policy.common.utils import get_device_from_parameters
-from common.constants import OBS_STATE_PREFIX
+from robot_common.constants import OBS_STATE_PREFIX
 
 
 def map_dtype(dtype: str) -> torch.dtype:

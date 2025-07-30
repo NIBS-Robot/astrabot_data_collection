@@ -11,17 +11,17 @@ from filelock import FileLock
 import concurrent.futures
 import multiprocessing
 # from omegaconf import OmegaConf
-from common.utils.pytorch_util import dict_apply
+from robot_common.utils.pytorch_util import dict_apply
 from policy_learning.common.normalizer import (
     LinearNormalizer,
     SingleFieldLinearNormalizer,
 )
-from common.dataset.dataset_utils.rotation_transformer import RotationTransformer
-from common.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs, Jpeg2k
-from common.datasets.base_dataset import BaseDataset
-from common.dataset.dataset_utils.zarr_wrapper import ZarrWrapper
-from common.dataset.dataset_utils.sampler import SequenceSampler, get_val_mask
-from common.dataset.dataset_utils.normalize_util import (
+from robot_common.dataset.dataset_utils.rotation_transformer import RotationTransformer
+from robot_common.dataset.dataset_utils.imagecodecs_numcodecs import register_codecs, Jpeg2k
+from robot_common.datasets.base_dataset import BaseDataset
+from robot_common.dataset.dataset_utils.zarr_wrapper import ZarrWrapper
+from robot_common.dataset.dataset_utils.sampler import SequenceSampler, get_val_mask
+from robot_common.dataset.dataset_utils.normalize_util import (
     robomimic_abs_action_only_normalizer_from_stat,
     robomimic_abs_action_only_dual_arm_normalizer_from_stat,
     get_range_normalizer_from_stat,
