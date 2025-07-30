@@ -13,16 +13,16 @@ import draccus
 import json
 from typing import Dict
 from dataclasses import dataclass, field
-from common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy import PreTrainedConfig
 from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
-from common.data_structs import PolicyFeatureMeta
-from common.utils.utils_fn import (
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,
 )
-from common.data_transform_fn import DataTransformConfig
+from robot_common.data_transform_fn import DataTransformConfig
 
 
 @dataclass

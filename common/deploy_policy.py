@@ -4,10 +4,10 @@ import logging
 import threading
 import numpy as np
 from typing import Dict
-from common.data_types import FeatureType
-from common.constants import PROMPT_PREFIX
-from common.utils.pytorch_util import dict_apply
-from common.utils.transform_util import Transform
+from robot_common.data_types import FeatureType
+from robot_common.constants import PROMPT_PREFIX
+from robot_common.utils.pytorch_util import dict_apply
+from robot_common.utils.transform_util import Transform
 from robot_policy_deploy.deploy_configs import (
     DeployPipelineConfig,
     DeployMultiPolicyPipelineConfig,

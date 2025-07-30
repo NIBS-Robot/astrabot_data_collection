@@ -7,7 +7,7 @@ FilePath: /code/policy_learning_pipline/robot_learning/deployment/node/deploymen
 Description: Simple deployment recorder that saves observation dictionaries and episode statuses
 '''
 
-from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from robot_common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 import numpy as np
 import dora 
 import os
