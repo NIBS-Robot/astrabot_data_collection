@@ -10,10 +10,10 @@ following the Isaac-GR00T pipeline and our data transform interface.
 from dataclasses import dataclass, field
 from typing import Dict, List, Any
 from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleProcessor
-from common.data_transform_fn import DataTransform
+from robot_common.data_transform_fn import DataTransform
 import random
 import numpy as np
-from common.constants import (
+from robot_common.constants import (
     PROMPT_PREFIX,
 )
 import torch
@@ -233,7 +233,7 @@ class GR00TVLMPreprocessingTransform(DataTransform):
 
 
 if __name__ == "__main__":
-    from common.utils.utils_fn import init_logging
+    from robot_common.utils.utils_fn import init_logging
     init_logging()
     data = {
         "observation_images_1": torch.randint(0, 255, (1, 3, 224, 224), dtype=torch.uint8),

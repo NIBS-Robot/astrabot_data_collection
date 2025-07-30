@@ -6,7 +6,7 @@ import torch.nn.functional as F
 from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
 from policy_learning.pi0_refact.model.paligemma.gemma_action_expert_model import GemmaActionExpertModel
 from policy_learning.pi0_refact.model.paligemma.paligemma_model import PaliGemmaWithExpertConfig
-from common.utils.utils_fn import format_big_number
+from robot_common.utils.utils_fn import format_big_number
 from policy_learning.pi0_refact.utils import (
     make_att_2d_masks,
     create_sinusoidal_pos_embedding,
@@ -17,7 +17,7 @@ from policy_learning.policy.common.utils import (
 )
 
 from policy_learning.policy.diffpo.diffpo_config import DiffPoGemmaConfig
-from common.constants import ACTION
+from robot_common.constants import ACTION
 from .obs_kv_encoder import ObsKVEncoderModel, ObsKVEncoderConfig
 import logging
 

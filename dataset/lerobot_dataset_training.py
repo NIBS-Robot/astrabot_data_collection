@@ -22,14 +22,14 @@ from datasets import load_dataset
 from tqdm import tqdm
 from functools import cached_property
 # from collections import defaultdict
-from common.dataset.base_dataset import BaseDataset
-from common.utils.pytorch_util import dict_apply
-from common.dataset.dataset_utils.normalize_util import (
+from robot_common.dataset.base_dataset import BaseDataset
+from robot_common.utils.pytorch_util import dict_apply
+from robot_common.dataset.dataset_utils.normalize_util import (
     array_to_stats,
     calculate_dataset_statistics,
 )
 from typing import Callable, Dict, List, Any, Tuple, Set
-from common.dataset.dataset_utils.utils import (
+from robot_common.dataset.dataset_utils.utils import (
     DEFAULT_IMAGE_PATH,
     STATS_PATH,
     ACTION_STATS_PATH,
@@ -47,25 +47,25 @@ from common.dataset.dataset_utils.utils import (
     serialize_dict,
     safe_hash,
 )
-from common.dataset.dataset_utils.video_utils import (
+from robot_common.dataset.dataset_utils.video_utils import (
     get_frames_by_indices,
     encode_video_frames_cv2,
 )
-from common.dataset.dataset_utils.video_cache import (
+from robot_common.dataset.dataset_utils.video_cache import (
     VideoSharedCache,
     VideoCache,
     VideoFileCache,
 )
-from common.utils.torchvision_util import ImageTransforms
-from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
-from common.constants import (
+from robot_common.utils.torchvision_util import ImageTransforms
+from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
     PROMPT_PREFIX,
     OBS_IMAGE_PREFIX,
 )
-from common.data_structs import PoseGripperAction
-from common.utils.transform_util import Transform
+from robot_common.data_structs import PoseGripperAction
+from robot_common.utils.transform_util import Transform
 
 # For maintainers, see lerobot/common/datasets/push_dataset_to_hub/CODEBASE_VERSION.md
 CODEBASE_VERSION = "v2.0"
@@ -1085,11 +1085,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
 
         self.datasets = datasets
         for dataset in self.datasets:
-            # We run the postprocessing in the getitem method here.
+            # We run the postprocessing in the __getitem__ method of the multi-dataset.
             dataset.set_run_dataset_postprocess(False)
-            logging.info(f"[LerobotMultiDataset] Dataset with skill ids: {dataset.meta.skill_ids}")
 
-        self.dataset_lengths: List[int] = [len(dataset) for dataset in self.datasets]
         self._check_dataset_feature_alignment()
 
         # Sample a certain percentage of the each of the datasets during training.
