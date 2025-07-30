@@ -16,7 +16,7 @@ from policy_learning.policy.modules.language.utils.embedding_cache import (
     EmbedCache
 )
 from typing import Dict, List, Tuple
-from common.constants import PROMPT_PREFIX
+from robot_common.constants import PROMPT_PREFIX
 
 
 MODEL_NAME_TO_HIDDEN_SIZE = {

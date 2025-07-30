@@ -23,10 +23,10 @@ except ImportError:
     # For transformers >= 4.52.x
     from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
     from transformers.trainer_pt_utils import get_parameter_names
-from common.constants import ACTION
+from robot_common.constants import ACTION
 from torch.nn import functional as F
-from common.constants import OBS_STATE_PREFIX
-from common.data_structs import ActionPredictionOutput
+from robot_common.constants import OBS_STATE_PREFIX
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.diffpo.dit_policy_config import DiffPoDiTConfig

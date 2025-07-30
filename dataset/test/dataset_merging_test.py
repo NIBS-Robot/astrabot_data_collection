@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 #import numpy as np
 from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-from common.dataset.dataset_utils.utils import load_jsonlines, TASKS_PATH
+from robot_common.dataset.dataset_utils.utils import load_jsonlines, TASKS_PATH
 
 
 class TestDatasetMerging(unittest.TestCase):

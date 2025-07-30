@@ -23,9 +23,9 @@ from typing import Optional, List
 # Model utilities
 from policy_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
 from policy_learning.policy.modules.observation_encoders.state_action_encoders import StateMlpEncoder
-from common.utils.pytorch_util import replace_submodules
+from robot_common.utils.pytorch_util import replace_submodules
 from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import AttentionPool2d
-from common.constants import OBS_PREFIX
+from robot_common.constants import OBS_PREFIX
 
 logger = logging.getLogger(__name__)
 

@@ -5,7 +5,7 @@ from transformers import (
 from transformers.image_utils import load_image
 import torch
 from policy_learning.policy.modules.vlm.paligemma.paligemma_backbone import PaliGemmaBackboneConfig
-from common.utils.utils_fn import init_logging
+from robot_common.utils.utils_fn import init_logging
 
 
 def test_hf_paligemma():

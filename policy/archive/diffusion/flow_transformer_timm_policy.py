@@ -23,7 +23,7 @@ from policy_learning.policy.modules.action_head.diffusion.dp_transforemer.transf
 from policy_learning.policy.modules.observation_encoders.base_obs_encoder import (
     BaseObsEncoder,
 )
-from common.constants import ACTION
+from robot_common.constants import ACTION
 
 
 class FlowTransformerPolicy(BasePolicy):

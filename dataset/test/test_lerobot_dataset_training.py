@@ -7,7 +7,7 @@ FilePath: /code/policy_learning_pipline/robot_learning/dataset/test/test_dataset
 Description: /
 '''
 from robot_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
-from common.utils.utils_fn import init_logging
+from robot_common.utils.utils_fn import init_logging
 from torch.utils.data import DataLoader
 
 from tqdm import tqdm
