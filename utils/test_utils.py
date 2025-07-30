@@ -1,4 +1,4 @@
-from common.data_structs import PolicyFeatureMeta
+from robot_common.data_structs import PolicyFeatureMeta
 import torch
 import numpy as np
 

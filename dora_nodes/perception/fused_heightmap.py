@@ -8,7 +8,7 @@ Description: dora node for fused heightmap
 """
 
 from dora import Node
-from common.utils.fused_heightmap import get_fused_heightmap
+from robot_common.utils.fused_heightmap import get_fused_heightmap
 import numpy as np
 import pyarrow as pa
 import os

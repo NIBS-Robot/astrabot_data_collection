@@ -9,8 +9,8 @@ from typing import Dict
 import logging
 import multiprocessing as mp
 from queue import Empty
-from common.robot_setups.xarm_wsg.control.xarm_robot import XarmRobot
-from common.robot_setups.xarm_wsg.control.wsg_binary_driver import WSGBinaryDriver
+from robot_common.robot_setups.xarm_wsg.control.xarm_robot import XarmRobot
+from robot_common.robot_setups.xarm_wsg.control.wsg_binary_driver import WSGBinaryDriver
 
 logger = logging.getLogger(__name__)
 

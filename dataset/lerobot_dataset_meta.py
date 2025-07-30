@@ -13,15 +13,15 @@ from functools import cached_property
 from pathlib import Path
 from typing import Dict, Any, List
 import os
-from common.constants import (
+from robot_common.constants import (
     OBS_STATE_PREFIX,
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
-from common.skills.skill_metadata import SkillMetadata  # TODO(code): correct this.
-from common.data_types import DatasetEpisodeQuality
+from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): correct this.
+from robot_common.data_types import DatasetEpisodeQuality
 from huggingface_hub import snapshot_download
-from common.dataset.dataset_utils.utils import (
+from robot_common.dataset.dataset_utils.utils import (
     # Rule: define the constants in the utils file.
     DEFAULT_FEATURES,
     ENV_METADATA_PATH,
@@ -47,10 +47,10 @@ from common.dataset.dataset_utils.utils import (
     load_prompt_augmentations,
     load_action_stats,
 )
-from common.dataset.dataset_utils.video_utils import (
+from robot_common.dataset.dataset_utils.video_utils import (
     get_video_info,
 )
-from common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 import shutil
 
 

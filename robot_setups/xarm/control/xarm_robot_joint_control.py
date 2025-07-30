@@ -9,7 +9,7 @@ Description: Xarm robot interface for joint control.
 """
 
 import numpy as np
-from common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
+from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
 
 
 class XarmRobotJointControl(XarmGripperRobotControl):

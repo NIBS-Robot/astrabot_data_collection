@@ -20,7 +20,7 @@ import torch
 from torchvision.transforms import v2
 from torchvision.transforms.v2 import Transform
 from torchvision.transforms.v2 import functional as F  # noqa: N812
-from common.constants import IMAGE_DEFAULT_RAW_SHAPE
+from robot_common.constants import IMAGE_DEFAULT_RAW_SHAPE
 
 
 class RandomSubsetApply(Transform):

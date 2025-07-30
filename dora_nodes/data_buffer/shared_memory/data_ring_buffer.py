@@ -12,17 +12,17 @@ from typing import Dict
 import numpy as np
 from enum import Enum
 from loguru import logger
-from common.constants import (
+from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
     DATASET_DTYPE_MAPPING,
     FEATURE_DTYPE_MAPPING,
 )
-from common.data_types import (
+from robot_common.data_types import (
     FeatureType,
     ActionType,
 )
-from common.data_structs import PolicyFeatureMeta
+from robot_common.data_structs import PolicyFeatureMeta
 # from opentelemetry import metrics
 # from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 # from opentelemetry.sdk.resources import Resource

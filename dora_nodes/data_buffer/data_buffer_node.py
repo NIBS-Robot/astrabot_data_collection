@@ -19,8 +19,8 @@ import pyarrow as pa
 from copy import deepcopy
 
 # from enum import Enum
-from common.robot_setups import RobotSetupConfig
-from common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
     DataBufferMode,
 )

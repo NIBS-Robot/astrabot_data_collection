@@ -16,10 +16,10 @@ import numpy as np
 from omegaconf import OmegaConf
 from policy_learning.base_policy import BasePolicy
 from robot_learning.workspace.base_workspace import BaseWorkspace
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 from robot_learning.common.action_util import PoseGripperAction
-from common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
-from common.constants import OBS_PREFIX
+from robot_common.robot_setups.base_inference_wrapper import BaseInferenceWrapper
+from robot_common.constants import OBS_PREFIX
 
 # from policy_learning.common.pytorch_util import dict_apply
 # import matplotlib.pyplot as plt

@@ -12,10 +12,10 @@ import logging
 import draccus
 from typing import Any, Dict, List
 from dataclasses import dataclass, field
-from common.data_structs import PolicyFeatureMeta
-from common.robot_setups import RobotConfig, SensorFeaturesConfig
-from common.data_transform_fn import DataTransformConfig
-from common.dataset.dataset_utils.utils import (
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
+from robot_common.data_transform_fn import DataTransformConfig
+from robot_common.dataset.dataset_utils.utils import (
     sensor_to_dataset_features,
     dataset_to_policy_features,
 )  # TODO(code): dataset - where to put this?

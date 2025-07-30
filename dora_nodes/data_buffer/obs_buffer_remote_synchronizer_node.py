@@ -25,7 +25,7 @@ import dora
 import yaml
 import pyarrow as pa
 from collections import deque
-from common.utils.utils_fn import force_getenv
+from robot_common.utils.utils_fn import force_getenv
 import logging
 import numpy as np
 

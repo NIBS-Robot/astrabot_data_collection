@@ -11,7 +11,7 @@ Description:
 '''
 
 from dataclasses import dataclass, field, asdict
-from common.data_structs import PolicyFeatureMeta
+from robot_common.data_structs import PolicyFeatureMeta
 from typing import Dict
 import draccus
 

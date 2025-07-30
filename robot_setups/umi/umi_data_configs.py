@@ -7,12 +7,12 @@ FilePath: /rndcode/projects/common/robot_setups/umi/umi_data_configs.py
 Description:
 """
 
-from common.constants import (
+from robot_common.constants import (
     ACTION_PREFIX,
     OBS_IMAGE_PREFIX,
     RIGHT_SUFFIX,
 )
-from common.data_transform_fn import (
+from robot_common.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     DictMatchedTransform,
@@ -21,7 +21,7 @@ from common.data_transform_fn import (
     ImagePaddingResize,
 )
 from dataclasses import dataclass, field
-from common.data_types import PoseControlRepr
+from robot_common.data_types import PoseControlRepr
 
 
 @DataTransformConfig.register_subclass("umi")

@@ -17,7 +17,7 @@ from tqdm import tqdm
 from multiprocessing import Manager
 from concurrent.futures import ThreadPoolExecutor
 from torchvision.transforms.v2 import Resize
-from common.dataset.dataset_utils.video_utils import (
+from robot_common.dataset.dataset_utils.video_utils import (
     decode_all_video_frames_torchvision,
 )
 

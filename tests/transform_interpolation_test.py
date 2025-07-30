@@ -13,7 +13,7 @@ from robot_learning.common.action_util import (
     interpolate_action_with_gripper,
     interpolate_transform_with_gripper,
 )
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 
 class TestTransformInterpolation(unittest.TestCase):
     def setUp(self):

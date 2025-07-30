@@ -8,16 +8,16 @@ Description:
 
 """
 
-from common.constants import (
+from robot_common.constants import (
     ACTION_PREFIX,
     OBS_IMAGE_PREFIX,
     RIGHT_SUFFIX,
 )
 from dataclasses import dataclass, field
-from common.data_types import PoseControlRepr, FeatureType
-from common.robot_setups.robot_configs import RobotConfig
-from common.data_structs import PolicyFeatureMeta
-from common.data_types import ActionType
+from robot_common.data_types import PoseControlRepr, FeatureType
+from robot_common.robot_setups.robot_configs import RobotConfig
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.data_types import ActionType
 
 
 @RobotConfig.register_subclass("umi")

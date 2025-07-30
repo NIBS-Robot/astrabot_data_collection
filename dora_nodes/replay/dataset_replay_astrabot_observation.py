@@ -2,7 +2,7 @@ import random
 #import time
 from typing import List
 from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-#from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
+#from robot_common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 from robot_learning.dataset.script.visualize_dataset import visualize_dataset
 import argparse
 
@@ -13,7 +13,7 @@ import time
 import os
 import cv2
 import torch
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 
 
 def main(root_path=None):

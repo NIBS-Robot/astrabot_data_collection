@@ -7,11 +7,11 @@ FilePath: /rndcode/projects/common/robot_setups/umi/umi_setup_configs.py
 Description:
 """
 
-from common.robot_setups.robot_setup_configs import RobotSetupConfig
-from common.robot_setups.umi.umi_robot_configs import UmiConfig
-from common.robot_setups.umi.umi_data_configs import UmiDataCfg
-from common.robot_setups.robot_configs import RobotConfig
-from common.data_transform_fn import DataTransformConfig
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.robot_setups.umi.umi_robot_configs import UmiConfig
+from robot_common.robot_setups.umi.umi_data_configs import UmiDataCfg
+from robot_common.robot_setups.robot_configs import RobotConfig
+from robot_common.data_transform_fn import DataTransformConfig
 from dataclasses import dataclass, field
 
 

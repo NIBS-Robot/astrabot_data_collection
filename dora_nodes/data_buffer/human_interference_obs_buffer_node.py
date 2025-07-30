@@ -17,12 +17,12 @@ import os
 import time
 import numpy as np
 import pyarrow as pa
-from common.constants import (
+from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
 )
-from common.utils.transform_util import Transform
-from common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
+from robot_common.utils.transform_util import Transform
+from robot_common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
 )
 

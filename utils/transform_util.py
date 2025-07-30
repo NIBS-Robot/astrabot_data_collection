@@ -18,7 +18,7 @@ import torch
 from typing import Union
 # import sys
 # import os
-from common.data_types import RotationRepr
+from robot_common.data_types import RotationRepr
 
 
 # ====Mappings to get the order of euler angles in rpy.====

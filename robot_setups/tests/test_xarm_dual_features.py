@@ -1,4 +1,4 @@
-from common.robot_setups.xarm.xarm_setup_configs import XarmDualSetupConfig
+from robot_common.robot_setups.xarm.xarm_setup_configs import XarmDualSetupConfig
 
 
 if __name__ == "__main__":

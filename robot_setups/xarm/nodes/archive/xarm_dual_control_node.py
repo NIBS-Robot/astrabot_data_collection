@@ -10,7 +10,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_dual_robot import XarmDualRobot
+from robot_common.robot_setups.xarm.control.xarm_dual_robot import XarmDualRobot
 
 
 def main():

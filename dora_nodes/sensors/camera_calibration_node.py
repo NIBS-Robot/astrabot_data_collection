@@ -13,7 +13,7 @@ import cv2
 import json
 import os
 from datetime import datetime
-from common.utils.camera_calibrate import HandEyeCalibrator, EYE_IN_HAND, EYE_TO_HAND
+from robot_common.utils.camera_calibrate import HandEyeCalibrator, EYE_IN_HAND, EYE_TO_HAND
 from scipy.spatial.transform import Rotation
 import pyarrow as pa
 

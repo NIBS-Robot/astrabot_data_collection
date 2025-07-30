@@ -9,9 +9,9 @@ Description:
 """
 
 from dataclasses import dataclass, field
-from common.data_structs import PolicyFeatureMeta
-from common.data_types import FeatureType, RotationRepr, PoseControlRepr
-from common.constants import (
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.data_types import FeatureType, RotationRepr, PoseControlRepr
+from robot_common.constants import (
     OBS_IMAGE_PREFIX,
     # OBS_STATE_PREFIX,
     OBS_STATE_JOINT,
@@ -21,8 +21,8 @@ from common.constants import (
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
 )
-from common.data_types import ActionType
-from common.robot_setups.robot_configs import RobotConfig
+from robot_common.data_types import ActionType
+from robot_common.robot_setups.robot_configs import RobotConfig
 
 
 @RobotConfig.register_subclass("xarm_wsg")
@@ -395,5 +395,5 @@ class XarmMobileDualMaskConfig(RobotConfig):
 
 #     def __post_init__(self):
 #         # if self.control_class is None:
-#         from common.robot_setups.xarm.control.xarm_wsg_robot import XarmWsgRobot
+#         from robot_common.robot_setups.xarm.control.xarm_wsg_robot import XarmWsgRobot
 #         object.__setattr__(self, 'control_class', XarmWsgRobot)

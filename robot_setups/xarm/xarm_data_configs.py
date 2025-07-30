@@ -8,7 +8,7 @@ Description:
 
 """
 import numpy as np
-from common.constants import (
+from robot_common.constants import (
     ACTION,
     OBS_STATE_PREFIX,
     OBS_IMAGE_PREFIX,
@@ -18,7 +18,7 @@ from common.constants import (
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
 )
-from common.data_transform_fn import (
+from robot_common.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     DictMatchedTransform,
@@ -35,7 +35,7 @@ from common.data_transform_fn import (
     AddFieldsTransform,
 )
 from dataclasses import dataclass, field
-from common.data_types import PoseControlRepr, RotationRepr
+from robot_common.data_types import PoseControlRepr, RotationRepr
 
 
 @DataTransformConfig.register_subclass("xarm")

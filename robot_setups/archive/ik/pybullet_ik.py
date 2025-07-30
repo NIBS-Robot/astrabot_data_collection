@@ -6,9 +6,9 @@ LastEditTime: 2025-02-11 13:18:56
 FilePath: /code/policy_learning_pipline/robot_learning/robot/common/ik/pybullet_ik.py
 Description: 
 '''
-from common.robot_setups.common.ik.base_ik import BaseIK
-from common.utils.transform_util import Rotation
-from common.robot_setups.base_robot_control import BaseRobotControl
+from robot_common.robot_setups.common.ik.base_ik import BaseIK
+from robot_common.utils.transform_util import Rotation
+from robot_common.robot_setups.base_robot_control import BaseRobotControl
 import numpy as np
 import pybullet as p
 import pybullet_data

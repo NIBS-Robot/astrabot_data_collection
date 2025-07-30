@@ -18,17 +18,17 @@ import torch.nn.functional as F
 from typing import Dict, List, Tuple
 import torchvision.transforms.v2 as v2
 from dataclasses import dataclass, field
-from common.data_types import (
+from robot_common.data_types import (
     RotationRepr,
     PoseControlRepr,
     ActionRelativity,
 )
-from common.constants import OBS_STATE_POSE, ACTION_PREFIX
-from common.data_structs import PoseGripperAction, PolicyFeatureMeta
-from common.utils.transform_util import Transform
+from robot_common.constants import OBS_STATE_POSE, ACTION_PREFIX
+from robot_common.data_structs import PoseGripperAction, PolicyFeatureMeta
+from robot_common.utils.transform_util import Transform
 
 
-# from common.constants import (
+# from robot_common.constants import (
 #     IMAGE_DEFAULT_RAW_SHAPE,
 #     IMAGE_DEFAULT_SHAPE
 # )

@@ -15,7 +15,7 @@ import scipy.stats as ss
 from scipy.ndimage import median_filter
 import pyrealsense2
 from dora import Node
-from common.utils.pix_to_location_calibration import WorkspaceCalibration
+from robot_common.utils.pix_to_location_calibration import WorkspaceCalibration
 import logging
 
 logger = logging.getLogger(__name__)

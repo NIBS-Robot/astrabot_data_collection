@@ -8,12 +8,12 @@ Description: EVT series task configs.
 
 '''
 
-from common.robot_setups import RobotSetupConfig
+from robot_common.robot_setups import RobotSetupConfig
 from robot_learning.robot import (
     RobotConfig,
     EVT1CArmConfig
 )
-from common.robot_setups.evt.evt_data_configs import (
+from robot_common.robot_setups.evt.evt_data_configs import (
     EVT1CArmDataCfg,
     DataTransformConfig,
 )

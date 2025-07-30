@@ -13,7 +13,7 @@ Description:
 """
 import torch
 import numpy as np
-from common.data_types import (
+from robot_common.data_types import (
     FeatureType,
     PoseControlRepr,
     RotationRepr,
@@ -22,7 +22,7 @@ from common.data_types import (
 )
 from dataclasses import dataclass
 from typing import Union, Any, Optional, Dict
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 
 
 @dataclass

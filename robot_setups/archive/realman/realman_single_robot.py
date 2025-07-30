@@ -6,12 +6,12 @@ LastEditTime: 2025-01-23 11:41:44
 FilePath: /code/policy_learning_pipline/robot_learning/robot/realman/realman_single_robot.py
 Description: 
 '''
-from common.robot_setups.base_robot_control import BaseRobotControl
-from common.utils.transform_util import Transform, Rotation
+from robot_common.robot_setups.base_robot_control import BaseRobotControl
+from robot_common.utils.transform_util import Transform, Rotation
 from Robotic_Arm.rm_robot_interface import RoboticArm, rm_thread_mode_e
-from common.robot_setups.common.ik.pybullet_ik import PybulletIK
-from common.robot_setups.common.ik.realman_ik import RealmanIK
-# from common.robot_setups.common.ik.diff_ik import DiffIK
+from robot_common.robot_setups.common.ik.pybullet_ik import PybulletIK
+from robot_common.robot_setups.common.ik.realman_ik import RealmanIK
+# from robot_common.robot_setups.common.ik.diff_ik import DiffIK
 import numpy as np
 from typing import Dict
 import os

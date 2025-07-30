@@ -7,9 +7,9 @@ FilePath: /rndcode/projects/common/robot_setups/evt/evt_data_configs.py
 Description: EVT data transform configs.
 
 '''
-from common.data_types import PoseControlRepr, RotationRepr
+from robot_common.data_types import PoseControlRepr, RotationRepr
 from dataclasses import dataclass, field
-from common.data_transform_fn import (
+from robot_common.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     # DictMatchedTransform,
@@ -23,7 +23,7 @@ from common.data_transform_fn import (
     ImageRandomCrop,
     # CompositeDataTransform,
 )
-from common.constants import (
+from robot_common.constants import (
     ACTION,
     OBS_STATE_PREFIX,
     OBS_IMAGE_PREFIX,

@@ -15,7 +15,7 @@
 # limitations under the License.
 # TODO(code): Move this to policy_learning.
 from typing import Any
-from common.utils.utils_fn import format_big_number
+from robot_common.utils.utils_fn import format_big_number
 
 
 class AverageMeter:

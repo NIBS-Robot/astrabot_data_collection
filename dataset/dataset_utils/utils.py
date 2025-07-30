@@ -35,16 +35,16 @@ from datasets.table import embed_table_storage
 from huggingface_hub import DatasetCard, DatasetCardData, HfApi
 from PIL import Image as PILImage
 from torchvision import transforms
-from common.constants import OBS_PREFIX, ACTION
-from common.data_types import FeatureType, ActionType
-from common.data_structs import PolicyFeatureMeta
-from common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
+from robot_common.constants import OBS_PREFIX, ACTION
+from robot_common.data_types import FeatureType, ActionType
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
 
-# from common.robot_setups import RobotSetupConfig
-from common.data_transform_fn import (
+# from robot_common.robot_setups import RobotSetupConfig
+from robot_common.data_transform_fn import (
     DataTransform,
 )
-from common.utils.pytorch_util import dict_getattr_nested
+from robot_common.utils.pytorch_util import dict_getattr_nested
 from collections import OrderedDict
 
 
@@ -816,7 +816,7 @@ def sensor_to_dataset_features(
     for key, meta in processed_obs_dict.items():
         if tuple(features[key]["shape"]) != meta.shape:
             features[key]["shape"] = meta.shape
-    from common.data_transform_fn import resolve_output_repr
+    from robot_common.data_transform_fn import resolve_output_repr
 
     last_pose_repr, last_action_repr = resolve_output_repr(
         sensor_preprocessor, features
@@ -852,8 +852,8 @@ def dataset_to_policy_features(
         steps=1,
     )
 
-    from common.data_transform_fn import resolve_output_repr
-    from common.data_transform_fn import resolve_composed_keys
+    from robot_common.data_transform_fn import resolve_output_repr
+    from robot_common.data_transform_fn import resolve_composed_keys
 
     # Update the repr:
     pose_repr, action_repr = resolve_output_repr(

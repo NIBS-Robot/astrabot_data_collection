@@ -11,15 +11,15 @@ import logging
 import numpy as np
 from pathlib import Path
 from typing import Dict, Any
-from common.data_types import (
+from robot_common.data_types import (
     PoseControlRepr,
     NormalizationMode,
 )
-from common.utils.pytorch_util import (
+from robot_common.utils.pytorch_util import (
     dict_apply_reduce,
     dict_apply_split,
 )
-from common.dataset.dataset_utils.utils import DEFAULT_FEATURES
+from robot_common.dataset.dataset_utils.utils import DEFAULT_FEATURES
 from policy_learning.policy.modules.normalize.normalizer import SingleFieldLinearNormalizer
 
 

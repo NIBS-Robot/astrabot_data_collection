@@ -9,19 +9,19 @@ ChangeLog:
 
 """
 
-from common.robot_setups.robot_setup_configs import RobotSetupConfig
-from common.robot_setups.robot_configs import (
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.robot_setups.robot_configs import (
     RobotConfig,
     SensorFeaturesConfig,
 )
-from common.robot_setups.xarm.xarm_robot_configs import (
+from robot_common.robot_setups.xarm.xarm_robot_configs import (
     XarmWsgConfig,
     XarmWsgJointConfig,
     XarmDualConfig,
     XarmMobileDualConfig,
     XarmMobileDualMaskConfig,
 )
-from common.robot_setups.xarm.xarm_data_configs import (
+from robot_common.robot_setups.xarm.xarm_data_configs import (
     XarmDataCfg,
     XarmDualDataCfg,
     XarmJointDataCfg,
@@ -31,11 +31,11 @@ from common.robot_setups.xarm.xarm_data_configs import (
     XarmDualPI0DataCfg,
     XarmMobileDualPI0JaxDataCfg,
 )
-from common.data_structs import (
+from robot_common.data_structs import (
     PolicyFeatureMeta,
 )
-from common.data_types import FeatureType
-from common.constants import OBS_IMAGE_PREFIX
+from robot_common.data_types import FeatureType
+from robot_common.constants import OBS_IMAGE_PREFIX
 from dataclasses import dataclass, field
 
 

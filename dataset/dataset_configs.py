@@ -11,7 +11,7 @@ Description:
 
 from typing import Optional, Callable, Dict, List
 from dataclasses import dataclass, field
-from common.utils.torchvision_util import ImageAugmentationsConfig
+from robot_common.utils.torchvision_util import ImageAugmentationsConfig
 import draccus
 import abc
 
@@ -82,7 +82,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
         )
-        from common.utils.torchvision_util import ImageTransforms
+        from robot_common.utils.torchvision_util import ImageTransforms
 
         image_augmentation = ImageTransforms(self.image_transforms)
         return LeRobotSingleDataset(
@@ -224,7 +224,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     #     action_relative_to_pose: Dict[str, str] | None = None,
     # ):
     #     from robot_learning.dataset.mimic_dataset import MimicDataset
-    #     from common.utils.torchvision_util import ImageTransforms
+    #     from robot_common.utils.torchvision_util import ImageTransforms
 
     #     image_augmentation = ImageTransforms(self.image_transforms)
 

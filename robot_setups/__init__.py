@@ -8,13 +8,13 @@ Description:
 
 """
 
-from common.robot_setups.robot_configs import (
+from robot_common.robot_setups.robot_configs import (
     SensorFeaturesConfig,
     RobotConfig,
 )
 
 # Register new robot configs here.
-# from common.robot_setups.xarm.xarm_robot_configs import (
+# from robot_common.robot_setups.xarm.xarm_robot_configs import (
 #     XarmWsgConfig,
 #     XarmDualConfig,
 #     XarmWsgJointConfig,
@@ -22,16 +22,16 @@ from common.robot_setups.robot_configs import (
 #     XarmMobileDualMaskConfig,
 #
 
-# from common.robot_setups.evt.evt_robot_configs import (
+# from robot_common.robot_setups.evt.evt_robot_configs import (
 #     EVT1CArmConfig,
 # )
 
-from common.robot_setups.robot_setup_configs import (
+from robot_common.robot_setups.robot_setup_configs import (
     RobotSetupConfig,
 )
 
 
-from common.robot_setups.xarm.xarm_setup_configs import (
+from robot_common.robot_setups.xarm.xarm_setup_configs import (
     XarmWsgSetupConfig,
     XarmDualSetupConfig,
     # XarmWsgJointSetupConfig,
@@ -39,7 +39,7 @@ from common.robot_setups.xarm.xarm_setup_configs import (
     XarmMobileDualMaskSetupConfig,
 )
 
-from common.robot_setups.umi.umi_setup_configs import (
+from robot_common.robot_setups.umi.umi_setup_configs import (
     UmiSetupConfig,
 )
 

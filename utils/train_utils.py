@@ -15,14 +15,14 @@ from termcolor import colored
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
 
-from common.constants import (
+from robot_common.constants import (
     CHECKPOINTS_DIR,
     LAST_CHECKPOINT_LINK,
     PRETRAINED_MODEL_DIR,
     TRAINING_STATE_DIR,
     TRAINING_STEP,
 )
-from common.dataset.dataset_utils.utils import load_json, write_json
+from robot_common.dataset.dataset_utils.utils import load_json, write_json
 from policy_learning.training.optim.optim_configs import (
     load_optimizer_state,
     save_optimizer_state,
@@ -32,7 +32,7 @@ from policy_learning.training.optim.schedulers import (
     save_scheduler_state,
 )
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from common.utils.random_utils import load_rng_state, save_rng_state
+from robot_common.utils.random_utils import load_rng_state, save_rng_state
 from policy_learning.training.train_configs import TrainPipelineConfig
 
 

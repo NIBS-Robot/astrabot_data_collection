@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from common.robot_setups.xarm.control.xarm_robot_control import XarmRobotControl
+from robot_common.robot_setups.xarm.control.xarm_robot_control import XarmRobotControl
 
 
 def main():

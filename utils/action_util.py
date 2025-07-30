@@ -9,7 +9,7 @@ Description: TODO: Legacy version for compatibility with existing code.
 
 import numpy as np
 from scipy.spatial.transform import Rotation as R, Slerp
-from common.utils.transform_util import (
+from robot_common.utils.transform_util import (
     Transform,
     rotation_from_rep,
     rotation_to_rep,
