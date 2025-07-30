@@ -23,16 +23,16 @@ from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin
 
-# from common.utils.utils_fn import auto_select_torch_device, is_amp_available
+# from robot_common.utils.utils_fn import auto_select_torch_device, is_amp_available
 from policy_learning.config import parser
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
-from common.dataset.dataset_configs import (
+from robot_common.dataset.dataset_configs import (
     BaseDatasetConfig,
     TrainLeRobotDatasetConfig,
 )
-from common.robot_setups import RobotSetupConfig
+from robot_common.robot_setups import RobotSetupConfig
 from policy_learning.training.collate.dataset_collate_fn import BaseCollator
-from common.constants import OUTPUT_DIR
+from robot_common.constants import OUTPUT_DIR
 # from robot_learning.simulation.env.robomimic.robomimic_env_config import MimicEnvRunnerConfig
 
 # The file to save the train config.

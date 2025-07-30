@@ -48,7 +48,7 @@ from policy_learning.dataset.factory import make_training_dataset
 
 # from policy_learning.training.sampler.dataset_sampler import TaskLabeledSegmentSampler
 from policy_learning.config import parser
-from common.constants import PROMPT_PREFIX
+from robot_common.constants import PROMPT_PREFIX
 import policy_learning.training.collate.jax_dataset_collate_fn  # noqa: F401
 
 # Pi0-JAX imports

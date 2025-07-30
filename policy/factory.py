@@ -16,7 +16,7 @@ from torch import nn
 from termcolor import colored
 from importlib import import_module
 from typing import Optional, Type, Dict, Any
-from common.robot_setups import RobotSetupConfig
+from robot_common.robot_setups import RobotSetupConfig
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 

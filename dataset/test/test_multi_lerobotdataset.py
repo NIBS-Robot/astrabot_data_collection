@@ -8,8 +8,8 @@ python -m common.dataset.tests.test_multi_lerobotdataset\
 
 import logging
 from policy_learning.config import parser
-from common.dataset.dataset_configs import TrainLeRobotMultiDatasetConfig
-from common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.dataset.dataset_configs import TrainLeRobotMultiDatasetConfig
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 # from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
 
 

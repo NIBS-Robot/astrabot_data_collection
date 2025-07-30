@@ -7,16 +7,16 @@ import draccus
 import torch
 from safetensors.torch import load_file, save_file
 
-from common.constants import (
+from robot_common.constants import (
     OPTIMIZER_PARAM_GROUPS,
     OPTIMIZER_STATE,
 )
-from common.dataset.dataset_utils.utils import (
+from robot_common.dataset.dataset_utils.utils import (
     flatten_dict,
     unflatten_dict,
     write_json,
 )
-from common.utils.io_utils import deserialize_json_into_object
+from robot_common.utils.io_utils import deserialize_json_into_object
 
 
 @dataclass

@@ -24,7 +24,7 @@ from policy_learning.policy.modules.action_head.diffusion.unet.conditional_unet1
 from policy_learning.policy.modules.observation_encoders.timm_obs_encoder_m import (
     TimmObsEncoder,
 )
-from common.constants import (
+from robot_common.constants import (
     ACTION,
 )
 

@@ -13,7 +13,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Sequence
 import draccus
-from common.utils.utils_fn import has_method
+from robot_common.utils.utils_fn import has_method
 
 PATH_KEY = "path"
 draccus.set_config_type("json")
