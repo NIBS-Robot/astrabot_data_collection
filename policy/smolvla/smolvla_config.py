@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:13
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 15:55:50
+LastEditTime: 2025-07-30 22:12:57
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_config.py
 Description: Configuration for SmolVLA policy.
 
@@ -103,7 +103,7 @@ class SmolVLAConfig(PreTrainedConfig):
 
     scheduler_warmup_steps: int = 1_000
     scheduler_decay_steps: int = 200_000
-    scheduler_decay_lr: float = 2.5e-6
+    scheduler_decay_lr: float = 2.5e-5
 
     # Pretrained VLM model checkpoint if initialzing VLA from pretrained VLM.
     vlm_model_name: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"  # Select the VLM backbone.

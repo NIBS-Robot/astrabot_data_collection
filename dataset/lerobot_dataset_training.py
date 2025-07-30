@@ -827,10 +827,11 @@ class LeRobotSingleDataset(BaseDataset):
             if self.use_relative_action:
                 for action_key, pose_key in self.action_relative_to_pose.items():
                     query_result[action_key] = self._get_relative_action(
-                        parent_pose=query_result[pose_key][-1],
+                        parent_pose=query_result[pose_key][self.n_obs_steps-1], # The last observation step.
                         action=query_result[action_key],
                         action_rep=self.dataset_action_rep,
                         pose_rep=self.dataset_pose_rep,
+                        parent_pose_is_action=pose_key.endswith(ACTION),
                     )
 
             if self.load_additional_info:
@@ -913,12 +914,20 @@ class LeRobotSingleDataset(BaseDataset):
         action: torch.Tensor,
         action_rep: str,
         pose_rep: str,
+        parent_pose_is_action: bool = False,
     ) -> torch.Tensor:
         """
         Convert pose gripper action to relative action.
+
+        TODO: Use the conversion class.
+        TODO: We have a strong assumption here that the last dimension of
+            the parent pose is the gripper pose if it is an action.
         """
         action_cls = PoseGripperAction.from_rep(action, from_rep=action_rep)
-        pose_tf = Transform.from_rep(parent_pose, from_rep=pose_rep)
+        if not parent_pose_is_action:
+            pose_tf = Transform.from_rep(parent_pose, from_rep=pose_rep)
+        else:
+            pose_tf = Transform.from_rep(parent_pose[..., :-1], from_rep=pose_rep)
         action_cls.to_relative(pose_tf)
         return action_cls.to_rep(action_rep).astype(np.float32)
 

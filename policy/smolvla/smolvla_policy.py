@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 17:01:49
+LastEditTime: 2025-07-30 21:08:22
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -14,7 +14,7 @@ CUDA_VISIBLE_DEVICES=5,6,7 accelerate launch --num_processes=1 projects/policy_l
 --policy.use_relative_action=true \
 --long_horizon_training=true \
 --dataset.type=lerobot_multi \
---dataset.datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/zipping_bag/"}]' \
+--dataset.datasets='[{"root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"root": "/scratch/hsy/datasets/zipping_bag/"}]' \
 --dataset.load_additional_info=false \
 --dataset.load_prompt=true \
 --dataset.uncommon_feature_handling='discard' \
