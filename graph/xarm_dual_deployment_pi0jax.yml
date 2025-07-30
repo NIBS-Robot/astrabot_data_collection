@@ -3,7 +3,7 @@ nodes:
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../common/robot_setups/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: action_buffer/action_left_exec
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -20,7 +20,7 @@ nodes:
 
   - id: control_right
     custom:
-      source: ../../common/robot_setups/xarm/nodes/xarm_dual_control_node_new_origin.py
+      source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: action_buffer/action_right_exec
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -38,7 +38,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../common/dora_nodes/keyboard/keyboard_r_node.py
+      source: ../../robot_common/dora_nodes/keyboard/keyboard_r_node.py
       inputs:
         tick: dora/timer/millis/5
         disable_keys: language_input_node/disable_keys
@@ -57,7 +57,7 @@ nodes:
 
   - id: language_input_node
     custom:
-      source: ../../common/dora_nodes/input/language_input_node.py
+      source: ../../robot_common/dora_nodes/input/language_input_node.py
       inputs:
         start_typing: keyboard/alt_l
       outputs:
@@ -67,7 +67,7 @@ nodes:
   # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_zed_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -89,7 +89,7 @@ nodes:
 
   - id: left_wrist_camera
     custom:
-      source: ../../common/dora_nodes/sensors/webcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -104,7 +104,7 @@ nodes:
 
   - id: right_wrist_camera
     custom:
-      source: ../../common/dora_nodes/sensors/webcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -119,7 +119,7 @@ nodes:
 
   - id: obs_buffer
     custom:
-      source: ../../common/dora_nodes/data_buffer/obs_buffer_node.py
+      source: ../../robot_common/dora_nodes/data_buffer/obs_buffer_node.py
       inputs:
         # tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         observation_images_head: head_camera/right_image
@@ -161,25 +161,10 @@ nodes:
   #       CONFIG_NAME: pi0_xarm_dual
   #       DEFAULT_PROMPT: "Pour the breans from the cup to the target, and place the cup on the holder"
   
-  # # Single policy.
-  # - id: policy
-  #   custom:
-  #     source: ../node/policy/pi0_dual.py
-  #     inputs:
-  #       obs_dict: obs_buffer/obs_dict
-  #       stop: keyboard/esc
-  #       language_input: language_input_node/language_input
-  #     outputs:
-  #       - action_pred
-  #     envs:
-  #       CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/190000
-  #       N_ACTION_STEPS: 10
-  #       DEFAULT_PROMPT: "zip blue travel bag in the center of the head camera frame"
-
-  # Multi policy.
+  # Single policy.
   - id: policy
     custom:
-      source: ../node/policy/pi0_dual_multi_policy.py
+      source: ../node/policy/pi0_dual.py
       inputs:
         obs_dict: obs_buffer/obs_dict
         stop: keyboard/esc
@@ -187,12 +172,26 @@ nodes:
       outputs:
         - action_pred
       envs:
-        CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/
-        N_ACTION_STEPS: 10
-        DEFAULT_PROMPT: "Open the blue travel bag in the center of the head camera frame"
-        START_POLICY_INDEX: 1
-  
+        CKPT_PATH: /media/zhexin/T7/checkpoints/packing/packing_stage_1/240000
+        N_ACTION_STEPS: 20
+        DEFAULT_PROMPT: "Put the black framed glasses into pink glasses box on the right side of the table"
 
+  # # Multi policy.
+  # - id: policy
+  #   custom:
+  #     source: ../node/policy/pi0_dual_multi_policy.py
+  #     inputs:
+  #       obs_dict: obs_buffer/obs_dict
+  #       stop: keyboard/esc
+  #       language_input: language_input_node/language_input
+  #     outputs:
+  #       - action_pred
+  #     envs:
+  #       CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/
+  #       N_ACTION_STEPS: 10
+  #       DEFAULT_PROMPT: "Open the blue travel bag in the center of the head camera frame"
+  #       START_POLICY_INDEX: 1
+  
   - id: action_buffer
     custom:
       source: ../node/action/dual_action_buffer_node.py
@@ -209,7 +208,7 @@ nodes:
         - action_right_exec
         - replan_trigger
       envs:
-        INTERPOLATION_NUM: 200 
+        INTERPOLATION_NUM: 250 
 
   # - id: action_buffer
   #   custom:
@@ -228,8 +227,8 @@ nodes:
   #       - replan_trigger
   #       - recording
   #     envs:
-  #       SAMPLE_FPS: 20
+  #       SAMPLE_FPS: 15
   #       CONTROL_FPS: 200
-  #       INTERPOLATE_SAFE_REDUNDANCY: 10
-  #       REPLAN_THRESHOLD: 30
+  #       INTERPOLATE_SAFE_REDUNDANCY: 0
+  #       REPLAN_THRESHOLD: 40
   #       ACTION_EXEC_OFFSET: 3
