@@ -1132,26 +1132,36 @@ class DataTransformConfig(draccus.ChoiceRegistry):
         if other.output_processor is not None:
             self.output_processor = other.output_processor
 
-    @classmethod
-    def create_override_config(
-        self,
-        *,
-        sensor_preprocessor: DataTransform | None = None,
-        dataset_postprocessor: DataTransform | None = None,
-        model_preprocessor: DataTransform | None = None,
-        output_processor: DataTransform | None = None,
-    ) -> "DataTransformConfig":
-        """
-        Create a new data transform config for overriding the current transform.
-        We have an assumption that override happens only if the transform is not None.
-        """
-        return DataTransformConfig(
-            sensor_preprocessor=sensor_preprocessor,
-            dataset_postprocessor=dataset_postprocessor,
-            model_preprocessor=model_preprocessor,
-            output_processor=output_processor,
-        )
+    # @classmethod
+    # def create_override_config(
+    #     self,
+    #     *,
+    #     sensor_preprocessor: DataTransform | None = None,
+    #     dataset_postprocessor: DataTransform | None = None,
+    #     model_preprocessor: DataTransform | None = None,
+    #     output_processor: DataTransform | None = None,
+    # ) -> "DataTransformConfig":
+    #     """
+    #     Create a new data transform config for overriding the current transform.
+    #     We have an assumption that override happens only if the transform is not None.
+    #     """
+    #     return DataTransformConfig(
+    #         sensor_preprocessor=sensor_preprocessor,
+    #         dataset_postprocessor=dataset_postprocessor,
+    #         model_preprocessor=model_preprocessor,
+    #         output_processor=output_processor,
+    #     )
 
 
-DataTransformConfig.register_subclass("default", DataTransformConfig)
+@DataTransformConfig.register_subclass("override")
+@dataclass
+class OverrideDataTransformConfig(DataTransformConfig):
+    """
+    Override the current transform with another transform.
+    """
+    sensor_preprocessor: DataTransform | None = None
+    dataset_postprocessor: DataTransform | None = None
+    model_preprocessor: DataTransform | None = None
+    output_processor: DataTransform | None = None
+    
 

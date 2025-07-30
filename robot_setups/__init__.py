@@ -48,7 +48,7 @@ __all__ = [
     "RobotConfig",
     "XarmWsgSetupConfig",
     "XarmDualSetupConfig",
-    "XarmWsgJointSetupConfig",
+    # "XarmWsgJointSetupConfig",
     "XarmMobileDualSetupConfig",
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
