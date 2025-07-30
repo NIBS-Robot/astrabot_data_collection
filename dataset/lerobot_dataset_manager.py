@@ -725,16 +725,19 @@ class LeRobotDatasetManager(BaseDataset):
                 # Use rclone to sync specific files/directories to remote using filters
                 from rclone_python.rclone import sync
 
-                # Build include filters for specific files/directories
-                include_filters = []
+                # Build filter rules for specific files/directories
+                filter_rules = []
                 for file_path in files_to_upload:
                     if file_path.exists():
                         # Get relative path from dataset root
                         rel_path = file_path.relative_to(self.root)
                         # Add include filter for this specific path
-                        include_filters.extend(["--include", str(rel_path)])
+                        filter_rules.extend(["--filter", f"+ {rel_path}"])
                     else:
                         logging.warning(f"File/directory not found: {file_path}")
+
+                # Add exclude all rule at the end
+                filter_rules.extend(["--filter", "- *"])
 
                 # Configure rclone options as a list of arguments
                 rclone_args = [
@@ -749,9 +752,7 @@ class LeRobotDatasetManager(BaseDataset):
                     "--retries",
                     "3",  # Number of retries
                     "--progress",  # Show progress
-                    "--exclude",
-                    "*",  # Exclude everything by default
-                ] + include_filters  # Add include filters for specific files
+                ] + filter_rules  # Add filter rules for specific files
 
                 logging.info(
                     f"Uploading episode {episode_index} files to remote storage"
@@ -759,7 +760,7 @@ class LeRobotDatasetManager(BaseDataset):
                 logging.debug(
                     f"Rclone sync with filters: {str(self.root)} -> {remote_base}"
                 )
-                logging.debug(f"Include filters: {include_filters}")
+                logging.debug(f"Filter rules: {filter_rules}")
 
                 # Use rclone Python API to sync with filters
                 # This will sync only the files/directories specified in include_filters
