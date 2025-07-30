@@ -67,6 +67,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     local_files_only: bool = True
     download_videos: bool = False
     use_imagenet_stats: bool = False  # TODO: Remove this.
+    feature_key_remapping: Dict[str, str] | None = None
 
     def build(
         self,
@@ -106,7 +107,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
             ignore_feature_keys=ignore_feature_keys,
-            
+            feature_key_remapping=self.feature_key_remapping,
         )
 
 
