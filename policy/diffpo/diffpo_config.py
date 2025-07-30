@@ -8,10 +8,10 @@ Description:
 
 """
 from typing import Optional
-from common.data_types import ActionType
+from robot_common.data_types import ActionType
 from dataclasses import dataclass, field
 from policy_learning.training.optim import AdamWConfig
-from common.data_types import FeatureType, NormalizationMode
+from robot_common.data_types import FeatureType, NormalizationMode
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.training.optim.schedulers import DiffuserSchedulerConfig
 from policy_learning.policy.modules.action_head.diffusion.scheduler.configs import (

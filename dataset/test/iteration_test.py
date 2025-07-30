@@ -4,7 +4,7 @@ Test script to inspect dataset batches from a robot learning pipeline.
 import torch
 import logging
 from robot_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
-from common.utils.utils_fn import init_logging
+from robot_common.utils.utils_fn import init_logging
 import argparse
 import random
 

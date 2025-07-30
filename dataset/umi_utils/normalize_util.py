@@ -1,5 +1,5 @@
 from policy_learning.common.normalizer import SingleFieldLinearNormalizer
-from common.utils.pytorch_util import (
+from robot_common.utils.pytorch_util import (
     # dict_apply,
     dict_apply_reduce,
     dict_apply_split,

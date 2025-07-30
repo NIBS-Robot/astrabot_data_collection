@@ -5,7 +5,7 @@ import torch
 import safetensors
 from torch import Tensor
 import torch.nn.functional as F
-from common.utils.utils_fn import get_safe_dtype
+from robot_common.utils.utils_fn import get_safe_dtype
 
 # Matches ".soNNN", optionally followed by "-something", up to the "_buffer_" marker
 _VARIANT_RE = re.compile(r"\.so\d+(?:-[\w]+)?_buffer_")

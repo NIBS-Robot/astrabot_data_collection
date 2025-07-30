@@ -32,18 +32,18 @@ import torch.nn as nn
 from dataclasses import asdict
 import logging
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from common.constants import ACTION
+from robot_common.constants import ACTION
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 # from policy_learning.policy.diffpo.diffpo_config import DiffPoDiTConfig
 from policy_learning.policy.diffpo.dit_policy_config import VitLanguageDiTConfig
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.modules.observation_encoders.timm_obs_encoder import TimmObsEncoder
 from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiT
 from policy_learning.policy.modules.observation_encoders.state_action_encoders import (
     ActionEncoder,
     SingleEmbodimentMLP,
 )
-from common.constants import OBS_STATE_PREFIX
+from robot_common.constants import OBS_STATE_PREFIX
 from torch.nn import functional as F
 from typing import Dict, Any
 try:

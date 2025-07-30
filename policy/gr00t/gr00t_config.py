@@ -29,9 +29,9 @@ CUDA_VISIBLE_DEVICES=4 python robot_learning/script/train_ema.py\
 from dataclasses import dataclass, field
 from policy_learning.training.optim.optim_configs import AdamWConfig
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
-from common.data_types import FeatureType, NormalizationMode
+from robot_common.data_types import FeatureType, NormalizationMode
 from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
-from common.data_types import ActionType
+from robot_common.data_types import ActionType
 from policy_learning.policy.gr00t.model.action_head import ActionHeadConfig
 from policy_learning.training.optim.schedulers import DiffuserSchedulerConfig
 from policy_learning.policy.modules.module_config import ModuleConfig

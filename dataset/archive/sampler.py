@@ -2,7 +2,7 @@ from typing import Optional
 import numpy as np
 import numba
 # import json
-from common.dataset.dataset_utils.zarr_wrapper import ZarrWrapper
+from robot_common.dataset.dataset_utils.zarr_wrapper import ZarrWrapper
 # import torch
 # from robot_learning.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 

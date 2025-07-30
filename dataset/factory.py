@@ -8,7 +8,7 @@ Description:
 1. Functions to create training dataset config.
 """
 
-from common.dataset.dataset_configs import TrainLeRobotDatasetConfig
+from robot_common.dataset.dataset_configs import TrainLeRobotDatasetConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset, LeRobotMultiDataset
 
