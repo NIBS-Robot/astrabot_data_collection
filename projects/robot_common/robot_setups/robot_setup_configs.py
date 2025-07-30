@@ -1,0 +1,133 @@
+"""
+Author: Si-Yuan Huang siyuan.huang@quantgroup.com
+Date: 2025-02-19 11:21:26
+LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
+LastEditTime: 2025-02-21 13:18:53
+FilePath: /code/policy_learning_pipline/robot_learning/task/task_configs.py
+Description:
+1. This is currently a simple version to convert the original task config to the new task config.
+2. We will need to take planning elements into account in the future.
+"""
+import logging
+import draccus
+from typing import Any, Dict, List
+from dataclasses import dataclass, field
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
+from robot_common.data_transform_fn import DataTransformConfig
+from robot_common.dataset.dataset_utils.utils import (
+    sensor_to_dataset_features,
+    dataset_to_policy_features,
+)  # TODO(code): dataset - where to put this?
+# from robot_planning.task.task_manager import TaskManager
+# from robot_planning.task.task_metadata import TaskMetadata
+from functools import cached_property
+
+
+@dataclass
+class RobotSetupConfig(draccus.ChoiceRegistry):
+    """
+    Task config:
+    - Task metadata identifier.
+    - The robot config.
+    - The data transform config of this task.
+    """
+
+    # # TODO: The unique task identifier.
+    task_id: str = field(default_factory=str)
+    # The robot config.
+    robot: RobotConfig = field(default_factory=RobotConfig)
+    # The data transform config of this task.
+    data_transform: DataTransformConfig = field(default_factory=DataTransformConfig)
+
+    # For some policy learning tasks, we need to ignore some features.
+    ignore_feature_keys: List[str] | None = None
+
+    # TODO: deprecate these fields, left here for backward compatibility.
+    name: str = field(default_factory=str)
+    description: str = field(default_factory=str)
+    ext_sensor: SensorFeaturesConfig | None = None
+
+    def __post_init__(self):
+        if self.ignore_feature_keys is not None:
+            # Verify that the key to ignore is in the sensor features.
+            for key in self.ignore_feature_keys:
+                if key not in self.robot.features:
+                    if self.ext_sensor is not None and key in self.ext_sensor.obs_features:
+                        continue
+                    raise ValueError(f"Feature {key} not found in the robot features.")
+
+    @classmethod
+    def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
+        """
+        Get the task config for the given robot type.
+        """
+        return cls.get_choice_class(robot_type)(**kwargs)
+
+    @cached_property
+    def sensor_features(self) -> Dict[str, PolicyFeatureMeta]:
+        """
+        The all features including the `observation` and `action` features.
+        """
+        if self.ext_sensor is None:
+            feature: Dict[str, PolicyFeatureMeta] = self.robot.features
+        else:
+            feature: Dict[str, PolicyFeatureMeta] = {
+                **self.ext_sensor.obs_features,
+                **self.robot.features,
+            }
+        if self.ignore_feature_keys is not None:
+            feature = feature.copy()
+            for key in self.ignore_feature_keys:
+                if key in feature:
+                    feature.pop(key)
+                else:
+                    logging.warning(f"Feature {key} not found in the robot features.")
+        return feature
+
+    @cached_property
+    def dataset_features(self) -> Dict[str, Any]:
+        """
+        The all features including the `observation` and `action` features.
+        This can be used to create the dataset feature meta for lerobot dataset.
+        """
+        return sensor_to_dataset_features(
+            self.sensor_features,  # Will not include the ignored features.
+            self.data_transform.sensor_preprocessor,
+            convert_to_dataset_meta=True,
+        )
+
+    @cached_property
+    def policy_features(self) -> Dict[str, PolicyFeatureMeta]:
+        """
+        The features of the task that can be used to create the policy.
+        """
+        return dataset_to_policy_features(
+            sensor_to_dataset_features(
+                self.sensor_features,
+                self.data_transform.sensor_preprocessor,
+                convert_to_dataset_meta=False,
+            ),
+            self.data_transform.dataset_postprocessor,
+            self.data_transform.model_preprocessor,
+        )
+
+    @property
+    def actions(self) -> dict[str, PolicyFeatureMeta]:
+        """
+        The action features of the task.
+        """
+        return self.robot.actions
+
+    # @property
+    # def obs_features(self) -> dict[str, PolicyFeatureMeta]:
+    #     """
+    #     The observation features of the task.
+    #     """
+    #     return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+
+
+# if __name__ == "__main__":
+#     task_config = XarmDualConfig()
+#     features = task_config.features
+#     print(features)

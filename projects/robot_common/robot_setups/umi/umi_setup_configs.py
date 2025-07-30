@@ -1,0 +1,27 @@
+"""
+Author: junhao.tu junhao.tu@astrabot.com
+Date: 2025-07-24 15:47:04
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-24 16:00:01
+FilePath: /rndcode/projects/common/robot_setups/umi/umi_setup_configs.py
+Description:
+"""
+
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.robot_setups.umi.umi_robot_configs import UmiConfig
+from robot_common.robot_setups.umi.umi_data_configs import UmiDataCfg
+from robot_common.robot_setups.robot_configs import RobotConfig
+from robot_common.data_transform_fn import DataTransformConfig
+from dataclasses import dataclass, field
+
+
+@RobotSetupConfig.register_subclass("umi")
+@dataclass
+class UmiSetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection
+    TODO(junhao): register umi as a robot types is weird, need to fina a better way.
+    """
+
+    robot: RobotConfig = field(default_factory=UmiConfig)
+    data_transform: DataTransformConfig = field(default_factory=UmiDataCfg)
