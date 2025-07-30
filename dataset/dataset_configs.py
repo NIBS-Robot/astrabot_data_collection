@@ -164,7 +164,9 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         ignore_feature_keys: List[str] | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
-
+        # TODO: We have a strong assumption here that the dataset postprocess is the same for all datasets,
+        # The postprocessing is applied in the LeRobotMultiDataset class, after doing the potential remapping and feature filling / discarding.
+        # TODO: We should support different postprocess for different datasets.
         datasets_instances = []
         for dataset_config in self.datasets:
             dataset_instance = dataset_config.build(
