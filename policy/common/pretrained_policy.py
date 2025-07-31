@@ -49,6 +49,7 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
             )
         self.config = config
         self.normalizer: LinearNormalizer = None
+        self.model: nn.Module = None  # The main model of the policy.
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

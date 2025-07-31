@@ -5,23 +5,6 @@ LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-03-12 01:02:04
 FilePath: /code/policy_learning_pipline/robot_learning/script/train_accelerate.py
 Description: Training script with Accelerate data parallelism support
-
-
-CUDA_VISIBLE_DEVICES=1,2,6 accelerate launch --num_processes=3 robot_learning/script/train_accelerate.py \
---steps=2000000 \
---dataset.video_backend=decord \
---ema.use_ema=true \
---dataset.root=/scratch/hsy/code/projects/robot_learning/data/unstack_and_place_0422 \
---dataset.load_additional_info=true \
---dataset.load_prompt_keys=true \
---dataloader.collate_fn=prompts_as_list \
---policy.path=outputs/train/2025-04-27/10-14-34_pali_unstack600_ema_grad1/checkpoints/0124999/pretrained_model_ema/ \
---policy.use_relative_action=true \
---robot_setup.type=xarm_mobile_dual \
---wandb.project=pali_dit \
---job_name=pali_unstack600_ema_grad1_acc \
---dataloader.batch_size=4 \
---dataloader.num_workers=16
 """
 
 # import os
@@ -338,6 +321,9 @@ def main(cfg: TrainPipelineConfig):
                 # Log with accelerator
                 log_dict = train_tracker.to_dict()
                 if output_dict:
+                    for k, v in output_dict.items():
+                        if isinstance(v, torch.Tensor):
+                            output_dict[k] = v.item()
                     log_dict.update(output_dict)
                 wandb_logger.log_dict(log_dict, step)
                 train_tracker.reset_averages()
