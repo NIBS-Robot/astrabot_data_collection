@@ -52,16 +52,19 @@ class DiffPoDiTModel(nn.Module):
         self.num_timestep_buckets = config.num_timestep_buckets
         self.action_dim = config.action_dim
 
+        self.use_state_encoder = len(config.state_features) > 0
         if config.max_state_dim is not None:
             self.max_state_dim = config.max_state_dim
         else:
-            assert OBS_STATE_PREFIX in config.input_features, \
-                "Only takes one `observation_state` input."
-            self.max_state_dim = config.input_features[OBS_STATE_PREFIX]["shape"][-1]
+            if self.use_state_encoder:
+                assert OBS_STATE_PREFIX in config.input_features, \
+                    "Only takes one `observation_state` input."
+                self.max_state_dim = config.input_features[OBS_STATE_PREFIX]["shape"][-1]
+            else:
+                self.max_state_dim = 0
 
         # State Encoder
         # If there is not state key in the input features, downgrade to visual-only model.
-        self.use_state_encoder = len(config.state_features) > 0
         if self.use_state_encoder:
             self.state_encoder = SingleEmbodimentMLP(
                 input_dim=self.max_state_dim,
@@ -240,11 +243,14 @@ class DiffPoDiTModel(nn.Module):
         model_pred = self.action_decoder(model_output)
         v_t = model_pred[:, -nactions.shape[1]:]
 
-        action_is_pad = nobs["action_is_pad"]  # (B, action_horizon)
-        in_episode_bound = (~action_is_pad).unsqueeze(-1)  # (B, action_horizon, 1)
-        loss = F.mse_loss(u_t, v_t, reduction="none") * in_episode_bound  # (B, action_horizon, action_dim)
-        in_episode_bound = in_episode_bound.expand_as(loss)  # (B, action_horizon, action_dim)
-        loss = loss.sum() / in_episode_bound.sum()
+        action_is_pad = nobs.get("action_is_pad", None)  # (B, action_horizon)
+        if action_is_pad is not None:
+            in_episode_bound = (~action_is_pad).unsqueeze(-1)  # (B, action_horizon, 1)
+            loss = F.mse_loss(u_t, v_t, reduction="none") * in_episode_bound  # (B, action_horizon, action_dim)
+            in_episode_bound = in_episode_bound.expand_as(loss)  # (B, action_horizon, action_dim)
+            loss = loss.sum() / in_episode_bound.sum()
+        else:
+            loss = F.mse_loss(u_t, v_t)
         return loss
 
     @torch.no_grad()
