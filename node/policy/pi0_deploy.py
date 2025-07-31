@@ -17,21 +17,24 @@ import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 from robot_common.robot_setups.xarm.xarm_setup_configs import (
     XarmMobileDualPI0JaxSetupConfig,
 )
+import pathlib
 
 
 def main():
     """Main entry point of the script."""
     ckpt_path = str(os.getenv("CKPT_PATH"))
+    checkpoint_dir = pathlib.Path(ckpt_path)
     config_name = str(os.getenv("CONFIG_NAME"))
-    # default_prompt = str(os.getenv("DEFAULT_PROMPT"))
+    default_prompt = str(os.getenv("DEFAULT_PROMPT"))
     N_ACTION_STEPS = int(os.getenv("N_ACTION_STEPS"))
     if config_name == "xarm_mobile_dual":
         robot_setup_config = XarmMobileDualPI0JaxSetupConfig()
 
     policy_wrapper = Pi0DeployPolicyWrapper(
         _pi0_jax_config.Pi0JaxConfig(),
-        ckpt_path,
+        checkpoint_dir,
         robot_setup_config,
+        default_prompt,
     )
 
     print("finish init policy")
@@ -61,12 +64,12 @@ def main():
                                 coordinates = (coordinates[0], coordinates[1])
                                 prompt = (
                                     f"pick up bounding_box_object"
-                                    + f"at point {coordinates}"
+                                    + f"at point {coordinates} in head camera"
                                 )
                             elif uv_parsed["action_type"] == "place":
                                 prompt = (
                                     f"place object on bounding_box"
-                                    + f"at point {coordinates}"
+                                    + f"at point {coordinates} in head camera"
                                 )
                         else:
                             uv_data.append(coordinates)
@@ -74,12 +77,12 @@ def main():
                                 print(f"uv_data: {uv_data}")
                                 prompt = (
                                     f"pick up bounding_box_object"
-                                    + f"at point {uv_data}"
+                                    + f"at point {uv_data} in head camera"
                                 )
                             elif len(uv_data) == 2:
                                 prompt = (
                                     f"place object on bounding_box"
-                                    + f"at point {uv_data[1]}"
+                                    + f"at point {uv_data[1]} in head camera"
                                 )
                                 uv_data = []
                     except (json.JSONDecodeError, KeyError) as e:
@@ -88,7 +91,7 @@ def main():
                 case "obs_dict":
                     obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
                     time_start = time.time()
-                    action_pred = policy_wrapper.predict_action(obs_dict)
+                    action_pred = policy_wrapper.predict_action(obs_dict, prompt)
                     time_end = time.time()
                     print(f"time cost: {time_end - time_start}")
 

@@ -171,7 +171,7 @@ nodes:
   # Test policy.
   - id: policy
     custom:
-      source: ../node/policy/pi0_test.py
+      source: ../node/policy/pi0_deploy.py
       inputs:
         obs_dict: obs_buffer/obs_dict
         stop: keyboard/esc
@@ -180,10 +180,10 @@ nodes:
       outputs:
         - action_pred
       envs:
-        CKPT_PATH: /media/qtus-szx/T7/checkpoints/play_chess/pi0/159999
+        CKPT_PATH: /media/qtus-szx/T7/checkpoints/play_chess/pi0_bbx/190000
         # CKPT_PATH: /media/qtus/T7/checkpoints/pi0_jax/long_horizon/90000
         CONFIG_NAME: pi0_xarm_mobile_dual_pasta
-        N_ACTION_STEPS: 42
+        N_ACTION_STEPS: 25
         DEFAULT_PROMPT: ""
 
   - id: action_buffer

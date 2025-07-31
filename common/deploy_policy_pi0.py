@@ -37,13 +37,15 @@ class Pi0DeployPolicyWrapper:
         cfg: Pi0JaxConfig,
         checkpoint_dir: str,
         robot_setup_config: RobotSetupConfig,
+        default_prompt: str,
     ):
         self.cfg = cfg
         policy = Pi0JaxPolicy(model=None, config=cfg)
         model_instance = policy.load(
             _model.restore_params(checkpoint_dir / "params", dtype=jnp.bfloat16)
         )
-        norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
+        self.default_prompt = default_prompt
+        self.norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
 
         task_cfg = robot_setup_config
 
@@ -53,7 +55,7 @@ class Pi0DeployPolicyWrapper:
         self.policy = Pi0JaxPolicy(
             model_instance,
             output_transforms=[
-                transforms.Unnormalize(norm_stats, use_quantiles=False),
+                transforms.Unnormalize(self.norm_stats, use_quantiles=False),
             ],
             config=_pi0_jax_config.Pi0JaxConfig(),
             task=task_cfg,  # Pass the instantiated task config object
@@ -61,8 +63,41 @@ class Pi0DeployPolicyWrapper:
         self.sensor_preprocessor = task_cfg.data_transform.sensor_preprocessor
         self.dataset_postprocessor = task_cfg.data_transform.dataset_postprocessor
         self.model_preprocessor = task_cfg.data_transform.model_preprocessor
+    
+    def _preprocess_obs(self, batch: dict[str,]):
+        image_keys = [
+            "observation_images_right_eye",
+            "observation_images_chest", 
+            "observation_images_left_wrist",
+            "observation_images_right_wrist"
+        ]
+        for key in image_keys:
+            if key in batch:
+                batch[key] = np.array(batch[key]) / 255.0
+        return batch
+    
+    def predict_action(self, batch: dict[str,], prompt: str):
+        batch = self._preprocess_obs(batch)
+        pose_left_tf = Transform.from_rep(batch["observation_states_ee_pose_left"][..., :], from_rep="rotation_6d")
+        pose_right_tf = Transform.from_rep(batch["observation_states_ee_pose_right"][..., :], from_rep="rotation_6d")
+    
+        if prompt:
+            batch["prompt"] = prompt
+        # Reshape image observations from flattened to (3, 224, 224)
+        image_keys = [
+            "observation_images_right_eye",
+            "observation_images_chest", 
+            "observation_images_left_wrist",
+            "observation_images_right_wrist"
+        ]
+        
+        for key in image_keys:
+            if key in batch:
+                # Reshape from flattened to (3, 224, 224)
+                batch[key] = np.array(batch[key]).reshape(3, 480, 640)
+                print(f"img shape: {batch[key].shape}")
+                print(f"img min max: {batch[key].min()}, {batch[key].max()}")
 
-    def predict_action(self, batch: dict[str,]):
         if np.array(batch["observation_states_ee_pose_left"]).shape == (6,):
             batch["observation_states_ee_pose_left"] = Transform.convert(
                 batch["observation_states_ee_pose_left"],
@@ -80,17 +115,23 @@ class Pi0DeployPolicyWrapper:
                 degrees=False,
                 euler_in_rpy=True,
             )
+        if "prompt" not in batch:
+            batch["prompt"] = self.default_prompt
+        
         if "prompt" in batch:
+            print(f"prompt: {batch['prompt']}")
             # Tokenize the prompt
             tokens, masks = self.tokenizer.tokenize(batch["prompt"])
 
-            # Stack into batch tensors and ensure correct data types
-            batch["tokenized_prompt"] = jnp.array(np.stack(tokens), dtype=jnp.int32)
-            batch["tokenized_prompt_mask"] = jnp.array(np.stack(masks), dtype=jnp.bool_)
+            # Use tokens directly without stacking
+            batch["tokenized_prompt"] = jnp.array(tokens, dtype=jnp.int32)
+            batch["tokenized_prompt_mask"] = jnp.array(masks, dtype=jnp.bool_)
 
             # Remove the original prompt key to avoid JAX processing string data
             del batch["prompt"]
 
+        normalizer = transforms.Normalize(self.norm_stats, use_quantiles=False)
+        batch = normalizer(batch)
         batch = self.dataset_postprocessor(batch)
         batch = self.model_preprocessor(batch)
         # Process images - ensure correct format
@@ -119,11 +160,6 @@ class Pi0DeployPolicyWrapper:
 
         if self.cfg.use_relative_action:
             print("use relative action")
-            pose_left = batch["state"][..., :9]
-            pose_right = batch["state"][..., 10:19]
-            pose_left_tf = Transform.from_rep(pose_left, from_rep="rotation_6d")
-            pose_right_tf = Transform.from_rep(pose_right, from_rep="rotation_6d")
-
             pose_tf_left = pose_tf_left.to_absolute(pose_left_tf)
             pose_tf_right = pose_tf_right.to_absolute(pose_right_tf)
 
