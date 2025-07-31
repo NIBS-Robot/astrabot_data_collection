@@ -11,6 +11,7 @@ from robot_common.constants import (
     ACTION_PREFIX,
     OBS_IMAGE_PREFIX,
     RIGHT_SUFFIX,
+    ACTION,
 )
 from robot_common.data_transform_fn import (
     # Outer Wrappers
@@ -19,10 +20,10 @@ from robot_common.data_transform_fn import (
     ActionConversionTransform,
     DataTransformConfig,
     ImagePaddingResize,
+    RepackDictTransform,
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr
-
 
 @DataTransformConfig.register_subclass("umi")
 @dataclass
@@ -53,15 +54,13 @@ class UmiDataCfg(DataTransformConfig):
         )
     )
 
-    # model_preprocessor: DataTransform = field(
-    #     default_factory=lambda: RepackDictTransform(
-    #         pattern={
-    #             OBS_STATE_PREFIX: (
-    #                 OBS_STATE_POSE,
-    #                 OBS_STATE_JOINT,
-    #                 OBS_STATE_GRIPPER,
-    #                 -1,
-    #             ),
-    #         }
-    #     )
-    # )
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}"
+                    -1,
+                ),
+            }
+        )
+    )
