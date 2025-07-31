@@ -204,17 +204,17 @@ class SmolVLAPolicy(PreTrainedPolicy):
 
         lang_tokens, lang_masks = self.prepare_language(nbatch)
         actions = self.prepare_action(nbatch)
-        # action_is_pad = batch.get("action_id_pad")
+        action_is_pad = batch.get("action_id_pad")
         
         
         loss_dict = {}
         losses = self.model.forward(images, img_masks, lang_tokens, lang_masks, state, actions)
         # loss_dict["losses_after_forward"] = losses.clone()
 
-        # if action_is_pad is not None:
-        #     in_episode_bound = ~action_is_pad
-        #     losses = losses * in_episode_bound.unsqueeze(-1)
-        #     loss_dict["losses_after_in_ep_bound"] = losses.clone()
+        if action_is_pad is not None:
+            in_episode_bound = ~action_is_pad
+            losses = losses * in_episode_bound.unsqueeze(-1)
+            # loss_dict["losses_after_in_ep_bound"] = losses.clone()
 
         # Remove padding
         losses = losses[:, :, : self.config.max_action_dim]
@@ -223,7 +223,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         # For backward pass
         loss = losses.mean()
         # For backward pass
-        loss_dict["loss"] = loss.item()
+        loss_dict["loss"] = loss
         return loss, loss_dict
 
 
