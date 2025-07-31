@@ -9,6 +9,7 @@ import pyarrow as pa
 from pydantic import BaseModel
 from fastmcp import FastMCP
 from dataclasses import dataclass
+from typing import Any
 
 
 class IntersectionPoint(BaseModel):
@@ -24,7 +25,7 @@ class VLAInput(BaseModel):
 @dataclass
 class DoraCommand:
     command_type: Literal["rollout_ctrl", "uv_data"]
-    data: any
+    data: Any
 
 
 class VLAMCPServer:
