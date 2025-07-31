@@ -826,12 +826,15 @@ class LeRobotSingleDataset(BaseDataset):
 
             if self.use_relative_action:
                 for action_key, pose_key in self.action_relative_to_pose.items():
+                    # TODO: added for umi action relative to itself. test if this is correct.
+                    parent_pose_is_action=pose_key.startswith(ACTION)
+                    pose_rep = self.dataset_pose_rep if not parent_pose_is_action else self.dataset_action_rep
                     query_result[action_key] = self._get_relative_action(
                         parent_pose=query_result[pose_key][self.n_obs_steps-1], # The last observation step.
                         action=query_result[action_key],
                         action_rep=self.dataset_action_rep,
-                        pose_rep=self.dataset_pose_rep,
-                        parent_pose_is_action=pose_key.endswith(ACTION),
+                        pose_rep=pose_rep,
+                        parent_pose_is_action=parent_pose_is_action,
                     )
 
             if self.load_additional_info:
