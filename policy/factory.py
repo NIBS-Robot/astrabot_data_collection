@@ -153,19 +153,19 @@ def make_policy(
     if cfg.pretrained_path:
         # Load a pretrained policy and override the config if needed (for example, if there are inference-time
         # hyperparameters that we want to vary).
+        kwargs["pretrained_name_or_path"] = cfg.pretrained_path
+        policy = policy_cls.from_pretrained(**kwargs)
         logging.info(
             colored(
-                f"[Policy] Loading pretrained policy from {cfg.pretrained_path}",
+                f"[make_policy] Loaded pretrained policy from {cfg.pretrained_path}.",
                 "green",
             )
         )
-        kwargs["pretrained_name_or_path"] = cfg.pretrained_path
-        policy = policy_cls.from_pretrained(**kwargs)
         if not policy.normalizer or not policy.normalizer.params_dict:
             # If there is no parameter in the normalizer or the normalizer is None
             # This is for the case that the policy is loaded from a pretrained model from other sources,
             # and the normalizer is not included in the pretrained model.
-            logging.warning("Re-initializing missing linear normalizer.")
+            logging.warning(colored("[make_policy] Re-initializing missing linear normalizer.", "red"))
             # Important to use set_normalizer instead of normalizer = policy.get_normalizer(ds_meta.stats)
             # As the latter might lead to normalizer.requires_grad = True,
             policy.set_normalizer(policy.get_normalizer(dataset_stats))
@@ -176,6 +176,7 @@ def make_policy(
         # that uses some pretrained weights, for example, the pretrained VLM in VLA models.
         policy.init_weights()  # A base method of the pretrained policy class.
         policy.set_normalizer(policy.get_normalizer(dataset_stats))
+        logging.info(colored(f"[make_policy] Initialized a fresh policy.", "green"))
     # print(f"Number of parameters in the policy: {sum(p.numel() for p in policy.parameters())}")
     policy.to(device)
     # print the number of parameters in the policy
@@ -183,7 +184,6 @@ def make_policy(
 
     if use_compile:  # Add this flag to your config
         try:
-            logging.info("[make_policy] Use torch.compile to speed up the policy.")
             # policy.model = torch.compile(
             #     policy.model,
             #     mode="reduce-overhead",  # Other options: "default", "max-autotune"
@@ -191,9 +191,10 @@ def make_policy(
             #     # dynamic=True,  # Set to True if input shapes might change
             # )
             policy.model.compile(mode="reduce-overhead")  # Avoid adding _orig_mod. prefix.
+            logging.info(colored("[make_policy] Used `torch.compile` to speed up `policy.model`.", "cyan"))
         except Exception as e:
-            print(f"Warning: Failed to compile policy: {e}")
-            print("Falling back to uncompiled version")
+            logging.warning(colored(f"[make_policy] Failed to compile policy: {e}", "red"))
+            logging.warning(colored("[make_policy] Falling back to uncompiled version", "red"))
 
     return policy
 
