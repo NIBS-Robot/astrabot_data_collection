@@ -7,6 +7,7 @@ FilePath: /rndcode/projects/robot_policy_deploy/common/deploy_policy_pi0.py
 Description:
 """
 
+from robot_common.data_types import FeatureType
 import policy_learning.policy.pi0_jax.models.model as _model
 import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
@@ -45,7 +46,9 @@ class Pi0DeployPolicyWrapper:
             _model.restore_params(checkpoint_dir / "params", dtype=jnp.bfloat16)
         )
         self.default_prompt = default_prompt
-        self.norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
+        self.norm_stats = _checkpoints.load_norm_stats(
+            checkpoint_dir / "assets", "assets"
+        )
 
         task_cfg = robot_setup_config
 
@@ -63,40 +66,58 @@ class Pi0DeployPolicyWrapper:
         self.sensor_preprocessor = task_cfg.data_transform.sensor_preprocessor
         self.dataset_postprocessor = task_cfg.data_transform.dataset_postprocessor
         self.model_preprocessor = task_cfg.data_transform.model_preprocessor
-    
+        self.features = robot_setup_config.robot._obs_features
+        print(f"features: {self.features}")
+
     def _preprocess_obs(self, batch: dict[str,]):
-        image_keys = [
-            "observation_images_right_eye",
-            "observation_images_chest", 
-            "observation_images_left_wrist",
-            "observation_images_right_wrist"
-        ]
-        for key in image_keys:
-            if key in batch:
-                batch[key] = np.array(batch[key]) / 255.0
+        # image_keys = [
+        #     "observation_images_right_eye",
+        #     "observation_images_chest",
+        #     "observation_images_left_wrist",
+        #     "observation_images_right_wrist"
+        # ]
+        # for key in image_keys:
+        #     if key in batch:
+        #         batch[key] = np.array(batch[key]) / 255.0
+        for key, value in batch.items():
+            this_shape = self.features[key].shape
+            if (
+                self.features[key].dtype == FeatureType.VISUAL
+                or self.features[key].dtype == FeatureType.IMAGE
+                or self.features[key].dtype == FeatureType.VIDEO
+            ):
+                if this_shape[2] == 3:
+                    # Reshape tensor to (c, h, w)
+                    this_shape = (this_shape[2], this_shape[1], this_shape[0])
+                batch[key] = np.array(value).reshape(*this_shape) / 255.0
+
         return batch
-    
+
     def predict_action(self, batch: dict[str,], prompt: str):
         batch = self._preprocess_obs(batch)
-        pose_left_tf = Transform.from_rep(batch["observation_states_ee_pose_left"][..., :], from_rep="rotation_6d")
-        pose_right_tf = Transform.from_rep(batch["observation_states_ee_pose_right"][..., :], from_rep="rotation_6d")
-    
+        pose_left_tf = Transform.from_rep(
+            batch["observation_states_ee_pose_left"][..., :], from_rep="rotation_6d"
+        )
+        pose_right_tf = Transform.from_rep(
+            batch["observation_states_ee_pose_right"][..., :], from_rep="rotation_6d"
+        )
+
         if prompt:
             batch["prompt"] = prompt
-        # Reshape image observations from flattened to (3, 224, 224)
-        image_keys = [
-            "observation_images_right_eye",
-            "observation_images_chest", 
-            "observation_images_left_wrist",
-            "observation_images_right_wrist"
-        ]
-        
-        for key in image_keys:
-            if key in batch:
-                # Reshape from flattened to (3, 224, 224)
-                batch[key] = np.array(batch[key]).reshape(3, 480, 640)
-                print(f"img shape: {batch[key].shape}")
-                print(f"img min max: {batch[key].min()}, {batch[key].max()}")
+        # # Reshape image observations from flattened to (3, 224, 224)
+        # image_keys = [
+        #     "observation_images_right_eye",
+        #     "observation_images_chest",
+        #     "observation_images_left_wrist",
+        #     "observation_images_right_wrist"
+        # ]
+
+        # for key in image_keys:
+        #     if key in batch:
+        #         # Reshape from flattened to (3, 224, 224)
+        #         batch[key] = np.array(batch[key]).reshape(3, 480, 640)
+        #         print(f"img shape: {batch[key].shape}")
+        #         print(f"img min max: {batch[key].min()}, {batch[key].max()}")
 
         if np.array(batch["observation_states_ee_pose_left"]).shape == (6,):
             batch["observation_states_ee_pose_left"] = Transform.convert(
@@ -115,17 +136,19 @@ class Pi0DeployPolicyWrapper:
                 degrees=False,
                 euler_in_rpy=True,
             )
+
         if "prompt" not in batch:
             batch["prompt"] = self.default_prompt
-        
+
         if "prompt" in batch:
             print(f"prompt: {batch['prompt']}")
+            print(f"prompt type: {type(batch['prompt'])}")
             # Tokenize the prompt
             tokens, masks = self.tokenizer.tokenize(batch["prompt"])
-
-            # Use tokens directly without stacking
-            batch["tokenized_prompt"] = jnp.array(tokens, dtype=jnp.int32)
-            batch["tokenized_prompt_mask"] = jnp.array(masks, dtype=jnp.bool_)
+            print(f"tokens: {tokens}")
+            print(f"masks: {masks}")
+            print(f"tokens shape: {tokens.shape}")
+            print(f"tokens min/max: {tokens.min()}/{tokens.max()}")
 
             # Remove the original prompt key to avoid JAX processing string data
             del batch["prompt"]
@@ -145,6 +168,11 @@ class Pi0DeployPolicyWrapper:
         if "state" in batch:
             batch["state"] = pad_to_dim(batch["state"], 32)
 
+        batch["tokenized_prompt"] = tokens
+        batch["tokenized_prompt_mask"] = masks
+
+        print(f"batch tokenized_prompt: {batch['tokenized_prompt']}")
+        print(f"batch tokenized_prompt_mask: {batch['tokenized_prompt_mask']}")
         result, _ = self.policy.infer(batch)
 
         action_pred_left = result["actions"][..., :10]
