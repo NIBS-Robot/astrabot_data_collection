@@ -117,7 +117,7 @@ class TimmObsEncoder(BaseObsEncoder):
         # replace BatchNorm with GroupNorm
         use_group_norm: bool = False,
         # use single rgb model for all rgb inputs
-        share_rgb_model: bool = False,
+        share_rgb_model: bool = False,  # TODO(UMI): Define a group of keys sharing the same model.
         vision_aggregation: str = "attention_pool_2d",
         feature_aggregation: str = "all",  # "all, token, feature"
         downsample_ratio: int = 32,

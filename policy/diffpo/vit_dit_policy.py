@@ -60,11 +60,14 @@ class DiffPoDiTModel(nn.Module):
             self.max_state_dim = config.input_features[OBS_STATE_PREFIX]["shape"][-1]
 
         # State Encoder
-        self.state_encoder = SingleEmbodimentMLP(
-            input_dim=self.max_state_dim,
-            hidden_dim=self.hidden_size,
-            output_dim=self.input_embedding_dim
-        )
+        # If there is not state key in the input features, downgrade to visual-only model.
+        self.use_state_encoder = len(config.state_features) > 0
+        if self.use_state_encoder:
+            self.state_encoder = SingleEmbodimentMLP(
+                input_dim=self.max_state_dim,
+                hidden_dim=self.hidden_size,
+                output_dim=self.input_embedding_dim
+            )
 
         # Action Encoder - Decoder
         self.action_encoder = ActionEncoder(
@@ -115,7 +118,8 @@ class DiffPoDiTModel(nn.Module):
             #     continue
             p.requires_grad = True
         if not tune_projector:
-            self.state_encoder.requires_grad_(False)
+            if self.use_state_encoder:
+                self.state_encoder.requires_grad_(False)
             self.action_encoder.requires_grad_(False)
             self.action_decoder.requires_grad_(False)
             if self.config.add_pos_embed:
@@ -141,7 +145,8 @@ class DiffPoDiTModel(nn.Module):
         """
         if self.training:
             if not self.tune_projector:
-                self.state_encoder.eval()
+                if self.use_state_encoder:
+                    self.state_encoder.eval()
                 self.action_encoder.eval()
                 self.action_decoder.eval()
                 if self.config.add_pos_embed:
@@ -218,8 +223,11 @@ class DiffPoDiTModel(nn.Module):
             pos_embs = self.position_embedding(pos_ids).unsqueeze(0)
             action_features = action_features + pos_embs
 
-        state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
-        sa_embs = torch.cat((state_features, action_features), dim=1)  # (B, action_horizon + 1, num_input_embeds)
+        if self.use_state_encoder:
+            state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
+            sa_embs = torch.cat((state_features, action_features), dim=1)  # (B, 1 + action_horizon, num_input_embeds)
+        else:
+            sa_embs = action_features
 
         # vl_embs = vl_embeds
         # vl_attn_mask = backbone_output.backbone_attention_mask
@@ -246,7 +254,10 @@ class DiffPoDiTModel(nn.Module):
     ) -> torch.Tensor:
         vision_embeds = self._prepare_vision_embeds(nobs)
 
-        state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
+        if self.use_state_encoder:
+            state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
+        else:
+            state_features = None
 
         B = vision_embeds.shape[0]
         device = vision_embeds.device
@@ -269,7 +280,10 @@ class DiffPoDiTModel(nn.Module):
                 pos_ids = torch.arange(action_features.shape[1], dtype=torch.long, device=device)
                 pos_embs = self.position_embedding(pos_ids).unsqueeze(0)
                 action_features = action_features + pos_embs
-            sa_embs = torch.cat((state_features, action_features), dim=1)
+            if self.use_state_encoder:
+                sa_embs = torch.cat((state_features, action_features), dim=1)
+            else:
+                sa_embs = action_features
             model_output = self.action_head(
                 hidden_states=sa_embs,
                 encoder_hidden_states=vision_embeds,
