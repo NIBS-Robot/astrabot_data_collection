@@ -116,6 +116,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
 class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     # TODO: refact this to per-single-dataset config with overrides.
     datasets: List[TrainLeRobotDatasetConfig]
+    select_stats_from_datasets: List[int] | None = None
     load_additional_info: bool = False
     load_prompt: bool = True
     image_transforms: ImageAugmentationsConfig= field(
@@ -182,6 +183,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
             datasets=datasets_instances,
+            select_stats_from_datasets=self.select_stats_from_datasets,
             uncommon_feature_handling=self.uncommon_feature_handling,
             percentile_mixing_method=self.percentile_mixing_method,
             dataset_sampling_weights=self.dataset_sampling_weights,
