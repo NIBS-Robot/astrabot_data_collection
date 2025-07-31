@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:13
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-30 22:12:57
+LastEditTime: 2025-07-31 00:30:11
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_config.py
 Description: Configuration for SmolVLA policy.
 
@@ -49,8 +49,6 @@ class SmolVLAConfig(PreTrainedConfig):
     max_action_dim: int = 32
 
     # Image preprocessing
-    # TODO
-    resize_imgs_with_padding: tuple[int, int] = (512, 512)
     data_transform_override: DataTransformConfig = field(
         default_factory=lambda: OverrideDataTransformConfig(
             dataset_postprocessor=DictModalityTransform(
@@ -103,7 +101,7 @@ class SmolVLAConfig(PreTrainedConfig):
 
     scheduler_warmup_steps: int = 1_000
     scheduler_decay_steps: int = 200_000
-    scheduler_decay_lr: float = 2.5e-5
+    scheduler_decay_lr: float = 1e-5
 
     # Pretrained VLM model checkpoint if initialzing VLA from pretrained VLM.
     vlm_model_name: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"  # Select the VLM backbone.

@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-30 05:25:28
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-31 00:09:53
+LastEditTime: 2025-07-31 00:22:42
 FilePath: /rndcode/projects/policy_learning/dataset/test/test_multi_lerobotdataset.py
 Description: 
 
@@ -56,13 +56,14 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
         long_horizon_training=True,
         ignore_feature_keys=ignore_feature_keys,
     )
-    print(multi_dataset.stats.keys())
+    for key, value in multi_dataset.stats.items():
+        print(f"{key} Stats: {value}")
     # # print(dataset)
-    print("Length of dataset: ", len(multi_dataset))
-    for i, dataset in enumerate(multi_dataset.datasets):
-        print(f"Length of dataset {i}: {len(dataset)}")
-        print(dataset.meta.skills)
-        print(dataset.meta.skill_ids)
+    # print("Length of dataset: ", len(multi_dataset))
+    # for i, dataset in enumerate(multi_dataset.datasets):
+    #     print(f"Length of dataset {i}: {len(dataset)}")
+    #     print(dataset.meta.skills)
+    #     print(dataset.meta.skill_ids)
 
     # Test load the edge cases.
     accumulated_length = 0
