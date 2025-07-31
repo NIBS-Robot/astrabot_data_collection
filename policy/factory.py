@@ -183,13 +183,14 @@ def make_policy(
 
     if use_compile:  # Add this flag to your config
         try:
-            logging.info("Use torch.compile to speed up the policy.")
-            policy = torch.compile(
-                policy,
-                mode="reduce-overhead",  # Other options: "default", "max-autotune"
-                fullgraph=True,  # Enables more optimizations but requires static shapes
-                dynamic=True,  # Set to True if input shapes might change
-            )
+            logging.info("[make_policy] Use torch.compile to speed up the policy.")
+            # policy.model = torch.compile(
+            #     policy.model,
+            #     mode="reduce-overhead",  # Other options: "default", "max-autotune"
+            #     # fullgraph=True,  # Enables more optimizations but requires static shapes
+            #     # dynamic=True,  # Set to True if input shapes might change
+            # )
+            policy.model.compile(mode="reduce-overhead")  # Avoid adding _orig_mod. prefix.
         except Exception as e:
             print(f"Warning: Failed to compile policy: {e}")
             print("Falling back to uncompiled version")
