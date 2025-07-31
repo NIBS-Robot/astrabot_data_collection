@@ -173,7 +173,7 @@ nodes:
         - action_pred
       envs:
         CKPT_PATH: /media/zhexin/T7/checkpoints/zipping/190000
-        N_ACTION_STEPS: 10
+        N_ACTION_STEPS: 25
         DEFAULT_PROMPT: "zip blue travel bag in the center of the head camera frame"
 
   - id: action_buffer
@@ -192,21 +192,24 @@ nodes:
         - action_right_exec
         - replan_trigger
       envs:
-        INTERPOLATION_NUM: 200
-        LIPO_CHUNK_SIZE: 50
-        LIPO_BLENDING_HORIZON: 10
-        LIPO_ACTION_DIM: 7
-        LIPO_TIME_DELAY: 3
-        LIPO_DT: 0.0333
-        LIPO_EPSILON_BLENDING: 0.02
-        LIPO_EPSILON_PATH: 0.003
-        LIPO_SOLVER: "CLARABEL"
+        # Interpolation parameters
         SAMPLE_FPS: 15
         CONTROL_FPS: 200
         REPLAN_THRESHOLD: 10
         ACTION_EXEC_OFFSET: 0
         INTERPOLATE_SAFE_REDUNDANCY: 5
-        LIPO_SMOOTHING_ADDED: True
+
+        # LiPo parameters
+        LIPO_CHUNK_SIZE: 25 # same as n_action_steps
+        LIPO_BLENDING_HORIZON: 10 # same as replan_threshold
+        LIPO_TIME_DELAY: 4 # same as len_time_delay
+        LIPO_ACTION_DIM: 7 # per arm action dimension
+        LIPO_DT: 0.0333 # time step for optimization
+        LIPO_EPSILON_BLENDING: 0.02 # epsilon for blending
+        LIPO_EPSILON_PATH: 0.003 # epsilon for path
+
+        LIPO_SOLVER: "CLARABEL" # solver for optimization, just a name
+
 
 
   # - id: action_buffer
