@@ -1156,6 +1156,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
     def __init__(
         self,
         datasets: List[LeRobotSingleDataset],
+        select_stats_from_datasets: List[int] | None = None,
         uncommon_feature_handling: str | None = "fill",
         percentile_mixing_method: str | None = "min_max",
         dataset_sampling_weights: List[float] | None = None,
@@ -1179,6 +1180,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         assert uncommon_feature_handling in ["fill", "discard", "disable"], \
             f"Invalid uncommon feature handling method: {uncommon_feature_handling}."
         self.uncommon_feature_handling = uncommon_feature_handling
+
+        self.select_stats_from_datasets = select_stats_from_datasets
         # Make the datasets.
 
         self.seed = seed
@@ -1331,6 +1334,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 values,
                 self.dataset_sampling_weights,
                 percentile_mixing_method=percentile_mixing_method,
+                select_stats_from_datasets=self.select_stats_from_datasets,
             )
         # logging.info(f"[LerobotMultiDataset] Merged stats: {self._stats}")
         return
@@ -1453,6 +1457,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         feature_stats_per_dataset: List[Dict[str, torch.Tensor]],
         dataset_sampling_weights: List[float] | None = None,
         percentile_mixing_method: str = "min_max",
+        select_stats_from_datasets: List[int] | None = None,
     ) -> Dict[str, torch.Tensor]:
         # Number of dimensions (assuming consistent across tasks)
         feature_shape = feature_stats_per_dataset[0]["mean"].shape
@@ -1473,22 +1478,35 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             if dataset_sampling_weights is not None
             else torch.ones(len(feature_stats_per_dataset))
         )
-        this_feature_dataset_weights = torch.tensor(
-            [
-                dataset_sampling_weights[dataset_index]
-                if stat is not None
-                else 0
-                for dataset_index, stat in enumerate(feature_stats_per_dataset)
-            ]
-        )
+
+        # Rule out the datasets that contributes nothing to this features.
+        if select_stats_from_datasets is not None:
+            this_feature_dataset_weights = torch.tensor(
+                [
+                    dataset_sampling_weights[dataset_index]
+                    if stat is not None and dataset_index in select_stats_from_datasets
+                    else 0
+                    for dataset_index, stat in enumerate(feature_stats_per_dataset)
+                ]
+            )
+        else:
+            this_feature_dataset_weights = torch.tensor(
+                [
+                    dataset_sampling_weights[dataset_index]
+                    if stat is not None
+                    else 0
+                    for dataset_index, stat in enumerate(feature_stats_per_dataset)
+                ]
+            )
         # Rule out the datasets that contributes nothing to this features.
         # Renormalize the weights to sum to 1.
         this_feature_dataset_weights /= this_feature_dataset_weights.sum()
 
-
         for dataset_index, stats in enumerate(feature_stats_per_dataset):
+            logging.debug(f"[LerobotMultiDataset] Aggregating stats from dataset {dataset_index} with weight {this_feature_dataset_weights[dataset_index]}.")
             w_i = this_feature_dataset_weights[dataset_index]
             if w_i == 0:
+                # stats is none.
                 continue
 
             means = stats["mean"]

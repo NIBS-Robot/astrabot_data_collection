@@ -2,14 +2,14 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-30 05:25:28
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-30 22:25:30
+LastEditTime: 2025-07-31 00:09:53
 FilePath: /rndcode/projects/policy_learning/dataset/test/test_multi_lerobotdataset.py
 Description: 
 
 Test the multi-dataset config.
 
 python -m policy_learning.dataset.test.test_multi_lerobotdataset \
-    --datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/chess_play2/"}]'\
+    --datasets='[{"root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"root": "/scratch/hsy/datasets/zipping_bag/"},{"root": "/scratch/hsy/datasets/serve_pasta_0612"},{"root": "/scratch/hsy/datasets/chess_play2/"}]'\
     --uncommon_feature_handling='discard'
 '''
 
@@ -21,13 +21,12 @@ from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 
 
 # Set logging level to debug.
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
 
 @parser.wrap()
 def main(cfg: TrainLeRobotMultiDatasetConfig):
-    print(cfg)
     # Get the robot setup config  to get the dataset postprocess.
     ignore_feature_keys = [
         "observation_images_left_eye",
@@ -58,7 +57,6 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
         ignore_feature_keys=ignore_feature_keys,
     )
     print(multi_dataset.stats.keys())
-    first_dataset_length = len(multi_dataset.datasets[0])
     # # print(dataset)
     print("Length of dataset: ", len(multi_dataset))
     for i, dataset in enumerate(multi_dataset.datasets):
@@ -66,22 +64,26 @@ def main(cfg: TrainLeRobotMultiDatasetConfig):
         print(dataset.meta.skills)
         print(dataset.meta.skill_ids)
 
-    # # Last of dataset 1
-    # print("Getting last of dataset 1: ")
-    data = multi_dataset[first_dataset_length-1]
-    for key, value in data.items():
-        try:
-            print(f"{key}: {value.shape}")
-        except:
-            print(f"{key}: {value}")
+    # Test load the edge cases.
+    accumulated_length = 0
+    for i in range(len(multi_dataset.datasets) - 1):
+        print(f"Getting last of dataset {i}: ")
+        this_dataset_length = len(multi_dataset.datasets[i])
+        accumulated_length += this_dataset_length
+        data = multi_dataset[accumulated_length-1]
+        for key, value in data.items():
+            try:
+                print(f"{key}: {value.shape}")
+            except:
+                print(f"{key}: {value}")
 
-    print("Getting first of dataset 2: ")
-    data = multi_dataset[first_dataset_length]
-    for key, value in data.items():
-        try:
-            print(f"{key}: {value.shape}")
-        except:
-            print(f"{key}: {value}")
+        print(f"Getting first of dataset {i+1}: ")
+        data = multi_dataset[accumulated_length]
+        for key, value in data.items():
+            try:
+                print(f"{key}: {value.shape}")
+            except:
+                print(f"{key}: {value}")
 
 
 if __name__ == "__main__":
