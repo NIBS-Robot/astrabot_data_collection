@@ -58,7 +58,7 @@ class UmiDataCfg(DataTransformConfig):
         default_factory=lambda: RepackDictTransform(
             pattern={
                 ACTION: (
-                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}"
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
                     -1,
                 ),
             }

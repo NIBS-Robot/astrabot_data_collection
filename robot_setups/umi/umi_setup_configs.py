@@ -18,7 +18,7 @@ CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learn
 --dataset.root=/scratch/hsy/datasets/UMI_100_2025-07-30/ \
 --dataset.load_additional_info=false \
 --dataset.load_prompt=false \
---dataloader.collate_fn=prompts_as_list \
+--dataloader.collate_fn=default \
 --robot_setup.type=umi \
 --wandb.project=umi_diffpo_dit \
 --job_name=debug \
