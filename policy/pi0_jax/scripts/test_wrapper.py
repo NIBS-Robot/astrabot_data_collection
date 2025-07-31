@@ -26,16 +26,16 @@ def make_xarm_example() -> dict:
     """Creates a random input example for the Xarm policy."""
     return {
         "observation_images_right_eye": np.random.randint(
-            256, size=(3, 224, 224), dtype=np.uint8
+            256, size=(3, 480, 640), dtype=np.uint8
         ),
         "observation_images_chest": np.random.randint(
-            256, size=(3, 224, 224), dtype=np.uint8
+            256, size=(3, 480, 640), dtype=np.uint8
         ),
         "observation_images_left_wrist": np.random.randint(
-            256, size=(3, 224, 224), dtype=np.uint8
+            256, size=(3, 480, 640), dtype=np.uint8
         ),
         "observation_images_right_wrist": np.random.randint(
-            256, size=(3, 224, 224), dtype=np.uint8
+            256, size=(3, 480, 640), dtype=np.uint8
         ),
         "observation_states_ee_pose_left": np.concatenate(
             [500 * np.random.rand(3), np.random.rand(6)]
@@ -64,17 +64,18 @@ policy_wrapper = Pi0DeployPolicyWrapper(
     _pi0_jax_config.Pi0JaxConfig(),
     checkpoint_dir,
     XarmMobileDualPI0JaxSetupConfig(),
+    default_prompt,
 )
 
 # Get example data
 example = make_xarm_example()
 
 # Use PROMPT_PREFIX instead of "prompt" and make it a list for batch processing
-example["prompt"] = default_prompt
+# example["prompt"] = default_prompt
 
 start_time = time.time()
-result = policy_wrapper.predict_action(example)
+result = policy_wrapper.predict_action(example, default_prompt)
 
 end_time = time.time()
 print(f"Time taken: {end_time - start_time} seconds")
-print("result", result)
+# print("result", result)

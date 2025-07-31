@@ -124,9 +124,9 @@ class Pi0JaxPolicy(PreTrainedPolicy):
         for key, value in inputs.items():
             print_shape_dtype(key, value)
 
-        # # print("After model preprocessor")
         # # Apply input transforms
-        # # inputs = self._input_transform(inputs)
+        # print("After model preprocessor")
+        # inputs = self._input_transform(inputs)
         # inputs["state"] = np.concatenate(
         #     [
         #         inputs["observation_states_ee_pose_left"],

@@ -102,18 +102,18 @@ model_instance = policy.load(
 norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
 
 task_cfg = XarmMobileDualPI0JaxSetupConfig()
-tokenizer = _tokenizer.PaligemmaTokenizer(48)
+# tokenizer = _tokenizer.PaligemmaTokenizer(48)
 
 policy = Pi0JaxPolicy(
     model_instance,
-    # transforms=[
-    #     transforms.Normalize(norm_stats, use_quantiles=False),
-    #     transforms.InjectDefaultPrompt(default_prompt),
-    #     transforms.ResizeImages(224, 224),
-    #     transforms.TokenizePrompt(
-    #         tokenizer.PaligemmaTokenizer(48),
-    #     ),
-    # ],
+    transforms=[
+        transforms.Normalize(norm_stats, use_quantiles=False),
+        transforms.InjectDefaultPrompt(default_prompt),
+        transforms.ResizeImages(224, 224),
+        transforms.TokenizePrompt(
+            _tokenizer.PaligemmaTokenizer(48),
+        ),
+    ],
     output_transforms=[
         transforms.Unnormalize(norm_stats, use_quantiles=False),
     ],
@@ -131,64 +131,64 @@ example = make_xarm_example()
 # Use PROMPT_PREFIX instead of "prompt" and make it a list for batch processing
 example["prompt"] = default_prompt
 
-if "prompt" in example:
-    # Tokenize the prompt
-    tokens, masks = tokenizer.tokenize(example["prompt"])
+# if "prompt" in example:
+#     # Tokenize the prompt
+#     tokens, masks = tokenizer.tokenize(example["prompt"])
 
-    # Stack into batch tensors and ensure correct data types
-    example["tokenized_prompt"] = jnp.array(np.stack(tokens), dtype=jnp.int32)
-    example["tokenized_prompt_mask"] = jnp.array(np.stack(masks), dtype=jnp.bool_)
+#     # Stack into batch tensors and ensure correct data types
+#     example["tokenized_prompt"] = jnp.array(np.stack(tokens), dtype=jnp.int32)
+#     example["tokenized_prompt_mask"] = jnp.array(np.stack(masks), dtype=jnp.bool_)
 
-    # Remove the original prompt key to avoid JAX processing string data
-    del example["prompt"]
+#     # Remove the original prompt key to avoid JAX processing string data
+#     del example["prompt"]
 
-normalizer = transforms.Normalize(norm_stats, use_quantiles=False)
-# example = sensor_preprocessor(example, eval_mode=True)
-example = normalizer(example)
-example = dataset_postprocessor(example, eval_mode=True)
-example = model_preprocessor(example)
-# Process images - ensure correct format
-if "image" in example:
-    for key in example["image"]:
-        # example["image"][key] = example["image"][key].squeeze(
-        #     axis=1
-        # )
-        # Check the shape of the image
-        img = example["image"][key]
-        print("img shape: ", img.shape)
-        if len(img.shape) == 3 and img.shape[0] == 3:  # (C, H, W) -> (H, W, C)
-            example["image"][key] = jnp.transpose(img, (1, 2, 0))
-if "state" in example:
-    example["state"] = pad_to_dim(example["state"], 32)
-
-# # If example data doesn't contain necessary fields, manually create a complete example
-# if "state" not in example:
-#     print("Creating a complete example with required fields...")
-
-#     # Create image data
-#     example["image"] = {
-#         "base_0_rgb": parse_image(example["observation_images_right_eye"]),
-#         "left_wrist_0_rgb": parse_image(example["observation_images_left_wrist"]),
-#         "right_wrist_0_rgb": parse_image(example["observation_images_right_wrist"]),
-#         "chest_0_rgb": parse_image(example["observation_images_chest"]),
-#     }
-
-#     # Create image masks with correct shape
-#     example["image_mask"] = {
-#         "base_0_rgb": np.True_,
-#         "left_wrist_0_rgb": np.True_,
-#         "right_wrist_0_rgb": np.True_,
-#         "chest_0_rgb": np.True_,
-#     }
-
-#     state_components = [
-#         example["observation_states_ee_pose_left"],
-#         example["observation_states_gripper_position_left"],
-#         example["observation_states_ee_pose_right"],
-#         example["observation_states_gripper_position_right"],
-#     ]
-#     example["state"] = np.concatenate(state_components, axis=-1)
+# normalizer = transforms.Normalize(norm_stats, use_quantiles=False)
+# # example = sensor_preprocessor(example, eval_mode=True)
+# example = normalizer(example)
+# example = dataset_postprocessor(example, eval_mode=True)
+# example = model_preprocessor(example)
+# # Process images - ensure correct format
+# if "image" in example:
+#     for key in example["image"]:
+#         # example["image"][key] = example["image"][key].squeeze(
+#         #     axis=1
+#         # )
+#         # Check the shape of the image
+#         img = example["image"][key]
+#         print("img shape: ", img.shape)
+#         if len(img.shape) == 3 and img.shape[0] == 3:  # (C, H, W) -> (H, W, C)
+#             example["image"][key] = jnp.transpose(img, (1, 2, 0))
+# if "state" in example:
 #     example["state"] = pad_to_dim(example["state"], 32)
+
+# If example data doesn't contain necessary fields, manually create a complete example
+if "state" not in example:
+    print("Creating a complete example with required fields...")
+
+    # Create image data
+    example["image"] = {
+        "base_0_rgb": parse_image(example["observation_images_right_eye"]),
+        "left_wrist_0_rgb": parse_image(example["observation_images_left_wrist"]),
+        "right_wrist_0_rgb": parse_image(example["observation_images_right_wrist"]),
+        "chest_0_rgb": parse_image(example["observation_images_chest"]),
+    }
+
+    # Create image masks with correct shape
+    example["image_mask"] = {
+        "base_0_rgb": np.True_,
+        "left_wrist_0_rgb": np.True_,
+        "right_wrist_0_rgb": np.True_,
+        "chest_0_rgb": np.True_,
+    }
+
+    state_components = [
+        example["observation_states_ee_pose_left"],
+        example["observation_states_gripper_position_left"],
+        example["observation_states_ee_pose_right"],
+        example["observation_states_gripper_position_right"],
+    ]
+    example["state"] = np.concatenate(state_components, axis=-1)
+    example["state"] = pad_to_dim(example["state"], 32)
 
 # Run inference
 start_time = time.time()
