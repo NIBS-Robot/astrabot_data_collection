@@ -24,13 +24,15 @@ def main():
     interpolate_safe_redundancy = int(os.getenv("INTERPOLATE_SAFE_REDUNDANCY", "5"))
 
     # LiPo specific parameters
-    chunk_size = int(os.getenv("LIPO_CHUNK_SIZE", "50"))
+    chunk_size = int(os.getenv("LIPO_CHUNK_SIZE", "25"))
     blending_horizon = int(os.getenv("LIPO_BLENDING_HORIZON", "10"))
     action_dim = int(os.getenv("LIPO_ACTION_DIM", "7"))  # Per arm
-    len_time_delay = int(os.getenv("LIPO_TIME_DELAY", "3"))
+    len_time_delay = int(os.getenv("LIPO_TIME_DELAY", "4"))
     dt = float(os.getenv("LIPO_DT", "0.0333"))
     epsilon_blending = float(os.getenv("LIPO_EPSILON_BLENDING", "0.02"))
     epsilon_path = float(os.getenv("LIPO_EPSILON_PATH", "0.003"))
+
+    # TODO: add more solvers
     solver = os.getenv("LIPO_SOLVER", "CLARABEL")
 
     # Initialize LiPo buffer
