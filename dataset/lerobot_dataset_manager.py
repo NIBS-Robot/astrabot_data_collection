@@ -2,13 +2,14 @@
 Author: Si-Yuan Huang
 Date: 2025-02-15 04:13:47
 LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-21 16:55:20
+LastEditTime: 2025-07-29 11::20
 FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_dataset_manager.py
 Description:
 1. A data management version for lerobot dataset - used for data collection and data management.
 2. This class is not intended for training - training methods are removed.
 """
 
+import multiprocessing
 import logging
 from typing import Dict, List
 import os
@@ -23,16 +24,21 @@ import torch
 from datasets import load_dataset
 import warnings
 import zarr
-from common.dataset.base_dataset import BaseDataset
+import boto3
+from botocore.exceptions import ClientError, NoCredentialsError
+from botocore.config import Config
+import mimetypes
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from robot_common.dataset.base_dataset import BaseDataset
 
-# from common.dataset.dataset_utils.normalize_util import (
+# from robot_common.dataset.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
 # )
-from common.dataset.dataset_utils.image_writer import (
+from robot_common.dataset.dataset_utils.image_writer import (
     AsyncImageWriter,
     write_image,
 )
-from common.dataset.dataset_utils.utils import (
+from robot_common.dataset.dataset_utils.utils import (
     DEFAULT_CHUNK_SIZE,
     SKILLS_PATH,
     DEFAULT_IMAGE_PATH,
@@ -46,13 +52,13 @@ from common.dataset.dataset_utils.utils import (
     write_json,
     write_parquet,
 )
-from common.dataset.dataset_utils.video_utils import (
+from robot_common.dataset.dataset_utils.video_utils import (
     decode_video_frames_torchvision,
     encode_video_frames_cv2,
     encode_video_frames,
     decode_all_video_frames_torchvision,
 )
-from common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 import concurrent.futures
 from tqdm import tqdm
 
@@ -79,6 +85,7 @@ class LeRobotDatasetManager(BaseDataset):
         skill_sequence: List[str] | None = None,
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
+        live_upload: bool = True,
         # action_compose: list[str] | None = None
     ):
         super().__init__()
@@ -139,6 +146,11 @@ class LeRobotDatasetManager(BaseDataset):
         self.skip_video_frame_query = False
         self.video_encode_method = video_encode_method
 
+        # whether to enable live upload to object storage
+        self.live_upload: bool = live_upload
+        if live_upload:
+            self._setup_live_upload()
+
     @classmethod
     def create(
         cls,
@@ -158,6 +170,7 @@ class LeRobotDatasetManager(BaseDataset):
         skill_sequence: List[str] | None = None,
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
+        live_upload: bool = True,
         # action_compose: list[str] | None = None
     ) -> "LeRobotDatasetManager":
         # Create empty instance.
@@ -194,7 +207,19 @@ class LeRobotDatasetManager(BaseDataset):
         obj.episode_video_encode_failure_list = []
         obj.skip_video_frame_query = False
         obj.video_encode_method = video_encode_method
+        # whether to enable live upload to object storage
+        if live_upload:
+            obj._setup_live_upload()
         return obj
+
+    def _setup_live_upload(self):
+        """Setup live upload process."""
+        self.live_upload = True
+        self.episode_waiting_queue = multiprocessing.Queue()
+        self._live_upload_process = multiprocessing.Process(
+            target=self._live_upload_process_main
+        )
+        self._live_upload_process.start()
 
     def meta_info_sanity_check(self):
         """
@@ -210,15 +235,21 @@ class LeRobotDatasetManager(BaseDataset):
             frame_count += episode_meta["length"]
 
         if frame_count != self.meta.total_frames:
-            print(f"Frame count {frame_count} does not match total frames {self.meta.total_frames} in the metadata, updating the metadata.")
+            print(
+                f"Frame count {frame_count} does not match total frames {self.meta.total_frames} in the metadata, updating the metadata."
+            )
             self.meta.info["total_frames"] = frame_count
         if num_episodes != self.meta.total_episodes:
-            print(f"Number of episodes {num_episodes} does not match total episodes {self.meta.total_episodes} in the metadata, updating the metadata.")
+            print(
+                f"Number of episodes {num_episodes} does not match total episodes {self.meta.total_episodes} in the metadata, updating the metadata."
+            )
             self.meta.info["total_episodes"] = num_episodes
         num_video_keys = len(self.meta.video_keys)
         num_videos = num_episodes * num_video_keys
         if num_videos != self.meta.info["total_videos"]:
-            print(f"Number of videos {num_videos} does not match total videos {self.meta.info['total_videos']} in the metadata, updating the metadata.")
+            print(
+                f"Number of videos {num_videos} does not match total videos {self.meta.info['total_videos']} in the metadata, updating the metadata."
+            )
             self.meta.info["total_videos"] = num_videos
 
     def load_hf_dataset(self) -> datasets.Dataset:
@@ -287,7 +318,7 @@ class LeRobotDatasetManager(BaseDataset):
             if query_indices is not None and key in query_indices:
                 timestamps = self.hf_dataset.select(query_indices[key])["timestamp"]
                 # Convert to list before stacking
-                if hasattr(timestamps, 'tolist'):
+                if hasattr(timestamps, "tolist"):
                     timestamp_list = timestamps.tolist()
                 else:
                     timestamp_list = list(timestamps)
@@ -533,7 +564,7 @@ class LeRobotDatasetManager(BaseDataset):
         episode_data: dict | None = None,
         additional_metadata: dict = {},
         env_metadata: dict | None = None,
-    ) -> None:
+    ) -> bool:
         """
         This will save to disk the current episode in self.episode_buffer. Note that since it affects files on
         disk, it sets self.consolidated to False to ensure proper consolidation later on before uploading to
@@ -645,7 +676,107 @@ class LeRobotDatasetManager(BaseDataset):
             self.episode_buffer = self.create_episode_buffer()
         # Reset the consolidated flag - need to consolidate (includes stats computation and video encoding).
         self.consolidated = False
+
+        if self.live_upload:
+            self.episode_waiting_queue.put(episode_index)
         return True
+
+    def _live_upload_process_main(self) -> None:
+        """
+        This function is used to upload the episode to the object storage.
+        """
+        while True:
+            episode_index = self.episode_waiting_queue.get()
+
+            # Check for sentinel value to stop the process
+            if episode_index is None:
+                logging.info("Live upload process received stop signal")
+                break
+
+            self._upload_episode(episode_index)
+
+    def _upload_episode(self, episode_index: int) -> None:
+        """
+        This function is used to upload the episode to the object storage.
+        """
+        self.consolidate()
+        # find all files related to the episode
+        episode_str = f"{episode_index:06d}"
+        files_to_upload = []
+        for path in self.root.rglob(f"episode_{episode_str}*"):
+            if path.is_file():
+                files_to_upload.append(path)
+
+        # always sync meta folder
+        files_to_upload += [self.root / "meta"]
+
+        # upload files to object storage
+        if files_to_upload:
+            try:
+                # Construct the remote path based on the dataset structure
+                # Extract dataset path components from self.root
+                dataset_path = self.root.name
+
+                # Build the remote path similar to the rclone command example
+                # Format: spaces-us-robot-dataset:us-robot-dataset/datasets/{dataset_path}/
+                # TODO: change to the correct dataset path
+                remote_base = f"spaces-us-robot-dataset:us-robot-dataset/datasets_test/{dataset_path}"
+
+                # Use rclone to sync specific files/directories to remote using filters
+                from rclone_python.rclone import sync
+
+                # Build filter rules for specific files/directories
+                filter_rules = []
+                for file_path in files_to_upload:
+                    if file_path.exists():
+                        # Get relative path from dataset root
+                        rel_path = file_path.relative_to(self.root)
+                        # Add include filter for this specific path
+                        filter_rules.extend(["--filter", f"+ {rel_path}"])
+                    else:
+                        logging.warning(f"File/directory not found: {file_path}")
+
+                # Add exclude all rule at the end
+                filter_rules.extend(["--filter", "- *"])
+
+                # Configure rclone options as a list of arguments
+                rclone_args = [
+                    "--transfers",
+                    "4",  # Number of parallel transfers
+                    "--checkers",
+                    "8",  # Number of checkers
+                    "--contimeout",
+                    "60s",  # Connection timeout
+                    "--timeout",
+                    "300s",  # Operation timeout
+                    "--retries",
+                    "3",  # Number of retries
+                    "--progress",  # Show progress
+                ] + filter_rules  # Add filter rules for specific files
+
+                logging.info(
+                    f"Uploading episode {episode_index} files to remote storage"
+                )
+                logging.debug(
+                    f"Rclone sync with filters: {str(self.root)} -> {remote_base}"
+                )
+                logging.debug(f"Filter rules: {filter_rules}")
+
+                # Use rclone Python API to sync with filters
+                # This will sync only the files/directories specified in include_filters
+                sync(
+                    src_path=str(self.root),  # Source (dataset root directory)
+                    dest_path=remote_base,  # Destination (remote path)
+                    show_progress=True,  # Show progress
+                    args=rclone_args,  # Pass config and filters as args list
+                )
+
+                logging.info(f"Successfully uploaded episode {episode_index} files")
+
+            except Exception as e:
+                logging.error(f"Error uploading episode {episode_index} files: {e}")
+        else:
+            logging.warning(f"No files found for episode {episode_index}")
 
     def _save_episode_table(self, episode_buffer: dict, episode_index: int) -> None:
         # Save all the features to parquet file.
@@ -924,8 +1055,8 @@ class LeRobotDatasetManager(BaseDataset):
         print(f"Inconsistent episodes: {inconsistent_episodes}")
         # TODO: label these episodes as invalid.
         if update_meta:
-            from common.dataset.lerobot_dataset_meta import EPISODES_PATH
-            from common.dataset.dataset_utils.utils import write_jsonlines
+            from robot_common.dataset.lerobot_dataset_meta import EPISODES_PATH
+            from robot_common.dataset.dataset_utils.utils import write_jsonlines
 
             for ep_idx in inconsistent_episodes:
                 # Exclude these episodes from training.
@@ -1119,22 +1250,28 @@ class LeRobotDatasetManager(BaseDataset):
             # Check if other_dataset features are a subset of self.meta features
             other_features = set(other_dataset.meta.info["features"].keys())
             self_features = set(self.meta.info["features"].keys())
-            
+
             if not other_features.issubset(self_features):
                 missing_features = other_features - self_features
-                raise ValueError(f"Other dataset contains features not present in current dataset: {missing_features}")
-            
+                raise ValueError(
+                    f"Other dataset contains features not present in current dataset: {missing_features}"
+                )
+
             # Calculate features present in current dataset but missing in other dataset
             missing_in_other = self_features - other_features
             if missing_in_other:
-                logging.warning(f"Features present in current dataset but missing in other dataset: {missing_in_other}")
-            
+                logging.warning(
+                    f"Features present in current dataset but missing in other dataset: {missing_in_other}"
+                )
+
             # If we get here, other_dataset features are a subset, so we can proceed
-            logging.warning("Features are not identical but other dataset features are a subset of current dataset features. Proceeding with merge...")
+            logging.warning(
+                "Features are not identical but other dataset features are a subset of current dataset features. Proceeding with merge..."
+            )
 
         path1 = other_dataset.root / "depth" / "chunk_000" / "observation_depth_head"
         move_depth_flag = next(path1.glob("*.svo2"), None) is not None
-        #breakpoint()
+        # breakpoint()
         # Append all the frames other dataset to the current dataset.
         for edx in range(other_dataset.meta.total_episodes):
             # Get source paths
@@ -1181,15 +1318,23 @@ class LeRobotDatasetManager(BaseDataset):
             # TODO(zhexin): add depth operation if exists.
             if move_depth_flag:
                 chunk_index = edx // DEFAULT_CHUNK_SIZE
-                source_depth_path = other_dataset.root / "depth" / f"chunk_{chunk_index:03d}" / "observation_depth_head" / f"episode_{edx:06d}.svo2"
+                source_depth_path = (
+                    other_dataset.root
+                    / "depth"
+                    / f"chunk_{chunk_index:03d}"
+                    / "observation_depth_head"
+                    / f"episode_{edx:06d}.svo2"
+                )
                 dst_chunk_index = self.meta.get_episode_chunk(new_ep_idx)
-                dst_depth_path = self.root / "depth" / f"chunk_{dst_chunk_index:03d}" / "observation_depth_head" / f"episode_{new_ep_idx:06d}.svo2"
+                dst_depth_path = (
+                    self.root
+                    / "depth"
+                    / f"chunk_{dst_chunk_index:03d}"
+                    / "observation_depth_head"
+                    / f"episode_{new_ep_idx:06d}.svo2"
+                )
                 dst_depth_path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source_depth_path, dst_depth_path)
-            
-
-
-
 
         original_total_episodes = self.meta.total_episodes
         self.meta.info["total_episodes"] = (
@@ -1206,7 +1351,9 @@ class LeRobotDatasetManager(BaseDataset):
         for ep in other_episodes:
             ep["episode_index"] = original_total_episodes + ep["episode_index"]
             if missing_in_other:
-                ep["missing_features"] = list(missing_in_other)  # Convert set to list for JSON serialization
+                ep["missing_features"] = list(
+                    missing_in_other
+                )  # Convert set to list for JSON serialization
 
         self.meta.episodes = self.meta.episodes + other_episodes
         self.meta.tasks = self.meta.tasks | other_dataset.meta.tasks
@@ -1239,12 +1386,14 @@ class LeRobotDatasetManager(BaseDataset):
         self.consolidated = False
         return
 
-    def encode_videos_mt(self, method="cv2", max_workers=8) -> None:
+    def encode_videos_mt(self, method="cv2", max_workers=8) -> List[Dict[str, str]]:
         """
         Encode video in parallel using multithreading
         Args:
             method (str): Encoding method, "cv2" or "ffmpeg"
             max_workers (int): Maximum number of threads
+        Returns:
+            List[Dict[str, str]]: List of video paths for each episode
         """
         episode_indices = list(range(self.meta.total_episodes))
         pbar = tqdm(total=len(episode_indices), desc="Video encoding")
@@ -1485,3 +1634,538 @@ class LeRobotDatasetManager(BaseDataset):
         logging.info("Dataset merge completed")
 
         return
+
+    def upload_to_object_storage(
+        self,
+        space_name: str,
+        access_key: str,
+        secret_key: str,
+        region: str = "nyc3",
+        endpoint_url: str = None,
+        prefix: str = "",
+        max_workers: int = 8,
+        include_images: bool = False,
+        include_depth: bool = True,
+        chunk_size: int = 10
+        * 1024
+        * 1024,  # 10MB chunks (multipart used only for files > 20MB)
+    ) -> bool:
+        """
+        Upload the dataset to DigitalOcean Spaces (or any S3-compatible storage).
+
+        Args:
+            space_name (str): Name of the DigitalOcean Space
+            access_key (str): DigitalOcean Spaces access key
+            secret_key (str): DigitalOcean Spaces secret key
+            region (str): DigitalOcean region (default: "nyc3")
+            endpoint_url (str): Custom endpoint URL (auto-generated if None)
+            prefix (str): Prefix to add to all uploaded files (e.g., "datasets/my_robot_data/")
+            max_workers (int): Maximum number of parallel upload threads
+            include_images (bool): Whether to upload raw image files (if they exist)
+            include_depth (bool): Whether to upload depth data files
+            chunk_size (int): Chunk size for multipart uploads
+
+        Returns:
+            bool: True if upload successful, False otherwise
+        """
+        if not self.consolidated:
+            logging.warning(
+                "Dataset is not consolidated. Consider running consolidate() first."
+            )
+
+        # Configure DigitalOcean Spaces client
+        if endpoint_url is None:
+            endpoint_url = f"https://{region}.digitaloceanspaces.com"
+
+        session = boto3.session.Session()
+        client = session.client(
+            "s3",
+            region_name=region,
+            endpoint_url=endpoint_url,
+            aws_access_key_id=access_key,
+            aws_secret_access_key=secret_key,
+            config=Config(
+                retries={"max_attempts": 3}, max_pool_connections=max_workers
+            ),
+        )
+
+        try:
+            # Test connection
+            client.head_bucket(Bucket=space_name)
+            logging.info(f"Successfully connected to DigitalOcean Space: {space_name}")
+        except ClientError as e:
+            logging.error(f"Failed to connect to Space: {e}")
+            return False
+        except NoCredentialsError:
+            logging.error("No credentials provided for DigitalOcean Spaces")
+            return False
+
+        # Ensure prefix ends with '/' if provided
+        if prefix and not prefix.endswith("/"):
+            prefix += "/"
+
+        # Collect all files to upload
+        files_to_upload = []
+
+        # Add metadata files
+        meta_dir = self.root / "meta"
+        if meta_dir.exists():
+            for meta_file in meta_dir.rglob("*"):
+                if meta_file.is_file():
+                    relative_path = meta_file.relative_to(self.root)
+                    files_to_upload.append((str(meta_file), f"{prefix}{relative_path}"))
+
+        # Add data files (parquet)
+        data_dir = self.root / "data"
+        if data_dir.exists():
+            for data_file in data_dir.rglob("*.parquet"):
+                if data_file.is_file():
+                    relative_path = data_file.relative_to(self.root)
+                    files_to_upload.append((str(data_file), f"{prefix}{relative_path}"))
+
+        # Add video files
+        videos_dir = self.root / "videos"
+        if videos_dir.exists():
+            for video_file in videos_dir.rglob("*.mp4"):
+                if video_file.is_file():
+                    relative_path = video_file.relative_to(self.root)
+                    files_to_upload.append(
+                        (str(video_file), f"{prefix}{relative_path}")
+                    )
+
+        # Add image files if requested
+        if include_images:
+            images_dir = self.root / "images"
+            if images_dir.exists():
+                for img_file in images_dir.rglob("*"):
+                    if img_file.is_file() and img_file.suffix.lower() in [
+                        ".jpg",
+                        ".jpeg",
+                        ".png",
+                    ]:
+                        relative_path = img_file.relative_to(self.root)
+                        files_to_upload.append(
+                            (str(img_file), f"{prefix}{relative_path}")
+                        )
+
+        # Add depth files if they exist and requested
+        if include_depth:
+            depth_dir = self.root / "depth"
+            if depth_dir.exists():
+                for depth_file in depth_dir.rglob("*"):
+                    if depth_file.is_file():
+                        relative_path = depth_file.relative_to(self.root)
+                        files_to_upload.append(
+                            (str(depth_file), f"{prefix}{relative_path}")
+                        )
+
+            # Also check for zarr depth files
+            for key, ft in self.features.items():
+                if ft["dtype"] in ["depth", "pointcloud"]:
+                    for ep_idx in range(self.meta.total_episodes):
+                        depth_path = self._get_depth_file_path(ep_idx, key, 0)
+                        if depth_path.exists():
+                            relative_path = depth_path.relative_to(self.root)
+                            files_to_upload.append(
+                                (str(depth_path), f"{prefix}{relative_path}")
+                            )
+
+        # Add skills files if they exist
+        skills_dir = self.root / SKILLS_PATH
+        if skills_dir.exists():
+            for skill_file in skills_dir.rglob("*.yaml"):
+                if skill_file.is_file():
+                    relative_path = skill_file.relative_to(self.root)
+                    files_to_upload.append(
+                        (str(skill_file), f"{prefix}{relative_path}")
+                    )
+
+        if not files_to_upload:
+            logging.warning("No files found to upload")
+            return True
+
+        logging.info(f"Found {len(files_to_upload)} files to upload")
+
+        # Calculate total size
+        total_size = sum(
+            os.path.getsize(local_path) for local_path, _ in files_to_upload
+        )
+        logging.info(f"Total upload size: {total_size / (1024**3):.2f} GB")
+
+        def upload_file(file_info):
+            """Upload a single file to DigitalOcean Spaces"""
+            local_path, remote_key = file_info
+
+            try:
+                file_size = os.path.getsize(local_path)
+
+                # Determine content type
+                content_type, _ = mimetypes.guess_type(local_path)
+                if content_type is None:
+                    content_type = "application/octet-stream"
+
+                # Use multipart upload for large files (only if file is significantly larger than chunk_size)
+                # This prevents EntityTooSmall errors by ensuring we don't create parts < 5MB
+                if file_size > chunk_size * 2:
+                    # Multipart upload
+                    multipart_upload = client.create_multipart_upload(
+                        Bucket=space_name, Key=remote_key, ContentType=content_type
+                    )
+
+                    upload_id = multipart_upload["UploadId"]
+                    parts = []
+
+                    with open(local_path, "rb") as f:
+                        part_number = 1
+                        while True:
+                            chunk_data = f.read(chunk_size)
+                            if not chunk_data:
+                                break
+
+                            part_response = client.upload_part(
+                                Bucket=space_name,
+                                Key=remote_key,
+                                PartNumber=part_number,
+                                UploadId=upload_id,
+                                Body=chunk_data,
+                            )
+
+                            parts.append(
+                                {
+                                    "ETag": part_response["ETag"],
+                                    "PartNumber": part_number,
+                                }
+                            )
+                            part_number += 1
+
+                    # Complete multipart upload
+                    client.complete_multipart_upload(
+                        Bucket=space_name,
+                        Key=remote_key,
+                        UploadId=upload_id,
+                        MultipartUpload={"Parts": parts},
+                    )
+                else:
+                    # Simple upload for smaller files
+                    with open(local_path, "rb") as f:
+                        client.upload_fileobj(
+                            f,
+                            space_name,
+                            remote_key,
+                            ExtraArgs={"ContentType": content_type},
+                        )
+
+                return local_path, remote_key, None, file_size
+
+            except Exception as e:
+                return local_path, remote_key, str(e), 0
+
+        # Upload files in parallel
+        uploaded_files = 0
+        uploaded_size = 0
+        failed_uploads = []
+
+        pbar = tqdm(total=len(files_to_upload), desc="Uploading files")
+
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {
+                executor.submit(upload_file, file_info): file_info
+                for file_info in files_to_upload
+            }
+
+            for future in as_completed(futures):
+                local_path, remote_key, error, file_size = future.result()
+
+                if error:
+                    failed_uploads.append((local_path, error))
+                    logging.error(f"Failed to upload {local_path}: {error}")
+                else:
+                    uploaded_files += 1
+                    uploaded_size += file_size
+                    logging.debug(f"Uploaded: {remote_key}")
+
+                pbar.update(1)
+                pbar.set_postfix(
+                    {
+                        "Uploaded": f"{uploaded_size / (1024**3):.2f}GB",
+                        "Failed": len(failed_uploads),
+                    }
+                )
+
+        pbar.close()
+
+        # Summary
+        success_rate = (uploaded_files / len(files_to_upload)) * 100
+        logging.info(
+            f"Upload completed: {uploaded_files}/{len(files_to_upload)} files ({success_rate:.1f}%)"
+        )
+        logging.info(f"Total uploaded: {uploaded_size / (1024**3):.2f} GB")
+
+        if failed_uploads:
+            logging.error(f"Failed uploads ({len(failed_uploads)}):")
+            for local_path, error in failed_uploads[:5]:  # Show first 5 failures
+                logging.error(f"  {local_path}: {error}")
+            if len(failed_uploads) > 5:
+                logging.error(f"  ... and {len(failed_uploads) - 5} more")
+
+        # Upload dataset info summary
+        try:
+            summary = {
+                "repo_id": self.repo_id,
+                "total_episodes": self.meta.total_episodes,
+                "total_frames": self.meta.total_frames,
+                "fps": self.fps,
+                "features": list(self.features.keys()),
+                "video_keys": self.meta.video_keys,
+                "upload_info": {
+                    "uploaded_files": uploaded_files,
+                    "total_files": len(files_to_upload),
+                    "uploaded_size_gb": uploaded_size / (1024**3),
+                    "failed_uploads": len(failed_uploads),
+                },
+            }
+
+            summary_json = json.dumps(summary, indent=2)
+            client.put_object(
+                Bucket=space_name,
+                Key=f"{prefix}dataset_summary.json",
+                Body=summary_json.encode("utf-8"),
+                ContentType="application/json",
+            )
+            logging.info("Uploaded dataset summary")
+
+        except Exception as e:
+            logging.warning(f"Failed to upload dataset summary: {e}")
+
+        return len(failed_uploads) == 0
+
+    def download_from_object_storage(
+        self,
+        space_name: str,
+        access_key: str,
+        secret_key: str,
+        region: str = "nyc3",
+        endpoint_url: str = None,
+        prefix: str = "",
+        max_workers: int = 8,
+        overwrite: bool = False,
+    ) -> bool:
+        """
+        Download the dataset from DigitalOcean Spaces (or any S3-compatible storage).
+
+        Args:
+            space_name (str): Name of the DigitalOcean Space
+            access_key (str): DigitalOcean Spaces access key
+            secret_key (str): DigitalOcean Spaces secret key
+            region (str): DigitalOcean region (default: "nyc3")
+            endpoint_url (str): Custom endpoint URL (auto-generated if None)
+            prefix (str): Prefix to filter downloaded files
+            max_workers (int): Maximum number of parallel download threads
+            overwrite (bool): Whether to overwrite existing files
+
+        Returns:
+            bool: True if download successful, False otherwise
+        """
+        # Configure DigitalOcean Spaces client
+        if endpoint_url is None:
+            endpoint_url = f"https://{region}.digitaloceanspaces.com"
+
+        session = boto3.session.Session()
+        client = session.client(
+            "s3",
+            region_name=region,
+            endpoint_url=endpoint_url,
+            aws_access_key_id=access_key,
+            aws_secret_access_key=secret_key,
+            config=Config(
+                retries={"max_attempts": 3}, max_pool_connections=max_workers
+            ),
+        )
+
+        try:
+            # Test connection
+            client.head_bucket(Bucket=space_name)
+            logging.info(f"Successfully connected to DigitalOcean Space: {space_name}")
+        except ClientError as e:
+            logging.error(f"Failed to connect to Space: {e}")
+            return False
+        except NoCredentialsError:
+            logging.error("No credentials provided for DigitalOcean Spaces")
+            return False
+
+        # Ensure prefix ends with '/' if provided
+        if prefix and not prefix.endswith("/"):
+            prefix += "/"
+
+        try:
+            # List all objects with the given prefix
+            objects_to_download = []
+            paginator = client.get_paginator("list_objects_v2")
+
+            for page in paginator.paginate(Bucket=space_name, Prefix=prefix):
+                if "Contents" in page:
+                    for obj in page["Contents"]:
+                        key = obj["Key"]
+                        # Remove prefix to get relative path
+                        relative_path = (
+                            key[len(prefix) :] if key.startswith(prefix) else key
+                        )
+                        if relative_path:  # Skip empty paths
+                            objects_to_download.append(
+                                (key, relative_path, obj["Size"])
+                            )
+
+            if not objects_to_download:
+                logging.warning(f"No objects found with prefix: {prefix}")
+                return True
+
+            logging.info(f"Found {len(objects_to_download)} objects to download")
+
+            def download_file(file_info):
+                """Download a single file from DigitalOcean Spaces"""
+                remote_key, relative_path, file_size = file_info
+                local_path = self.root / relative_path
+
+                try:
+                    # Create directory if it doesn't exist
+                    local_path.parent.mkdir(parents=True, exist_ok=True)
+
+                    # Skip if file exists and overwrite is False
+                    if local_path.exists() and not overwrite:
+                        return remote_key, str(local_path), None, 0
+
+                    # Download the file
+                    with open(local_path, "wb") as f:
+                        client.download_fileobj(space_name, remote_key, f)
+
+                    return remote_key, str(local_path), None, file_size
+
+                except Exception as e:
+                    return remote_key, str(local_path), str(e), 0
+
+            # Download files in parallel
+            downloaded_files = 0
+            downloaded_size = 0
+            failed_downloads = []
+
+            pbar = tqdm(total=len(objects_to_download), desc="Downloading files")
+
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = {
+                    executor.submit(download_file, file_info): file_info
+                    for file_info in objects_to_download
+                }
+
+                for future in as_completed(futures):
+                    remote_key, local_path, error, file_size = future.result()
+
+                    if error:
+                        failed_downloads.append((remote_key, error))
+                        logging.error(f"Failed to download {remote_key}: {error}")
+                    else:
+                        downloaded_files += 1
+                        downloaded_size += file_size
+                        logging.debug(f"Downloaded: {local_path}")
+
+                    pbar.update(1)
+                    pbar.set_postfix(
+                        {
+                            "Downloaded": f"{downloaded_size / (1024**3):.2f}GB",
+                            "Failed": len(failed_downloads),
+                        }
+                    )
+
+            pbar.close()
+
+            # Summary
+            success_rate = (downloaded_files / len(objects_to_download)) * 100
+            logging.info(
+                f"Download completed: {downloaded_files}/{len(objects_to_download)} files ({success_rate:.1f}%)"
+            )
+            logging.info(f"Total downloaded: {downloaded_size / (1024**3):.2f} GB")
+
+            if failed_downloads:
+                logging.error(f"Failed downloads ({len(failed_downloads)}):")
+                for remote_key, error in failed_downloads[:5]:  # Show first 5 failures
+                    logging.error(f"  {remote_key}: {error}")
+                if len(failed_downloads) > 5:
+                    logging.error(f"  ... and {len(failed_downloads) - 5} more")
+
+            return len(failed_downloads) == 0
+
+        except Exception as e:
+            logging.error(f"Error during download: {e}")
+            return False
+
+    def stop(self) -> None:
+        """
+        Stop the dataset manager and clean up resources.
+        This method should be called when shutting down the dataset manager
+        to ensure proper cleanup of background processes and resources.
+        """
+        # Stop the live upload process if it's running
+        if (
+            hasattr(self, "_live_upload_process")
+            and self._live_upload_process.is_alive()
+        ):
+            logging.info("Stopping live upload process...")
+            # Send a sentinel value to signal the process to stop
+            try:
+                self.episode_waiting_queue.put(
+                    None
+                )  # Sentinel value to stop the process
+                self._live_upload_process.join()  # wait till all the upload is done
+
+                if self._live_upload_process.is_alive():
+                    logging.warning(
+                        "Live upload process did not stop gracefully, terminating..."
+                    )
+                    self._live_upload_process.terminate()
+                    self._live_upload_process.join(timeout=3.0)
+
+                    if self._live_upload_process.is_alive():
+                        logging.error(
+                            "Live upload process could not be terminated, killing..."
+                        )
+                        self._live_upload_process.kill()
+                        self._live_upload_process.join()
+
+                logging.info("Live upload process stopped successfully")
+            except Exception as e:
+                logging.error(f"Error stopping live upload process: {e}")
+
+        # Stop the image writer if it's running
+        if self.image_writer is not None:
+            logging.info("Stopping image writer...")
+            self.stop_image_writer()
+
+        # Close the episode waiting queue
+        if hasattr(self, "episode_waiting_queue"):
+            try:
+                self.episode_waiting_queue.close()
+                self.episode_waiting_queue.join_thread()
+            except Exception as e:
+                logging.error(f"Error closing episode waiting queue: {e}")
+
+        logging.info("Dataset manager stopped successfully")
+
+    def __del__(self):
+        """
+        Destructor to ensure cleanup when the object is garbage collected.
+        """
+        try:
+            self.stop()
+        except Exception as e:
+            logging.error(f"Error in destructor: {e}")
+
+    def __enter__(self):
+        """
+        Context manager entry point.
+        """
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """
+        Context manager exit point - ensures proper cleanup.
+        """
+        self.stop()

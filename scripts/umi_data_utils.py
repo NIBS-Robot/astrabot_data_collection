@@ -7,7 +7,7 @@ FilePath: /rndcode/projects/robot_data_collection/scripts/gripper_detector.py
 Description: 
 '''
 import numpy as np
-from common.utils.transform_util import Transform, Rotation
+from robot_common.utils.transform_util import Transform, Rotation
 
 
 def quest_action_to_umi_action(action: np.ndarray) -> np.ndarray:

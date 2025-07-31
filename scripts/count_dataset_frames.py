@@ -1,4 +1,4 @@
-from common.dataset.dataset_utils.utils import load_jsonlines
+from robot_common.dataset.dataset_utils.utils import load_jsonlines
 
 
 meta_file = "/home/zhexin/Data/packing_pink/meta/episodes.jsonl"

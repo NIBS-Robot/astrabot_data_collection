@@ -5,8 +5,8 @@ import numpy as np
 import asyncio
 from multiprocessing import Process, Queue, Event
 from robot_data_collection.node.teleop.streaming.webrtc_server import WebRTCServer
-from common.dora_nodes.node_struct.dora_node import DoraNode
-from common.constants import LIB_DIR
+from robot_common.dora_nodes.node_struct.dora_node import DoraNode
+from robot_common.constants import LIB_DIR
 # from robot_data_collection.node.teleop.streaming.webrtc_server import WebRTCServer
 # from webrtc_server import WebRTCServer
 import json

@@ -12,7 +12,7 @@ import os
 import dora
 import pyarrow as pa
 from robot_data_collection.dataset_recorders import LeRobotDatasetRecorder
-from common.dataset.dataset_utils.image_writer import safe_stop_image_writer
+from robot_common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 
 
 @safe_stop_image_writer  # Wait for the image writer to finish before terminating.
@@ -44,6 +44,7 @@ def main():
         task_id=task_id,
         fps=int(os.getenv("FPS", 30)),
         repo_id=repo_id,
+        live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
     )
 
     # Initialize Dora node
