@@ -223,6 +223,8 @@ class LeRobotDatasetMetadata:
     def pose_repr(self) -> str:
         """Representation of pose modalities."""
         # This is the representation of pose modalities
+        if len(self.pose_keys) == 0:
+            return None
         return self.features[self.pose_keys[0]]["rep"]
 
     @property
