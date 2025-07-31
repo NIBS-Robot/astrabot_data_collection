@@ -228,3 +228,11 @@ def get_package_root() -> Path:
         Path: the root path of the package
     """
     return Path(__file__).parent.parent
+
+
+def class_name_to_snake_case(name: str) -> str:
+    """Convert CamelCase to snake_case."""
+    import re
+
+    s1 = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", name)
+    return re.sub("([a-z0-9])([A-Z])", r"\1_\2", s1).lower()
