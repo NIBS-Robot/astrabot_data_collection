@@ -4,7 +4,7 @@ nodes:
       build: cargo build -p livekit-dora-bridge -r
       source: ../../../target/release/livekit-bridge-publisher
       inputs:
-        # tick: dora/timer/millis/33 
+        # tick: dora/timer/millis/33
         stop: keyboard/esc
         video_images_left_eye: head_camera/left_image
         video_images_right_eye: head_camera/right_image
@@ -39,7 +39,7 @@ nodes:
       build: cargo build -p livekit-dora-bridge -r
       source: ../../../target/release/livekit-bridge-subscriber
       inputs:
-        # tick: dora/timer/millis/33 
+        # tick: dora/timer/millis/33
         stop: keyboard/esc
       outputs:
         - teleop_XARM_MOBILE_PUBLISHER
@@ -61,7 +61,7 @@ nodes:
         teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE_PUBLISHER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -109,7 +109,7 @@ nodes:
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../robot_common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: teleop/Action_L
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -130,7 +130,7 @@ nodes:
 
   - id: control_right
     custom:
-      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../robot_common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: teleop/Action_R
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -152,7 +152,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../common/dora_nodes/keyboard/keyboard_node.py
+      source: ../../robot_common/dora_nodes/keyboard/keyboard_node.py
       inputs:
         tick: dora/timer/millis/5
       outputs:
@@ -167,7 +167,7 @@ nodes:
   # # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_zed_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         episode_status: recorder/episode_status
@@ -191,7 +191,7 @@ nodes:
 
   - id: fisheye_camera
     custom:
-      source: ../../common/dora_nodes/sensors/webcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -206,9 +206,9 @@ nodes:
 
   - id: left_wrist_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_realsense_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_realsense_node.py
       inputs:
-        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
+        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
       outputs:
         - image
@@ -221,9 +221,9 @@ nodes:
 
   - id: right_wrist_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_realsense_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_realsense_node.py
       inputs:
-        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
+        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
       outputs:
         - image
@@ -256,7 +256,7 @@ nodes:
 
   - id: play_chess_interface
     custom:
-      source: ../../common/dora_nodes/sensors/play_chess_interface.py
+      source: ../../robot_planning/chess/interface/play_chess_interface.py
       inputs:
         image: mask_node/image_vis
         tick: dora/timer/millis/100
@@ -266,7 +266,7 @@ nodes:
 
   - id: mask_node
     custom:
-      source: ../../common/dora_nodes/sensors/add_mask.py
+      source: ../../robot_common/dora_nodes/sensors/add_mask.py
       inputs:
         image: head_camera/right_image
         uv_data: play_chess_interface/uv_data
@@ -282,7 +282,7 @@ nodes:
   # ================Data recorder===============
   - id: data_buffer
     custom:
-      source: ../../common/dora_nodes/data_buffer/data_buffer_node.py
+      source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
         tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         observation_images_left_eye: head_camera/left_image
