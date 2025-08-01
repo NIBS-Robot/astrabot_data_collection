@@ -7,7 +7,7 @@ nodes:
           stop: keyboard/esc
         outputs:
         # Actions: joint_angle + gripper = 7 + 1
-          - Action_R 
+          - Action_R
           - Action_L
         envs:
           DATASET_PATH: /home/zhexin/code/policy_learning_pipline/robot_learning/data_collection_dora/graph/data/pour_mar9/pour_1000
@@ -46,7 +46,7 @@ nodes:
         envs:
           XARM_IP: 192.168.10.245 # TODO: specify the ip address.
           TELEOP_MODE: 0
-  
+
     # ================Keyboard Node===============
     - id: keyboard
       custom:

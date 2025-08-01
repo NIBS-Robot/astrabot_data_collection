@@ -1,4 +1,6 @@
-import json
+"""
+python -m robot_data_collection.scripts.convert_frame_labels --dataset_root /scratch/hsy/datasets/package_glasses
+"""
 from typing import List
 from pathlib import Path
 from robot_common.dataset.dataset_utils.utils import load_jsonlines, write_jsonlines
@@ -31,7 +33,7 @@ def get_episode_quality(skill_quality_list: List[str]) -> str:
     if not skill_quality_list:
         return "N/A"
     unique_qualities = set(skill_quality_list)
-    
+
     # 5. If only 'abort' exists, return 'abort'.
     if unique_qualities == {"abort"}:
         return "abort"
@@ -62,7 +64,11 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
     for episode_idx, episode in enumerate(episodes):
         if "frame_labels" in episode:
             continue
-        if "breakpoints" in episode and "skill_sequence" in episode and "task_status" in episode:
+        if (
+            "breakpoints" in episode
+            and "skill_sequence" in episode
+            and "task_status" in episode
+        ):
             if dataset_convention is None:
                 dataset_convention = "skill"
             assert dataset_convention == "skill"
@@ -70,7 +76,9 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
             skill_sequence = episode.pop("skill_sequence")
             old_task_status = episode.pop("task_status")
 
-            remapped_quality_list = [TASK_STATUS_MAP[status] for status in old_task_status]
+            remapped_quality_list = [
+                TASK_STATUS_MAP[status] for status in old_task_status
+            ]
             episode["frame_labels"] = {
                 "skill": {
                     "skill_sequence": skill_sequence,
@@ -94,10 +102,11 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
         elif "skill_sequence" not in episode:
             if dataset_convention is None:
                 dataset_convention = "task"
-            quality = TASK_STATUS_MAP[episode.pop("task_status", "abort")]
-            episode["quality"] = quality
             if dataset_convention != "task":
                 episode["quality"] = "abort"
+            else:
+                quality = TASK_STATUS_MAP[episode.pop("task_status", "abort")]
+                episode["quality"] = quality
             episode["frame_labels"] = {
                 "skill": {
                     "skill_sequence": [],
@@ -114,18 +123,26 @@ def convert_dataset_frame_labels(dataset_path: str) -> bool:
 
 
 if __name__ == "__main__":
-    dataset_root = "/scratch/hsy/datasets/package_glasses"
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset_root", type=str, default="/scratch/hsy/datasets/package_glasses")
+    args = parser.parse_args()
+    dataset_root = args.dataset_root
     # Use DFS to find all the dataset in the dataset root using is_dataset_root.
     # If a folder is a dataset, add to dataset_path_list and stop.
     # If not, continue to deeper folder.
     dataset_path_list = []
+
     def dfs(folder_path: Path):
         if is_dataset_root(folder_path):
-            dataset_path_list.append(str(folder_path.absolute())) # Append str instead of Path
+            dataset_path_list.append(
+                str(folder_path.absolute())
+            )  # Append str instead of Path
             return
         for child in folder_path.iterdir():
             if child.is_dir():
                 dfs(child)
+
     dfs(Path(dataset_root))
     print(f"Found {len(dataset_path_list)} datasets: {dataset_path_list}")
     for dataset_path in dataset_path_list:
