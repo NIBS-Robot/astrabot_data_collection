@@ -3,7 +3,7 @@
 # @LastEditors: Zhexin Shen
 # @LastEditTime: 2025-02-18 15:06:00
 # @FilePath: /policy_learning_pipline/robot_learning/data_collection_dora/graph/xarm_dual_data_collection_gripper_pause.yml
-# @Description: 
+# @Description:
 
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
 nodes:
@@ -15,7 +15,7 @@ nodes:
         stop: keyboard/esc
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
       envs:
         DATASET_PATH: /home/zhexin/data/temp/screw_temp
@@ -73,7 +73,7 @@ nodes:
   #   custom:
   #     source: ../../dora_node/sensors/single_realsense_node.py
   #     inputs:
-  #       tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 
+  #       tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent!
   #       stop: keyboard/esc
   #     outputs:
   #       - image
