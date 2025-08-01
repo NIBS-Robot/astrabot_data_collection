@@ -55,7 +55,8 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
                 if key not in self.robot.features:
                     if self.ext_sensor is not None and key in self.ext_sensor.obs_features:
                         continue
-                    raise ValueError(f"Feature {key} not found in the robot features.")
+                    # raise ValueError(f"Feature {key} not found in the robot features.")
+                    logging.warning(f"Feature {key} not found in the robot features.")
 
     @classmethod
     def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
@@ -80,7 +81,7 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
             feature = feature.copy()
             for key in self.ignore_feature_keys:
                 if key in feature:
-                    feature.pop(key)
+                    feature.pop(key, None)
                 else:
                     logging.warning(f"Feature {key} not found in the robot features.")
         return feature
