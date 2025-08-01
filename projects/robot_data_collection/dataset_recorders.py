@@ -107,6 +107,7 @@ class LeRobotDatasetRecorder:
         task_id: str = "",
         fps: int = 30,
         repo_id: str = "dataset/unamed_dataset",
+        live_upload: bool = True,
     ):
         """Manages the recording logics of a LeRobot dataset during data collection.
 
@@ -121,6 +122,7 @@ class LeRobotDatasetRecorder:
             use_audio (bool): Whether to use audio. Defaults to False.
             use_logging_say (bool): Whether to use logging say. Defaults to False.
             send_instruction (bool): Whether to send instruction. Defaults to False.
+            live_upload (bool): Whether to enable live upload to object storage. Defaults to True.
         """
         self.robot_type = robot_type
         self.image_writer_threads = image_writer_threads
@@ -214,6 +216,7 @@ class LeRobotDatasetRecorder:
                 video_encode_method=self.video_encode_method,
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
+                live_upload=live_upload,
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
             self.episode_saved = self.dataset.meta.info["total_episodes"]
@@ -240,6 +243,7 @@ class LeRobotDatasetRecorder:
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
                 dora_graph_path=self.dora_graph_path,  # Udpate: Graph logging.
+                live_upload=live_upload,
             )
             # - if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
             # - if episode_count = episode_saved, the dataset is ready to be saved.
@@ -247,7 +251,9 @@ class LeRobotDatasetRecorder:
             self.episode_count = 0  # Number of epsiode started.
         # Initialize audio recorder if needed
         if self.use_audio:
-            from robot_common.dora_nodes.sensors.microphone.mic_usb_node import AudioRecorder
+            from robot_common.dora_nodes.sensors.microphone.mic_usb_node import (
+                AudioRecorder,
+            )
 
             self.log(f"[{self.robot_type}_recorder] Using audio recorder.")
             self.audio_folder = self.dataset.root / "audio"

@@ -3,7 +3,7 @@
 # @LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 # @LastEditTime: 2025-01-12 18:18:43
 # @FilePath: /policy_learning_pipline/robot_learning/data_collection_dora/graph/teleop_data_collection.yml
-# @Description: 
+# @Description:
 
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
 nodes:
@@ -38,7 +38,7 @@ nodes:
         # - teleop_gohome # right B, press to go home
         # - teleop_emergency_stop # left X
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -71,7 +71,7 @@ nodes:
         - joint_angle
         - ee_pose
         - gripper_position
-        - action 
+        - action
       envs:
         XARM_IP: 192.168.10.239 # TODO: specify the ip address.
         ENABLE_WSG: 1
