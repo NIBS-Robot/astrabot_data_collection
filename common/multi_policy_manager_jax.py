@@ -4,7 +4,9 @@ Date: 2025-07-28 18:41:07
 LastEditors: JihaiZhao jihai518@gmail.com
 LastEditTime: 2025-07-28 18:42:14
 FilePath: /code/projects/robot_policy_deploy/common/multi_policy_manager_jax.py
-Description:
+Description: Multi-policy manager for JAX-based Pi0 policies using Pi0DeployPolicyWrapper.
+This module provides a manager for loading and switching between multiple Pi0 JAX policies,
+leveraging the existing Pi0DeployPolicyWrapper for consistent observation processing.
 """
 
 import os
@@ -12,129 +14,44 @@ import pathlib
 import time
 import threading
 import numpy as np
-import jax.numpy as jnp
 from typing import Dict, Any, Optional
 
-import policy_learning.policy.pi0_jax.models.model as _model
-import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
-from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
-from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.policy.pi0_jax import transforms
-from policy_learning.policy.pi0_jax.models import tokenizer
-from robot_common.robot_setups.xarm.xarm_setup_configs import XarmDualPI0JaxSetupConfig
-from robot_common.utils.transform_util import Transform
-
-
-def process_observation(
-    policy, norm_stats, obs_dict: Dict[str, Any], prompt: Optional[str]
-) -> Optional[np.ndarray]:
-    """
-    Process the observation through the policy.
-
-    Args:
-        obs_dict: The observation data dictionary
-
-    Returns:
-        The predicted action or None if processing failed
-    """
-    if not obs_dict or not policy:
-        return None
-
-    try:
-        # Make sure the images are properly reshaped and processed before passing to the model
-        if "observation_images_head" in obs_dict:
-            head_img = np.array(obs_dict["observation_images_head"]).reshape(
-                480, 640, 3
-            )
-        else:
-            head_img = np.array(obs_dict["observation_images_right_eye"]).reshape(
-                480, 640, 3
-            )
-        left_wrist_img = np.array(obs_dict["observation_images_left_wrist"]).reshape(
-            480, 640, 3
-        )
-        right_wrist_img = np.array(obs_dict["observation_images_right_wrist"]).reshape(
-            480, 640, 3
-        )
-        if np.array(obs_dict["observation_states_ee_pose_left"]).shape == (6,):
-            ee_pose_left = Transform.convert(
-                obs_dict["observation_states_ee_pose_left"],
-                from_rep="euler",
-                to_rep="rotation_6d",
-                seq="ZYX",
-                degrees=False,
-                euler_in_rpy=True,
-            )
-            ee_pose_right = Transform.convert(
-                obs_dict["observation_states_ee_pose_right"],
-                from_rep="euler",
-                to_rep="rotation_6d",
-                seq="ZYX",
-                degrees=False,
-                euler_in_rpy=True,
-            )
-        else:
-            ee_pose_left = obs_dict["observation_states_ee_pose_left"]
-            ee_pose_right = obs_dict["observation_states_ee_pose_right"]
-        # Format observation with the resized images
-        observation = {
-            "image": {
-                "base_0_rgb": head_img,
-                "left_wrist_0_rgb": left_wrist_img,
-                "right_wrist_0_rgb": right_wrist_img,
-            },
-            "image_mask": {
-                "base_0_rgb": np.True_,
-                "left_wrist_0_rgb": np.True_,
-                "right_wrist_0_rgb": np.True_,
-            },
-            "observation_states_ee_pose_left": ee_pose_left,
-            "observation_states_joint_angle_left": np.array(
-                obs_dict["observation_states_joint_angle_left"]
-            ),
-            "observation_states_gripper_position_left": np.array(
-                obs_dict["observation_states_gripper_position_left"]
-            ),
-            "observation_states_ee_pose_right": ee_pose_right,
-            "observation_states_joint_angle_right": np.array(
-                obs_dict["observation_states_joint_angle_right"]
-            ),
-            "observation_states_gripper_position_right": np.array(
-                obs_dict["observation_states_gripper_position_right"]
-            ),
-        }
-
-        if prompt:
-            observation["prompt"] = prompt
-
-        # Run policy inference
-        result, _ = policy.infer(observation)
-        action_pred = result["actions"]
-
-        # Prepare state vector as expected by the model
-        state_components = [
-            observation["observation_states_ee_pose_left"],
-            observation["observation_states_gripper_position_left"],
-            observation["observation_states_ee_pose_right"],
-            observation["observation_states_gripper_position_right"],
-        ]
-        state = np.concatenate(state_components, axis=-1)
-
-        return action_pred, state
-
-    except Exception as e:
-        print(f"Error processing observation: {e}")
-        import traceback
-
-        print(traceback.format_exc())
-        return None
+from robot_policy_deploy.common.deploy_policy_pi0 import Pi0DeployPolicyWrapper
+from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
+# from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 
 
 class JaxVlaPolicyManager:
-    def __init__(self, ckpt_path, default_prompt, max_policies_in_memory=2):
+    """
+    Multi-policy manager for JAX-based Pi0 policies using Pi0DeployPolicyWrapper.
+
+    This class manages multiple Pi0 JAX policies, providing capabilities to:
+    - Load and unload policies dynamically using Pi0DeployPolicyWrapper
+    - Switch between policies efficiently
+    - Process observations with consistent preprocessing via the wrapper
+    - Handle memory management for multiple policies
+    """
+
+    def __init__(
+        self,
+        ckpt_path,
+        default_prompt,
+        max_policies_in_memory=2,
+        robot_setup_config=None,
+    ):
+        """
+        Initialize the multi-policy manager.
+
+        Args:
+            ckpt_path: Path to checkpoint directory containing multiple policy checkpoints
+            default_prompt: Default prompt for policies
+            max_policies_in_memory: Maximum number of policies to keep in memory
+            robot_setup_config: Robot setup configuration for data processing
+        """
         self.ckpt_path = ckpt_path
         self.default_prompt = default_prompt
         self.max_policies_in_memory = max_policies_in_memory
+        self.robot_setup_config = robot_setup_config
 
         # Get all checkpoint directories
         self.checkpoint_dirs = [
@@ -144,8 +61,8 @@ class JaxVlaPolicyManager:
         ]
         self.total_policies = len(self.checkpoint_dirs)
 
-        # Policies in memory
-        self.loaded_policies = {}  # {index: (policy, norm_stats)}
+        # Policies in memory - store Pi0DeployPolicyWrapper instances
+        self.loaded_policies = {}  # {index: Pi0DeployPolicyWrapper}
         self.warmed_policies = set()  # Indices of warmed up policies
         self.current_policy_index = 0
 
@@ -159,7 +76,7 @@ class JaxVlaPolicyManager:
         )
 
     def _load_single_policy(self, policy_index):
-        """Load a single policy"""
+        """Load a single policy using Pi0DeployPolicyWrapper"""
         if policy_index in self.loaded_policies:
             return self.loaded_policies[policy_index]
 
@@ -170,46 +87,30 @@ class JaxVlaPolicyManager:
             pathlib.Path(self.ckpt_path) / self.checkpoint_dirs[policy_index]
         )
 
-        # Initialize policy
-        policy = Pi0JaxPolicy(model=None, config=_pi0_jax_config.Pi0JaxConfig())
-        model_instance = policy.load(
-            _model.restore_params(checkpoint_dir / "params", dtype=jnp.bfloat16)
-        )
-        norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
-
-        task_cfg = XarmDualPI0JaxSetupConfig()
-
-        policy = Pi0JaxPolicy(
-            model_instance,
-            transforms=[
-                transforms.Normalize(norm_stats, use_quantiles=False),
-                transforms.InjectDefaultPrompt(self.default_prompt),
-                transforms.ResizeImages(224, 224),
-                transforms.TokenizePrompt(tokenizer.PaligemmaTokenizer(48)),
-            ],
-            output_transforms=[
-                transforms.Unnormalize(norm_stats, use_quantiles=False),
-            ],
-            config=_pi0_jax_config.Pi0JaxConfig(),
-            task=task_cfg,
+        # Create Pi0DeployPolicyWrapper instance
+        policy_wrapper = Pi0DeployPolicyWrapper(
+            cfg=Pi0JaxConfig(),
+            checkpoint_dir=checkpoint_dir,
+            robot_setup_config=self.robot_setup_config,
+            default_prompt=self.default_prompt,
         )
 
         load_time = time.time() - start_time
         print(f"✅ Loaded policy {policy_index} in {load_time:.2f}s")
 
-        return policy, norm_stats
+        return policy_wrapper
 
     def _promote_policy_to_active(self, policy_index):
-        """Activate policy (warm up JAX compilation)"""
+        """Activate policy (warm up JAX compilation) using the wrapper's predict_action"""
         if policy_index in self.warmed_policies:
             return
 
         print(f"🔥 Warming up policy {policy_index}...")
         start_time = time.time()
 
-        policy, norm_stats = self.loaded_policies[policy_index]
+        policy_wrapper = self.loaded_policies[policy_index]
 
-        # Create test data for warmup
+        # Create test data for warmup with realistic observation structure
         test_obs_dict = {
             "observation_images_head": np.random.randint(
                 0, 255, (480, 640, 3), dtype=np.uint8
@@ -228,8 +129,8 @@ class JaxVlaPolicyManager:
             "observation_states_gripper_position_right": np.array([0.5]),
         }
 
-        # Warmup
-        _ = process_observation(policy, norm_stats, test_obs_dict, "test prompt")
+        # Warmup using the wrapper's predict_action method
+        _ = policy_wrapper.predict_action(test_obs_dict, "test prompt")
 
         warmup_time = time.time() - start_time
         print(f"✅ Warmed up policy {policy_index} in {warmup_time:.2f}s")
@@ -290,10 +191,10 @@ class JaxVlaPolicyManager:
         start_time = time.time()
 
         try:
-            policy, norm_stats = self._load_single_policy(policy_index)
+            policy_wrapper = self._load_single_policy(policy_index)
 
             with self.policy_lock:
-                self.loaded_policies[policy_index] = (policy, norm_stats)
+                self.loaded_policies[policy_index] = policy_wrapper
                 self._manage_memory()
 
             # Warm up the policy immediately
@@ -324,10 +225,10 @@ class JaxVlaPolicyManager:
         def load_fn():
             try:
                 self.loading_event.clear()
-                policy, norm_stats = self._load_single_policy(policy_index)
+                policy_wrapper = self._load_single_policy(policy_index)
 
                 with self.policy_lock:
-                    self.loaded_policies[policy_index] = (policy, norm_stats)
+                    self.loaded_policies[policy_index] = policy_wrapper
                     self._manage_memory()
 
                 self.loading_event.set()
@@ -373,7 +274,39 @@ class JaxVlaPolicyManager:
         return True
 
     def get_current_policy(self):
-        """Get current policy"""
+        """Get current policy wrapper"""
         if self.current_policy_index in self.loaded_policies:
             return self.loaded_policies[self.current_policy_index]
-        return None, None
+        return None
+
+    def predict_action(self, obs_dict: Dict[str, Any], prompt: Optional[str] = None):
+        """
+        Predict action using the current policy wrapper.
+
+        Args:
+            obs_dict: Observation dictionary
+            prompt: Optional prompt for the policy
+
+        Returns:
+            Predicted action in Euler angle format or None if failed
+        """
+        policy_wrapper = self.get_current_policy()
+        if policy_wrapper is None:
+            print("❌ No policy currently loaded")
+            return None
+
+        return policy_wrapper.predict_action(obs_dict, prompt)
+
+    def update_prompt(self, prompt: str):
+        """
+        Update the default prompt for all policies.
+
+        Args:
+            prompt: New default prompt
+        """
+        self.default_prompt = prompt
+        print(f"✅ Updated default prompt to: {prompt}")
+
+        # Update prompt for currently loaded policies
+        for policy_wrapper in self.loaded_policies.values():
+            policy_wrapper.default_prompt = prompt
