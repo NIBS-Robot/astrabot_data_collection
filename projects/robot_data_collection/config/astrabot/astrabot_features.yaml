@@ -1,17 +1,10 @@
-#  Author: Si-Yuan Huang siyuan.huang@quantgroup.com
-#  Date: 2025-01-13 11:13:54
-#  LastEditors: Connor Jiang kangle.jiang@quantgroup.com
-#  LastEditTime: 2025-03-06 11:29:21
-#  FilePath: /policy_learning_pipline/robot_learning/data_collection_dora/config/xarm_wsg_features.yaml
-#  Description: 
-# ===================== Dataset Metadata ====================
-robot_type: astrabot_evt1b # Specify the robot type.
-repo_id: astrabot_dataset/task1 # TODO: remove this. For LeRobot.
-root: ./data/dataset_{}/ # Specify the root path of the dataset.
-fps: 30 # Specify the frequency of the dataset.
-use_videos: true # Whether to use videos - set to true.
+robot_type: astrabot
+repo_id: astrabot_dataset/task1
+root: ./data/dataset_{}/
+fps: 30
+use_videos: true
+
 # ===================== Dataset Features ====================
-# Specifies the features to be added to the dataset - which differs from buffer features.
 features:
   observation_images_head:
     dtype: video
@@ -35,10 +28,7 @@ features:
     hz: 30
   observation_states_ee_pose_left:
     dtype: float32
-    shape: [9] # In position - rotation6d, adding up to 9.
-    raw_shape: [6] # In position - rotation6d, adding up to 6.
-    rep: rotation_6d
-    from_rep: euler
+    shape: [9] # rotation6d
     names: ['x', 'y', 'z', 'a11', 'a12', 'a13', 'a21', 'a22', 'a23']
     hz: 100
   observation_states_joint_angle_left:
@@ -50,13 +40,10 @@ features:
     dtype: float32
     shape: [1]
     names: null
-    hz: 100    
+    hz: 100
   observation_states_ee_pose_right:
     dtype: float32
-    shape: [9] # In position - rotation6d, adding up to 9.
-    raw_shape: [6] # In position - rotation6d, adding up to 6.
-    rep: rotation_6d
-    from_rep: euler
+    shape: [9] # rotation6d
     names: ['x', 'y', 'z', 'a11', 'a12', 'a13', 'a21', 'a22', 'a23']
     hz: 100
   observation_states_joint_angle_right:
@@ -69,28 +56,35 @@ features:
     shape: [1]
     names: null
     hz: 100
+
   # ===================== Actions ====================
   action_left:
     dtype: float32
-    shape: [10] # In position - rotation6d - gripper, adding up to 10.
-    raw_shape: [7] # In position - rotation6d, adding up to 7.
-    rep: rotation_6d
-    from_rep: euler
+    shape: [10]
     names: ['x', 'y', 'z', 'a11', 'a12', 'a13', 'a21', 'a22', 'a23', 'gripper']
     hz: 200
   action_right:
     dtype: float32
-    shape: [10] # In position - rotation6d - gripper, adding up to 10.
-    raw_shape: [7] # In position - rotation6d, adding up to 7.
-    rep: rotation_6d
-    from_rep: euler
+    shape: [10]
     names: ['x', 'y', 'z', 'a11', 'a12', 'a13', 'a21', 'a22', 'a23', 'gripper']
     hz: 200
+  action_left_filter:
+    dtype: float32
+    shape: [10]
+    names: ['x', 'y', 'z', 'a11', 'a12', 'a13', 'a21', 'a22', 'a23', 'gripper']
+    hz: 200
+  action_right_filter:
+    dtype: float32
+    shape: [10]
+    names: ['x', 'y', 'z', 'a11', 'a12', 'a13', 'a21', 'a22', 'a23', 'gripper']
+    hz: 200
+
   # ===================== Timestamp ====================
-  timestamp: # Required for dataset; not used for buffer features.
+  timestamp:
     dtype: float32
     shape: [1]
     names: null
+
   skill_id:
     dtype: string
     shape:
@@ -100,4 +94,13 @@ features:
     dtype: string
     shape:
     - 1
-    names: null    
+    names: null
+
+task_id: receive_rice
+skill_ids:
+# - astrabot_evt11.pick_up_tool_fork_4727eb05
+# - astrabot_evt11.take_bowl_from_table_618c048c
+# - astrabot_evt11.put_bowl_on_rice_dispense_machine_f469f35d
+# - astrabot_evt11.take_bowl_from_rice_dispense_machine_f469f35d
+# - astrabot_evt11.put_bowl_on_table_618c048c
+# - astrabot_evt11.put_tool_fork_on_table_4727eb05
