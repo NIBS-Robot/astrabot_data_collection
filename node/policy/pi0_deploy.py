@@ -15,6 +15,7 @@ import pyarrow as pa
 from robot_policy_deploy.common.deploy_policy_pi0 import Pi0DeployPolicyWrapper
 import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 from robot_common.robot_setups.xarm.xarm_setup_configs import (
+    XarmDualPI0JaxSetupConfig,
     XarmMobileDualPI0JaxSetupConfig,
 )
 import pathlib
@@ -29,6 +30,10 @@ def main():
     N_ACTION_STEPS = int(os.getenv("N_ACTION_STEPS"))
     if config_name == "xarm_mobile_dual":
         robot_setup_config = XarmMobileDualPI0JaxSetupConfig()
+    elif config_name == "xarm_dual":
+        robot_setup_config = XarmDualPI0JaxSetupConfig()
+    else:
+        raise ValueError(f"Invalid config name: {config_name}")
 
     policy_wrapper = Pi0DeployPolicyWrapper(
         _pi0_jax_config.Pi0JaxConfig(),
