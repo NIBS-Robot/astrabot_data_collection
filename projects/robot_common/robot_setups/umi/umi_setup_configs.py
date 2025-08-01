@@ -5,6 +5,25 @@ LastEditors: junhao.tu junhao.tu@astrabot.com
 LastEditTime: 2025-07-24 16:00:01
 FilePath: /rndcode/projects/common/robot_setups/umi/umi_setup_configs.py
 Description:
+
+Training with diffpo_dit:
+
+CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learning/script/train_accelerate.py \
+--steps=200000 --debug=true \
+--ema.use_ema=true \
+--policy.type=diffpo_dit \
+--policy.use_relative_action=true \
+--long_horizon_training=false \
+--dataset.type=lerobot \
+--dataset.root=/scratch/hsy/datasets/UMI_100_2025-07-30/ \
+--dataset.load_additional_info=false \
+--dataset.load_prompt=false \
+--dataloader.collate_fn=default \
+--robot_setup.type=umi \
+--wandb.project=umi_diffpo_dit \
+--job_name=debug \
+--dataloader.batch_size=32 \
+--dataloader.num_workers=16
 """
 
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
