@@ -1,35 +1,22 @@
 #!/bin/bash
 ###
  # @Author: Si-Yuan Huang siyuan.huang@astrabot.com
- # @Date: 2025-07-25 10:28:47
+ # @Date: 2025-07-25 10:32:04
  # @LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
- # @LastEditTime: 2025-07-30 16:08:58
- # @FilePath: /robot_packages/scripts/release/pull_robot_common.sh
+ # @LastEditTime: 2025-07-25 10:32:57
+ # @FilePath: /main_repo/scripts/release/sync_robot_common.sh
  # @Description: 
  # 
 ### 
 
-Check if robot_common remote already exists
+# Check if robot_common remote already exists
 if ! git remote get-url robot_common >/dev/null 2>&1; then
     echo "Adding robot_common remote..."
     git remote add robot_common git@gitlab.astrabot.com:rnd/robot_common.git
     echo "robot_common remote added successfully."
 else
     echo "robot_common remote already exists, skipping..."
-fi
 
-# Check if robot_data_collection remote already exists
-# if ! git remote get-url robot_data_collection >/dev/null 2>&1; then
-#     echo "Adding robot_data_collection remote..."
-#     git remote add robot_data_collection git@gitlab.astrabot.com:rnd/robot_data_collection.git
-#     echo "robot_data_collection remote added successfully."
-# else
-#     echo "robot_data_collection remote already exists, skipping..."
-# fi
-
-# git fetch robot_common main
 git fetch robot_common main
 
-
-echo "Pulling robot_common from robot_common remote..."
 git subtree pull --prefix=projects/robot_common robot_common main
