@@ -109,6 +109,7 @@ def main(cfg: TrainPipelineConfig):
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
+        step_scheduler_with_optimizer=False,  # TODO: A fix to the stepping logic as accelerate might make this thread-unsafe.
         mixed_precision="bf16"
         if cfg.policy.use_amp
         else "no",  # Explicitly set mixed precision
