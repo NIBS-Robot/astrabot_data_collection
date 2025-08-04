@@ -8,17 +8,12 @@ Description: PI0-JAX policy base class
 """
 
 from collections.abc import Sequence
-import logging
-import pathlib
 from typing import Any, TypeAlias
 
-import flax
 from flax import nnx
-import flax.traverse_util
 import jax
 import jax.numpy as jnp
 import numpy as np
-from typing_extensions import override
 
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
@@ -28,18 +23,10 @@ from policy_learning.policy.pi0_jax.shared import array_typing as at
 from policy_learning.policy.pi0_jax.shared import nnx_utils
 from policy_learning.policy.pi0_jax.training import weight_loaders
 from robot_common.robot_setups import RobotSetupConfig
-import policy_learning.policy.pi0_jax.models.model as _model
 import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 import orbax.checkpoint as ocp
-import tyro
-import dataclasses
-import abc
-from typing import Dict
-
-from robot_common.utils.transform_util import Transform
 
 Filter: TypeAlias = nnx.filterlib.Filter
-
 # class BasePolicy(abc.ABC):
 #     @abc.abstractmethod
 #     def infer(self, obs: Dict) -> Dict:
@@ -98,15 +85,13 @@ class Pi0JaxPolicy(PreTrainedPolicy):
         """The model type."""
         return _model.ModelType.PI0
 
-    def create(self, rng: at.KeyArrayLike) -> "Pi0":
+    def create(self, rng: at.KeyArrayLike):
         # Use a dynamic import to avoid circular dependency
         from policy_learning.policy.pi0_jax.models.pi0_jax_rtc import Pi0
 
         return Pi0(self, nnx.Rngs(rng))
 
-    def load(
-        self, params: at.Params, *, remove_extra_params: bool = True
-    ) -> "BaseModel":
+    def load(self, params: at.Params, *, remove_extra_params: bool = True):
         """Create a model with the given parameters."""
         model = nnx.eval_shape(self.create, jax.random.key(0))
         graphdef, state = nnx.split(model)
@@ -139,18 +124,18 @@ class Pi0JaxPolicy(PreTrainedPolicy):
         for key, value in inputs.items():
             print_shape_dtype(key, value)
 
+        # # Apply input transforms
         # print("After model preprocessor")
-        # Apply input transforms
-        inputs = self._input_transform(inputs)
-        inputs["state"] = np.concatenate(
-            [
-                inputs["observation_states_ee_pose_left"],
-                inputs["observation_states_gripper_position_left"],
-                inputs["observation_states_ee_pose_right"],
-                inputs["observation_states_gripper_position_right"],
-            ]
-        )
-        inputs["state"] = _transforms.pad_to_dim(inputs["state"], 32)
+        # inputs = self._input_transform(inputs)
+        # inputs["state"] = np.concatenate(
+        #     [
+        #         inputs["observation_states_ee_pose_left"],
+        #         inputs["observation_states_gripper_position_left"],
+        #         inputs["observation_states_ee_pose_right"],
+        #         inputs["observation_states_gripper_position_right"],
+        #     ]
+        # )
+        # inputs["state"] = _transforms.pad_to_dim(inputs["state"], 32)
 
         # for key, value in inputs.items():
         #     print_shape_dtype(key, value)

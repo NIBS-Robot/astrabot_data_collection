@@ -1,44 +1,31 @@
-'''
+"""
 Author: JihaiZhao jihai518@gmail.com
 Date: 2025-07-16 16:22:05
 LastEditors: JihaiZhao jihai518@gmail.com
-LastEditTime: 2025-07-16 19:30:43
-FilePath: /code/projects/robot_learning/robot_learning/policy/pi0_jax/scripts/test.py
-Description: 
-'''
+LastEditTime: 2025-07-30 14:20:17
+FilePath: /rndcode/projects/policy_learning/policy/pi0_jax/scripts/test.py
+Description:
+"""
+
 import os
-
-# Disable XLA autotuning that causes precision issues
-os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0"
-
 import jax.numpy as jnp
 import numpy as np
 import pathlib
 from PIL import Image
 
-from robot_learning.policy.pi0_jax.policies import xarm_dual_policy
-import robot_learning.policy.pi0_jax.models.tokenizer as _tokenizer
-import robot_learning.policy.pi0_jax.models.model as _model
-import robot_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
-from robot_learning.policy.pi0_jax.training import checkpoints as _checkpoints
-from robot_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from robot_learning.policy.pi0_jax import transforms
-from robot_learning.policy.pi0_jax.models import tokenizer
-from robot_learning.common.transform_util import Transform
-from robot_learning.robot.xarm.xarm_task_configs import XarmMobileDualPI0JaxTaskConfig
-from robot_learning.common.constants import PROMPT_PREFIX
+import policy_learning.policy.pi0_jax.models.tokenizer as _tokenizer
+import policy_learning.policy.pi0_jax.models.model as _model
+import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
+from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
+from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
+from policy_learning.policy.pi0_jax import transforms
+from robot_common.robot_setups.xarm.xarm_setup_configs import (
+    XarmMobileDualPI0JaxSetupConfig,
+)
 import time
 
-
-# Helper functions
-def pad_to_dim(array, target_dim):
-    current_dim = array.shape[-1]
-    if current_dim >= target_dim:
-        return array[..., :target_dim]
-    padding = np.zeros(
-        array.shape[:-1] + (target_dim - current_dim,), dtype=array.dtype
-    )
-    return np.concatenate([array, padding], axis=-1)
+# Disable XLA autotuning that causes precision issues
+os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0"
 
 
 def make_xarm_example() -> dict:
@@ -102,9 +89,7 @@ def parse_image(image_data):
 
 # Main code
 # checkpoint_dir = pathlib.Path("/scratch/jihai/workspace/code/projects/robot_learning/outputs/train/2025-06-21/09-39-25_scoop_0620/checkpoints/90000")
-checkpoint_dir = pathlib.Path(
-    "/media/qtus/T7/checkpoints/pi0_jax/scoop_new_set_up/both_bowl/105000"
-)
+checkpoint_dir = pathlib.Path("/media/qtus/T7/checkpoints/play_chess/pi0_bbx/190000")
 
 default_prompt = "unstack green_bowl and place it on left of red_bowl"
 
@@ -116,7 +101,8 @@ model_instance = policy.load(
 
 norm_stats = _checkpoints.load_norm_stats(checkpoint_dir / "assets", "assets")
 
-task_cfg = XarmMobileDualPI0JaxTaskConfig()
+task_cfg = XarmMobileDualPI0JaxSetupConfig()
+# tokenizer = _tokenizer.PaligemmaTokenizer(48)
 
 policy = Pi0JaxPolicy(
     model_instance,
@@ -125,7 +111,7 @@ policy = Pi0JaxPolicy(
         transforms.InjectDefaultPrompt(default_prompt),
         transforms.ResizeImages(224, 224),
         transforms.TokenizePrompt(
-            tokenizer.PaligemmaTokenizer(48),
+            _tokenizer.PaligemmaTokenizer(48),
         ),
     ],
     output_transforms=[
@@ -135,7 +121,6 @@ policy = Pi0JaxPolicy(
     task=task_cfg,  # Pass the instantiated task config object
 )
 
-tokenizer = _tokenizer.PaligemmaTokenizer(48)
 sensor_preprocessor = task_cfg.data_transform.sensor_preprocessor
 dataset_postprocessor = task_cfg.data_transform.dataset_postprocessor
 model_preprocessor = task_cfg.data_transform.model_preprocessor
@@ -144,48 +129,38 @@ model_preprocessor = task_cfg.data_transform.model_preprocessor
 example = make_xarm_example()
 
 # Use PROMPT_PREFIX instead of "prompt" and make it a list for batch processing
-example['prompt'] = [default_prompt]
+example["prompt"] = default_prompt
 
-if 'prompt' in example:
-    # Get batch size
-    batch_size = len(example['prompt'])
+# if "prompt" in example:
+#     # Tokenize the prompt
+#     tokens, masks = tokenizer.tokenize(example["prompt"])
 
-    # Process each prompt in the batch
-    all_tokens = []
-    all_masks = []
+#     # Stack into batch tensors and ensure correct data types
+#     example["tokenized_prompt"] = jnp.array(np.stack(tokens), dtype=jnp.int32)
+#     example["tokenized_prompt_mask"] = jnp.array(np.stack(masks), dtype=jnp.bool_)
 
-    for i in range(batch_size):
-        # Get prompt for this batch item
-        prompt = example['prompt'][i]
-        if not isinstance(prompt, str):
-            if hasattr(prompt, "item"):
-                prompt = (
-                    prompt.item()
-                )  # Convert to string if needed
-            else:
-                prompt = str(prompt)
+#     # Remove the original prompt key to avoid JAX processing string data
+#     del example["prompt"]
 
-        # Tokenize the prompt
-        tokens, masks = tokenizer.tokenize(prompt)
-        # print("tokens shape: ", tokens.shape)
-        # print("masks shape: ", masks.shape)
-        all_tokens.append(tokens)
-        all_masks.append(masks)
+# normalizer = transforms.Normalize(norm_stats, use_quantiles=False)
+# # example = sensor_preprocessor(example, eval_mode=True)
+# example = normalizer(example)
+# example = dataset_postprocessor(example, eval_mode=True)
+# example = model_preprocessor(example)
+# # Process images - ensure correct format
+# if "image" in example:
+#     for key in example["image"]:
+#         # example["image"][key] = example["image"][key].squeeze(
+#         #     axis=1
+#         # )
+#         # Check the shape of the image
+#         img = example["image"][key]
+#         print("img shape: ", img.shape)
+#         if len(img.shape) == 3 and img.shape[0] == 3:  # (C, H, W) -> (H, W, C)
+#             example["image"][key] = jnp.transpose(img, (1, 2, 0))
+# if "state" in example:
+#     example["state"] = pad_to_dim(example["state"], 32)
 
-    # Stack into batch tensors and ensure correct data types
-    example["tokenized_prompt"] = jnp.array(
-        np.stack(all_tokens), dtype=jnp.int32
-    )
-    example["tokenized_prompt_mask"] = jnp.array(
-        np.stack(all_masks), dtype=jnp.bool_
-    )
-    
-    # Remove the original prompt key to avoid JAX processing string data
-    del example['prompt']
-
-normalizer = transforms.Normalize(norm_stats, use_quantiles=False)
-# example = sensor_preprocessor(example, eval_mode=True)
-example = normalizer(example)
 # If example data doesn't contain necessary fields, manually create a complete example
 if "state" not in example:
     print("Creating a complete example with required fields...")
@@ -233,56 +208,4 @@ result, _ = policy.infer(example)
 end_time = time.time()
 print(f"Time taken: {end_time - start_time} seconds")
 print("result", result["actions"][0])
-# past_action_chunk = action_without_normalization
-# print(f"past_action_chunk first 5: {past_action_chunk[:5]}")
-# # Run inference
-# start_time = time.time()
-# result, action_without_normalization = policy.infer_unified(
-#     example,
-#     past_action_chunk=None,
-#     num_steps=10,
-#     inference_delay=10,
-#     prefix_attention_horizon=10,
-#     prefix_attention_schedule="exp",
-#     max_guidance_weight=5.0,
-#     use_rtc=False,
-#     warm_up=False,
-# )
-# end_time = time.time()
-# print(f"Time 2 ken: {end_time - start_time} seconds")
-
-# past_action_chunk = action_without_normalization
-# print(f"past_action_chunk first 5: {past_action_chunk[:5]}")
-# # For RTC, we need the actions in the same format as model expects
-# # The policy.infer() output is already unnormalized, so we can use it directly
-# past_action_chunk = pad_to_dim(past_action_chunk, 32)
-# past_action_chunk = np.expand_dims(past_action_chunk, axis=0)
-# num_steps = 10
-# inference_delay = 10
-# prefix_attention_horizon = 10
-# prefix_attention_schedule = "exp"
-# max_guidance_weight = 5.0
-# # Define schedule mapping dictionary
-# schedule_map = {"linear": 0, "exp": 1, "ones": 2, "zeros": 3}
-# # Convert string schedule to integer using dictionary
-# schedule_int = schedule_map.get(prefix_attention_schedule, 1)  #
-
-# start_time = time.time()
-# result, action_without_normalization = policy.infer_unified(
-#     example,
-#     past_action_chunk,
-#     num_steps,  # Add num_steps parameter
-#     inference_delay,
-#     prefix_attention_horizon,
-#     schedule_int,  # Use integer instead of string
-#     max_guidance_weight,
-#     use_rtc=True,
-#     warm_up=False,
-# )
-# end_time = time.time()
-# print(f"Time taken: {end_time - start_time} seconds")
-# past_action_chunk = action_without_normalization
-# print(f"past_action_chunk first 5: {past_action_chunk[:5]}")
-
-# Free up memory
 del policy
