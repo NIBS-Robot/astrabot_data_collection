@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 17:04:34
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 17:37:26
-FilePath: /rndcode/projects/common/robot_setups/umi/umi_robot_configs.py
+LastEditTime: 2025-07-30 12:15:25
+FilePath: /rndcode/projects/common/robot_setups/xarm_umi/xarm_umi_robot_configs.py
 Description:
 
 """
@@ -20,9 +20,9 @@ from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.data_types import ActionType
 
 
-@RobotConfig.register_subclass("umi")
+@RobotConfig.register_subclass("xarm_umi")
 @dataclass(frozen=True)
-class UmiConfig(RobotConfig):
+class XarmUmiConfig(RobotConfig):
     """
     Single UMI gripper.
     """

@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:52:39
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 19:34:44
-FilePath: /rndcode/projects/common/robot_setups/umi/umi_data_configs.py
+LastEditTime: 2025-07-30 12:15:32
+FilePath: /rndcode/projects/common/robot_setups/xarm_umi/xarm_umi_data_configs.py
 Description:
 """
 
@@ -25,9 +25,10 @@ from robot_common.data_transform_fn import (
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr
 
-@DataTransformConfig.register_subclass("umi")
-@dataclass
-class UmiDataCfg(DataTransformConfig):
+
+@DataTransformConfig.register_subclass("xarm_umi")
+@dataclass(frozen=True)
+class XarmUmiDataCfg(DataTransformConfig):
     sensor_preprocessor: DataTransform = field(
         default_factory=lambda: DictMatchedTransform(
             transform_fn={

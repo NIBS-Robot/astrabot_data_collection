@@ -19,7 +19,7 @@ CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learn
 --dataset.load_additional_info=false \
 --dataset.load_prompt=false \
 --dataloader.collate_fn=default \
---robot_setup.type=umi \
+--robot_setup.type=xarm_umi \
 --wandb.project=umi_diffpo_dit \
 --job_name=debug \
 --dataloader.batch_size=32 \
@@ -27,20 +27,20 @@ CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learn
 """
 
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
-from robot_common.robot_setups.umi.umi_robot_configs import UmiConfig
-from robot_common.robot_setups.umi.umi_data_configs import UmiDataCfg
+from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import XarmUmiConfig
+from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import XarmUmiDataCfg
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
 from dataclasses import dataclass, field
 
 
-@RobotSetupConfig.register_subclass("umi")
+@RobotSetupConfig.register_subclass("xarm_umi")
 @dataclass
-class UmiSetupConfig(RobotSetupConfig):
+class XarmUmiSetupConfig(RobotSetupConfig):
     """
     The task config for UMI collection
     TODO(junhao): register umi as a robot types is weird, need to fina a better way.
     """
 
-    robot: RobotConfig = field(default_factory=UmiConfig)
-    data_transform: DataTransformConfig = field(default_factory=UmiDataCfg)
+    robot: RobotConfig = field(default_factory=XarmUmiConfig)
+    data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
