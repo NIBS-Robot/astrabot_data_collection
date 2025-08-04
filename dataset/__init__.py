@@ -7,7 +7,7 @@ FilePath: /code_new/projects/policy_learning/dataset/__init__.py
 Description: 
 
 '''
-from common.dataset.dataset_configs import (
+from robot_common.dataset.dataset_configs import (
     TrainLeRobotDatasetConfig,
 )
 

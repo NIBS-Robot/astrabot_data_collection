@@ -13,8 +13,9 @@ from typing import Optional, Callable
 from dataclasses import dataclass
 from PIL import Image
 
-from robot_learning.vlm.interface.vlm_base import VLMBase
-from robot_learning.vlm.utils import clean_json_response
+from policy_learning.vlm.interface.vlm_base import VLMBase
+from policy_learning.vlm.utils import clean_json_response
+from typing import Any
 
 
 @dataclass
@@ -37,7 +38,7 @@ class Example:
 def create_condition_checker(
     images: list[Image.Image],
     condition: str,
-    ground_truth_labels: Optional[list[list[dict[str, any]]]] = None,
+    ground_truth_labels: Optional[list[list[dict[str, Any]]]] = None,
 ) -> Callable[[VLMBase], VLMResponse]:
     """Creates a functor for condition checking that can be used with VLMBase.apply().
 

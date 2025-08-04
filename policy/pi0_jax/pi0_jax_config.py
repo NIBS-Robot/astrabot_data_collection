@@ -7,12 +7,12 @@ FilePath: /code/projects/robot_learning/robot_learning/policy/pi0_jax/pi0_jax_co
 Description: PI0-JAX policy configuration
 '''
 from dataclasses import dataclass, field
-from common.constants import OBS_IMAGE_PREFIX
+from robot_common.constants import OBS_IMAGE_PREFIX
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
-from common.data_types import FeatureType
-from common.data_types import NormalizationMode
-from common.data_types import ActionType
-from common.data_structs import PolicyFeatureMeta
+from robot_common.data_types import FeatureType
+from robot_common.data_types import NormalizationMode
+from robot_common.data_types import ActionType
+from robot_common.data_structs import PolicyFeatureMeta
 import policy_learning.policy.pi0_jax.models.gemma as _gemma
 import policy_learning.policy.pi0_jax.training.optimizer as _optimizer
 

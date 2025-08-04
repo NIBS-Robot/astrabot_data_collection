@@ -24,9 +24,9 @@ from typing import Optional
 
 from policy_learning.policy.modules.observation_encoders.base_obs_encoder import BaseObsEncoder
 from policy_learning.policy.modules.observation_encoders.state_action_encoders import StateMlpEncoder
-from common.utils.pytorch_util import replace_submodules
+from robot_common.utils.pytorch_util import replace_submodules
 # from policy_learning.policy.modules.observation_encoders.vision_modules import AttentionPool2d
-from common.constants import OBS_PREFIX
+from robot_common.constants import OBS_PREFIX
 
 
 @dataclass
@@ -117,7 +117,7 @@ class TimmObsEncoder(BaseObsEncoder):
         # replace BatchNorm with GroupNorm
         use_group_norm: bool = False,
         # use single rgb model for all rgb inputs
-        share_rgb_model: bool = False,
+        share_rgb_model: bool = False,  # TODO(UMI): Define a group of keys sharing the same model.
         vision_aggregation: str = "attention_pool_2d",
         feature_aggregation: str = "all",  # "all, token, feature"
         downsample_ratio: int = 32,

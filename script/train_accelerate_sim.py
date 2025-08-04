@@ -66,27 +66,27 @@ from contextlib import nullcontext
 from typing import Any
 
 # from termcolor import colored
-from common.utils.pytorch_util import optimizer_to
+from robot_common.utils.pytorch_util import optimizer_to
 import logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.dataset.factory import make_training_dataset
-from common.utils.wandb_utils import WandBLogger
+from robot_common.utils.wandb_utils import WandBLogger
 
-# from common.utils.random_utils import set_seed
+# from robot_common.utils.random_utils import set_seed
 from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from policy_learning.config import parser
-from common.utils.utils_fn import (
+from robot_common.utils.utils_fn import (
     format_big_number,
     init_logging,
 )
-from common.utils.train_utils import (
+from robot_common.utils.train_utils import (
     CheckpointManager,
     load_training_state,
 )
-from common.dataset.dataset_utils.utils import cycle
-from common.utils.logging_utils import AverageMeter, MetricsTracker
+from robot_common.dataset.dataset_utils.utils import cycle
+from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 
 # from robot_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
@@ -159,6 +159,7 @@ def main(cfg: TrainPipelineConfig):
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
+        step_scheduler_with_optimizer=False,
         mixed_precision="bf16"
         if cfg.policy.use_amp
         else "no",  # Explicitly set mixed precision

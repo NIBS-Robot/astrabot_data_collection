@@ -13,7 +13,7 @@ import click
 from tqdm import tqdm
 from robot_learning.dataset.umi_utils.replay_buffer import ReplayBuffer
 from robot_learning.dataset.lerobot_dataset import LeRobotDataset
-from common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Transform
 
 
 def convert_rotation(rot_axis_angle):

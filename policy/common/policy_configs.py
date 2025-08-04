@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from huggingface_hub import hf_hub_download
 from huggingface_hub.constants import CONFIG_NAME
 from huggingface_hub.errors import HfHubHTTPError
-from common.constants import (
+from robot_common.constants import (
     OBS_IMAGE_PREFIX,
     OBS_STATE_PREFIX,
     ACTION_PREFIX,
@@ -28,15 +28,15 @@ from common.constants import (
 from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin
-from common.data_transform_fn import DataTransformConfig
-from common.data_types import FeatureType, NormalizationMode
-from common.data_structs import PolicyFeatureMeta
-from common.utils.utils_fn import (
+from robot_common.data_transform_fn import DataTransformConfig
+from robot_common.data_types import FeatureType, NormalizationMode
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,
     is_amp_available,
 )
-# from common.data_types import FeatureType
+# from robot_common.data_types import FeatureType
 
 # Generic variable that is either PreTrainedConfig or a subclass thereof
 T = TypeVar("T", bound="PreTrainedConfig")
@@ -85,7 +85,7 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     data_transform_override: DataTransformConfig | None = None
 
     def __post_init__(self):
-        self.pretrained_path = None  # initialized by draccus.
+        self.pretrained_path: str | None = None  # initialized by draccus.
         if not self.device or not is_torch_device_available(self.device):
             auto_device = auto_select_torch_device()
             logging.warning(

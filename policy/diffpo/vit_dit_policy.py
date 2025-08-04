@@ -23,10 +23,10 @@ except ImportError:
     # For transformers >= 4.52.x
     from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
     from transformers.trainer_pt_utils import get_parameter_names
-from common.constants import ACTION
+from robot_common.constants import ACTION
 from torch.nn import functional as F
-from common.constants import OBS_STATE_PREFIX
-from common.data_structs import ActionPredictionOutput
+from robot_common.constants import OBS_STATE_PREFIX
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.diffpo.dit_policy_config import DiffPoDiTConfig
@@ -52,19 +52,25 @@ class DiffPoDiTModel(nn.Module):
         self.num_timestep_buckets = config.num_timestep_buckets
         self.action_dim = config.action_dim
 
+        self.use_state_encoder = len(config.state_features) > 0
         if config.max_state_dim is not None:
             self.max_state_dim = config.max_state_dim
         else:
-            assert OBS_STATE_PREFIX in config.input_features, \
-                "Only takes one `observation_state` input."
-            self.max_state_dim = config.input_features[OBS_STATE_PREFIX]["shape"][-1]
+            if self.use_state_encoder:
+                assert OBS_STATE_PREFIX in config.input_features, \
+                    "Only takes one `observation_state` input."
+                self.max_state_dim = config.input_features[OBS_STATE_PREFIX]["shape"][-1]
+            else:
+                self.max_state_dim = 0
 
         # State Encoder
-        self.state_encoder = SingleEmbodimentMLP(
-            input_dim=self.max_state_dim,
-            hidden_dim=self.hidden_size,
-            output_dim=self.input_embedding_dim
-        )
+        # If there is not state key in the input features, downgrade to visual-only model.
+        if self.use_state_encoder:
+            self.state_encoder = SingleEmbodimentMLP(
+                input_dim=self.max_state_dim,
+                hidden_dim=self.hidden_size,
+                output_dim=self.input_embedding_dim
+            )
 
         # Action Encoder - Decoder
         self.action_encoder = ActionEncoder(
@@ -115,7 +121,8 @@ class DiffPoDiTModel(nn.Module):
             #     continue
             p.requires_grad = True
         if not tune_projector:
-            self.state_encoder.requires_grad_(False)
+            if self.use_state_encoder:
+                self.state_encoder.requires_grad_(False)
             self.action_encoder.requires_grad_(False)
             self.action_decoder.requires_grad_(False)
             if self.config.add_pos_embed:
@@ -141,7 +148,8 @@ class DiffPoDiTModel(nn.Module):
         """
         if self.training:
             if not self.tune_projector:
-                self.state_encoder.eval()
+                if self.use_state_encoder:
+                    self.state_encoder.eval()
                 self.action_encoder.eval()
                 self.action_decoder.eval()
                 if self.config.add_pos_embed:
@@ -218,8 +226,11 @@ class DiffPoDiTModel(nn.Module):
             pos_embs = self.position_embedding(pos_ids).unsqueeze(0)
             action_features = action_features + pos_embs
 
-        state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
-        sa_embs = torch.cat((state_features, action_features), dim=1)  # (B, action_horizon + 1, num_input_embeds)
+        if self.use_state_encoder:
+            state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
+            sa_embs = torch.cat((state_features, action_features), dim=1)  # (B, 1 + action_horizon, num_input_embeds)
+        else:
+            sa_embs = action_features
 
         # vl_embs = vl_embeds
         # vl_attn_mask = backbone_output.backbone_attention_mask
@@ -232,11 +243,14 @@ class DiffPoDiTModel(nn.Module):
         model_pred = self.action_decoder(model_output)
         v_t = model_pred[:, -nactions.shape[1]:]
 
-        action_is_pad = nobs["action_is_pad"]  # (B, action_horizon)
-        in_episode_bound = (~action_is_pad).unsqueeze(-1)  # (B, action_horizon, 1)
-        loss = F.mse_loss(u_t, v_t, reduction="none") * in_episode_bound  # (B, action_horizon, action_dim)
-        in_episode_bound = in_episode_bound.expand_as(loss)  # (B, action_horizon, action_dim)
-        loss = loss.sum() / in_episode_bound.sum()
+        action_is_pad = nobs.get("action_is_pad", None)  # (B, action_horizon)
+        if action_is_pad is not None:
+            in_episode_bound = (~action_is_pad).unsqueeze(-1)  # (B, action_horizon, 1)
+            loss = F.mse_loss(u_t, v_t, reduction="none") * in_episode_bound  # (B, action_horizon, action_dim)
+            in_episode_bound = in_episode_bound.expand_as(loss)  # (B, action_horizon, action_dim)
+            loss = loss.sum() / in_episode_bound.sum()
+        else:
+            loss = F.mse_loss(u_t, v_t)
         return loss
 
     @torch.no_grad()
@@ -246,7 +260,10 @@ class DiffPoDiTModel(nn.Module):
     ) -> torch.Tensor:
         vision_embeds = self._prepare_vision_embeds(nobs)
 
-        state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
+        if self.use_state_encoder:
+            state_features = self.state_encoder(nobs[OBS_STATE_PREFIX])
+        else:
+            state_features = None
 
         B = vision_embeds.shape[0]
         device = vision_embeds.device
@@ -269,7 +286,10 @@ class DiffPoDiTModel(nn.Module):
                 pos_ids = torch.arange(action_features.shape[1], dtype=torch.long, device=device)
                 pos_embs = self.position_embedding(pos_ids).unsqueeze(0)
                 action_features = action_features + pos_embs
-            sa_embs = torch.cat((state_features, action_features), dim=1)
+            if self.use_state_encoder:
+                sa_embs = torch.cat((state_features, action_features), dim=1)
+            else:
+                sa_embs = action_features
             model_output = self.action_head(
                 hidden_states=sa_embs,
                 encoder_hidden_states=vision_embeds,

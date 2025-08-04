@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 17:01:49
+LastEditTime: 2025-07-30 21:08:22
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -14,7 +14,7 @@ CUDA_VISIBLE_DEVICES=5,6,7 accelerate launch --num_processes=1 projects/policy_l
 --policy.use_relative_action=true \
 --long_horizon_training=true \
 --dataset.type=lerobot_multi \
---dataset.datasets='[{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"repo_id": "lerobot_dataset", "root": "/scratch/hsy/datasets/zipping_bag/"}]' \
+--dataset.datasets='[{"root": "/scratch/hsy/datasets/pack_pink_box_to_bag/"},{"root": "/scratch/hsy/datasets/zipping_bag/"}]' \
 --dataset.load_additional_info=false \
 --dataset.load_prompt=true \
 --dataset.uncommon_feature_handling='discard' \
@@ -30,21 +30,20 @@ import math
 import logging
 import torch
 import torch.nn as nn
-import safetensors.torch
+# import safetensors.torch
 import torch.nn.functional as F
 from typing import Dict, Any, List
-# from common.data_types import ActionType
-from common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
+# from robot_common.data_types import ActionType
+from robot_common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 from transformers import AutoProcessor
 from policy_learning.policy.smolvla.utils import (
     pad_vector,
     pad_tensor,
     sample_beta,
-    load_smolvla,
     make_att_2d_masks,
     create_sinusoidal_pos_embedding,
 )
-from common.data_structs import ActionPredictionOutput
+from robot_common.data_structs import ActionPredictionOutput
 from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.policy.modules.normalize.normalizer import LinearNormalizer
@@ -66,6 +65,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
 
         self.normalizer = LinearNormalizer()
         self.model = SmolVLAModel(config)
+        self.language_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
 
     # # HACK(aliberts, danaaubakirova): we overwrite this classmethod here to fix smolVLA-specific issues
     # @classmethod
@@ -141,7 +141,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         # requires a newline at the end of the task description
         tasks = [task if task.endswith("\n") else f"{task}\n" for task in tasks]
 
-        tokenized_prompt = self.model.language_tokenizer.__call__(
+        tokenized_prompt = self.language_tokenizer.__call__(
             tasks,
             padding=self.config.pad_language_to,
             padding_side="right",
@@ -179,10 +179,10 @@ class SmolVLAPolicy(PreTrainedPolicy):
         environment. It works by managing the actions in a queue and only calling `select_actions` when the
         queue is empty.
         """
-        nbatch = self.normalizer(batch)
-        images, img_masks = self.prepare_images(batch)
-        state = self.prepare_state(batch)
-        lang_tokens, lang_masks = self.prepare_language(batch)
+        nbatch = self.normalizer.normalize(batch)
+        images, img_masks = self.prepare_images(nbatch)
+        state = self.prepare_state(nbatch)
+        lang_tokens, lang_masks = self.prepare_language(nbatch)
 
         nactions = self.model.predict_action(images, img_masks, lang_tokens, lang_masks, state)
         # nactions = self.model.predict_action(nbatch)
@@ -197,33 +197,35 @@ class SmolVLAPolicy(PreTrainedPolicy):
         batch: Dict[str, torch.Tensor],
     ) -> tuple[torch.Tensor, Dict[str, torch.Tensor] | None]:
         self.model.train()
-        nbatch = self.normalizer.normalize(batch)  # Normalize the batch.
-
+        nbatch = self.normalizer.normalize(batch)  # Normalize the batch
         images, img_masks = self.prepare_images(nbatch)
         state = self.prepare_state(nbatch)
-
         lang_tokens, lang_masks = self.prepare_language(nbatch)
         actions = self.prepare_action(nbatch)
-        # action_is_pad = batch.get("action_id_pad")
-        
-        
+
+        # If this is desired, set --dataset.load_additional_info=true
+        action_is_pad = batch.get("action_id_pad")
+
         loss_dict = {}
         losses = self.model.forward(images, img_masks, lang_tokens, lang_masks, state, actions)
-        loss_dict["losses_after_forward"] = losses.clone().item()  # This is for wandb logging
+        # loss_dict["losses_after_forward"] = losses.clone()
 
-        # if action_is_pad is not None:
-        #     in_episode_bound = ~action_is_pad
-        #     losses = losses * in_episode_bound.unsqueeze(-1)
-        #     loss_dict["losses_after_in_ep_bound"] = losses.clone()
+        if action_is_pad is not None:
+            in_episode_bound = ~action_is_pad
+            losses = losses * in_episode_bound.unsqueeze(-1)
+            # loss_dict["losses_after_in_ep_bound"] = losses.clone()
 
         # Remove padding
-        losses = losses[:, :, : self.config.max_action_dim]
-        loss_dict["losses_after_rm_padding"] = losses.clone().item()  # This is for wandb logging
+        # losses = losses[:, :, : self.config.max_action_dim]
+        # TODO: Or rather, we only supervise the original action dims.
+        original_action_dim = self.config.action_feature[ACTION].shape[-1]
+        losses = losses[:, :, :original_action_dim]
+        # loss_dict["losses_after_rm_padding"] = losses.clone().item()
 
         # For backward pass
         loss = losses.mean()
         # For backward pass
-        loss_dict["loss"] = loss.item()
+        loss_dict["loss"] = loss
         return loss, loss_dict
 
 
@@ -266,8 +268,6 @@ class SmolVLAModel(nn.Module):
         self.add_image_special_tokens = self.config.add_image_special_tokens
         self.image_end_token = torch.tensor([self.fake_image_token], dtype=torch.long)
         self.prefix_length = self.config.prefix_length
-
-        self.language_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
 
     def init_weights(self):
         self.vlm_with_expert.init_weights()

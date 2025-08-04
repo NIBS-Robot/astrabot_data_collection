@@ -59,6 +59,13 @@ class EMAAveragedModel:
                 if torch.is_floating_point(b):
                     b.data = b.data.to(dtype)
 
+    # @classmethod
+    # def from_pretrained(cls, ckpt: dict[str, torch.Tensor]) -> "EMAAveragedModel":
+    #     """Load EMA model from checkpoint."""
+    #     ema = cls(model)
+    #     ema.model.load_state_dict(ckpt)
+    #     return ema
+
     @torch.no_grad()
     def step(self, model: torch.nn.Module, step: int | None = None) -> None:
         """Update EMA parameters inplace.

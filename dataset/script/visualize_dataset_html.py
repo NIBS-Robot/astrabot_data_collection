@@ -23,8 +23,8 @@ import requests
 from flask import Flask, redirect, render_template, request, url_for
 from lerobot import available_datasets
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-from common.dataset.dataset_utils.utils import IterableNamespace
-from common.dataset.dataset_utils.utils import init_logging
+from robot_common.dataset.dataset_utils.utils import IterableNamespace
+from robot_common.dataset.dataset_utils.utils import init_logging
 
 from flask import jsonify  # zhangzhen
 #!/usr/bin/env python

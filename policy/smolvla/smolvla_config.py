@@ -2,25 +2,26 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:13
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 15:55:50
+LastEditTime: 2025-07-31 00:30:11
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_config.py
 Description: Configuration for SmolVLA policy.
 
 '''
 # from typing import Optional
-from common.data_transform_fn import (
+from robot_common.data_transform_fn import (
     DataTransformConfig,
     ImagePaddingResize,
     DictModalityTransform,
 )
-from common.data_types import ActionType
+from robot_common.data_types import ActionType
 from dataclasses import dataclass, field
-from common.constants import OBS_IMAGE_PREFIX
-from common.data_structs import PolicyFeatureMeta
+from robot_common.constants import OBS_IMAGE_PREFIX
+from robot_common.data_structs import PolicyFeatureMeta
 from policy_learning.training.optim import AdamWConfig
-from common.data_types import FeatureType, NormalizationMode
+from robot_common.data_types import FeatureType, NormalizationMode
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.training.optim.schedulers import CosineDecayWithWarmupSchedulerConfig
+from robot_common.data_transform_fn import OverrideDataTransformConfig
 
 
 @PreTrainedConfig.register_subclass("smolvla")
@@ -44,14 +45,14 @@ class SmolVLAConfig(PreTrainedConfig):
         }
     )
 
-    max_state_dim: int = 32
-    max_action_dim: int = 32
+    # By default, it was 32 for state and 32 for action.
+    # We changed it to 34 and 20 respectively for our settings.
+    max_state_dim: int = 34
+    max_action_dim: int = 20
 
     # Image preprocessing
-    # TODO
-    resize_imgs_with_padding: tuple[int, int] = (512, 512)
     data_transform_override: DataTransformConfig = field(
-        default_factory=lambda: DataTransformConfig.create_override_config(
+        default_factory=lambda: OverrideDataTransformConfig(
             dataset_postprocessor=DictModalityTransform(
                 transform_fn={
                     OBS_IMAGE_PREFIX: [
@@ -70,14 +71,6 @@ class SmolVLAConfig(PreTrainedConfig):
     # left and right wrist cameras in addition to the top camera.
     # TODO(smolvla): Think of how to handle our case with a mixture of datasets.
     empty_cameras: int = 0
-
-    # Converts the joint and gripper values from the standard Aloha space to
-    # the space used by the pi internal runtime which was used to train the base model.
-    # adapt_to_pi_aloha: bool = False
-
-    # Converts joint dimensions to deltas with respect to the current state before passing to the model.
-    # Gripper dimensions will remain in absolute values.
-    # use_delta_joint_actions_aloha: bool = False
 
     # Tokenizer
     tokenizer_max_length: int = 48
@@ -101,8 +94,8 @@ class SmolVLAConfig(PreTrainedConfig):
     optimizer_grad_clip_norm: float = 10
 
     scheduler_warmup_steps: int = 1_000
-    scheduler_decay_steps: int = 30_000
-    scheduler_decay_lr: float = 2.5e-6
+    scheduler_decay_steps: int = 200_000
+    scheduler_decay_lr: float = 1e-5
 
     # Pretrained VLM model checkpoint if initialzing VLA from pretrained VLM.
     vlm_model_name: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"  # Select the VLM backbone.

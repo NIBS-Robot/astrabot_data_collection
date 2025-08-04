@@ -1,5 +1,5 @@
 import copy
-
+import logging
 import torch
 from torch import nn
 from transformers import (
@@ -63,7 +63,7 @@ class SmolVLMWithExpertModel(nn.Module):
         self.vlm = SmolVLMForConditionalGeneration(config=config)
         self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
-            print(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
+            logging.info(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
             self.get_vlm_model().text_model.layers = self.get_vlm_model().text_model.layers[:num_vlm_layers]
         self.set_num_vlm_layers = num_vlm_layers
         self.num_vlm_layers = len(self.get_vlm_model().text_model.layers)
@@ -171,12 +171,12 @@ class SmolVLMWithExpertModel(nn.Module):
             count_frozen = 0
             for name, params in self.vlm.named_parameters():
                 if any(k in name for k in frozen_layers):
-                    print(f"VLM freezing {name} ...")
+                    logging.info(f"VLM freezing {name} ...")
                     params.requires_grad = False
                     count_frozen += 1
                 # else:
                 #     print(f"VLM training {name} ...")
-            print(f"Number of frozen layers: {count_frozen}")
+            logging.info(f"Number of frozen layers: {count_frozen}")
         # To avoid unused params issue with distributed training
         for name, params in self.lm_expert.named_parameters():
             if "lm_head" in name:

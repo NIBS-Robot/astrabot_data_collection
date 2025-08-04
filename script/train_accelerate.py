@@ -1,68 +1,44 @@
-"""
+'''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-12 01:02:04
-FilePath: /code/policy_learning_pipline/robot_learning/script/train_accelerate.py
-Description: Training script with Accelerate data parallelism support
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-04 05:05:18
+FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
+Description: Distributed training with Accelerate.
+'''
 
-
-CUDA_VISIBLE_DEVICES=1,2,6 accelerate launch --num_processes=3 robot_learning/script/train_accelerate.py \
---steps=2000000 \
---dataset.video_backend=decord \
---ema.use_ema=true \
---dataset.root=/scratch/hsy/code/projects/robot_learning/data/unstack_and_place_0422 \
---dataset.load_additional_info=true \
---dataset.load_prompt_keys=true \
---dataloader.collate_fn=prompts_as_list \
---policy.path=outputs/train/2025-04-27/10-14-34_pali_unstack600_ema_grad1/checkpoints/0124999/pretrained_model_ema/ \
---policy.use_relative_action=true \
---robot_setup.type=xarm_mobile_dual \
---wandb.project=pali_dit \
---job_name=pali_unstack600_ema_grad1_acc \
---dataloader.batch_size=4 \
---dataloader.num_workers=16
-"""
-
-# import os
-import torch
-from torch.utils.data import DataLoader
-from torch.optim import Optimizer
-from torch.optim.lr_scheduler import LRScheduler
-
-# from torch.amp import GradScaler
-from tqdm import tqdm
 import time
 import copy
-from contextlib import nullcontext
-from typing import Any
-
-# from termcolor import colored
-from common.utils.pytorch_util import optimizer_to
+import torch
 import logging
-from policy_learning.training.train_configs import TrainPipelineConfig
-from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.dataset.factory import make_training_dataset
-from common.utils.wandb_utils import WandBLogger
-
-# from common.utils.random_utils import set_seed
-from policy_learning.policy.factory import make_policy
-from policy_learning.training.optim.factory import make_optimizer_and_scheduler
+import accelerate
+from tqdm import tqdm
+from typing import Any
+from termcolor import colored
+from torch.optim import Optimizer
+from contextlib import nullcontext
+from torch.utils.data import DataLoader
 from policy_learning.config import parser
-from common.utils.utils_fn import (
-    format_big_number,
+from robot_common.utils.utils_fn import (
     init_logging,
+    format_big_number,
 )
-from common.utils.train_utils import (
+from robot_common.utils.train_utils import (
     CheckpointManager,
     load_training_state,
 )
-from common.dataset.dataset_utils.utils import cycle
-from common.utils.logging_utils import AverageMeter, MetricsTracker
+from torch.optim.lr_scheduler import LRScheduler
+from robot_common.utils.wandb_utils import WandBLogger
+from robot_common.utils.pytorch_util import optimizer_to
+from robot_common.dataset.dataset_utils.utils import cycle
+from policy_learning.policy.factory import make_training_policy
+from policy_learning.dataset.factory import make_training_dataset
 from policy_learning.script.eval import eval_policy_trajectory_plot
+from policy_learning.training.train_configs import TrainPipelineConfig
+from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
-import accelerate
-from accelerate import Accelerator
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 
 
 def step_training(
@@ -71,7 +47,7 @@ def step_training(
     batch: dict[str, torch.Tensor | Any],
     optimizer: Optimizer,
     grad_clip_norm: float,
-    accelerator: Accelerator,
+    accelerator: accelerate.Accelerator,
     train_metrics: MetricsTracker | None = None,
     lr_scheduler: LRScheduler | None = None,
     use_amp: bool = False,
@@ -121,11 +97,19 @@ def step_training(
 def main(cfg: TrainPipelineConfig):
     cfg.validate()
 
+    # Set up proper device mapping BEFORE initializing Accelerator
+    # This prevents the NCCL warning about unknown device mapping and causing a hang.
+    # if torch.cuda.is_available() and "LOCAL_RANK" in os.environ:
+    #     local_rank = int(os.environ["LOCAL_RANK"])
+    #     torch.cuda.set_device(local_rank)
+    #     logging.info(f"Set CUDA device to {local_rank} for LOCAL_RANK {local_rank}")
+
     # Initialize Accelerator
-    accelerator = Accelerator(
+    accelerator = accelerate.Accelerator(
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
+        step_scheduler_with_optimizer=False,  # A fix to the stepping logic as accelerate might make this thread-unsafe.
         mixed_precision="bf16"
         if cfg.policy.use_amp
         else "no",  # Explicitly set mixed precision
@@ -139,69 +123,77 @@ def main(cfg: TrainPipelineConfig):
 
     # With Accelerate, we get the device from accelerator
     device = accelerator.device
-    logging.info(f"Training process using device: {device}")
 
     torch.backends.cudnn.benchmark = True
-    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cuda.matmul.allow_tf32 = True  # Important for performance.
 
-    # Create policy
-    policy = make_policy(
-        cfg=cfg.policy,
-        device=device,
-        dataset_stats=dataset.stats,
-        robot_setup=cfg.robot_setup,
-        # env_cfg=None,
-        use_compile=cfg.torch_compile,
-    )
-
-    # Create EMA model (only on main process)
-    ema: EMAAveragedModel | None = None
-    if cfg.ema.use_ema and accelerator.is_main_process:
-        if cfg.resume:
-            # TODO: Implement resuming from checkpoint with EMA.
-            raise NotImplementedError(
-                "Resuming from checkpoint with EMA is not supported."
-            )
-        else:
-            if accelerator.is_main_process:
-                logging.info("Using Exponential Moving Average (EMA) model.")
-            ema = EMAAveragedModel(
-                model=policy,
-                decay=cfg.ema.decay,
-                device=cfg.ema.device,
-                update_every=cfg.ema.update_every,
-                start_after=cfg.ema.start_after,
-                dtype=cfg.ema.dtype,
-            )
+    if accelerator.is_main_process:
+        # EMA model is only initialized on the main process, if use_ema is True.
+        policy, ema = make_training_policy(
+            cfg=cfg.policy,
+            device=device,
+            dataset_stats=dataset.stats,
+            robot_setup=cfg.robot_setup,
+            use_compile=cfg.torch_compile,
+            use_ema=cfg.ema.use_ema,
+            resume=cfg.resume,  # If resuming from checkpoint, load pretrained EMA model.
+            ema_config=cfg.ema,
+        )
+        checkpoint_manager = CheckpointManager(
+            total_steps=cfg.steps,
+            output_dir=cfg.output_dir,
+            max_saved_checkpoints=cfg.max_saved_checkpoints,
+            use_ema=cfg.ema.use_ema,
+        )
+    else:
+        policy, ema = make_training_policy(
+            cfg=cfg.policy,
+            device=device,
+            dataset_stats=dataset.stats,
+            robot_setup=cfg.robot_setup,
+            use_compile=cfg.torch_compile,
+            use_ema=False,
+        )
 
     optimizer, lr_scheduler = make_optimizer_and_scheduler(cfg, policy)
     optimizer = optimizer_to(optimizer, device)
     # grad_scaler = GradScaler(device, enabled=cfg.policy.use_amp)
 
-    checkpoint_manager = CheckpointManager(
-        total_steps=cfg.steps,
-        output_dir=cfg.output_dir,
-        max_saved_checkpoints=cfg.max_saved_checkpoints,
-        use_ema=cfg.ema.use_ema,
-    )
-
     step = 0  # Global step
     if cfg.resume:
-        # If resuming from checkpoint, load all the training state.
-        if accelerator.is_main_process:
-            logging.info(f"Resuming from checkpoint: {cfg.checkpoint_path}")
+        # If resuming from checkpoint, load all the training state
         step, optimizer, lr_scheduler = load_training_state(
             cfg.checkpoint_path, optimizer, lr_scheduler
         )
-
-    num_learnable_params = sum(
-        p.numel() for p in policy.parameters() if p.requires_grad
-    )
-    num_total_params = sum(p.numel() for p in policy.parameters())
+        optimizer = optimizer_to(optimizer, device)
+        if accelerator.is_main_process:
+            logging.info(
+                colored(
+                    f"Resuming from checkpoint: {cfg.checkpoint_path} at step {step}.",
+                    "magenta",
+                    attrs=["bold"],
+                )
+            )
+            logging.info(
+                colored(
+                    f"Optimizer: lr @ {optimizer.param_groups[0]['lr']}.",
+                    "magenta",
+                )
+            )
+            logging.info(
+                colored(
+                    f"LR scheduler: Step @ {lr_scheduler.last_epoch}, last_lr @ {lr_scheduler.get_last_lr()[0]}.",
+                    "magenta",
+                )
+            )
 
     if accelerator.is_main_process:
-        logging.info(f"{cfg.steps=} ({format_big_number(cfg.steps)})")
-        logging.info(f"Training for {cfg.steps} steps")
+        num_learnable_params = sum(
+            p.numel() for p in policy.parameters() if p.requires_grad
+        )
+        num_total_params = sum(p.numel() for p in policy.parameters())
+        logging.info(f"Total steps {cfg.steps=} ({format_big_number(cfg.steps)})")
+        logging.info(f"Training for {cfg.steps-step} ({format_big_number(cfg.steps-step)}) steps")
         logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")
         logging.info(f"{dataset.num_episodes=}")
         logging.info(
@@ -277,7 +269,7 @@ def main(cfg: TrainPipelineConfig):
     # Use tqdm only on main process
     if accelerator.is_main_process:
         pbar = tqdm(
-            range(step, cfg.steps), desc="Training", total=cfg.steps, leave=False
+            range(step, cfg.steps), desc="Training", total=cfg.steps, initial=step, leave=False
         )
     else:
         pbar = range(step, cfg.steps)
@@ -338,6 +330,9 @@ def main(cfg: TrainPipelineConfig):
                 # Log with accelerator
                 log_dict = train_tracker.to_dict()
                 if output_dict:
+                    for k, v in output_dict.items():
+                        if isinstance(v, torch.Tensor):
+                            output_dict[k] = v.item()
                     log_dict.update(output_dict)
                 wandb_logger.log_dict(log_dict, step)
                 train_tracker.reset_averages()
@@ -381,6 +376,8 @@ def main(cfg: TrainPipelineConfig):
                         output_dir=cfg.output_dir / "eval",
                         wandb_logger=wandb_logger,
                     )
+        else:
+            step += 1
 
     # Make sure all processes have completed
     accelerator.wait_for_everyone()
