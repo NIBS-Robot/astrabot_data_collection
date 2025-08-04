@@ -27,8 +27,8 @@ class XarmUmiDataKinematicFilter:
         urdf_path,
         end_effector_link,
         device="cuda:0",
-        max_iterations=100,
-        num_retries=10,
+        max_iterations=80,
+        num_retries=20,
         lr=0.1,
         num_processes=3,
     ):
@@ -125,7 +125,7 @@ class XarmUmiDataKinematicFilter:
 
         # Convert from millimeters to meters (dataset is in mm)
         episode_pose[:, :3] = episode_pose[:, :3] / 1000.0
-
+        episode_pose[:, 2] += 0.11
         episode_pose_mtx = xyz_rot_6d_to_homogeneous(
             episode_pose
         )  # (num_actions, 4, 4)
@@ -437,7 +437,7 @@ if __name__ == "__main__":
 
     # Initialize filter with device validation and multiprocessing
     filter_obj = XarmUmiDataKinematicFilter(
-        urdf_path="/home/house3/junhao/rndcode/projects/common/asset/urdf/xarm.urdf",
+        urdf_path="/home/house3/junhao/rndcode/projects/common/asset/urdf/xarm7.urdf",
         end_effector_link="link7",
         device="cuda:0",
         num_processes=1,
