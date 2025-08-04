@@ -244,6 +244,7 @@ def main():
                     print("[Policy Node] receive uv_data")
                     # Parse the JSON string to extract coordinates
                     uv_json_str = event["value"].to_numpy(zero_copy_only=False)[0]
+                    logger.info(f"Received uv_data: {uv_json_str}")
                     try:
                         uv_parsed = json.loads(uv_json_str)
                         coordinates = (

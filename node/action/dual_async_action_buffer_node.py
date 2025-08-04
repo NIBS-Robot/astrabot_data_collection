@@ -42,6 +42,7 @@ def main():
                     # node.send_output("recording", pa.array([rollout_toggle]))
                     print("Rolling out..." if rollout_toggle else "Stopped!")
                 case "rollout_ctrl":
+                    print("!!Rollout ctrl received: ")
                     rollout_toggle = (
                         event["value"].to_numpy(zero_copy_only=False).item()
                     )
