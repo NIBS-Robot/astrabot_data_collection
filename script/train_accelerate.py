@@ -125,12 +125,12 @@ def main(cfg: TrainPipelineConfig):
     device = accelerator.device
 
     torch.backends.cudnn.benchmark = True
-    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cuda.matmul.allow_tf32 = True  # Important for performance.
 
     if accelerator.is_main_process:
         # EMA model is only initialized on the main process, if use_ema is True.
         policy, ema = make_training_policy(
-            cfg=cfg,
+            cfg=cfg.policy,
             device=device,
             dataset_stats=dataset.stats,
             robot_setup=cfg.robot_setup,
@@ -147,7 +147,7 @@ def main(cfg: TrainPipelineConfig):
         )
     else:
         policy, ema = make_training_policy(
-            cfg=cfg,
+            cfg=cfg.policy,
             device=device,
             dataset_stats=dataset.stats,
             robot_setup=cfg.robot_setup,

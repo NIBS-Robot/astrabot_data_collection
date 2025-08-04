@@ -156,7 +156,10 @@ def make_policy(
             #     # fullgraph=True,  # Enables more optimizations but requires static shapes
             #     # dynamic=True,  # Set to True if input shapes might change
             # )
-            policy.model.compile(mode="reduce-overhead")  # Avoid adding _orig_mod. prefix.
+            policy.model.compile(
+                mode="reduce-overhead",
+                dynamic=False,
+            )  # Avoid adding _orig_mod. prefix.
             logging.info(colored("[make_policy] Used `torch.compile` to speed up `policy.model`.", "cyan"))
         except Exception as e:
             logging.warning(colored(f"[make_policy] Failed to compile policy: {e}", "red"))
@@ -215,15 +218,16 @@ def make_training_policy(
         # If pretrained model is used for resuming training,
         # we need to load the EMA model from the checkpoint.
         pretrained_path = Path(cfg.pretrained_path)  # ./pretrained_model/model.safetensors
-        model_file = pretrained_path.parent / PRETRAINED_MODEL_EMA_DIR / SAFETENSORS_SINGLE_FILE
+        model_id = pretrained_path.parent / PRETRAINED_MODEL_EMA_DIR
         # Load the EMA model from the checkpoint.
         # We assume that the EMA model is saved in `pretrained_model_ema/model.safetensors`,
         # under the same parent directory as the `pretrained_model` folder.
         kwargs = {
-            "pretrained_name_or_path": model_file,
+            "pretrained_name_or_path": model_id,
             "config": cfg,
         }
         ema_policy = policy.from_pretrained(**kwargs)
+        logging.info(colored(f"[make_training_policy] Loaded EMA model from {model_id}.", "green"))
     # Initialize the EMA model.
     ema = EMAAveragedModel(
         ema_policy,
