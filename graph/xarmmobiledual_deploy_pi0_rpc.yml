@@ -261,6 +261,12 @@ nodes:
       outputs:
         - vlm_prompt
         - rollout_ctrl
+    envs:
+      LIVEKIT_SERVER_URL: ws://192.168.10.18:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: secret
+      LIVEKIT_ROOM_NAME: rpc-demo-room
+      LIVEKIT_IDENTITY: rpc-demo-node
 
   # - id: action_buffer
   #   custom:
