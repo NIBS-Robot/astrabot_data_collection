@@ -7,7 +7,7 @@ nodes:
     #       stop: keyboard/esc
     #     outputs:
     #     # Actions: pose + quat + gripper =  3 + 4 + 1
-    #       - Action_R 
+    #       - Action_R
     #       - Action_L
     #       - Action_Head
     #     # Buttons: Boolean
@@ -45,7 +45,7 @@ nodes:
         envs:
           XARM_IP: 192.168.10.241 # TODO: specify the ip address.
           TELEOP_MODE: 0
-  
+
     # ================Keyboard Node===============
     - id: keyboard
       custom:
@@ -63,7 +63,7 @@ nodes:
           - alt_r
           - alt_l
           - enter
-  
+
     # ================Sensor publishers===============
     - id: left_wrist_camera
       custom:
@@ -97,7 +97,7 @@ nodes:
         envs:
           # Give the desired pose (x, y, z, roll, pitch, yaw, gripper_position)
           # BE CAREFUL! Try the example below first! Or check GUI to have a better understanding of the pose.
-          DESIRED_POSE: "[[450, -70, 400, 3.1415926, 0, 0, 0], [450, 0, 400, 3.1415926, 0, 0, 0], [450, 90, 400, 3.1415926, 0, 0, 0], 
+          DESIRED_POSE: "[[450, -70, 400, 3.1415926, 0, 0, 0], [450, 0, 400, 3.1415926, 0, 0, 0], [450, 90, 400, 3.1415926, 0, 0, 0],
                           [400, 90, 400, 3.1415926, 0, 0, 0], [400, 0, 400, 3.1415926, 0, 0, 0], [400, -70, 400, 3.1415926, 0, 0, 0],
                           [350, 90, 400, 3.1415926, 0, 0, 0], [350, 0, 400, 3.1415926, 0, 0, 0], [350, -70, 400, 3.1415926, 0, 0, 0],
                           [275, 90, 400, 3.1415926, 0, 0, 0], [275, 0, 400, 3.1415926, 0, 0, 0], [275, -70, 400, 3.1415926, 0, 0, 0]]"
@@ -115,7 +115,7 @@ nodes:
           - replan_trigger
           - recording
         envs:
-          INTERPOLATION_NUM: 220 
+          INTERPOLATION_NUM: 220
 
     - id: fuse_heightmap
       custom:
@@ -133,7 +133,7 @@ nodes:
           - height_map
         envs:
           HAND_EYE_CALIBRATION_PATH: ../../data_collection_dora/graph/calibration_data/EYE_IN_HAND_calibration.json
-    
+
     # ================Language Input Node===============
     - id: language_input_node
       custom:
@@ -191,7 +191,7 @@ nodes:
           # OBS_STEP: 1 # Must be specified for deployment.
           # SAMPLE_FPS: 0 # Must be specified for deployment.
           # DATA_RETRIVAL_LATENCY: 0.001 # Must be specified for deployment.
-  
+
     - id: recorder
       custom:
         source: ../node/recorders/recorder_node_noncontinue.py

@@ -9,8 +9,8 @@ Description: TODO: not in use.
 '''
 
 from dataclasses import dataclass, field
-from common.robot_setups import RobotSetupConfig
-from common.dataset.dataset_configs import RecordLeRobotDatasetConfig
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.dataset.dataset_configs import RecordLeRobotDatasetConfig
 
 
 @dataclass
