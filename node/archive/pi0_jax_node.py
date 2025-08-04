@@ -1,16 +1,17 @@
-'''
+"""
 Author: JihaiZhao jihai518@gmail.com
 Date: 2025-04-03 18:17:03
 LastEditors: JihaiZhao jihai518@gmail.com
 LastEditTime: 2025-05-08 19:28:57
 FilePath: /code/projects/robot_learning/robot_learning/deployment/node/policy/pi0_jax_node.py
-Description: 
-'''
+Description:
+"""
 
 import logging
 import os
 from typing import Dict, Any, Optional
 import numpy as np
+
 # Import policy-related modules
 # You may need to adjust these imports based on your actual module structure
 from openpi.policies import policy_config as _policy_config
@@ -18,42 +19,47 @@ from openpi.training import config as _config
 import dora
 import pyarrow as pa
 from robot_common.utils.transform_util import Transform
+
 logger = logging.getLogger(__name__)
+
 
 def initialize_policy(ckpt_path, config_name, default_prompt):
     """Initialize the policy with the given config and checkpoint."""
-        
+
     logger.info(f"Initializing policy with config {config_name} from {ckpt_path}")
-    
+
     # # Initialize JAX
     # jax.config.update("jax_compilation_cache_dir", "/tmp/jax_cache")
-    
+
     # Initialize policy
     config = _config.get_config(config_name)
     policy = _policy_config.create_trained_policy(
-        config, 
+        config,
         ckpt_path,
         # default_prompt="Pour the breans from the cup to the target, and place the cup on the holder"
-        default_prompt=default_prompt
+        default_prompt=default_prompt,
     )
-    
+
     logger.info(f"Initialized policy: {policy.metadata}")
 
     return policy
-    
-def process_observation(policy, obs_dict: Dict[str, Any], prompt: Optional[str]) -> Optional[np.ndarray]:
+
+
+def process_observation(
+    policy, obs_dict: Dict[str, Any], prompt: Optional[str]
+) -> Optional[np.ndarray]:
     """
     Process the observation through the policy.
-    
+
     Args:
         obs_dict: The observation data dictionary
-        
+
     Returns:
         The predicted action or None if processing failed
     """
     if not obs_dict or not policy:
         return None
-        
+
     try:
         # # Format observation to match policy expectations
         # observation = {
@@ -71,20 +77,40 @@ def process_observation(policy, obs_dict: Dict[str, Any], prompt: Optional[str])
         # }
         # Format observation to match policy expectations
         observation = {
-            "observation_images_right_eye": np.array(obs_dict["observation_images_right_eye"]).reshape(480, 640, 3),
-            "observation_images_chest": np.array(obs_dict["observation_images_chest"]).reshape(480, 640, 3),
-            "observation_images_left_wrist": np.array(obs_dict["observation_images_left_wrist"]).reshape(480, 640, 3),
-            "observation_images_right_wrist": np.array(obs_dict["observation_images_right_wrist"]).reshape(480, 640, 3),
-            "observation_states_ee_pose_left": np.array(obs_dict["observation_states_ee_pose_left"]),
-            "observation_states_joint_angle_left": np.array(obs_dict["observation_states_joint_angle_left"]),
-            "observation_states_gripper_position_left": np.array(obs_dict["observation_states_gripper_position_left"]),
-            "observation_states_ee_pose_right": np.array(obs_dict["observation_states_ee_pose_right"]),
-            "observation_states_joint_angle_right": np.array(obs_dict["observation_states_joint_angle_right"]),
-            "observation_states_gripper_position_right": np.array(obs_dict["observation_states_gripper_position_right"]),
+            "observation_images_right_eye": np.array(
+                obs_dict["observation_images_right_eye"]
+            ).reshape(480, 640, 3),
+            "observation_images_chest": np.array(
+                obs_dict["observation_images_chest"]
+            ).reshape(480, 640, 3),
+            "observation_images_left_wrist": np.array(
+                obs_dict["observation_images_left_wrist"]
+            ).reshape(480, 640, 3),
+            "observation_images_right_wrist": np.array(
+                obs_dict["observation_images_right_wrist"]
+            ).reshape(480, 640, 3),
+            "observation_states_ee_pose_left": np.array(
+                obs_dict["observation_states_ee_pose_left"]
+            ),
+            "observation_states_joint_angle_left": np.array(
+                obs_dict["observation_states_joint_angle_left"]
+            ),
+            "observation_states_gripper_position_left": np.array(
+                obs_dict["observation_states_gripper_position_left"]
+            ),
+            "observation_states_ee_pose_right": np.array(
+                obs_dict["observation_states_ee_pose_right"]
+            ),
+            "observation_states_joint_angle_right": np.array(
+                obs_dict["observation_states_joint_angle_right"]
+            ),
+            "observation_states_gripper_position_right": np.array(
+                obs_dict["observation_states_gripper_position_right"]
+            ),
         }
         if prompt:
             observation["prompt"] = prompt
-   
+
         # # Print shapes of all keys
         # print("\n[Policy Node] Observation shapes:")
         # for key, value in observation.items():
@@ -93,18 +119,18 @@ def process_observation(policy, obs_dict: Dict[str, Any], prompt: Optional[str])
         # Run policy inference
         result = policy.infer(observation)
         action_pred = result["actions"]
-        
+
         logger.info(f"Action predicted shape: {action_pred.shape}")
         logger.debug(f"Action predicted: {action_pred}")
-        
+
         return action_pred
-        
+
     except Exception as e:
         logger.error(f"Error processing observation: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
         return None
-
 
 
 def main():
@@ -125,7 +151,7 @@ def main():
                 case "obs_dict":
                     obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
                     action_pred = process_observation(policy, obs_dict, prompt)
-                    
+
                     # Transform gripper values to be (1 - current_value) using vectorized operations
                     # Assuming action_pred has shape (50, 16) and gripper values are at indices 7 and 15
                     # action_pred[:, 7] = abs(0.9 - action_pred[:, 7])   # Left gripper
@@ -187,8 +213,9 @@ def main():
                     prompt = event["value"].to_numpy(zero_copy_only=False)[0]
                     print(f"[Policy Node] Updating prompt to: {prompt}")
 
-    print("[Policy Node] Exiting.") 
+    print("[Policy Node] Exiting.")
     return
 
+
 if __name__ == "__main__":
-    main() 
+    main()
