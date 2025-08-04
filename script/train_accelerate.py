@@ -4,50 +4,41 @@ Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
 LastEditTime: 2025-08-04 05:05:18
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
-Description: 
-
+Description: Distributed training with Accelerate.
 '''
 
-import os
-import torch
-from torch.utils.data import DataLoader
-from torch.optim import Optimizer
-from torch.optim.lr_scheduler import LRScheduler
-
-# from torch.amp import GradScaler
-from tqdm import tqdm
 import time
 import copy
-from contextlib import nullcontext
-from typing import Any
-
-# from termcolor import colored
-from robot_common.utils.pytorch_util import optimizer_to
+import torch
 import logging
-from policy_learning.training.train_configs import TrainPipelineConfig
-from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from policy_learning.dataset.factory import make_training_dataset
-from robot_common.utils.wandb_utils import WandBLogger
-
-# from robot_common.utils.random_utils import set_seed
-from policy_learning.policy.factory import make_policy
-from policy_learning.training.optim.factory import make_optimizer_and_scheduler
+import accelerate
+from tqdm import tqdm
+from typing import Any
+from termcolor import colored
+from torch.optim import Optimizer
+from contextlib import nullcontext
+from torch.utils.data import DataLoader
 from policy_learning.config import parser
 from robot_common.utils.utils_fn import (
-    format_big_number,
     init_logging,
+    format_big_number,
 )
 from robot_common.utils.train_utils import (
     CheckpointManager,
     load_training_state,
 )
+from torch.optim.lr_scheduler import LRScheduler
+from robot_common.utils.wandb_utils import WandBLogger
+from policy_learning.policy.factory import make_policy
+from robot_common.utils.pytorch_util import optimizer_to
 from robot_common.dataset.dataset_utils.utils import cycle
-from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
+from policy_learning.dataset.factory import make_training_dataset
 from policy_learning.script.eval import eval_policy_trajectory_plot
+from policy_learning.training.train_configs import TrainPipelineConfig
+from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
-import accelerate
-from accelerate import Accelerator
-from termcolor import colored
+from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 
 
 def step_training(
@@ -56,7 +47,7 @@ def step_training(
     batch: dict[str, torch.Tensor | Any],
     optimizer: Optimizer,
     grad_clip_norm: float,
-    accelerator: Accelerator,
+    accelerator: accelerate.Accelerator,
     train_metrics: MetricsTracker | None = None,
     lr_scheduler: LRScheduler | None = None,
     use_amp: bool = False,
@@ -114,7 +105,7 @@ def main(cfg: TrainPipelineConfig):
     #     logging.info(f"Set CUDA device to {local_rank} for LOCAL_RANK {local_rank}")
 
     # Initialize Accelerator
-    accelerator = Accelerator(
+    accelerator = accelerate.Accelerator(
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
