@@ -1,13 +1,14 @@
-"""
+'''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-12 01:02:04
-FilePath: /code/policy_learning_pipline/robot_learning/script/train_accelerate.py
-Description: Training script with Accelerate data parallelism support
-"""
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-04 04:44:02
+FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
+Description: 
 
-# import os
+'''
+
+import os
 import torch
 from torch.utils.data import DataLoader
 from torch.optim import Optimizer
@@ -104,12 +105,19 @@ def step_training(
 def main(cfg: TrainPipelineConfig):
     cfg.validate()
 
+    # Set up proper device mapping BEFORE initializing Accelerator
+    # This prevents the NCCL warning about unknown device mapping and causing a hang.
+    # if torch.cuda.is_available() and "LOCAL_RANK" in os.environ:
+    #     local_rank = int(os.environ["LOCAL_RANK"])
+    #     torch.cuda.set_device(local_rank)
+    #     logging.info(f"Set CUDA device to {local_rank} for LOCAL_RANK {local_rank}")
+
     # Initialize Accelerator
     accelerator = Accelerator(
         gradient_accumulation_steps=cfg.gradient_accumulate_every,
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
-        step_scheduler_with_optimizer=False,  # TODO: A fix to the stepping logic as accelerate might make this thread-unsafe.
+        step_scheduler_with_optimizer=False,  # A fix to the stepping logic as accelerate might make this thread-unsafe.
         mixed_precision="bf16"
         if cfg.policy.use_amp
         else "no",  # Explicitly set mixed precision
@@ -171,12 +179,13 @@ def main(cfg: TrainPipelineConfig):
 
     step = 0  # Global step
     if cfg.resume:
-        # If resuming from checkpoint, load all the training state.
-        if accelerator.is_main_process:
-            logging.info(f"Resuming from checkpoint: {cfg.checkpoint_path}")
+        # If resuming from checkpoint, load all the training state
         step, optimizer, lr_scheduler = load_training_state(
             cfg.checkpoint_path, optimizer, lr_scheduler
         )
+        optimizer = optimizer_to(optimizer, device)
+        if accelerator.is_main_process:
+            logging.info(f"Resuming from checkpoint: {cfg.checkpoint_path} at step {step}.")
 
     num_learnable_params = sum(
         p.numel() for p in policy.parameters() if p.requires_grad
@@ -261,7 +270,7 @@ def main(cfg: TrainPipelineConfig):
     # Use tqdm only on main process
     if accelerator.is_main_process:
         pbar = tqdm(
-            range(step, cfg.steps), desc="Training", total=cfg.steps, leave=False
+            range(step, cfg.steps), desc="Training", total=cfg.steps - step, leave=False
         )
     else:
         pbar = range(step, cfg.steps)
@@ -368,6 +377,8 @@ def main(cfg: TrainPipelineConfig):
                         output_dir=cfg.output_dir / "eval",
                         wandb_logger=wandb_logger,
                     )
+        else:
+            step += 1
 
     # Make sure all processes have completed
     accelerator.wait_for_everyone()

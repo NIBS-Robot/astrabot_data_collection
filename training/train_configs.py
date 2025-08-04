@@ -123,7 +123,7 @@ class TrainPipelineConfig(HubMixin):
     # regardless of what's provided with the training command at the time of resumption.
     resume: bool = False
     # Whether to reset the normalizer.
-    reset_normalizer: bool = False
+    reset_normalizer: bool = False  # TODO: This is not used.
     # `seed` is used for training (eg: model initialization, dataset shuffling)
     # AND for the evaluation environments.
     seed: int | None = 42
@@ -278,6 +278,9 @@ class TrainPipelineConfig(HubMixin):
         elif Path(model_id).is_file():
             config_file = model_id
         else:
+            logging.info(
+                f"[TrainPipelineConfig] {model_id} is not a directory or file, downloading {TRAIN_CONFIG_NAME} from {model_id}."
+            )
             try:
                 config_file = hf_hub_download(
                     repo_id=model_id,

@@ -179,6 +179,7 @@ def make_policy(
         logging.info(colored(f"[make_policy] Initialized a fresh policy.", "green"))
     # print(f"Number of parameters in the policy: {sum(p.numel() for p in policy.parameters())}")
     policy.to(device)
+    # logging.info(f"Policy placed on device: {policy.device}")
     # print the number of parameters in the policy
     assert isinstance(policy, nn.Module)
 
