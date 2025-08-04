@@ -19,6 +19,7 @@ from robot_common.constants import (
     CHECKPOINTS_DIR,
     LAST_CHECKPOINT_LINK,
     PRETRAINED_MODEL_DIR,
+    PRETRAINED_MODEL_EMA_DIR,
     TRAINING_STATE_DIR,
     TRAINING_STEP,
 )
@@ -178,11 +179,11 @@ def save_checkpoint(
     policy.save_pretrained(pretrained_dir)
     cfg.save_pretrained(pretrained_dir)
     if ema_model is not None:
-        pretrained_ema_dir = checkpoint_dir / f"{PRETRAINED_MODEL_DIR}_ema"
+        pretrained_ema_dir = checkpoint_dir / PRETRAINED_MODEL_EMA_DIR
         ema_model.save_pretrained(pretrained_ema_dir)
         cfg.save_pretrained(pretrained_ema_dir)
     save_training_state(checkpoint_dir, step, optimizer, scheduler)
-    if save_skill_folder:
+    if save_skill_folder:  # TODO: Check what this is for.
         assert save_skill_folder_path is not None, "save_skill_folder_path is required when save_skill_folder is True"
         assert save_skill_folder_path.exists(), f"Skill folder path {save_skill_folder_path} does not exist"
         skill_folder_dest = checkpoint_dir / "skill_folder"
