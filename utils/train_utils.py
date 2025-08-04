@@ -63,7 +63,7 @@ class CheckpointManager:
             self.saved_checkpoints.sort(key=lambda x: int(x.split("/")[-1]))
             logging.info(
                 colored(
-                    f"Resuming training with {len(self.saved_checkpoints)} checkpoints existing.",
+                    f"[CheckpointManager] {len(self.saved_checkpoints)} checkpoints exist in {checkpoint_dir}.",
                     "green",
                     attrs=["bold"],
                 )
