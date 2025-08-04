@@ -4,9 +4,9 @@ Date: 2025-07-28 18:41:07
 LastEditors: JihaiZhao jihai518@gmail.com
 LastEditTime: 2025-07-28 18:42:14
 FilePath: /code/projects/robot_policy_deploy/common/multi_policy_manager_jax.py
-Description: Multi-policy manager for JAX-based Pi0 policies using single wrapper + parameter switching.
+Description: Multi-policy manager for JAX-based Pi0 policies using efficient wrapper management.
 This module provides a manager for loading and switching between multiple Pi0 JAX policies,
-using true JAX parameter switching for efficient memory usage and fast switching.
+using efficient memory management and fast switching.
 """
 
 import os
@@ -19,7 +19,6 @@ from typing import Dict, Any, Optional
 from robot_policy_deploy.common.deploy_policy_pi0 import Pi0DeployPolicyWrapper
 from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
 from robot_common.data_types import FeatureType
-from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
 
 # Import JAX for memory management
 try:
@@ -82,20 +81,19 @@ def get_gpu_memory_info():
 
 class JaxVlaPolicyManager:
     """
-    Multi-policy manager for JAX-based Pi0 policies using single wrapper + parameter switching.
+    Multi-policy manager for JAX-based Pi0 policies using efficient wrapper management.
 
-    This class manages multiple Pi0 JAX policies efficiently by:
-    - Using a single Pi0DeployPolicyWrapper instance (compiled once)
-    - Caching parameters and normalization stats for each policy
-    - Switching policies by replacing parameters only (no recompilation)
-    - Minimizing GPU memory usage through parameter-level management
+    This class manages multiple Pi0 JAX policies by:
+    - Loading Pi0DeployPolicyWrapper instances on demand
+    - Using LRU caching to manage memory usage
+    - Fast switching between loaded policies
     """
 
     def __init__(
         self,
         ckpt_path,
         default_prompt,
-        max_policies_in_memory=5,  # Now refers to parameter sets
+        max_policies_in_memory=2,  # Conservative default
         robot_setup_config=None,
     ):
         """
@@ -104,7 +102,7 @@ class JaxVlaPolicyManager:
         Args:
             ckpt_path: Path to checkpoint directory containing multiple policy checkpoints
             default_prompt: Default prompt for policies
-            max_policies_in_memory: Maximum number of parameter sets to keep in memory
+            max_policies_in_memory: Maximum number of policies to keep in memory
             robot_setup_config: Robot setup configuration for data processing
         """
         self.ckpt_path = ckpt_path
@@ -120,34 +118,27 @@ class JaxVlaPolicyManager:
         ]
         self.total_policies = len(self.checkpoint_dirs)
 
-        # Single wrapper + parameter switching approach
-        self.current_wrapper = None  # Single Pi0DeployPolicyWrapper instance
-        self.params_cache = {}  # {index: policy_params}
-        self.norm_stats_cache = {}  # {index: norm_stats}
+        # Policy management
+        self.loaded_policies = {}  # {index: Pi0DeployPolicyWrapper}
         self.current_policy_index = None
-
-        # Load order for LRU management
         self.load_order = []  # Track loading order for LRU eviction
 
         # Thread safety
         self.policy_lock = threading.Lock()
 
         print(
-            f"Found {self.total_policies} policies, max {max_policies_in_memory} parameter sets in memory"
-        )
-        print(
-            f"🚀 Using single wrapper + parameter switching for efficient memory usage"
+            f"Found {self.total_policies} policies, max {max_policies_in_memory} policies in memory"
         )
 
         # Clear memory on initialization
         clear_gpu_memory()
 
-    def _load_params(self, policy_index):
-        """Load only parameters and normalization stats for a policy."""
-        if policy_index in self.params_cache:
+    def _load_policy_wrapper(self, policy_index):
+        """Load a Pi0DeployPolicyWrapper for the specified policy."""
+        if policy_index in self.loaded_policies:
             return  # Already loaded
 
-        print(f"📥 Loading parameters for policy {policy_index}...")
+        print(f"🔄 Loading policy wrapper {policy_index}...")
         start_time = time.time()
 
         checkpoint_dir = (
@@ -155,17 +146,19 @@ class JaxVlaPolicyManager:
         )
 
         try:
-            # Load checkpoint using the same method as Pi0DeployPolicyWrapper
-            cfg = Pi0JaxConfig()
-            state = _checkpoints.load_checkpoint(checkpoint_dir, cfg.model)
+            # Create the policy wrapper directly
+            wrapper = Pi0DeployPolicyWrapper(
+                cfg=Pi0JaxConfig(),
+                checkpoint_dir=checkpoint_dir,
+                robot_setup_config=self.robot_setup_config,
+                default_prompt=self.default_prompt,
+            )
 
-            # Extract parameters and normalization stats
-            policy_params = state["params"]
-            norm_stats = state.get("norm_stats", {})
+            # Warmup the wrapper to trigger JAX compilation
+            self._warmup_wrapper(wrapper)
 
             # Store in cache
-            self.params_cache[policy_index] = policy_params
-            self.norm_stats_cache[policy_index] = norm_stats
+            self.loaded_policies[policy_index] = wrapper
 
             # Update load order for LRU
             if policy_index in self.load_order:
@@ -173,46 +166,18 @@ class JaxVlaPolicyManager:
             self.load_order.append(policy_index)
 
             # Manage memory if needed
-            self._manage_parameter_memory()
+            self._manage_memory()
 
             load_time = time.time() - start_time
-            print(f"✅ Loaded parameters for policy {policy_index} in {load_time:.2f}s")
+            print(f"✅ Loaded policy wrapper {policy_index} in {load_time:.2f}s")
 
         except Exception as e:
-            print(f"❌ Failed to load parameters for policy {policy_index}: {e}")
+            print(f"❌ Failed to load policy wrapper {policy_index}: {e}")
+            clear_gpu_memory()
             raise e
 
-    def _create_wrapper_if_needed(self):
-        """Create the wrapper instance if it doesn't exist."""
-        if self.current_wrapper is not None:
-            return
-
-        print("🔧 Creating single policy wrapper instance...")
-        start_time = time.time()
-
-        # Use the first policy's checkpoint dir for initial wrapper creation
-        first_checkpoint_dir = pathlib.Path(self.ckpt_path) / self.checkpoint_dirs[0]
-
-        try:
-            self.current_wrapper = Pi0DeployPolicyWrapper(
-                cfg=Pi0JaxConfig(),
-                checkpoint_dir=first_checkpoint_dir,
-                robot_setup_config=self.robot_setup_config,
-                default_prompt=self.default_prompt,
-            )
-
-            # Warmup the wrapper to trigger JAX compilation
-            self._warmup_wrapper()
-
-            create_time = time.time() - start_time
-            print(f"✅ Created and warmed up wrapper in {create_time:.2f}s")
-
-        except Exception as e:
-            print(f"❌ Failed to create wrapper: {e}")
-            raise e
-
-    def _warmup_wrapper(self):
-        """Warmup the wrapper to trigger JAX compilation."""
+    def _warmup_wrapper(self, wrapper):
+        """Warmup a wrapper to trigger JAX compilation."""
         print("🔥 Warming up policy wrapper...")
         start_time = time.time()
 
@@ -245,41 +210,21 @@ class JaxVlaPolicyManager:
 
         # Run warmup prediction to trigger JAX compilation
         try:
-            self.current_wrapper.predict_action(test_obs_dict, "warmup test")
+            wrapper.predict_action(test_obs_dict, "warmup test")
             warmup_time = time.time() - start_time
             print(f"🔥 Wrapper warmed up in {warmup_time:.2f}s")
         except Exception as e:
             print(f"⚠️  Warmup failed: {e}")
 
-    def _switch_wrapper_params(self, policy_index):
-        """Switch the wrapper's parameters to the specified policy."""
-        if policy_index not in self.params_cache:
-            raise ValueError(f"Parameters for policy {policy_index} not loaded")
-
-        print(f"🔄 Switching wrapper parameters to policy {policy_index}...")
-
-        # Replace the wrapper's internal parameters
-        self.current_wrapper.policy.params = self.params_cache[policy_index]
-        self.current_wrapper.norm_stats = self.norm_stats_cache[policy_index]
-
-        # Update current policy index
-        self.current_policy_index = policy_index
-
-        # Update load order for LRU
-        if policy_index in self.load_order:
-            self.load_order.remove(policy_index)
-        self.load_order.append(policy_index)
-
-        print(f"✅ Switched to policy {policy_index}")
-
-    def _manage_parameter_memory(self):
-        """Manage parameter cache memory using LRU eviction."""
-        while len(self.params_cache) > self.max_policies_in_memory:
+    def _manage_memory(self):
+        """Manage memory using LRU eviction."""
+        while len(self.loaded_policies) > self.max_policies_in_memory:
             # Remove the least recently used policy
             lru_policy = self.load_order.pop(0)
-            del self.params_cache[lru_policy]
-            del self.norm_stats_cache[lru_policy]
-            print(f"🗑️  Evicted parameters for policy {lru_policy} (LRU)")
+            if lru_policy in self.loaded_policies:
+                del self.loaded_policies[lru_policy]
+                print(f"🗑️  Evicted policy {lru_policy} (LRU)")
+                clear_gpu_memory()
 
     def sync_load_policy(self, policy_index):
         """Synchronously load and switch to a policy."""
@@ -292,15 +237,17 @@ class JaxVlaPolicyManager:
 
         try:
             with self.policy_lock:
-                # Load parameters if not cached
-                if policy_index not in self.params_cache:
-                    self._load_params(policy_index)
+                # Load wrapper if not cached
+                if policy_index not in self.loaded_policies:
+                    self._load_policy_wrapper(policy_index)
 
-                # Create wrapper if needed (only done once)
-                self._create_wrapper_if_needed()
+                # Switch to this policy
+                self.current_policy_index = policy_index
 
-                # Switch parameters
-                self._switch_wrapper_params(policy_index)
+                # Update load order for LRU
+                if policy_index in self.load_order:
+                    self.load_order.remove(policy_index)
+                self.load_order.append(policy_index)
 
             load_time = time.time() - start_time
             print(f"✅ Loaded policy {policy_index} in {load_time:.2f}s")
@@ -313,7 +260,7 @@ class JaxVlaPolicyManager:
             return False
 
     def switch_to_policy(self, policy_index):
-        """Switch to specified policy (fast parameter switching)."""
+        """Switch to specified policy (fast if already loaded)."""
         if policy_index >= self.total_policies:
             print(f"⚠️ Policy index {policy_index} out of range")
             return False
@@ -322,15 +269,17 @@ class JaxVlaPolicyManager:
 
         try:
             with self.policy_lock:
-                # Load parameters if not cached
-                if policy_index not in self.params_cache:
-                    self._load_params(policy_index)
+                # Load wrapper if not cached
+                if policy_index not in self.loaded_policies:
+                    self._load_policy_wrapper(policy_index)
 
-                # Create wrapper if needed (only done once)
-                self._create_wrapper_if_needed()
+                # Switch to this policy
+                self.current_policy_index = policy_index
 
-                # Fast parameter switch
-                self._switch_wrapper_params(policy_index)
+                # Update load order for LRU
+                if policy_index in self.load_order:
+                    self.load_order.remove(policy_index)
+                self.load_order.append(policy_index)
 
             switch_time = time.time() - start_time
             print(f"✅ Switched to policy {policy_index} in {switch_time:.4f}s")
@@ -343,13 +292,18 @@ class JaxVlaPolicyManager:
 
     def predict_action(self, obs_dict: Dict[str, Any], prompt: Optional[str] = None):
         """Predict action using current policy."""
-        if self.current_wrapper is None:
+        if self.current_policy_index is None:
             print("❌ No policy currently loaded")
             return None
 
+        if self.current_policy_index not in self.loaded_policies:
+            print("❌ Current policy not loaded")
+            return None
+
         try:
-            # Use the wrapper's predict_action (compiled once, parameters switched)
-            return self.current_wrapper.predict_action(obs_dict, prompt)
+            # Use the current wrapper's predict_action
+            current_wrapper = self.loaded_policies[self.current_policy_index]
+            return current_wrapper.predict_action(obs_dict, prompt)
         except Exception as e:
             print(f"❌ Prediction failed: {e}")
             return None
@@ -359,14 +313,12 @@ class JaxVlaPolicyManager:
         return self.current_policy_index
 
     def clear_all_memory(self):
-        """Clear all cached parameters and wrapper."""
-        print("🧹 Clearing all parameters and memory...")
+        """Clear all cached policies and memory."""
+        print("🧹 Clearing all policies and memory...")
 
         with self.policy_lock:
-            self.params_cache.clear()
-            self.norm_stats_cache.clear()
+            self.loaded_policies.clear()
             self.load_order.clear()
-            self.current_wrapper = None
             self.current_policy_index = None
 
         clear_gpu_memory()
@@ -382,9 +334,8 @@ class JaxVlaPolicyManager:
         info = {
             "system_memory_percent": memory.percent,
             "system_memory_available_gb": memory.available / (1024**3),
-            "loaded_params_count": len(self.params_cache),
+            "loaded_policies_count": len(self.loaded_policies),
             "current_policy_index": self.current_policy_index,
-            "wrapper_created": self.current_wrapper is not None,
         }
 
         if gpu_info:
@@ -402,9 +353,9 @@ class JaxVlaPolicyManager:
             )
             return False
 
-        if len(self.params_cache) >= self.max_policies_in_memory:
+        if len(self.loaded_policies) >= self.max_policies_in_memory:
             print(
-                f"⚠️  At max parameter sets limit: {len(self.params_cache)}/{self.max_policies_in_memory}"
+                f"⚠️  At max policies limit: {len(self.loaded_policies)}/{self.max_policies_in_memory}"
             )
             # This is OK - we'll use LRU eviction
 
@@ -412,5 +363,5 @@ class JaxVlaPolicyManager:
 
     @property
     def loaded_policies_count(self):
-        """Get count of loaded policies (for compatibility)."""
-        return len(self.params_cache)
+        """Get count of loaded policies."""
+        return len(self.loaded_policies)

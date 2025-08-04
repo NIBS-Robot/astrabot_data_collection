@@ -72,8 +72,7 @@ def test_policy_loading(manager, num_policies=3):
         if success:
             print(f"✅ Successfully loaded policy {i}")
             print(f"   Current policy index: {manager.current_policy_index}")
-            print(f"   Loaded parameters count: {len(manager.params_cache)}")
-            print(f"   Current wrapper created: {manager.current_wrapper is not None}")
+            print(f"   Loaded policies count: {len(manager.loaded_policies)}")
         else:
             print(f"❌ Failed to load policy {i}")
 
@@ -103,8 +102,7 @@ def test_policy_switching(manager, num_switches=3):
                 f"✅ Successfully switched to policy {target_policy} in {switch_time:.2f}s"
             )
             print(f"   Current policy index: {manager.current_policy_index}")
-            print(f"   Loaded parameters count: {len(manager.params_cache)}")
-            print(f"   Current wrapper created: {manager.current_wrapper is not None}")
+            print(f"   Loaded policies count: {len(manager.loaded_policies)}")
         else:
             print(f"❌ Failed to switch to policy {target_policy}")
 
@@ -160,7 +158,7 @@ def test_memory_management(manager):
     print("TESTING MEMORY MANAGEMENT")
     print("=" * 50)
 
-    print(f"Max parameter sets in memory: {manager.max_policies_in_memory}")
+    print(f"Max policies in memory: {manager.max_policies_in_memory}")
     print(f"Total available policies: {manager.total_policies}")
 
     # Load more policies than max_in_memory
@@ -169,13 +167,10 @@ def test_memory_management(manager):
     for i in range(policies_to_load):
         print(f"\n🔄 Loading policy {i}...")
         manager.sync_load_policy(i)
-        print(f"   Loaded parameters count: {len(manager.params_cache)}")
-        print(f"   Current wrapper created: {manager.current_wrapper is not None}")
+        print(f"   Loaded policies count: {len(manager.loaded_policies)}")
 
-        if len(manager.params_cache) > manager.max_policies_in_memory:
-            print(
-                f"   ⚠️  Exceeded max parameter sets in memory (LRU eviction will occur)!"
-            )
+        if len(manager.loaded_policies) > manager.max_policies_in_memory:
+            print(f"   ⚠️  Exceeded max policies in memory (LRU eviction will occur)!")
 
 
 def test_prompt_updating(manager):
@@ -209,7 +204,7 @@ def test_prompt_updating(manager):
 
 def test_policy_switching_speed(manager):
     """
-    Test the speed of policy parameter switching.
+    Test the speed of policy switching.
 
     Args:
         manager: JaxVlaPolicyManager instance
@@ -243,12 +238,12 @@ def test_policy_switching_speed(manager):
         avg_time = sum(switch_times) / len(switch_times)
         min_time = min(switch_times)
         max_time = max(switch_times)
-        print(f"\n📊 Parameter switching statistics:")
+        print(f"\n📊 Policy switching statistics:")
         print(f"   Average time: {avg_time:.4f}s")
         print(f"   Min time: {min_time:.4f}s")
         print(f"   Max time: {max_time:.4f}s")
         print(f"   Total switches: {len(switch_times)}")
-        print(f"   🚀 Expected: Very fast switching due to parameter-only replacement!")
+        print(f"   🚀 Fast switching for loaded policies!")
 
 
 def main():
