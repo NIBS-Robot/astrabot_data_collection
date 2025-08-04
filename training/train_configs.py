@@ -213,7 +213,7 @@ class TrainPipelineConfig(HubMixin):
         # data transform config override, if exists in policy config
         if self.policy.data_transform_override is not None:
             self.robot_setup.data_transform.update(self.policy.data_transform_override)
-            logging.info(f"data transform overriden by policy: {self.robot_setup.data_transform}")
+            logging.info(f"data transform overriden by policy: {self.policy.data_transform_override}")
 
         if (
             not self.resume

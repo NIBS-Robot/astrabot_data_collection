@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-04 04:44:02
+LastEditTime: 2025-08-04 05:05:18
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
 Description: 
 
@@ -47,6 +47,7 @@ from policy_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 import accelerate
 from accelerate import Accelerator
+from termcolor import colored
 
 
 def step_training(
@@ -131,7 +132,6 @@ def main(cfg: TrainPipelineConfig):
 
     # With Accelerate, we get the device from accelerator
     device = accelerator.device
-    logging.info(f"Training process using device: {device}")
 
     torch.backends.cudnn.benchmark = True
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -185,7 +185,26 @@ def main(cfg: TrainPipelineConfig):
         )
         optimizer = optimizer_to(optimizer, device)
         if accelerator.is_main_process:
-            logging.info(f"Resuming from checkpoint: {cfg.checkpoint_path} at step {step}.")
+            logging.info(
+                colored(
+                    f"Resuming from checkpoint: {cfg.checkpoint_path} at step {step}.",
+                    "yellow",
+                    attrs=["bold"],
+                )
+            )
+            # log optimizer and lr_scheduler states, like the current learning rate, step, etc.
+            logging.info(
+                colored(
+                    f"Optimizer: lr @ {optimizer.param_groups[0]['lr']}.",
+                    "yellow",
+                )
+            )
+            logging.info(
+                colored(
+                    f"LR scheduler: Step @ {lr_scheduler.last_epoch}, last_lr @ {lr_scheduler.get_last_lr()[0]}.",
+                    "yellow",
+                )
+            )
 
     num_learnable_params = sum(
         p.numel() for p in policy.parameters() if p.requires_grad
@@ -193,8 +212,8 @@ def main(cfg: TrainPipelineConfig):
     num_total_params = sum(p.numel() for p in policy.parameters())
 
     if accelerator.is_main_process:
-        logging.info(f"{cfg.steps=} ({format_big_number(cfg.steps)})")
-        logging.info(f"Training for {cfg.steps} steps")
+        logging.info(f"Total steps {cfg.steps=} ({format_big_number(cfg.steps)})")
+        logging.info(f"Training for {cfg.steps-step} ({format_big_number(cfg.steps-step)}) steps")
         logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")
         logging.info(f"{dataset.num_episodes=}")
         logging.info(

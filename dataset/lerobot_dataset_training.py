@@ -1215,11 +1215,12 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             if self.balance_dataset_weights:
                 dataset_sampling_weights *= self.dataset_lengths
             self.dataset_sampling_weights = dataset_sampling_weights / dataset_sampling_weights.sum()  # Normalized weights.
+            logging.info(f"[LerobotMultiDataset] Primary dataset indices: {self.primary_dataset_indices}")
+            logging.info(f"[LerobotMultiDataset] Dataset sampling weights: {self.dataset_sampling_weights}")
         else:
             self.primary_dataset_indices = None
             self.dataset_sampling_weights = None
-        logging.info(f"[LerobotMultiDataset] Primary dataset indices: {self.primary_dataset_indices}")
-        logging.info(f"[LerobotMultiDataset] Dataset sampling weights: {self.dataset_sampling_weights}")
+       
 
 
         # update the the dataset metadata, including:
