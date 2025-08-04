@@ -9,14 +9,19 @@ Description:
 2. Register the policy class here.
 """
 
-
+# import os
 import torch
 import logging
 from torch import nn
+from pathlib import Path
 from termcolor import colored
 from importlib import import_module
 from typing import Optional, Type, Dict, Any
 from robot_common.robot_setups import RobotSetupConfig
+from robot_common.constants import PRETRAINED_MODEL_EMA_DIR
+from policy_learning.training.train_configs import EMAConfig
+from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
+from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 
@@ -50,49 +55,6 @@ def get_policy_class(name: str) -> Type[PreTrainedPolicy]:
     if not issubclass(cls, PreTrainedPolicy):
         raise TypeError(f"{cls} is not a PreTrainedPolicy.")
     return cls
-
-
-# def make_policy_config(policy_type: str, **kwargs) -> PreTrainedConfig:
-#     if policy_type == "diffpo_unet":
-#         from policy_learning import DiffPoUnetConfig
-#         return DiffPoUnetConfig(**kwargs)
-#     elif policy_type == "pi0":
-#         # TODO: Untested.
-#         from policy_learning.pi0.pi0_config import PI0FlowConfig
-#         return PI0FlowConfig(**kwargs)
-#     # elif policy_type == "pi0_lora":
-#     #     from policy_learning.pi0.pi0_config import PI0FlowLoRAConfig
-#     #     return PI0FlowLoRAConfig(**kwargs)
-#     # elif policy_type == "pi0_fast":
-#     #     raise NotImplementedError(f"Policy with name {policy_type} is not implemented.")
-#     # elif policy_type == "diffpo_gemma":
-#     #     from policy_learning.policy.diffpo.diffpo_gemma_config import DiffPoGemmaConfig
-#     #     return DiffPoGemmaConfig(**kwargs)
-#     # elif policy_type == "diffpo_gemma_expert":
-#     #     from policy_learning.policy.diffpo.diffpo_gemma_expert_policy import DiffPoGemmaExpertConfig
-#     #     return DiffPoGemmaExpertConfig(**kwargs)
-#     elif policy_type == "diffpo_dit":
-#         from policy_learning.policy.diffpo.dit_policy_config import DiffPoDiTConfig
-#         return DiffPoDiTConfig(**kwargs)
-#     elif policy_type == "vit_lang_dit":
-#         from policy_learning.policy.diffpo.dit_policy_config import VitLanguageDiTConfig
-#         return VitLanguageDiTConfig(**kwargs)
-#     elif policy_type == "diffpo_dit_mask":
-#         from policy_learning.policy.diffpo.dit_policy_config import DiffPoDiTMaskConfig
-#         return DiffPoDiTMaskConfig(**kwargs)
-#     elif policy_type == "gr00t_n1":
-#         from policy_learning.gr00t.gr00t_config import GR00TN1Config
-#         return GR00TN1Config(**kwargs)
-#     elif policy_type == "paligemma_dit":
-#         from policy_learning.policy.vla_encdec.vla_encdec_configs import PaliGemmaDiTConfig
-#         return PaliGemmaDiTConfig(**kwargs)
-#     elif policy_type == "pi0_jax":
-#         from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
-#         return Pi0JaxConfig(**kwargs)   
-#     else:
-#         raise NotImplementedError(
-#             f"Policy type '{policy_type}' is not available. Register in policy.factory."
-#         )
 
 
 def make_policy(
@@ -134,9 +96,7 @@ def make_policy(
         # This might differ from the dataset features as we have data transformations.
         # If used for inference, this need not be provided.
         input_features, output_features = robot_setup.policy_features
-        # logging.info(colored(f"Policy input features: {input_features}", "blue"))
-        # logging.info(colored(f"Policy output features: {output_features}", "blue"))
-        kwargs["dataset_stats"] = dataset_stats  # TODO: This is not used.
+        # kwargs["dataset_stats"] = dataset_stats  # TODO: This is not used.
         cfg.output_features = output_features
         cfg.input_features = input_features
     # else:
@@ -165,7 +125,12 @@ def make_policy(
             # If there is no parameter in the normalizer or the normalizer is None
             # This is for the case that the policy is loaded from a pretrained model from other sources,
             # and the normalizer is not included in the pretrained model.
-            logging.warning(colored("[make_policy] Re-initializing missing linear normalizer.", "red"))
+            logging.warning(
+                colored(
+                    "[make_policy] Re-initializing missing linear normalizer from dataset stats.",
+                    "red",
+                )
+            )
             # Important to use set_normalizer instead of normalizer = policy.get_normalizer(ds_meta.stats)
             # As the latter might lead to normalizer.requires_grad = True,
             policy.set_normalizer(policy.get_normalizer(dataset_stats))
@@ -198,6 +163,78 @@ def make_policy(
             logging.warning(colored("[make_policy] Falling back to uncompiled version", "red"))
 
     return policy
+
+
+def make_training_policy(
+    cfg: PreTrainedConfig,
+    device: str | torch.device,
+    dataset_stats: Optional[Dict[str, Dict[str, Any]]] = None,
+    robot_setup: Optional[RobotSetupConfig] = None,
+    # env_cfg: Optional[EnvRunnerConfig] = None,
+    use_compile: bool = False,
+    # For EMA initialization and resume training.
+    use_ema: bool = False,
+    resume: bool = False,
+    ema_config: EMAConfig | None = None,
+) -> tuple[PreTrainedPolicy, EMAAveragedModel | None]:
+    """
+    Create the policy instance, given the dataset metadata and the task config.
+    If `use_ema` is True, the policy will be wrapped with an EMA model.
+
+    Args:
+        cfg (PreTrainedConfig): The config of the policy to make. If `pretrained_path` is set, the policy will
+            be loaded with the weights from that path.
+        device (str): the device to load the policy onto.
+        dataset_stats (Dict[str, Dict[str, Any]] | None, optional): Dataset metadata to take input/output shapes and
+            statistics to use for (un)normalization of inputs/outputs in the policy. Only required for training.
+            Defaults to None.
+        robot_setup (RobotSetupConfig | None, optional): The config of the task to make the policy for.
+            Only required for training.
+        use_compile (bool, optional): Whether to use `torch.compile` to speed up the policy.
+            Defaults to False.
+        use_ema (bool, optional): Whether to use EMA.
+            Defaults to False.
+        ema_config (EMAConfig | None, optional): The config of the EMA model.
+            Defaults to None.
+
+    Raises:
+        ValueError: Either ds_meta or env_cfg must be provided.
+
+    Returns:
+        PreTrainedPolicy: The policy instance.
+    """
+    policy = make_policy(cfg, device, dataset_stats, robot_setup, use_compile)
+
+    if not use_ema:
+        # not using EMA
+        return policy, None
+
+    # Using EMA
+    ema_policy = policy
+    if cfg.pretrained_path and resume:
+        # If pretrained model is used for resuming training,
+        # we need to load the EMA model from the checkpoint.
+        pretrained_path = Path(cfg.pretrained_path)  # ./pretrained_model/model.safetensors
+        model_file = pretrained_path.parent / PRETRAINED_MODEL_EMA_DIR / SAFETENSORS_SINGLE_FILE
+        # Load the EMA model from the checkpoint.
+        # We assume that the EMA model is saved in `pretrained_model_ema/model.safetensors`,
+        # under the same parent directory as the `pretrained_model` folder.
+        kwargs = {
+            "pretrained_name_or_path": model_file,
+            "config": cfg,
+        }
+        ema_policy = policy.from_pretrained(**kwargs)
+    # Initialize the EMA model.
+    ema = EMAAveragedModel(
+        ema_policy,
+        # TODO: Make it just use the config.
+        decay=ema_config.decay,
+        device=ema_config.device,
+        update_every=ema_config.update_every,
+        start_after=ema_config.start_after,
+        dtype=ema_config.dtype,
+    )
+    return policy, ema
 
 
 if __name__ == "__main__":

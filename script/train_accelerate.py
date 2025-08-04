@@ -29,9 +29,9 @@ from robot_common.utils.train_utils import (
 )
 from torch.optim.lr_scheduler import LRScheduler
 from robot_common.utils.wandb_utils import WandBLogger
-from policy_learning.policy.factory import make_policy
 from robot_common.utils.pytorch_util import optimizer_to
 from robot_common.dataset.dataset_utils.utils import cycle
+from policy_learning.policy.factory import make_training_policy
 from policy_learning.dataset.factory import make_training_dataset
 from policy_learning.script.eval import eval_policy_trajectory_plot
 from policy_learning.training.train_configs import TrainPipelineConfig
@@ -127,46 +127,37 @@ def main(cfg: TrainPipelineConfig):
     torch.backends.cudnn.benchmark = True
     torch.backends.cuda.matmul.allow_tf32 = True
 
-    # Create policy
-    policy = make_policy(
-        cfg=cfg.policy,
-        device=device,
-        dataset_stats=dataset.stats,
-        robot_setup=cfg.robot_setup,
-        # env_cfg=None,
-        use_compile=cfg.torch_compile,
-    )
-
-    # Create EMA model (only on main process)
-    ema: EMAAveragedModel | None = None
-    if cfg.ema.use_ema and accelerator.is_main_process:
-        if cfg.resume:
-            # TODO: Implement resuming from checkpoint with EMA.
-            raise NotImplementedError(
-                "Resuming from checkpoint with EMA is not supported."
-            )
-        else:
-            if accelerator.is_main_process:
-                logging.info("Using Exponential Moving Average (EMA) model.")
-            ema = EMAAveragedModel(
-                model=policy,
-                decay=cfg.ema.decay,
-                device=cfg.ema.device,
-                update_every=cfg.ema.update_every,
-                start_after=cfg.ema.start_after,
-                dtype=cfg.ema.dtype,
-            )
+    if accelerator.is_main_process:
+        # EMA model is only initialized on the main process, if use_ema is True.
+        policy, ema = make_training_policy(
+            cfg=cfg,
+            device=device,
+            dataset_stats=dataset.stats,
+            robot_setup=cfg.robot_setup,
+            use_compile=cfg.torch_compile,
+            use_ema=cfg.ema.use_ema,
+            resume=cfg.resume,  # If resuming from checkpoint, load pretrained EMA model.
+            ema_config=cfg.ema,
+        )
+        checkpoint_manager = CheckpointManager(
+            total_steps=cfg.steps,
+            output_dir=cfg.output_dir,
+            max_saved_checkpoints=cfg.max_saved_checkpoints,
+            use_ema=cfg.ema.use_ema,
+        )
+    else:
+        policy, ema = make_training_policy(
+            cfg=cfg,
+            device=device,
+            dataset_stats=dataset.stats,
+            robot_setup=cfg.robot_setup,
+            use_compile=cfg.torch_compile,
+            use_ema=False,
+        )
 
     optimizer, lr_scheduler = make_optimizer_and_scheduler(cfg, policy)
     optimizer = optimizer_to(optimizer, device)
     # grad_scaler = GradScaler(device, enabled=cfg.policy.use_amp)
-
-    checkpoint_manager = CheckpointManager(
-        total_steps=cfg.steps,
-        output_dir=cfg.output_dir,
-        max_saved_checkpoints=cfg.max_saved_checkpoints,
-        use_ema=cfg.ema.use_ema,
-    )
 
     step = 0  # Global step
     if cfg.resume:
@@ -196,12 +187,11 @@ def main(cfg: TrainPipelineConfig):
                 )
             )
 
-    num_learnable_params = sum(
-        p.numel() for p in policy.parameters() if p.requires_grad
-    )
-    num_total_params = sum(p.numel() for p in policy.parameters())
-
     if accelerator.is_main_process:
+        num_learnable_params = sum(
+            p.numel() for p in policy.parameters() if p.requires_grad
+        )
+        num_total_params = sum(p.numel() for p in policy.parameters())
         logging.info(f"Total steps {cfg.steps=} ({format_big_number(cfg.steps)})")
         logging.info(f"Training for {cfg.steps-step} ({format_big_number(cfg.steps-step)}) steps")
         logging.info(f"{dataset.num_frames=} ({format_big_number(dataset.num_frames)})")

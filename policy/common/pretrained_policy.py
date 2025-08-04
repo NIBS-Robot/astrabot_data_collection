@@ -112,7 +112,7 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
         instance = cls(config, **kwargs)
         if os.path.isdir(model_id):
             model_file = os.path.join(model_id, SAFETENSORS_SINGLE_FILE)
-            logging.info(f"Loading weights from local directory: {model_file}")
+            # logging.info(f"Loading weights from local directory: {model_file}")
             policy = cls._load_as_safetensor(instance, model_file, map_location, strict)
         else:
             try:
