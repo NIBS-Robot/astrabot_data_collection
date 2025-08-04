@@ -437,7 +437,7 @@ if __name__ == "__main__":
 
     # Initialize filter with device validation and multiprocessing
     filter_obj = XarmUmiDataKinematicFilter(
-        urdf_path="/home/house3/junhao/rndcode/projects/robot_data_collection/scripts/urdf/xarm7.urdf",
+        urdf_path="/home/house3/junhao/rndcode/projects/common/asset/urdf/xarm.urdf",
         end_effector_link="link7",
         device="cuda:0",
         num_processes=1,
