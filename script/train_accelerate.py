@@ -179,21 +179,20 @@ def main(cfg: TrainPipelineConfig):
             logging.info(
                 colored(
                     f"Resuming from checkpoint: {cfg.checkpoint_path} at step {step}.",
-                    "yellow",
+                    "magenta",
                     attrs=["bold"],
                 )
             )
-            # log optimizer and lr_scheduler states, like the current learning rate, step, etc.
             logging.info(
                 colored(
                     f"Optimizer: lr @ {optimizer.param_groups[0]['lr']}.",
-                    "yellow",
+                    "magenta",
                 )
             )
             logging.info(
                 colored(
                     f"LR scheduler: Step @ {lr_scheduler.last_epoch}, last_lr @ {lr_scheduler.get_last_lr()[0]}.",
-                    "yellow",
+                    "magenta",
                 )
             )
 
