@@ -289,7 +289,7 @@ def main(cfg: TrainPipelineConfig):
     # Use tqdm only on main process
     if accelerator.is_main_process:
         pbar = tqdm(
-            range(step, cfg.steps), desc="Training", total=cfg.steps - step, leave=False
+            range(step, cfg.steps), desc="Training", total=cfg.steps, initial=step, leave=False
         )
     else:
         pbar = range(step, cfg.steps)
