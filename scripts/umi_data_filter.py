@@ -27,7 +27,7 @@ class XarmUmiDataKinematicFilter:
         urdf_path,
         end_effector_link,
         device="cuda:0",
-        max_iterations=80,
+        max_iterations=100,
         num_retries=20,
         lr=0.1,
         num_processes=3,
@@ -157,7 +157,7 @@ class XarmUmiDataKinematicFilter:
         # Determine quality based on convergence percentage``
         if valid_percentage >= 1:  # 100% convergence
             quality = DatasetEpisodeQuality.SMOOTH
-        elif valid_percentage >= 0.90:  # 90-100% convergence
+        elif valid_percentage >= 0.95:  # 90-100% convergence
             quality = DatasetEpisodeQuality.CORRECTED
         else:  # Below 90% convergence
             quality = DatasetEpisodeQuality.FAILED
@@ -223,7 +223,7 @@ class XarmUmiDataKinematicFilter:
             valid_percentage = results.converged.any(dim=1).float().mean().item()
             if valid_percentage >= 1:  # 100% convergence
                 quality = DatasetEpisodeQuality.SMOOTH
-            elif valid_percentage >= 95:  # 95-100% convergence
+            elif valid_percentage >= 0.95:  # 95-100% convergence
                 quality = DatasetEpisodeQuality.CORRECTED
             else:  # Below 90% convergence
                 quality = DatasetEpisodeQuality.FAILED
@@ -356,7 +356,7 @@ class XarmUmiDataKinematicFilter:
             for episode_idx, quality in results:
                 self.episode_qualities[episode_idx] = quality
 
-                # Consider SMOOTH and CORRECTED as valid
+                # Consider SMOOTH as valid
                 if quality is DatasetEpisodeQuality.SMOOTH:
                     valid_indices.append(episode_idx)
 
@@ -390,7 +390,7 @@ class XarmUmiDataKinematicFilter:
                 self.episodes_metadata[episode_idx]["frame_labels"]["skill"][
                     "skill_quality"
                 ] = [quality]
-                self.episodes_metadata[episode_idx]["quality"] = [quality]
+                self.episodes_metadata[episode_idx]["quality"] = quality
             else:
                 self.episodes_metadata[episode_idx]["frame_labels"]["skill"][
                     "skill_quality"
@@ -444,7 +444,7 @@ if __name__ == "__main__":
     )
 
     # Load data with preprocessing
-    filter_obj.load_data("/home/house3/nas/datasets/xarm_umi/UMI_100_2025-07-31")
+    filter_obj.load_data("/home/house3/nas/datasets/xarm_umi/UMI_100_2025-07-30")
 
     # Filter episodes with multiprocessing
     valid_indices, success_rate = filter_obj.filter(use_multiprocessing=False)
