@@ -715,7 +715,8 @@ def resolve_composed_keys(
     def exclude_any(pattern: tuple, exclude_keys: tuple) -> tuple:
         banned = set(exclude_keys)          # O(m)
         return tuple(x for x in pattern if x not in banned)  # O(n)
-
+    composed_keys = {}
+    exclude_keys = None
     if isinstance(transform, RepackDictTransform):
         composed_keys = transform.get_composed_keys().copy()
         exclude_keys = transform.exclude
@@ -725,7 +726,7 @@ def resolve_composed_keys(
                 composed_keys = tf.get_composed_keys().copy()
                 exclude_keys = tf.exclude
                 break
-    if len(exclude_keys) > 0:
+    if exclude_keys is not None and len(exclude_keys) > 0:
         for output_key, pattern in composed_keys.items():
             filtered_pattern = exclude_any(pattern, exclude_keys)
             if (
@@ -736,7 +737,6 @@ def resolve_composed_keys(
                 composed_keys.pop(output_key)
             else:
                 composed_keys[output_key] = filtered_pattern
-
     return composed_keys
 
 
