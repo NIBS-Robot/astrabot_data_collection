@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2024-12-30 12:08:54
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-16 12:24:31
-FilePath: /code_new/projects/robot_policy_deploy/node/policy/policy_node_v2.py
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-08-05 18:53:43
+FilePath: /junhao_code/projects/robot_policy_deploy/node/policy/policy_node_v2.py
 Description: Dora-based xarm-wsg action buffered control.
 '''
 
@@ -55,6 +55,7 @@ def main():
                         pa.array(action_pred.ravel()),
                         metadata=event["metadata"],
                     )
+                    print(f"[Policy Node] Action predicted: {action_pred}")
                 case "language_input":
                     prompt = event["value"].to_numpy(zero_copy_only=False)[0]
                     print(f"[Policy Node] Updating prompt to: {prompt}")
