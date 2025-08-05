@@ -201,13 +201,23 @@ class Transform(object):
         translation (np.ndarray)
     """
 
-    def __init__(self, rotation, translation):
-        assert isinstance(rotation, R)
-        assert isinstance(translation, (np.ndarray, list, torch.Tensor))
+    def __init__(self, rotation: R, translation: np.ndarray):
+        # assert isinstance(rotation, R)
+        # assert isinstance(translation, (np.ndarray, list, torch.Tensor))
 
         self.rotation = rotation
         self.translation = np.asarray(translation, np.double)
-        # self.parent_transform = None
+
+    @property
+    def num_steps(self):
+        """
+        If this is a multi-step transform, return the number of steps.
+        If this is a single-step transform, return 0.
+        """
+        if self.rotation.single:
+            return 0
+        else:
+            return len(self.rotation)
 
     def as_matrix(self):
         """Represent as a 4x4 matrix."""
@@ -541,24 +551,18 @@ class Transform(object):
 
 
 if __name__ == "__main__":
-    # tf = Transform.look_at(
-    #     eye = np.array([1.0, 1.0, 1.0]),
-    #     center = np.array([1.0, 0.0, 0.0]),
-    #     up = np.array([0.0, 0.0, 1.0])
+    # tf = Transform.look_at_ee(
+    #     ee_pos=np.array([0.0, 0.0, 0.0]),
+    #     center=np.array([1.0, 0.0, 0.0]),
+    #     y=np.array([0.0, -1.0, 0.0]),
     # )
-    # print(tf.as_matrix())
-    tf = Transform.look_at_ee(
-        ee_pos=np.array([0.0, 0.0, 0.0]),
-        center=np.array([1.0, 0.0, 0.0]),
-        y=np.array([0.0, -1.0, 0.0]),
-    )
-    mtx1 = tf.as_matrix()
+    # mtx1 = tf.as_matrix()
 
-    tf = Transform.from_rep(
-        tfs=np.array([0, 0, 0, -90, -90, -90]),
-        from_rep="euler",
-        seq="ZYX",
-        degrees=True,
-        euler_in_rpy=True,
-    )
-    print(np.allclose(mtx1, tf.as_matrix()))
+    # tf = Transform.from_rep(
+    #     tfs=np.array([0, 0, 0, -90, -90, -90]),
+    #     from_rep="euler",
+    #     seq="ZYX",
+    #     degrees=True,
+    #     euler_in_rpy=True,
+    # )
+    # print(np.allclose(mtx1, tf.as_matrix()))

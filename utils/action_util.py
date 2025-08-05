@@ -44,6 +44,7 @@ class PoseGripperAction:
         self,
         transform: Transform,
         gripper_position: Optional[np.ndarray] = None,  # (Ta, 1) or (1,), in [0, 1]
+        # The followings are for 3_pts conversion.
         gripper_scale: Optional[float] = None,
         tcp_offset: Optional[float] = None,
         gripper_offset_scale: Optional[float] = None,
@@ -197,10 +198,47 @@ class PoseGripperAction:
 
     def to_relative(self, parent_transform: Transform):
         self.transform = self.transform.to_relative(parent_transform)
-        # return
+
 
     def to_absolute(self, parent_transform: Transform):
         self.transform = self.transform.to_absolute(parent_transform)
+
+    def interpolate(self, action: np.ndarray, interpolation_num: int, inplace: bool = False):
+        """Interpolates between actions.
+        TODO: Suppo
+
+        Args:
+            action (np.ndarray): (action_length, 7) (x, y, z, roll, pitch, yaw, gripper_position)
+            interpolation_num (int): # of interpolation points
+
+        Returns:
+            np.ndarray: (interpolation_num, 7)
+        """
+        original_action_steps = action.shape[0]
+
+        output = np.zeros((interpolation_num, 7), dtype=np.float32)
+        # Create time points for interpolation
+        key_times = np.linspace(0, 1, original_action_steps)
+        # Setup rotation interpolation
+        key_rots = R.from_euler(seq="ZYX", angles=action[:, [5, 4, 3]], degrees=False)
+        rot_slerp = Slerp(key_times, key_rots)
+
+        # Setup translation interpolation
+        linear_interp = interp1d(
+            key_times, action[:, [0, 1, 2]], axis=0, kind="linear", assume_sorted=True  #
+        )
+        grip_interp = interp1d(
+            key_times, action[:, 6], axis=0, kind="previous", assume_sorted=True  #
+        )
+
+        output[:, 3:6] = rot_slerp(np.linspace(0, 1, interpolation_num)).as_euler(
+            seq="ZYX", degrees=False
+        )[..., ::-1]
+        output[:, [0, 1, 2]] = linear_interp(np.linspace(0, 1, interpolation_num))
+        output[:, 6] = grip_interp(np.linspace(0, 1, interpolation_num))
+        # out_grip = grip_interp(np.linspace(0, 1, interpolation_num))
+        return list(output)  # To be appended to action deque.
+
 
 
 # ================================ Action representation conversion =================================
@@ -309,9 +347,11 @@ def interpolate_smoothing_joint_angles_with_gripper(
 
 
 def interpolate_action_with_gripper(
-    action: np.ndarray, interpolation_num: int
+    action: np.ndarray,
+    interpolation_num: int
 ) -> np.ndarray:
-    """Interpolates between actions
+    """Interpolates between actions.
+    TODO: Suppo
 
     Args:
         action (np.ndarray): (action_length, 7) (x, y, z, roll, pitch, yaw, gripper_position)
