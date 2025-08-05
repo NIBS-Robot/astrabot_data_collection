@@ -136,17 +136,16 @@ def update_action_stamped_with_interpolation(
     )
     return incoming_action, incoming_ts
 
+# class RobotActionBuffer:
+#     def __init__(self, interpolation_num: int):
+#         self.action_buffer = deque([])
+#         self.interpolation_num = interpolation_num
 
-class RobotActionBuffer:
-    def __init__(self, interpolation_num: int):
-        self.action_buffer = deque([])
-        self.interpolation_num = interpolation_num
 
-
-class DualArmActionBuffer:
-    def __init__(self, interpolation_num: int):
-        self.action_buffer = deque([])
-        self.interpolation_num = interpolation_num
+# class DualArmActionBuffer:
+#     def __init__(self, interpolation_num: int):
+#         self.action_buffer = deque([])
+#         self.interpolation_num = interpolation_num
 
 
 class SingleActionBuffer:

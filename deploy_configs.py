@@ -135,6 +135,7 @@ class DeployPipelineConfig:
     n_action_steps: int | None = None
     chunk_size: int | None = None
     action_interpolation: int | None = None
+    # This provides an override for the use_relative_action in the pretrained policy.
     use_relative_action: bool | None = None
     action_relative_to_pose: Dict[str, str] | None = None
     norm_images: bool = True  # Pre normalize the images to [0, 1]
@@ -146,6 +147,8 @@ class DeployPipelineConfig:
 
     # policy_features: Dict[str, PolicyFeatureMeta] | None = None
     sensor_features: Dict[str, PolicyFeatureMeta] | None = None
+
+    torch_compile: bool = False
 
     prompt: str | None = None
 
@@ -202,7 +205,9 @@ class DeployPipelineConfig:
 
         # init use_relative_action
         self.use_relative_action = self.pretrained_policy.use_relative_action
-        self.action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
+
+        if self.action_relative_to_pose is None:
+            self.action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
 
         # init policy features
         self.sensor_features = robot_setup_config.sensor_features

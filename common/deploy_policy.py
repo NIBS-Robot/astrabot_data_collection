@@ -1,34 +1,33 @@
 import time
 import torch
 import logging
-import threading
+# import threading
 import numpy as np
 from typing import Dict
 from robot_common.data_types import FeatureType
 from robot_common.constants import PROMPT_PREFIX
 from robot_common.utils.pytorch_util import dict_apply
+from policy_learning.policy.factory import make_policy
 from robot_common.utils.transform_util import Transform
 from robot_policy_deploy.deploy_configs import (
     DeployPipelineConfig,
-    DeployMultiPolicyPipelineConfig,
+    # DeployMultiPolicyPipelineConfig,
 )
-from policy_learning.policy.factory import make_policy
-from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
+# from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
+# from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
 
 
-class SequencialSkillPolicyWrapper:
-    def __init__(
-        self,
-        cfg: DeployMultiPolicyPipelineConfig,
-    ):
-        self.cfg = cfg
-        self.policy_manager = SequentialSkillPolicyManager(
-            skill_policy_config_mapping=cfg.skill_policy_config_mapping,
-            gpu_device=cfg.device
-        )
+# class SequencialSkillPolicyWrapper:
+#     def __init__(
+#         self,
+#         cfg: DeployMultiPolicyPipelineConfig,
+#     ):
+#         self.cfg = cfg
+#         self.policy_manager = SequentialSkillPolicyManager(
+#             skill_policy_config_mapping=cfg.skill_policy_config_mapping,
+#             gpu_device=cfg.device
+#         )
         
-
 
 class DeployPolicyWrapper:
     """
@@ -40,16 +39,14 @@ class DeployPolicyWrapper:
         cfg: DeployPipelineConfig,
     ):
         self.cfg = cfg
-        # # Data processing pipe
-        # logging.info(f"Dataset features: {self.cfg.ds_features}")
 
         # model
         self.policy = make_policy(
             cfg.pretrained_policy,
             device=cfg.device,
-            ds_meta=None,
-            task_cfg=None,
-            use_compile=False,
+            dataset_stats=None,
+            robot_setup=None,
+            use_compile=cfg.torch_compile,
         )
         self.policy.eval()
         print(f"[DeployPolicyWrapper] Policy Param: {sum(p.numel() for p in self.policy.parameters())}")
@@ -65,6 +62,12 @@ class DeployPolicyWrapper:
         self.dataset_postprocessor = cfg.data_transform.dataset_postprocessor
         self.model_preprocessor = cfg.data_transform.model_preprocessor
 
+        if self.cfg.use_relative_action:
+            # If using the relative action, maintain a dict recording the parent pose tf for each action.
+            self.parent_pose_tf_mapping = dict(
+                [(key, None) for key in self.cfg.action_relative_to_pose.keys()]
+            )
+
         self.norm_images = cfg.norm_images
 
     def update_prompt(self, prompt: str):
@@ -77,7 +80,6 @@ class DeployPolicyWrapper:
         """Data preprocessing of observation dictionary directly from the obs buffer.
         All the observations are flattened into a single tensor when coming from the obs buffer,
         so we need to unflatten the tensor back to the original shape.
-        TODO(Siyuan): Test this implementation.
 
         Args:
             obs_dict (Dict[str, torch.Tensor]): Observation dictionary.
@@ -87,7 +89,7 @@ class DeployPolicyWrapper:
             if self.cfg.sensor_features[key].dtype == FeatureType.VISUAL \
                     or self.cfg.sensor_features[key].dtype == FeatureType.IMAGE \
                     or self.cfg.sensor_features[key].dtype == FeatureType.VIDEO:
-                # Handle image, video.
+                # Handle image, video, convert to channel-first format (B, T, C, H, W)
                 if this_shape[0] == 3 or this_shape[0] == 1:
                     # Reshape tensor to (h, w, c)
                     this_shape = (this_shape[1], this_shape[2], this_shape[0])
@@ -108,6 +110,7 @@ class DeployPolicyWrapper:
                 batch[key] = torch.tensor(tensor).reshape(
                     1, self.cfg.n_obs_steps, *this_shape
                 )
+
         # Preprocess the sensor data.
         batch = self.sensor_preprocessor(batch, eval_mode=True)
         if self.cfg.prompt is not None:
@@ -119,15 +122,15 @@ class DeployPolicyWrapper:
         # Prepare the batch for the model.
         # Resize the flattened observation tensor and preprocess the sensor data.
         batch = self._preprocess_obs(batch)
+        # Here, data format is the same as inside of dataset class except that the batch dimension is added.
 
-        pose_left_tf = Transform.from_rep(
-                batch["observation_states_ee_pose_left"][0, -1, ...],
-                from_rep="rotation_6d",
-            )
-        pose_right_tf = Transform.from_rep(
-                batch["observation_states_ee_pose_right"][0, -1, ...],
-                from_rep="rotation_6d",
-            )
+        if self.cfg.use_relative_action:
+            # Prepare the parent pose for each action.
+            for action_key, parent_pose_key in self.cfg.action_relative_to_pose.items():
+                self.parent_pose_tf_mapping[action_key] = Transform.from_rep(
+                    batch[parent_pose_key][0, self.cfg.n_obs_steps - 1, ...],
+                    from_rep="rotation_6d",  # TODO: Get from config.
+                )
 
         batch = self.dataset_postprocessor(batch, eval_mode=True)
         batch = self.model_preprocessor(batch, eval_mode=True)
@@ -141,9 +144,11 @@ class DeployPolicyWrapper:
         action_pred = self.policy.predict_action(batch).action
         end_time = time.time()
         print(f"Time taken to predict action: {end_time - start_time} seconds")
-        action_exec = action_pred[0, self.action_exec_slice, ...].detach().cpu().numpy()
+        action_exec = action_pred[0, self.action_exec_slice, ...].detach().cpu().numpy()  # (T, action_dim)
 
         # TODO: This is a temporary solution action prediction postprocessing.
+        # The updated logic should be that:
+        # - Use output processor to split the actio
         action_dim = action_pred.shape[-1]
         if action_dim == 20:
             
