@@ -85,7 +85,7 @@ class DeployPolicyWrapper:
         obs_dict = {}
         for key, tensor in batch.items():
             if key not in self.cfg.sensor_features:
-                continue
+                obs_dict[key] = torch.tensor(tensor)  # TODO: This is a temporary solution for UMI.
             this_shape = self.cfg.sensor_features[key].shape
             if self.cfg.sensor_features[key].dtype == FeatureType.VISUAL \
                     or self.cfg.sensor_features[key].dtype == FeatureType.IMAGE \
@@ -123,10 +123,10 @@ class DeployPolicyWrapper:
         # Resize the flattened observation tensor and preprocess the sensor data.
         batch = self._preprocess_obs(batch)
 
-        pose_left_tf = Transform.from_rep(
-                batch["observation_states_ee_pose_left"][0, -1, ...],
-                from_rep="rotation_6d",
-            )
+        # pose_left_tf = Transform.from_rep(
+        #         batch["observation_states_ee_pose_left"][0, -1, ...],
+        #         from_rep="rotation_6d",
+        #     )
         pose_right_tf = Transform.from_rep(
                 batch["observation_states_ee_pose_right"][0, -1, ...],
                 from_rep="rotation_6d",
@@ -188,7 +188,7 @@ class DeployPolicyWrapper:
                 from_rep="rotation_6d",
             )
             # Convert to absolute pose.
-            target_pose_tf = relative_pose_tf.to_absolute(parent_pose_tf)
+            target_pose_tf = relative_pose_tf.to_absolute(pose_right_tf)
             target_pose = target_pose_tf.to_rep(
                 "euler", seq="ZYX", degrees=False, euler_in_rpy=True
             )

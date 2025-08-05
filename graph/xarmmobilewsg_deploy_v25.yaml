@@ -56,7 +56,7 @@ nodes:
     inputs:
       # tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
       observation_images_right_wrist: right_wrist_camera/image
-      observation_states_ee_pose: control_right/ee_pose
+      observation_states_ee_pose_right: control_right/ee_pose
       # # These states are got during action execution.
       # Action from teleop.
       # action: control/action
@@ -71,7 +71,7 @@ nodes:
       OBS_STEP: 1 # Must be specified for deployment.
       SAMPLE_FPS: 15 # Must be specified for deployment.
       DATA_RETRIVAL_LATENCY: '0.01' # Must be specified for deployment.
-      RUN_CONVERT_KEYS: false
+      RUN_CONVERT_KEYS: true
 
 - id: policy
   custom:
