@@ -94,7 +94,7 @@ class LeRobotDatasetRecorder:
         root: str | None = None,
         use_videos: bool = True,
         image_writer_threads: int = 16,
-        video_encode_method: str = "ffmpeg",
+        video_encode_method: str = "cv2",
         skill_config_path: str | None = None,  # TODO: Change this to task_graph_id.
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
