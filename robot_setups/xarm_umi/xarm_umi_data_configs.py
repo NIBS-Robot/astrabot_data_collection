@@ -27,7 +27,7 @@ from robot_common.data_types import PoseControlRepr
 
 
 @DataTransformConfig.register_subclass("xarm_umi")
-@dataclass(frozen=True)
+@dataclass
 class XarmUmiDataCfg(DataTransformConfig):
     sensor_preprocessor: DataTransform = field(
         default_factory=lambda: DictMatchedTransform(
