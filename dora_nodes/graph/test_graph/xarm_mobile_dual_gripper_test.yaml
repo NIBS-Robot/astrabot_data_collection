@@ -225,7 +225,7 @@ nodes:
       outputs:
         - obs_dict
       envs:
-        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_chess_play.yaml
+        DATASET_CONFIG: ../../../robot_data_collection/config/xarm_dual/xarm_mobile_dual_chess_play.yaml
         # OBS_STEP: 1 # Must be specified for deployment.
         # SAMPLE_FPS: 0 # Must be specified for deployment.
         # DATA_RETRIVAL_LATENCY: 0.001 # Must be specified for deployment.
@@ -255,12 +255,12 @@ nodes:
         - terminal_condition
         - instruction
       envs:
-        DATASET_CONFIG: ../config/xarm_dual/xarm_mobile_dual_chess_play.yaml
+        DATASET_CONFIG: ../../../robot_data_collection/config/xarm_dual/xarm_mobile_dual_chess_play.yaml
         ## TODO: change this to the name of the collector.
         COLLECTOR_NAME: jihai
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
-        GROUNDED_SKILL_PATH: ../../planning/skill/ui/grounded_skills
+        GROUNDED_SKILL_PATH: ../../../planning/skill/skill_library/xarm_mobile_dual
         #USE_AUDIO: 1
         # resume from the previous dataset
         #RESUME_PATH: /home/qtus-szx/code/projects/robot_learning/robot_learning/data_collection_dora/graph/data/serve_pasta_long_skill_test

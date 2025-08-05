@@ -54,23 +54,10 @@ class XarmSelfDevelopGripperRobot(XarmRobotControl):
 
     def reset(self):
         super().reset()
-        # #print(f"Resetting wsg: {self.enable_wsg}")
-        # if self.enable_gripper:
-        #     #
-        #     try:
-        #         #self.wsg.script_position_pd(position=110, velocity=400)
-        #         self.gripper.reset()
-        #     except Exception as e:
-        #         logger.warning(f"Failed to home wsg: {e}")
         self.last_gripper_position = 0.0  # Get the actual gripper position.
 
     def set_new_origin(self):
         super().set_new_origin()
-        # if self.enable_gripper:
-        #     try:
-        #         self.gripper.set_new_origin()
-        #     except Exception as e:
-        #         logger.warning(f"Failed to home wsg: {e}")
 
     def close(self):
         super().close()
