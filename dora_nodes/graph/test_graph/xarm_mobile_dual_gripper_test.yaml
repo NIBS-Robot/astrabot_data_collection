@@ -1,11 +1,28 @@
 nodes:
+  - id: robot_livekit_subscriber
+    custom:
+      build: cargo build -p livekit-dora-bridge -r
+      source: ../../../../target/release/livekit-bridge-subscriber
+      inputs:
+        # tick: dora/timer/millis/33
+        stop: keyboard/esc
+      outputs:
+        - teleop_XARM_MOBILE
+      envs:
+        FPS: 30
+        LIVEKIT_SERVER_IP: 192.168.10.18
+        LIVEKIT_SERVER_PORT: 7880
+        LIVEKIT_TOKEN_PORT: 5000
+        LIVEKIT_ROOM_NAME: cc-room
+        LIVEKIT_IDENTITY: xarm_mobile_subscriber
+
   - id: teleop
     custom:
-      source: ../node/teleop/teleop_all_in_one_node.py
+      source: ../../../data_collection_dora/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        send_text: recorder/instruction
+        teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -18,22 +35,46 @@ nodes:
         - Button_Y
         - Button_RJS
         - Button_LJS
+      # Pressed to switch the gripper pose (true, false)
+        - Button_Trigger_R
+        - Button_Trigger_L
+      # Touch Buttons: Boolean
+        - Button_Touch_A
+        - Button_Touch_B
+        - Button_Touch_X
+        - Button_Touch_Y
+        - Button_Touch_RJS
+        - Button_Touch_LJS
+        - Button_Touch_IndexTrigger_R
+        - Button_Touch_IndexTrigger_L
       # Axes: Float
-        - Axis_Trigger_R
-        - Axis_Trigger_L
-        - Axis_Gripper_R
-        - Axis_Gripper_L
+        - Axis_IndexTrigger_R
+        - Axis_IndexTrigger_L
+        - Axis_HandTrigger_R
+        - Axis_HandTrigger_L
         - Axis_RJS
         - Axis_LJS
-      envs:
-        SERVER_CONFIG: ../node/teleop/config/server_config_new.yaml
-        TELEOP_CONFIG: ../node/teleop/config/teleop_config.yaml
-        NODE_NAME: teleop
+      # Safety and Status
+        - isSafe_R
+        - isSafe_L
+      # Pose to Calibration Base
+        - Pose_to_CalibrationBase_R
+        - Pose_to_CalibrationBase_L
+        - Pose_to_CalibrationBase_Head
+      # Function States
+        - Function_Calibrate
+        - Function_CurrentMode
+
+        - Fun_status_recovered
+        - Fun_status_abort
+        - Fun_status_success
+        - Fun_status_fail
+        - Fun_exit
 
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../robot_setups/xarm/nodes/xarm_self_develop_gripper_control_node.py
+      source: ../../../robot_setups/xarm/nodes/xarm_self_develop_gripper_control_node.py
       inputs:
         action: teleop/Action_L
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -51,9 +92,10 @@ nodes:
         ENABLE_GRIPPER: 1
         GRIPPER: left
 
+  # still use wsg
   - id: control_right
     custom:
-      source: ../../robot_setups/xarm/nodes/xarm_self_develop_gripper_control_node.py
+      source: ../../../robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: teleop/Action_R
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -68,13 +110,14 @@ nodes:
         XARM_IP: 192.168.10.239 # TODO: specify the ip address.
         TELEOP_MODE: 1
         NODE_ID: control_right
-        ENABLE_GRIPPER: 1
-        GRIPPER: right
+        ENABLE_WSG: 1
+        WSG_IP: 192.168.10.242
+        WSG_PORT: 1000
 
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../dora_node/keyboard/keyboard_node.py
+      source: ../../keyboard/keyboard_node.py
       inputs:
         tick: dora/timer/millis/5
       outputs:
@@ -89,7 +132,7 @@ nodes:
   # # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../dora_node/sensors/single_zed_node.py
+      source: ../../sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -111,7 +154,7 @@ nodes:
 
   - id: fisheye_camera
     custom:
-      source: ../../dora_node/sensors/webcam_node.py
+      source: ../../sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -126,7 +169,7 @@ nodes:
 
   - id: left_wrist_camera
     custom:
-      source: ../../dora_node/sensors/single_realsense_node.py
+      source: ../../sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
@@ -141,7 +184,7 @@ nodes:
 
   - id: right_wrist_camera
     custom:
-      source: ../../dora_node/sensors/single_realsense_node.py
+      source: ../../sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
@@ -157,7 +200,7 @@ nodes:
   # ================Data recorder===============
   - id: obs_buffer
     custom:
-      source: ../../dora_node/sensors/obs_buffer_node.py
+      source: ../../sensors/obs_buffer_node.py
       inputs:
         tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         #observation_images_left_eye: head_camera/left_image
@@ -189,7 +232,7 @@ nodes:
 
   - id: recorder
     custom:
-      source: ../node/recorders/recorder_node.py
+      source: ../../../robot_data_collection/node/recorders/recorder_node.py
       inputs:
         #tick: dora/timer/millis/67 # gather data at 30Hz. Must be aligned with the dataset frequency in the config.
         obs_dict: obs_buffer/obs_dict

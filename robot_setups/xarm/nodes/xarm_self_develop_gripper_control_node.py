@@ -11,7 +11,7 @@ import os
 import time
 import dora
 import pyarrow as pa
-from robot_common.robot_setups.xarm_self_developed_gripper.control.xarm_self_develop_gripper_robot import (
+from robot_common.robot_setups.xarm.control.xarm_self_develop_gripper_control import (
     XarmSelfDevelopGripperRobot,
 )
 

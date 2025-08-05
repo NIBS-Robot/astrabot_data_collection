@@ -10,7 +10,7 @@ Description:
 # import time
 # from xarm.wrapper import XArmAPI
 # from robot_learning.common.transform import Transform, Rotation
-from robot_common.robot_setups.xarm.control.xarm_robot import XarmRobot
+from robot_common.robot_setups.xarm.control.xarm_robot_control import XarmRobotControl
 from robot_common.robot_setups.xarm.control.gripper_ros2_bridge import (
     BridgeNode,
 )
@@ -27,7 +27,7 @@ class ThreadSafeBridgeNode(BridgeNode):
         super().__init__(node_name)
 
 
-class XarmSelfDevelopGripperRobot(XarmRobot):
+class XarmSelfDevelopGripperRobot(XarmRobotControl):
     """
     Robot set new home position.
     """
