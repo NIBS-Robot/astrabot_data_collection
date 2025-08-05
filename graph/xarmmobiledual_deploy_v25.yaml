@@ -56,6 +56,7 @@ nodes:
     inputs:
       # tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
       observation_images_right_wrist: right_wrist_camera/image
+      observation_states_ee_pose: control_right/ee_pose
       # # These states are got during action execution.
       # Action from teleop.
       # action: control/action
@@ -85,14 +86,14 @@ nodes:
       # CKPT_PATH: /media/zhexin/t7-hsy/models/smolvla_none_packing/200000/pretrained_model
       CKPT_PATH: # TODO: change ckpt path
       NORM_IMAGES: 1
-      N_ACTION_STEPS: 36
+      N_ACTION_STEPS: 36  # TODO:
       # DEFAULT_PROMPT: "Open blue travel bag"
       #
       # Zip blue travel bag.
 
 - id: action_buffer
   custom:
-    source: ../node/action/dual_action_buffer_node.py
+    source: ../node/action/action_buffer_node.py
     inputs:
       rollout_toggle: keyboard/space
       action_popping_tick: dora/timer/millis/5
@@ -106,4 +107,4 @@ nodes:
       - action_right_exec
       - replan_trigger
     envs:
-      INTERPOLATION_NUM: 600
+      INTERPOLATION_NUM: 600  # TODO: ...
