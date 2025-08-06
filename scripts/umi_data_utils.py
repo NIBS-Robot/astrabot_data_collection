@@ -15,26 +15,62 @@ from pathlib import Path
 from robot_common.utils.transform_util import Transform, Rotation
 
 
-def quest_action_to_umi_action(action: np.ndarray) -> np.ndarray:
+def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
     """
     Convert the quest action (x, y, z, qx, qy, qz, qw, gripper_states)
     to the umi action (x, y, z, roll, pitch, yaw, gripper_states).
     """
 
     # change the quest action to the umi action
-    tf_translation = action[:3] * 1000.0  # xarm needs mm.
-    tf_rotation = Rotation.from_quat(action[3:7])
+    tf_translation = quest_action[:3] * 1000.0  # xarm needs mm.
+    tf_rotation = Rotation.from_quat(quest_action[3:7])
 
     tf_umi = Transform(rotation=tf_rotation, translation=tf_translation)
 
-    target_ee = tf_umi.to_rep(
+    target_umi_ee = tf_umi.to_rep(
         to_rep="euler", seq="ZYX", degrees=True, euler_in_rpy=True
     )
 
     # keep the gripper state
-    action = np.concatenate([target_ee, action[7:]])
+    umi_action = np.concatenate([target_umi_ee, quest_action[7:]])
 
-    return action
+    return umi_action
+
+
+def umi_action_to_robot_action(umi_action: np.ndarray) -> np.ndarray:
+    """
+    Convert the umi action (x, y, z, roll, pitch, yaw, gripper_states) in umi gripper frame
+    to the robot action (x, y, z, roll, pitch, yaw, gripper_states) in robot gripper frame.
+    """
+    # change the umi action to tf
+    umi_action_translation = umi_action[:3]
+    umi_action_rotation = umi_action[3:6]
+    tf_umi = Transform(
+        rotation=Rotation.from_euler(
+            seq="ZYX", angles=umi_action_rotation, degrees=True
+        ),
+        translation=umi_action_translation,
+    )
+
+    # calculate the fix frame transform
+    fixed_tf_to_ee = Transform(
+        rotation=Rotation.from_euler(
+            seq="ZYX", angles=[-90.0, -90.0, -90.0], degrees=True
+        ),
+        translation=np.zeros(3),
+    )
+
+    # calculate the robot action with change of frame
+    tf_robot = fixed_tf_to_ee.inverse() * tf_umi * fixed_tf_to_ee
+
+    target_robot_ee = tf_robot.to_rep(
+        to_rep="euler", seq="ZYX", degrees=True, euler_in_rpy=True
+    )
+
+    # keep the gripper state
+    robot_action = np.concatenate([target_robot_ee, umi_action[6:]])
+
+    return robot_action
 
 
 def interpolate_gripper_state(data_path: str) -> None:
