@@ -2,7 +2,7 @@ import os
 import rclpy
 import dora
 import pyarrow as pa
-from typing import Dict, Callable, Optional, Any, Union, Literal
+from typing import Dict, Callable, Optional, Any, Literal
 from dataclasses import dataclass
 
 from robot_common.robot_setups.astrabot.astrabot_control import AstrabotControl
