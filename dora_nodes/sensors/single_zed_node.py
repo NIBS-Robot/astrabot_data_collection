@@ -56,9 +56,7 @@ VISUALIZE_DEPTH = bool(int(os.getenv("VISUALIZE_DEPTH", "0")))
 DEPTH_FILTER = bool(int(os.getenv("DEPTH_FILTER", "1")))
 
 # A simplified map of resolution strings to ZED resolution enums
-ZED_RESOLUTION_STR = os.getenv(
-    "ZED_RESOLUTION", "HD720"
-).upper()  # Changed to HD720 to match our config
+ZED_RESOLUTION_STR = os.getenv("ZED_RESOLUTION", "HD720").upper()  # Changed to HD720 to match our config
 RESOLUTION_MAP = {
     "HD2K": sl.RESOLUTION.HD2K,
     "HD1080": sl.RESOLUTION.HD1080,
