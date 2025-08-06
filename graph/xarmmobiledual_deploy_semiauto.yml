@@ -54,7 +54,8 @@ nodes:
   # ================Local Annotation Interface===============
   - id: play_chess_interface
     custom:
-      source: ../../robot_planning/chess/interface/play_chess_interface.py
+      source: ../../robot_planning/chess/interface/chess_dora_node.py
+      # source: ../../robot_planning/chess/interface/play_chess_interface.py
       inputs:
         image: mask_node/image_vis
         tick: dora/timer/millis/100
@@ -138,7 +139,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30 # Hardware update rate.
-        VISUALIZE: 0
+        VISUALIZE: 1
 
   - id: right_wrist_camera
     custom:
@@ -153,7 +154,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30 # Hardware update rate.
-        VISUALIZE: 0
+        VISUALIZE: 1
 
   - id: mask_node
     custom:
@@ -228,9 +229,9 @@ nodes:
       outputs:
         - action_pred
       envs:
-        CKPT_PATH: /media/qtus-szx/T7/checkpoints/play_chess/pi0_bbx/190000
+        CKPT_PATH: /media/qtus-szx/T7/checkpoints/play_chess/remote/135000
         CONFIG_NAME: xarm_mobile_dual
-        N_ACTION_STEPS: 25
+        N_ACTION_STEPS: 20
         DEFAULT_PROMPT: ""
 
   - id: action_buffer
