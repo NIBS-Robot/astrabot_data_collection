@@ -6,6 +6,7 @@ LastEditTime: 2025-07-16 18:51:55
 FilePath: /robot_learning/robot_learning/data_collection_dora/node/recorders/recorder_node.py
 Description:
 
+DEPRECATED: Use `dataset_recorder_node.py` instead.
 """
 
 import os

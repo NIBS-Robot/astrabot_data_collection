@@ -32,6 +32,8 @@ nodes:
         # data_actions_right: control_right/action
         data_boardcast: recorder/data_collection_instruction
         # data_recording_started:
+        # publisher
+        publisher_attributes: publisher_converter/publisher_attribute
       outputs:
         - teleop_TABLE_XARM
       envs:
@@ -40,7 +42,7 @@ nodes:
         TOKIO_WORKER_THREADS: 5
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
-        LIVEKIT_TOKEN_PORT: 5000  
+        LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: dual-room
         LIVEKIT_IDENTITY: TABLE_XARM
 
@@ -269,6 +271,14 @@ nodes:
         MODE: data_collection
         ROBOT_TYPE: xarm_dual
         DATA_RETRIVAL_LATENCY: "0.001"
+
+  - id: publisher_converter
+    custom:
+      source: ../node/recorders/publisher_converter.py
+      inputs:
+        episode_status: recorder/episode_status
+      outputs:
+        - publisher_attribute
 
   - id: recorder
     custom:
