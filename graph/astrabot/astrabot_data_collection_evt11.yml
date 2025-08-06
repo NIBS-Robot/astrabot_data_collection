@@ -2,7 +2,7 @@
 nodes:
   - id: teleop
     custom:
-      source: ../../node/teleop/astrabot_teleop_node.py
+      source: ../../node/teleop/teleop_all_in_one_node_dual.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
@@ -26,12 +26,12 @@ nodes:
         - Axis_LJS
       envs:
         SERVER_CONFIG: ../../node/teleop/config/teleop/server_config_new.yaml
-        TELEOP_CONFIG: ../../node/teleop/config/teleop_config.yaml
+        # TELEOP_CONFIG: ../../node/teleop/config/teleop_config.yaml
 
   # ==========Control Node==========
   - id: control_astrabot
     custom:
-      source: ../../node/robot/astrabot_control_node.py
+      source: ../../robot_common/dora_nodes/robot/astrabot_control_node.py
       inputs:
         action_l: teleop/Action_L
         action_r: teleop/Action_R
@@ -53,7 +53,7 @@ nodes:
         - action_right_filter
       envs:
         TELEOP_MODE: 1
-        ROBOT_TYPE: evt1b
+        ROBOT_TYPE: evt11
         OUTPUT_RAW_VR: 1
         OUTPUT_FILTERED_VR: 1
         ENABLE_VR_FILTERING: 1
@@ -61,7 +61,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../node/keyboard/keyboard_node.py
+      source: ../../robot_common/dora_nodes/keyboard/keyboard_node.py
       inputs:
         tick: dora/timer/millis/5
       outputs:
@@ -74,7 +74,7 @@ nodes:
   # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../node/astrabot_camera/zedcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -87,14 +87,10 @@ nodes:
         ZED_RESOLUTION: HD720
         FPS: 30
         VISUALIZE: 1
-        ENABLE_DEPTH: 0
-        VISUALIZE_DEPTH: 0
-        DEPTH_FILTER: 0
-        DEBUG: 1
 
   - id: left_wrist_camera
     custom:
-      source: ../../node/robot/astrabot_webcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -109,7 +105,7 @@ nodes:
 
   - id: right_wrist_camera
     custom:
-      source: ../../node/robot/astrabot_webcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -124,7 +120,7 @@ nodes:
 
   - id: chest_camera
     custom:
-      source: ../../node/robot/astrabot_fisheyecam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node_fisheye.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -137,10 +133,32 @@ nodes:
         FPS: 30
         VISUALIZE: 1
 
-  # ================Data recorder===============
-  - id: obs_buffer
+
+  # ================Planning Node===============
+  - id: planning
     custom:
-      source: ../../node/recorder/observation_node.py
+      source: ../../robot_planning/nodes/simple_planning_node.py
+      inputs:
+        next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
+        reset: teleop/Button_B
+        terminate: keyboard/esc
+        episode_status: recorder/episode_status
+      outputs:
+        - skill_info
+        - skill_id
+        - skill_instruction
+        - initial_condition
+        - terminal_condition
+        - exit
+      envs:
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_pack_pink_glass.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
+
+
+  # ================Data recorder===============
+  - id: data_buffer
+    custom:
+      source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
         tick: dora/timer/millis/33
         observation_images_head: head_camera/right_image
@@ -164,39 +182,36 @@ nodes:
         stop: keyboard/esc
       outputs:
         - obs_dict
+        - obs_dict_remote
       envs:
-        DATASET_CONFIG: ../../config/astrabot/astrabot_features_no_chassis.yaml
+        MODE: data_collection
+        ROBOT_TYPE: xarm_dual
+        DATA_RETRIVAL_LATENCY: "0.001"
 
   - id: recorder
     custom:
-      source: ../../node/recorder/recorder_node.py
+      source: ../node/recorders/dataset_recorder_node.py
       inputs:
-        obs_dict: obs_buffer/obs_dict
-        # Keyboard control. TODO: use teleop instead.
+        obs_dict: data_buffer/obs_dict
         record_toggle: teleop/Button_A
-        breakpoints_success: teleop/Button_X
-        breakpoints_recovered: teleop/Button_LJS
-        breakpoints_fail: teleop/Button_RJS
-        # Save status control.
-        status_abort: keyboard/backspace
-        status_success: keyboard/space
-        status_fail: keyboard/shift_l
-        status_recovered: keyboard/ctrl_l
-        # Terminate the program.
+        status_abort: teleop/Fun_status_abort
+        status_smooth: teleop/Fun_status_smooth
+        status_fail: teleop/Fun_status_fail
+        status_corrected: teleop/Fun_status_corrected
         terminate: keyboard/esc
+        update_skill: planning/skill_instruction
       outputs:
         - episode_status
-        - initial_condition
-        - terminal_condition
-        - instruction
+        - data_collection_instruction
       envs:
-        DATASET_CONFIG: ../../config/astrabot/astrabot_features_no_chassis.yaml
-        COLLECTOR_NAME: "yubohua,rongzipeng"
-        IMAGE_WRITER_THREADS: 16
+        ROBOT_TYPE: astrabot_evt11
+        SKILL_CONFIG: ../config/astrabot/astrabot_features.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
+        COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
-        GROUNDED_SKILL_PATH: ../planning/grounded_skills/evt11_task_id_receive_rice/skills
-        SEND_SKILL_CONDITIONS: 1
-        ROBOT_NAME: astrabot_evt11
+        IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
-        USE_SAY: 1
+        USE_DEPTH: 1
+        TASK_ID: astrabot_evt11:dafan
+        FPS: 30
         # RESUME_PATH: 
