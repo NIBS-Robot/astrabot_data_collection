@@ -11,21 +11,21 @@ Description: EVT series task configs.
 from robot_common.robot_setups import RobotSetupConfig
 from robot_learning.robot import (
     RobotConfig,
-    EVT1CArmConfig
+    AstrabotConfig
 )
-from robot_common.robot_setups.evt.evt_data_configs import (
-    EVT1CArmDataCfg,
+from robot_common.robot_setups.astrabot.astrabot_data_configs import (
+    AstrabotDataCfg,
     DataTransformConfig,
 )
 from dataclasses import dataclass, field
 
 
-@RobotSetupConfig.register_subclass("evt1c_arm")
+@RobotSetupConfig.register_subclass("Astrabot")
 @dataclass
-class EVT1CArmTaskConfig(RobotSetupConfig):
+class AstrabotTaskConfig(RobotSetupConfig):
     """
-    The task config for the EVT1C arm.
+    The task config for the Astrabot arm.
     """
     # Default to xarm_wsg config.
-    robot: RobotConfig = field(default_factory=EVT1CArmConfig)
-    data_transform: DataTransformConfig = field(default_factory=EVT1CArmDataCfg)
+    robot: RobotConfig = field(default_factory=AstrabotConfig)
+    data_transform: DataTransformConfig = field(default_factory=AstrabotDataCfg)
