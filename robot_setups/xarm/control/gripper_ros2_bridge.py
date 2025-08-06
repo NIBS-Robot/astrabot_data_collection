@@ -90,27 +90,6 @@ class BridgeNode(Node):
         return True
 
     def step_l(self, gripper_position: float):
-        if not self.hold_gripper_left:
-            if gripper_position > 0.9:
-                self.trigger_gripper_left = True
-
-            if self.trigger_gripper_left:
-                if gripper_position < 0.1:
-                    self.hold_gripper_left = True
-                    self.trigger_gripper_left = False
-
-        if self.hold_gripper_left:
-            if gripper_position > 0.9:
-                self.trigger_gripper_left = True
-
-            if self.trigger_gripper_left:
-                if gripper_position < 0.1:
-                    self.hold_gripper_left = False
-                    self.trigger_gripper_left = False
-
-        if self.hold_gripper_left or self.trigger_gripper_left:
-            gripper_position = 1.0
-
         self.gripper_pos_cmd_quest_left = gripper_position
         msg = Float64()
         msg.data = gripper_position
@@ -119,27 +98,6 @@ class BridgeNode(Node):
         return None
 
     def step_r(self, gripper_position: float):
-        if not self.hold_gripper_right:
-            if gripper_position > 0.9:
-                self.trigger_gripper_right = True
-
-            if self.trigger_gripper_right:
-                if gripper_position < 0.1:
-                    self.hold_gripper_right = True
-                    self.trigger_gripper_right = False
-
-        if self.hold_gripper_right:
-            if gripper_position > 0.9:
-                self.trigger_gripper_right = True
-
-            if self.trigger_gripper_right:
-                if gripper_position < 0.1:
-                    self.hold_gripper_right = False
-                    self.trigger_gripper_right = False
-
-        if self.hold_gripper_right:
-            gripper_position = 1.0
-
         self.gripper_pos_cmd_quest_right = gripper_position
         msg = Float64()
         msg.data = gripper_position
