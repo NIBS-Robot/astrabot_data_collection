@@ -185,7 +185,7 @@ nodes:
         - obs_dict_remote
       envs:
         MODE: data_collection
-        ROBOT_TYPE: xarm_dual
+        ROBOT_TYPE: astrabot_evt11
         DATA_RETRIVAL_LATENCY: "0.001"
 
   - id: recorder
@@ -207,7 +207,7 @@ nodes:
         ROBOT_TYPE: astrabot_evt11
         SKILL_CONFIG: ../config/astrabot/astrabot_features.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
-        COLLECTOR_NAME: Yu-chin
+        COLLECTOR_NAME: yanjunwang
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
