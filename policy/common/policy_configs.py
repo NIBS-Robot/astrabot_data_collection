@@ -85,7 +85,7 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     data_transform_override: DataTransformConfig | None = None
 
     def __post_init__(self):
-        self.pretrained_path = None  # initialized by draccus.
+        self.pretrained_path: str | None = None  # initialized by draccus.
         if not self.device or not is_torch_device_available(self.device):
             auto_device = auto_select_torch_device()
             logging.warning(

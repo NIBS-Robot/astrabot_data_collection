@@ -45,8 +45,10 @@ class SmolVLAConfig(PreTrainedConfig):
         }
     )
 
-    max_state_dim: int = 32
-    max_action_dim: int = 32
+    # By default, it was 32 for state and 32 for action.
+    # We changed it to 34 and 20 respectively for our settings.
+    max_state_dim: int = 34
+    max_action_dim: int = 20
 
     # Image preprocessing
     data_transform_override: DataTransformConfig = field(
@@ -69,14 +71,6 @@ class SmolVLAConfig(PreTrainedConfig):
     # left and right wrist cameras in addition to the top camera.
     # TODO(smolvla): Think of how to handle our case with a mixture of datasets.
     empty_cameras: int = 0
-
-    # Converts the joint and gripper values from the standard Aloha space to
-    # the space used by the pi internal runtime which was used to train the base model.
-    # adapt_to_pi_aloha: bool = False
-
-    # Converts joint dimensions to deltas with respect to the current state before passing to the model.
-    # Gripper dimensions will remain in absolute values.
-    # use_delta_joint_actions_aloha: bool = False
 
     # Tokenizer
     tokenizer_max_length: int = 48
