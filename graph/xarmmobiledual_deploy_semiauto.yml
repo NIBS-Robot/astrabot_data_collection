@@ -54,7 +54,7 @@ nodes:
   # ================Local Annotation Interface===============
   - id: play_chess_interface
     custom:
-      source: ../../robot_common/dora_nodes/sensors/play_chess_interface.py
+      source: ../../robot_planning/chess/interface/play_chess_interface.py
       inputs:
         image: mask_node/image_vis
         tick: dora/timer/millis/100
@@ -63,7 +63,7 @@ nodes:
         - uv_data
         - reset_image
       envs:
-        HOST: 127.0.0.1
+        HOST: 0.0.0.0
         PORT: 5000
         CHESS_COLOR: blue
 

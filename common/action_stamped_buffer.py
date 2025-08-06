@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-05 15:16:09
+LastEditTime: 2025-07-30 15:16:09
 FilePath: /code/policy_learning_pipline/robot_learning/deployment/common/action_stamped_buffer.py
 Description: Stamped action buffer for deployment.
 ChangeLog:
@@ -23,7 +23,7 @@ from robot_common.utils.action_util import (
     interpolate_smoothing_joint_angles_with_gripper,
 )
 # from enum import Enum
-
+from robot_policy_deploy.common.lipo import ActionLiPo
 
 # # @numba.jit(nopython=True)
 # def append_action_stamped_with_interpolation(
@@ -899,3 +899,459 @@ class RTCDualBuffer:
     def reset(self):
         self.action_buffer_left.reset()
         self.action_buffer_right.reset()
+
+
+# ==================== Single Action LiPo Buffer ====================
+class SingleActionLiPoBuffer:
+    def __init__(
+        self,
+        sample_fps: float = 15.0,
+        control_fps: float = 200.0,
+        replan_threshold: int = 0,
+        action_exec_offset: int = 0,
+        interpolate_safe_redundancy: int = 0,
+        # LiPo parameters
+        chunk_size: int = 100,
+        blending_horizon: int = 10,
+        action_dim: int = 7,
+        len_time_delay: int = 3,
+        dt: float = 0.0333,
+        epsilon_blending: float = 0.02,
+        epsilon_path: float = 0.003,
+        solver: str = "CLARABEL",
+    ):
+        """Async action buffer with LiPo optimization.
+        Trigger replanning when the action buffer falls below a certain threshold.
+
+        Args:
+            sample_fps: Sampling frequency
+            control_fps: Control frequency
+            replan_threshold: Replanning threshold
+            action_exec_offset: Action execution offset
+            interpolate_safe_redundancy: Safe redundancy for interpolation
+            chunk_size: LiPo chunk size for optimization
+            blending_horizon: LiPo blending horizon
+            action_dim: Action dimension
+            len_time_delay: Time delay length for LiPo
+            dt: Time step for LiPo
+            epsilon_blending: Epsilon for blending in LiPo
+            epsilon_path: Epsilon for path in LiPo
+            solver: Solver for LiPo optimization
+        """
+        self.action_buffer = deque([])
+
+        self.interpolation_ratio = (
+            control_fps / sample_fps
+        )  # interpolation num per step.
+        self.replan_threshold = replan_threshold  # replan thres after interpolation.
+        self.action_exec_offset = action_exec_offset  # TODO
+        self.interpolate_safe_redundancy = interpolate_safe_redundancy
+
+        # LiPo parameters
+        self.chunk_size = chunk_size
+        self.blending_horizon = blending_horizon
+        self.action_dim = action_dim
+        self.len_time_delay = len_time_delay
+        self.dt = dt
+        self.epsilon_blending = epsilon_blending
+        self.epsilon_path = epsilon_path
+        self.solver = solver
+
+        # Initialize LiPo optimizer
+        self.lipo = ActionLiPo(
+            solver=solver,
+            chunk_size=chunk_size,
+            blending_horizon=blending_horizon,
+            action_dim=action_dim,
+            len_time_delay=len_time_delay,
+            dt=dt,
+            epsilon_blending=epsilon_blending,
+            epsilon_path=epsilon_path
+        )
+
+        # Store previous actions for blending
+        self.prev_actions = None
+        self.prev_actions_len = 0
+
+        self.lock = threading.Lock()
+        print(
+            f"!!Interpolation ratio: {self.interpolation_ratio}, Replan threshold: {self.replan_threshold}, "
+            f"Action exec offset: {self.action_exec_offset}, Interpolate safe redundancy: {self.interpolate_safe_redundancy}"
+        )
+        print(
+            f"!!LiPo - Chunk size: {chunk_size}, Blending horizon: {blending_horizon}, "
+            f"Action dim: {action_dim}, Time delay: {len_time_delay}, DT: {dt}, "
+            f"Epsilon blending: {epsilon_blending}, Epsilon path: {epsilon_path}"
+        )
+
+    @property
+    def replanning_needed(self):
+        return len(self.action_buffer) <= self.replan_threshold
+
+    def update_action(self, action, current_pose=None):
+        """
+        Update action with LiPo optimization.
+        Two scenarios:
+        1. The action buffer is empty - [current_pose, action]
+        2. The action buffer is not empty - [action_buffer[-1], action]
+
+        Args:
+            - action: (action_length, action_dim)
+            - current_pose: (pose_dim, ), action_dim = pose_dim + 1(gripper)
+        """
+
+        def update_function_thread(action, current_pose):
+            if len(self.action_buffer) == 0:
+                # Empty buffer, use action as is
+                action_to_process = action
+            else:
+                # Apply action exec offset and concatenate with last action
+                action_to_process = action[self.action_exec_offset:, ...]
+                new_action_gripper = action_to_process[0, -1]  # (1, )
+                last_action = self.action_buffer[-1][
+                    np.newaxis, ...
+                ]  # (1, action_length, action_dim)
+                last_action[0, -1] = new_action_gripper
+                action_to_process = np.concatenate(
+                    [last_action, action_to_process], axis=0
+                )  # (action_length + action_length, action_dim)
+
+            # Ensure action_to_process has the correct length for LiPo
+            if len(action_to_process) != self.chunk_size:
+                if len(action_to_process) < self.chunk_size:
+                    # Pad with the last action if too short
+                    last_action_repeated = np.tile(action_to_process[-1:], (self.chunk_size - len(action_to_process), 1))
+                    action_to_process = np.concatenate([action_to_process, last_action_repeated], axis=0)
+                else:
+                    # Truncate if too long
+                    action_to_process = action_to_process[:self.chunk_size]
+
+            # Apply LiPo optimization
+            if self.prev_actions is not None and self.prev_actions_len > 0:
+                # Use LiPo to optimize with blending
+                optimized_actions, _ = self.lipo.solve(
+                    action_to_process, 
+                    self.prev_actions, 
+                    self.prev_actions_len
+                )
+                if optimized_actions is not None:
+                    action_to_process = optimized_actions
+                else:
+                    print("Warning: LiPo optimization failed, using original actions")
+            else:
+                # First time, no previous actions for blending
+                optimized_actions, _ = self.lipo.solve(
+                    action_to_process, 
+                    np.array([]), 
+                    0
+                )
+                if optimized_actions is not None:
+                    action_to_process = optimized_actions
+                else:
+                    print("Warning: LiPo optimization failed, using original actions")
+
+            # Store current actions for next blending
+            self.prev_actions = action_to_process.copy()
+            self.prev_actions_len = min(len(action_to_process), self.blending_horizon)
+
+            # Interpolate the optimized actions
+            action_length = action_to_process.shape[0]
+            action_interpolated = interpolate_action_with_gripper(
+                action=action_to_process,
+                interpolation_num=int(self.interpolation_ratio * action_length)
+                + self.interpolate_safe_redundancy,
+            )
+            
+            with self.lock:
+                self.action_buffer.extend(action_interpolated)
+
+        # Create and start thread with proper arguments
+        thread = threading.Thread(
+            target=update_function_thread, args=(action, current_pose)
+        )
+        thread.start()
+
+    def pop(self):
+        with self.lock:
+            if len(self.action_buffer) == 0:
+                return None
+            return self.action_buffer.popleft()
+
+    def reset(self):
+        with self.lock:
+            self.action_buffer.clear()
+            self.prev_actions = None
+            self.prev_actions_len = 0
+            self.lipo.reset_log()
+
+    def get_lipo_log(self):
+        """Get LiPo optimization logs"""
+        return self.lipo.get_log()
+
+    def print_lipo_times(self):
+        """Print LiPo optimization timing statistics"""
+        self.lipo.print_solved_times()
+
+
+# ==================== Dual Action LiPo Buffer ====================
+class DualActionLiPoBuffer:
+    def __init__(
+        self,
+        sample_fps: float = 15.0,
+        control_fps: float = 200.0,
+        replan_threshold: int = 0,
+        action_exec_offset: int = 0,
+        interpolate_safe_redundancy: int = 0,
+        # LiPo parameters
+        chunk_size: int = 100,
+        blending_horizon: int = 10,
+        action_dim: int = 7,  # Per arm action dimension
+        len_time_delay: int = 3,
+        dt: float = 0.0333,
+        epsilon_blending: float = 0.02,
+        epsilon_path: float = 0.003,
+        solver: str = "CLARABEL",
+    ):
+        """Dual arm action buffer with LiPo optimization.
+        Send replanning trigger when the action buffer is empty.
+
+        Args:
+            sample_fps: Sampling frequency
+            control_fps: Control frequency
+            replan_threshold: Replanning threshold
+            action_exec_offset: Action execution offset
+            interpolate_safe_redundancy: Safe redundancy for interpolation
+            chunk_size: LiPo chunk size for optimization
+            blending_horizon: LiPo blending horizon
+            action_dim: Action dimension per arm
+            len_time_delay: Time delay length for LiPo
+            dt: Time step for LiPo
+            epsilon_blending: Epsilon for blending in LiPo
+            epsilon_path: Epsilon for path in LiPo
+            solver: Solver for LiPo optimization
+        """
+        # Initialize LiPo optimizers for left and right arms
+        self.lipo_left = ActionLiPo(
+            solver=solver,
+            chunk_size=chunk_size,
+            blending_horizon=blending_horizon,
+            action_dim=action_dim,
+            len_time_delay=len_time_delay,
+            dt=dt,
+            epsilon_blending=epsilon_blending,
+            epsilon_path=epsilon_path
+        )
+        
+        self.lipo_right = ActionLiPo(
+            solver=solver,
+            chunk_size=chunk_size,
+            blending_horizon=blending_horizon,
+            action_dim=action_dim,
+            len_time_delay=len_time_delay,
+            dt=dt,
+            epsilon_blending=epsilon_blending,
+            epsilon_path=epsilon_path
+        )
+
+        # Store previous actions for blending
+        self.prev_actions_left = None
+        self.prev_actions_right = None
+        self.prev_actions_len = 0
+
+        # Initialize action buffers
+        self.action_buffer_left = deque([])
+        self.action_buffer_right = deque([])
+        
+        # Buffer parameters
+        self.interpolation_ratio = control_fps / sample_fps
+        self.replan_threshold = replan_threshold
+        self.action_exec_offset = action_exec_offset
+        self.interpolate_safe_redundancy = interpolate_safe_redundancy
+        self.blending_horizon = blending_horizon
+        self.chunk_size = chunk_size  # Add missing chunk_size attribute
+
+        self.lock = threading.Lock()
+        print(
+            f"!!Dual LiPo - Interpolation ratio: {self.interpolation_ratio}, "
+            f"Replan threshold: {self.replan_threshold}, Action exec offset: {self.action_exec_offset}, "
+            f"Interpolate safe redundancy: {self.interpolate_safe_redundancy}"
+        )
+        print(
+            f"!!Dual LiPo - Chunk size: {chunk_size}, Blending horizon: {blending_horizon}, "
+            f"Action dim per arm: {action_dim}, Time delay: {len_time_delay}, DT: {dt}, "
+            f"Epsilon blending: {epsilon_blending}, Epsilon path: {epsilon_path}"
+        )
+
+    @property
+    def replanning_needed(self):
+        return (
+            len(self.action_buffer_left) <= self.replan_threshold
+            and len(self.action_buffer_right) <= self.replan_threshold
+        )
+
+    def update_action(self, action, current_pose=None):
+        """
+        Update dual arm actions with LiPo optimization.
+        
+        Args:
+            - action: (action_length, action_dim_total) where action_dim_total = left_dim + right_dim
+            - current_pose: (pose_dim, ), pose_dim = left_pose_dim + right_pose_dim
+        """
+        # Split action into left and right arm actions
+        action_dim_per_arm = action.shape[-1] // 2
+        action_left = action[..., :action_dim_per_arm]
+        action_right = action[..., action_dim_per_arm:]
+
+        def update_function_thread(action_left, action_right, current_pose):
+            # Process left arm
+            if len(self.action_buffer_left) == 0:
+                action_left_to_process = action_left
+            else:
+                action_left_to_process = action_left[self.action_exec_offset:, ...]
+                new_action_gripper_left = action_left_to_process[0, -1]
+                last_action_left = self.action_buffer_left[-1][np.newaxis, ...]
+                last_action_left[0, -1] = new_action_gripper_left
+                action_left_to_process = np.concatenate([last_action_left, action_left_to_process], axis=0)
+
+            # Process right arm
+            if len(self.action_buffer_right) == 0:
+                action_right_to_process = action_right
+            else:
+                action_right_to_process = action_right[self.action_exec_offset:, ...]
+                new_action_gripper_right = action_right_to_process[0, -1]
+                last_action_right = self.action_buffer_right[-1][np.newaxis, ...]
+                last_action_right[0, -1] = new_action_gripper_right
+                action_right_to_process = np.concatenate([last_action_right, action_right_to_process], axis=0)
+
+            # Ensure actions have the correct length for LiPo
+            if len(action_left_to_process) != self.chunk_size:
+                if len(action_left_to_process) < self.chunk_size:
+                    # Pad with the last action if too short
+                    last_action_repeated = np.tile(action_left_to_process[-1:], (self.chunk_size - len(action_left_to_process), 1))
+                    action_left_to_process = np.concatenate([action_left_to_process, last_action_repeated], axis=0)
+                else:
+                    # Truncate if too long
+                    action_left_to_process = action_left_to_process[:self.chunk_size]
+
+            if len(action_right_to_process) != self.chunk_size:
+                if len(action_right_to_process) < self.chunk_size:
+                    # Pad with the last action if too short
+                    last_action_repeated = np.tile(action_right_to_process[-1:], (self.chunk_size - len(action_right_to_process), 1))
+                    action_right_to_process = np.concatenate([action_right_to_process, last_action_repeated], axis=0)
+                else:
+                    # Truncate if too long
+                    action_right_to_process = action_right_to_process[:self.chunk_size]
+
+            # Apply LiPo optimization for left arm
+            if self.prev_actions_left is not None and self.prev_actions_len > 0:
+                optimized_actions_left, _ = self.lipo_left.solve(
+                    action_left_to_process, 
+                    self.prev_actions_left, 
+                    self.prev_actions_len
+                )
+                if optimized_actions_left is not None:
+                    action_left_to_process = optimized_actions_left
+                else:
+                    print("Warning: LiPo optimization failed for left arm, using original actions")
+            else:
+                optimized_actions_left, _ = self.lipo_left.solve(
+                    action_left_to_process, 
+                    np.array([]), 
+                    0
+                )
+                if optimized_actions_left is not None:
+                    action_left_to_process = optimized_actions_left
+                else:
+                    print("Warning: LiPo optimization failed for left arm, using original actions")
+
+            # Apply LiPo optimization for right arm
+            if self.prev_actions_right is not None and self.prev_actions_len > 0:
+                optimized_actions_right, _ = self.lipo_right.solve(
+                    action_right_to_process, 
+                    self.prev_actions_right, 
+                    self.prev_actions_len
+                )
+                if optimized_actions_right is not None:
+                    action_right_to_process = optimized_actions_right
+                else:
+                    print("Warning: LiPo optimization failed for right arm, using original actions")
+            else:
+                optimized_actions_right, _ = self.lipo_right.solve(
+                    action_right_to_process, 
+                    np.array([]), 
+                    0
+                )
+                if optimized_actions_right is not None:
+                    action_right_to_process = optimized_actions_right
+                else:
+                    print("Warning: LiPo optimization failed for right arm, using original actions")
+
+            # Store current actions for next blending
+            self.prev_actions_left = action_left_to_process.copy()
+            self.prev_actions_right = action_right_to_process.copy()
+            self.prev_actions_len = min(len(action_left_to_process), self.blending_horizon)
+
+            # Interpolate the optimized actions
+            action_length_left = action_left_to_process.shape[0]
+            action_length_right = action_right_to_process.shape[0]
+            
+            action_interpolated_left = interpolate_action_with_gripper(
+                action=action_left_to_process,
+                interpolation_num=int(self.interpolation_ratio * action_length_left)
+                + self.interpolate_safe_redundancy,
+            )
+            
+            action_interpolated_right = interpolate_action_with_gripper(
+                action=action_right_to_process,
+                interpolation_num=int(self.interpolation_ratio * action_length_right)
+                + self.interpolate_safe_redundancy,
+            )
+            
+            with self.lock:
+                self.action_buffer_left.extend(action_interpolated_left)
+                self.action_buffer_right.extend(action_interpolated_right)
+
+        # Create and start thread with proper arguments
+        thread = threading.Thread(
+            target=update_function_thread, args=(action_left, action_right, current_pose)
+        )
+        thread.start()
+
+    def pop(self):
+        with self.lock:
+            if (
+                len(self.action_buffer_left) == 0
+                or len(self.action_buffer_right) == 0
+            ):
+                return None
+            action_left = self.action_buffer_left.popleft()
+            action_right = self.action_buffer_right.popleft()
+            return np.concatenate([action_left, action_right], axis=-1)
+
+    def reset(self):
+        with self.lock:
+            self.action_buffer_left.clear()
+            self.action_buffer_right.clear()
+            self.prev_actions_left = None
+            self.prev_actions_right = None
+            self.prev_actions_len = 0
+            self.lipo_left.reset_log()
+            self.lipo_right.reset_log()
+
+    def get_lipo_log(self):
+        """Get LiPo optimization logs for both arms"""
+        return {
+            'left': self.lipo_left.get_log(),
+            'right': self.lipo_right.get_log()
+        }
+
+    def print_lipo_times(self):
+        """Print LiPo optimization timing statistics for both arms"""
+        print("Left arm LiPo statistics:")
+        self.lipo_left.print_solved_times()
+        print("Right arm LiPo statistics:")
+        self.lipo_right.print_solved_times()
+    
+    
+            
+        
