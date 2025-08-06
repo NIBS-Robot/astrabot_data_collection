@@ -1,26 +1,16 @@
-'''
+"""
 Author: JihaiZhao jihai518@gmail.com
 Date: 2025-07-28 16:44:23
 LastEditors: JihaiZhao jihai518@gmail.com
 LastEditTime: 2025-07-28 18:52:32
 FilePath: /code/projects/robot_policy_deploy/node/policy/pi0_dual_multi_policy.py
-Description: 
-'''
-import logging
+Description:
+"""
+
 import os
 import time
-from typing import Dict, Any, Optional
-import jax.numpy as jnp
 import numpy as np
-import pathlib
 
-import policy_learning.policy.pi0_jax.models.model as _model
-import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
-from policy_learning.policy.pi0_jax.training import checkpoints as _checkpoints
-from policy_learning.policy.pi0_jax.pi0_base_policy import Pi0JaxPolicy
-from policy_learning.policy.pi0_jax import transforms
-from policy_learning.policy.pi0_jax.models import tokenizer
-from common.robot_setups.xarm.xarm_setup_configs import XarmDualPI0JaxSetupConfig
 import dora
 import pyarrow as pa
 from common.utils.transform_util import Transform
@@ -77,19 +67,19 @@ def main():
     default_prompt = str(os.getenv("DEFAULT_PROMPT"))
     start_policy_index = int(os.getenv("START_POLICY_INDEX"))
     N_ACTION_STEPS = int(os.getenv("N_ACTION_STEPS"))
-    
+
     # Create policy manager
     jax_policy_manager = JaxVlaPolicyManager(ckpt_path, default_prompt)
-    
+
     # Initialize the first policy
     print(f"🔄 Initializing first policy (index {start_policy_index})...")
     success = jax_policy_manager.sync_load_policy(start_policy_index)
     if not success:
         print("❌ Failed to initialize first policy")
         return
-    
+
     print("✅ Finish init policy")
-    
+
     # ================Initialize dora.===============
     node = dora.Node()
     prompt = None
@@ -104,9 +94,11 @@ def main():
                     if policy is None:
                         print("❌ No policy available")
                         continue
-                    
+
                     time_start = time.time()
-                    action_pred, state = process_observation(policy, norm_stats, obs_dict, prompt)
+                    action_pred, state = process_observation(
+                        policy, norm_stats, obs_dict, prompt
+                    )
                     time_end = time.time()
                     print(f"time cost: {time_end - time_start}")
 
@@ -141,13 +133,17 @@ def main():
                     start_policy_index += 1
                     if start_policy_index >= jax_policy_manager.total_policies:
                         start_policy_index = 0
-                    print(f"[Policy Node] Updating start_policy_index to: {start_policy_index}")
+                    print(
+                        f"[Policy Node] Updating start_policy_index to: {start_policy_index}"
+                    )
                     success = jax_policy_manager.switch_to_policy(start_policy_index)
                     if success:
                         print(f"[Policy Node] Switched to policy {start_policy_index}")
                     else:
-                        print(f"[Policy Node] Failed to switch to policy {start_policy_index}")
-                        
+                        print(
+                            f"[Policy Node] Failed to switch to policy {start_policy_index}"
+                        )
+
     print("[Policy Node] Exiting.")
     return
 

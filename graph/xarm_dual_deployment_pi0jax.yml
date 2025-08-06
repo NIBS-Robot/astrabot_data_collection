@@ -160,7 +160,7 @@ nodes:
   #       CKPT_PATH: /media/qtus/T7/checkpoints/pi0_jax/test/rel_pose/60000
   #       CONFIG_NAME: pi0_xarm_dual
   #       DEFAULT_PROMPT: "Pour the breans from the cup to the target, and place the cup on the holder"
-  
+
   # Single policy.
   - id: policy
     custom:
@@ -191,12 +191,12 @@ nodes:
   #       N_ACTION_STEPS: 10
   #       DEFAULT_PROMPT: "Open the blue travel bag in the center of the head camera frame"
   #       START_POLICY_INDEX: 1
-  
+
   - id: action_buffer
     custom:
       source: ../node/action/dual_action_buffer_node.py
       # source: ../node/action/dual_action_buffer_joint_node.py
-      inputs: 
+      inputs:
         rollout_toggle: keyboard/space
         action_popping_tick: dora/timer/millis/5
         # ideal it receives action_pred from policy node through fastapi.
@@ -208,7 +208,7 @@ nodes:
         - action_right_exec
         - replan_trigger
       envs:
-        INTERPOLATION_NUM: 250 
+        INTERPOLATION_NUM: 250
 
   # - id: action_buffer
   #   custom:
