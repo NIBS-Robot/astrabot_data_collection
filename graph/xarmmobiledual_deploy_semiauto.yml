@@ -2,7 +2,7 @@ nodes:
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../robot_common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: action_buffer/action_left_exec
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -23,7 +23,7 @@ nodes:
 
   - id: control_right
     custom:
-      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../robot_common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: action_buffer/action_right_exec
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -44,7 +44,7 @@ nodes:
 
   - id: language_input_node
     custom:
-      source: ../../common/dora_nodes/input/language_input_node.py
+      source: ../../robot_common/dora_nodes/input/language_input_node.py
       inputs:
         start_typing: keyboard/alt_l
       outputs:
@@ -70,7 +70,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../common/dora_nodes/keyboard/keyboard_mutable_node.py
+      source: ../../robot_common/dora_nodes/keyboard/keyboard_mutable_node.py
       inputs:
         tick: dora/timer/millis/5
         disable_keys: language_input_node/disable_keys
@@ -90,7 +90,7 @@ nodes:
   # # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_zed_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -112,7 +112,7 @@ nodes:
 
   - id: fisheye_camera
     custom:
-      source: ../../common/dora_nodes/sensors/webcam_node.py
+      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
@@ -127,7 +127,7 @@ nodes:
 
   - id: left_wrist_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_realsense_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
@@ -142,7 +142,7 @@ nodes:
 
   - id: right_wrist_camera
     custom:
-      source: ../../common/dora_nodes/sensors/single_realsense_node.py
+      source: ../../robot_common/dora_nodes/sensors/single_realsense_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
         stop: keyboard/esc
@@ -157,7 +157,7 @@ nodes:
 
   - id: mask_node
     custom:
-      source: ../../common/dora_nodes/sensors/add_mask.py
+      source: ../../robot_common/dora_nodes/sensors/add_mask.py
       inputs:
         image: head_camera/right_image
         uv_data: play_chess_interface/uv_data
@@ -173,7 +173,7 @@ nodes:
 
   - id: obs_buffer
     custom:
-      source: ../../common/dora_nodes/data_buffer/obs_buffer_node.py
+      source: ../../robot_common/dora_nodes/data_buffer/obs_buffer_node.py
       inputs:
         # tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         observation_images_right_eye: mask_node/image_vis
@@ -218,7 +218,7 @@ nodes:
 
   - id: policy
     custom:
-      source: ../node/policy/pi0_test.py
+      source: ../node/policy/pi0_deploy.py
       inputs:
         obs_dict: obs_buffer/obs_dict
         stop: keyboard/esc
@@ -229,7 +229,7 @@ nodes:
         - action_pred
       envs:
         CKPT_PATH: /media/qtus-szx/T7/checkpoints/play_chess/pi0_bbx/190000
-        CONFIG_NAME: pi0_xarm_mobile_dual_pasta
+        CONFIG_NAME: xarm_mobile_dual
         N_ACTION_STEPS: 25
         DEFAULT_PROMPT: ""
 
