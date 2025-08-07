@@ -10,10 +10,13 @@ Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查�
 from robot_common.robot_setups.xarm_wsg.control.xarm_wsg_robot_control import (
     XarmWsgRobotControl,
 )
-from robot_data_collection.scripts.umi_data_utils import umi_action_to_robot_action
+
+# from robot_data_collection.scripts.umi_data_utils import umi_action_to_robot_action
 import pandas as pd
 import numpy as np
 import time
+from robot_common.utils.transform_util import Transform
+from robot_common.data_types import RotationRepr
 
 
 def read_trajectory_from_parquet(file_path: str):
@@ -39,6 +42,21 @@ def read_trajectory_from_parquet(file_path: str):
         for action in actions
     ]
 
+    tf_robot = None
+    actions = []
+    for i, action in enumerate(actions):
+        # get action in robot frame
+        umi_action_translation = action[:3]
+        umi_action_rotation = action[3:9]
+        tf_umi = Transform.from_rep(
+            tf=np.concatenate([umi_action_translation, umi_action_rotation]),
+            from_rep=RotationRepr.ROTATION_6D,
+        )
+        if i == 0:
+            tf_robot = tf_umi
+        else:
+            tf_robot = tf_robot.inverse() * tf_umi
+        actions.append(tf_robot)
     print(f"Loaded {len(actions)} actions from {file_path}")
     return actions
 
@@ -54,12 +72,26 @@ def execute_trajectory(robot: XarmWsgRobotControl, actions: list, delay: float =
     print(f"Executing trajectory with {len(actions)} actions...")
 
     for i, action in enumerate(actions):
-        # convert the umi action to robot action
-        action = umi_action_to_robot_action(action, data_type="test")
+        # get robot ee pose
+        robot_ee_pose = robot.get_state()["ee_pose"]
+        tf_robot = Transform.from_rep(
+            tf=np.concatenate([robot_ee_pose, np.zeros(3)]),
+            from_rep=RotationRepr.EULER,
+            seq="ZYX",
+            degrees=False,
+            euler_in_rpy=True,
+        )
+
+        # convert the goal at umi frame to robot frame
+        tf_robot = tf_robot * action
+        robot_ee_pose = tf_robot.to_rep(
+            to_rep=RotationRepr.EULER, seq="ZYX", degrees=False
+        )
+
         try:
             # Execute the action
             # print(f"Executing action {i + 1}/{len(actions)}: {action}")
-            robot.step(action)
+            robot.step(robot_ee_pose)
             print(f"Executed action {i + 1}/{len(actions)}")
 
             # Wait for the specified delay
