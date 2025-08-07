@@ -1,0 +1,69 @@
+nodes:
+
+  - id: rerun_launcher
+    custom:
+      source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_launch_node.py
+      inputs:
+        tick: dora/timer/millis/50
+      outputs:
+        - stop
+      envs:
+        DASHBOARD_NAME: dora_vis
+        RECORDING_ID: dora_vis_id
+
+  - id: rerun_tf_vis
+    custom:
+      source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
+      inputs:
+        # data: rerun_fakedata_pub/fake_tf
+        # data: teleop/Action_R
+        data: control_left/ee_pose
+        # data: teleop/Action_Head
+      envs:
+        DASHBOARD_NAME: dora_vis
+        RECORDING_ID: dora_vis_id
+        TF_NAME: fake_tf
+        WITH_GRIPPER: 0
+
+  - id: rerun_tf_vis_base
+    custom:
+      source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
+      # inputs:
+        # data: rerun_fakedata_pub/fake_tf
+        # data: teleop/Action_R
+        # data: control_left/ee_pose
+        # data: teleop/Action_Head
+      envs:
+        IS_BASE: 1
+        DASHBOARD_NAME: dora_vis
+        RECORDING_ID: dora_vis_id
+        TF_NAME: fake_tf_base
+        WITH_GRIPPER: 0
+
+
+  - id: control_left
+    custom:
+      source: ../../../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
+      inputs:
+        action: teleop/Action_L
+        state_tick: dora/timer/millis/20 # Publish state at 50Hz.
+        reset: teleop/Button_Y
+        # stop: keyboard/esc
+      outputs:
+        - joint_angle
+        - ee_pose
+        - gripper_position
+        - action
+      envs:
+        XARM_IP: 192.168.10.241 # TODO: specify the ip address.
+        TELEOP_MODE: 1
+
+  - id: umi_dataset_publisher
+    custom:
+      source: ../../../../robot_data_collection/node/dataset/umi_dataset_publisher_node.py
+      inputs:
+        tick: dora/timer/millis/50
+      outputs:
+        - stop
+      envs:
+        DATASET_PATH: /home/house1/do-spaces/datasets/xarm_umi/UMI_100_2025-07-31/data/chunk-000
