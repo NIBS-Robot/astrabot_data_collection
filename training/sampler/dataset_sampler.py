@@ -683,7 +683,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
             episode_indices = set()
 
             # Add first frame of first skill
-            episode_indices.add(global_start_of_ep)
+            # episode_indices.add(global_start_of_ep)
 
             # Add frames at each breakpoint
             for breakpoint in breakpoints:
