@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:52:39
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-30 12:15:32
-FilePath: /rndcode/projects/common/robot_setups/xarm_umi/xarm_umi_data_configs.py
+LastEditTime: 2025-08-07 12:21:46
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_data_configs.py
 Description:
 """
 
@@ -34,9 +34,8 @@ class XarmUmiDataCfg(DataTransformConfig):
             transform_fn={
                 f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
                     ActionConversionTransform(
-                        from_repr=PoseControlRepr.EULER,
+                        from_repr=PoseControlRepr.QUAT,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
                     )
                 ],
             }

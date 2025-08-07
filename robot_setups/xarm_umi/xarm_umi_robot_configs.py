@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 17:04:34
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-30 12:15:25
-FilePath: /rndcode/projects/common/robot_setups/xarm_umi/xarm_umi_robot_configs.py
+LastEditTime: 2025-08-07 13:38:39
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_robot_configs.py
 Description:
 
 """
@@ -41,9 +41,9 @@ class XarmUmiConfig(RobotConfig):
         default_factory=lambda: {
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.EULER,
-                shape=(7,),
-                fps=75,
+                rep=PoseControlRepr.QUAT,
+                shape=(8,),
+                fps=200,
             )
         }
     )
