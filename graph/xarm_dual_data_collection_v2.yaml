@@ -33,7 +33,7 @@ nodes:
         data_boardcast: recorder/data_collection_instruction
         # data_recording_started:
         # publisher
-        publisher_attributes: publisher_converter/publisher_attribute
+        #publisher_attributes: publisher_converter/publisher_attribute
       outputs:
         - teleop_TABLE_XARM
       envs:
@@ -272,13 +272,13 @@ nodes:
         ROBOT_TYPE: xarm_dual
         DATA_RETRIVAL_LATENCY: "0.001"
 
-  - id: publisher_converter
-    custom:
-      source: ../node/recorders/publisher_converter.py
-      inputs:
-        episode_status: recorder/episode_status
-      outputs:
-        - publisher_attribute
+  # - id: publisher_converter
+  #   custom:
+  #     source: ../node/recorders/publisher_converter.py
+  #     inputs:
+  #       episode_status: recorder/episode_status
+  #     outputs:
+  #       - publisher_attribute
 
   - id: recorder
     custom:
