@@ -53,7 +53,7 @@ def umi_action_to_robot_action(
         umi_action_rotation = umi_action[3:6]
         tf_umi = Transform(
             rotation=Rotation.from_euler(
-                seq="ZYX", angles=umi_action_rotation, degrees=True
+                seq="ZYX", angles=umi_action_rotation[[2, 1, 0]], degrees=True
             ),
             translation=umi_action_translation,
         )
