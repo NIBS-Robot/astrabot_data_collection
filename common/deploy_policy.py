@@ -21,17 +21,18 @@ from robot_policy_deploy.deploy_configs import (
 # from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
 
 
-# class SequencialSkillPolicyWrapper:
-#     def __init__(
-#         self,
-#         cfg: DeployMultiPolicyPipelineConfig,
-#     ):
-#         self.cfg = cfg
-#         self.policy_manager = SequentialSkillPolicyManager(
-#             skill_policy_config_mapping=cfg.skill_policy_config_mapping,
-#             gpu_device=cfg.device
-#         )
-        
+class SequencialSkillPolicyWrapper:
+    def __init__(
+        self,
+        cfg: DeployMultiPolicyPipelineConfig,
+    ):
+        self.cfg = cfg
+        self.policy_manager = SequentialSkillPolicyManager(
+            skill_policy_config_mapping=cfg.skill_policy_config_mapping,
+            gpu_device=cfg.device
+        )
+
+
 
 class DeployPolicyWrapper:
     """
@@ -88,7 +89,10 @@ class DeployPolicyWrapper:
         Args:
             obs_dict (Dict[str, torch.Tensor]): Observation dictionary.
         """
+        obs_dict = {}
         for key, tensor in batch.items():
+            if key not in self.cfg.sensor_features:
+                continue
             this_shape = self.cfg.sensor_features[key].shape
             if self.cfg.sensor_features[key].dtype == FeatureType.VISUAL \
                     or self.cfg.sensor_features[key].dtype == FeatureType.IMAGE \
@@ -98,28 +102,28 @@ class DeployPolicyWrapper:
                     # Reshape tensor to (h, w, c)
                     this_shape = (this_shape[1], this_shape[2], this_shape[0])
                 if self.norm_images:
-                    batch[key] = (
+                    obs_dict[key] = (
                         torch.tensor(tensor, dtype=torch.float32)
                         .reshape(1, self.cfg.n_obs_steps, *this_shape)
                         .permute(0, 1, 4, 2, 3) / 255.0  # To channel-first format.
                     )
                 else:
-                    batch[key] = (
+                    obs_dict[key] = (
                         torch.tensor(tensor, dtype=torch.uint8)
                         .reshape(1, self.cfg.n_obs_steps, *this_shape)
                         .permute(0, 1, 4, 2, 3)  # To channel-first format.
                     )
             else:
                 # Handle low-dimensional state features.
-                batch[key] = torch.tensor(tensor).reshape(
+                obs_dict[key] = torch.tensor(tensor).reshape(
                     1, self.cfg.n_obs_steps, *this_shape
                 )
 
         # Preprocess the sensor data.
-        batch = self.sensor_preprocessor(batch, eval_mode=True)
+        obs_dict = self.sensor_preprocessor(obs_dict, eval_mode=True)
         if self.cfg.prompt is not None:
-            batch[PROMPT_PREFIX] = [self.cfg.prompt]
-        return batch
+            obs_dict[PROMPT_PREFIX] = [self.cfg.prompt]
+        return obs_dict
 
     @torch.no_grad()
     def predict_action(self, batch: dict[str, torch.Tensor]):
@@ -156,7 +160,7 @@ class DeployPolicyWrapper:
         # - Use output processor to split the actio
         action_dim = action_pred.shape[-1]
         if action_dim == 20:
-            
+
             action_pred_left = action_exec[..., :10]
             action_pred_right = action_exec[..., 10:]
 
@@ -185,24 +189,25 @@ class DeployPolicyWrapper:
                     action_pred_right[..., -1:],
                 ]
             )
-        # elif action_dim == 10:
-        #     # parent_pose_tf = Transform.from_rep(
-        #     #     batch["observation_states_ee_pose"][0, -1, ...],
-        #     #     from_rep="rotation_6d",
-        #     # )
-        #     relative_pose_tf = Transform.from_rep(
-        #         action_exec[..., :9],
-        #         from_rep="rotation_6d",
-        #     )
-        #     # Convert to absolute pose.
-        #     target_pose_tf = relative_pose_tf.to_absolute(parent_pose_tf)
-        #     target_pose = target_pose_tf.to_rep(
-        #         "euler", seq="ZYX", degrees=False, euler_in_rpy=True
-        #     )
-        #     action_pred_euler = np.hstack([target_pose, action_exec[..., 9:]])
-            # assert action_pred_euler.shape == (self.cfg.n_action_steps, 7)
+        elif action_dim == 10:
+            # parent_pose_tf = Transform.from_rep(
+            #     batch["observation_states_ee_pose"][0, -1, ...],
+            #     from_rep="rotation_6d",
+            # )
+            relative_pose_tf = Transform.from_rep(
+                action_exec[..., :9],
+                from_rep="rotation_6d",
+            )
+            # Convert to absolute pose.
+            target_pose_tf = relative_pose_tf.to_absolute(parent_pose_tf)
+            target_pose = target_pose_tf.to_rep(
+                "euler", seq="ZYX", degrees=False, euler_in_rpy=True
+            )
+            action_pred_euler = np.hstack([target_pose, action_exec[..., 9:]])
+            assert action_pred_euler.shape == (self.cfg.n_action_steps, 7)
         # else:
         #     raise ValueError(f"Action dimension {action_dim} is not supported.")
+        print(f"[DeployPolicyWrapper] Action pred euler: {action_pred_euler}")
         return action_pred_euler
 
     @torch.no_grad()
