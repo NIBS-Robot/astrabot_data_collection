@@ -16,7 +16,7 @@ import threading
 import numpy as np
 from typing import Dict, Any, Optional
 
-from robot_policy_deploy.common.deploy_policy_pi0 import Pi0DeployPolicyWrapper
+from robot_policy_deploy.common.policy.deploy_policy_pi0 import Pi0DeployPolicyWrapper
 from policy_learning.policy.pi0_jax.pi0_jax_config import Pi0JaxConfig
 from robot_common.data_types import FeatureType
 

@@ -10,7 +10,7 @@ Description: Dual arm action buffer node with LiPo optimization
 import dora
 import numpy as np
 import pyarrow as pa
-from robot_policy_deploy.common.action_stamped_buffer import DualActionLiPoBuffer
+from robot_policy_deploy.common.action.action_stamped_buffer import DualActionLiPoBuffer
 import os
 # from robot_learning.common.transform import Transform
 

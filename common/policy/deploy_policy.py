@@ -18,7 +18,7 @@ from robot_policy_deploy.deploy_configs import (
     # DeployMultiPolicyPipelineConfig,
 )
 # from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
-# from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
+# from robot_policy_deploy.common.policy.multi_policy_manager import SequentialSkillPolicyManager
 
 
 # class SequencialSkillPolicyWrapper:

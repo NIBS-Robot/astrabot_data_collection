@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-06 12:17:34
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-06 15:35:42
+LastEditTime: 2025-08-06 21:30:26
 FilePath: /rndcode/projects/robot_policy_deploy/node/action/action_buffer_node_v3.py
 Description: action buffer node v3:
 - Initialize the action buffer based on the registered setup name.
@@ -15,7 +15,7 @@ import os
 import dora
 import pyarrow as pa
 from robot_common.robot_setups import RobotConfig
-from robot_policy_deploy.common.action_buffers_v3 import MultiActionBuffer
+from robot_policy_deploy.common.action.action_buffers_v3 import MultiActionBuffer
 
 
 def main():

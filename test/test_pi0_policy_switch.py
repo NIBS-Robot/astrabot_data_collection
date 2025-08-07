@@ -14,7 +14,7 @@ import time
 import argparse
 import numpy as np
 
-from robot_policy_deploy.common.multi_policy_manager_jax import JaxVlaPolicyManager
+from robot_policy_deploy.common.policy.multi_policy_manager_jax import JaxVlaPolicyManager
 from robot_common.robot_setups.xarm.xarm_setup_configs import XarmDualPI0JaxSetupConfig
 
 

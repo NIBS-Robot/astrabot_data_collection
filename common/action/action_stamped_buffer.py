@@ -23,7 +23,7 @@ from robot_common.utils.action_util import (
     interpolate_smoothing_joint_angles_with_gripper,
 )
 # from enum import Enum
-from robot_policy_deploy.common.lipo import ActionLiPo
+from robot_policy_deploy.common.action.lipo import ActionLiPo
 
 # # @numba.jit(nopython=True)
 # def append_action_stamped_with_interpolation(

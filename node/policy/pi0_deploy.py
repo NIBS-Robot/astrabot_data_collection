@@ -12,7 +12,7 @@ import json
 import time
 import dora
 import pyarrow as pa
-from robot_policy_deploy.common.deploy_policy_pi0 import Pi0DeployPolicyWrapper
+from robot_policy_deploy.common.policy.deploy_policy_pi0 import Pi0DeployPolicyWrapper
 import policy_learning.policy.pi0_jax.pi0_jax_config as _pi0_jax_config
 from robot_common.robot_setups.xarm.xarm_setup_configs import (
     XarmDualPI0JaxSetupConfig,

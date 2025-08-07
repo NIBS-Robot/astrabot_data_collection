@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang
 Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-06 20:01:37
-FilePath: /rndcode/projects/robot_policy_deploy/common/deploy_policy_wrapper_v3.py
+LastEditTime: 2025-08-06 21:33:24
+FilePath: /rndcode/projects/robot_policy_deploy/common/policy/deploy_policy_wrapper_v3.py
 Description:
 TODO: This is for v3 deployment code, still implementing.
 - More flexible handling of the output postprocessing, including the relativity conversion.
@@ -18,7 +18,7 @@ import numpy as np
 from typing import Dict
 from robot_common.data_types import FeatureType
 from robot_common.constants import PROMPT_PREFIX
-from robot_policy_deploy.deploy_configs import (
+from robot_policy_deploy.deploy_configs_v3 import (
     SinglePolicyDeployConfig,
 )
 from robot_common.utils.pytorch_util import dict_apply
