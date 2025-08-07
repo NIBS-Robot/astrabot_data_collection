@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 from robot_common.utils.transform_util import Transform, Rotation
+from robot_common.data_types import RotationRepr
 
 
 def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
@@ -37,38 +38,98 @@ def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
     return umi_action
 
 
-def umi_action_to_robot_action(umi_action: np.ndarray) -> np.ndarray:
+def umi_action_to_robot_action(
+    umi_action: np.ndarray, data_type: str = "euler"
+) -> np.ndarray:
     """
-    Convert the umi action (x, y, z, roll, pitch, yaw, gripper_states) in umi gripper frame
-    to the robot action (x, y, z, roll, pitch, yaw, gripper_states) in robot gripper frame.
+    Convert the umi action (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame
+    to the robot action (x, y, z, euler/rotation_6d, gripper_states) in robot gripper frame.
     """
-    # change the umi action to tf
-    umi_action_translation = umi_action[:3]
-    umi_action_rotation = umi_action[3:6]
-    tf_umi = Transform(
-        rotation=Rotation.from_euler(
-            seq="ZYX", angles=umi_action_rotation, degrees=True
-        ),
-        translation=umi_action_translation,
-    )
+    assert data_type in ["euler", "rotation_6d"], "Invalid data type"
 
-    # calculate the fix frame transform
-    fixed_tf_to_ee = Transform(
-        rotation=Rotation.from_euler(
-            seq="ZYX", angles=[-90.0, -90.0, -90.0], degrees=True
-        ),
-        translation=np.zeros(3),
-    )
+    if data_type == "euler":
+        # change the umi action to tf
+        umi_action_translation = umi_action[:3]
+        umi_action_rotation = umi_action[3:6]
+        tf_umi = Transform(
+            rotation=Rotation.from_euler(
+                seq="ZYX", angles=umi_action_rotation, degrees=True
+            ),
+            translation=umi_action_translation,
+        )
 
-    # calculate the robot action with change of frame
-    tf_robot = fixed_tf_to_ee.inverse() * tf_umi * fixed_tf_to_ee
+        # calculate the fix frame transform
+        fixed_tf_to_ee = Transform(
+            rotation=Rotation.from_euler(
+                seq="ZYX", angles=[-90.0, -90.0, -90.0], degrees=True
+            ),
+            translation=np.zeros(3),
+        )
 
-    target_robot_ee = tf_robot.to_rep(
-        to_rep="euler", seq="ZYX", degrees=True, euler_in_rpy=True
-    )
+        # calculate the robot action with change of frame
+        tf_robot = tf_umi * fixed_tf_to_ee.inverse()
 
-    # keep the gripper state
-    robot_action = np.concatenate([target_robot_ee, umi_action[6:]])
+        target_robot_ee = tf_robot.to_rep(
+            to_rep=RotationRepr.EULER, seq="ZYX", degrees=True, euler_in_rpy=True
+        )
+
+        # keep the gripper state
+        robot_action = np.concatenate([target_robot_ee, umi_action[6:]])
+
+    elif data_type == "rotation_6d":
+        umi_action_translation = umi_action[:3]
+        umi_action_rotation = umi_action[3:9]
+
+        # Create transform from umi action using from_rep method
+        tf_umi = Transform.from_rep(
+            tf=np.concatenate([umi_action_translation, umi_action_rotation]),
+            from_rep=RotationRepr.ROTATION_6D,
+        )
+
+        # calculate the fix frame transform
+        fixed_tf_to_ee = Transform(
+            rotation=Rotation.from_euler(
+                seq="ZYX", angles=[-90.0, -90.0, -90.0], degrees=True
+            ),
+            translation=np.zeros(3),
+        )
+
+        # calculate the robot action with change of frame
+        tf_robot = tf_umi * fixed_tf_to_ee.inverse()
+
+        # Convert to rotation_6d representation
+        robot_action = tf_robot.to_rep(to_rep=RotationRepr.ROTATION_6D)
+
+        # keep the gripper state
+        robot_action = np.concatenate([robot_action, umi_action[9:]])
+
+    elif data_type == "test":
+        umi_action_translation = umi_action[:3]
+        umi_action_rotation = umi_action[3:9]
+
+        # Create transform from umi action using from_rep method
+        tf_umi = Transform.from_rep(
+            tf=np.concatenate([umi_action_translation, umi_action_rotation]),
+            from_rep=RotationRepr.ROTATION_6D,
+        )
+
+        # calculate the fix frame transform
+        fixed_tf_to_ee = Transform(
+            rotation=Rotation.from_euler(
+                seq="ZYX", angles=[-90.0, -90.0, -90.0], degrees=True
+            ),
+            translation=np.zeros(3),
+        )
+
+        # calculate the robot action with change of frame
+        tf_robot = tf_umi * fixed_tf_to_ee.inverse()
+
+        target_robot_ee = tf_robot.to_rep(
+            to_rep=RotationRepr.EULER, seq="ZYX", degrees=True, euler_in_rpy=True
+        )
+
+        # keep the gripper state
+        robot_action = np.concatenate([target_robot_ee, umi_action[9:]])
 
     return robot_action
 
