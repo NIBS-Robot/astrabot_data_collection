@@ -21,16 +21,16 @@ from robot_policy_deploy.deploy_configs import (
 # from robot_policy_deploy.common.multi_policy_manager import SequentialSkillPolicyManager
 
 
-class SequencialSkillPolicyWrapper:
-    def __init__(
-        self,
-        cfg: DeployMultiPolicyPipelineConfig,
-    ):
-        self.cfg = cfg
-        self.policy_manager = SequentialSkillPolicyManager(
-            skill_policy_config_mapping=cfg.skill_policy_config_mapping,
-            gpu_device=cfg.device
-        )
+# class SequencialSkillPolicyWrapper:
+#     def __init__(
+#         self,
+#         cfg: DeployMultiPolicyPipelineConfig,
+#     ):
+#         self.cfg = cfg
+#         self.policy_manager = SequentialSkillPolicyManager(
+#             skill_policy_config_mapping=cfg.skill_policy_config_mapping,
+#             gpu_device=cfg.device
+#         )
 
 
 
@@ -189,22 +189,22 @@ class DeployPolicyWrapper:
                     action_pred_right[..., -1:],
                 ]
             )
-        elif action_dim == 10:
-            # parent_pose_tf = Transform.from_rep(
-            #     batch["observation_states_ee_pose"][0, -1, ...],
-            #     from_rep="rotation_6d",
-            # )
-            relative_pose_tf = Transform.from_rep(
-                action_exec[..., :9],
-                from_rep="rotation_6d",
-            )
-            # Convert to absolute pose.
-            target_pose_tf = relative_pose_tf.to_absolute(parent_pose_tf)
-            target_pose = target_pose_tf.to_rep(
-                "euler", seq="ZYX", degrees=False, euler_in_rpy=True
-            )
-            action_pred_euler = np.hstack([target_pose, action_exec[..., 9:]])
-            assert action_pred_euler.shape == (self.cfg.n_action_steps, 7)
+        # elif action_dim == 10:
+        #     # parent_pose_tf = Transform.from_rep(
+        #     #     batch["observation_states_ee_pose"][0, -1, ...],
+        #     #     from_rep="rotation_6d",
+        #     # )
+        #     relative_pose_tf = Transform.from_rep(
+        #         action_exec[..., :9],
+        #         from_rep="rotation_6d",
+        #     )
+        #     # Convert to absolute pose.
+        #     target_pose_tf = relative_pose_tf.to_absolute(parent_pose_tf)
+        #     target_pose = target_pose_tf.to_rep(
+        #         "euler", seq="ZYX", degrees=False, euler_in_rpy=True
+        #     )
+        #     action_pred_euler = np.hstack([target_pose, action_exec[..., 9:]])
+        #     assert action_pred_euler.shape == (self.cfg.n_action_steps, 7)
         # else:
         #     raise ValueError(f"Action dimension {action_dim} is not supported.")
         print(f"[DeployPolicyWrapper] Action pred euler: {action_pred_euler}")
