@@ -2,9 +2,9 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 19:34:27
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-07 16:17:56
+LastEditTime: 2025-08-07 16:43:52
 FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_action_publisher_node.py
-Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+Description:
 """
 
 # from robot_data_collection.scripts.umi_data_utils import umi_action_to_robot_action
