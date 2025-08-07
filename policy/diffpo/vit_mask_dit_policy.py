@@ -835,4 +835,4 @@ class DiffPoDiTMaskPolicy(PreTrainedPolicy):
         batch = self.normalizer.normalize(batch)
         naction = self.diffpo_model.predict_action(batch)
         action = self.normalizer[ACTION].unnormalize(naction)
-        return ActionPredictionOutput(action=action, action_meta=None)
+        return ActionPredictionOutput(action=action)

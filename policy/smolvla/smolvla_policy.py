@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-30 21:08:22
+LastEditTime: 2025-08-05 14:35:55
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -190,7 +190,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
         original_action_dim = self.config.action_feature[ACTION].shape[-1]
         nactions = nactions[:, :, :original_action_dim]
         actions = self.normalizer[ACTION].unnormalize(nactions)
-        return ActionPredictionOutput(action=actions, action_meta=None)
+        return ActionPredictionOutput(action=actions)
 
     def forward(
         self,

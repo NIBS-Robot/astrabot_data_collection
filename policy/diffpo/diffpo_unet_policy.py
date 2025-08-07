@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-01-23 18:05:27
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 12:20:01
+LastEditTime: 2025-08-05 14:37:56
 FilePath: /rndcode/projects/policy_learning/policy/diffpo/diffpo_unet_policy.py
 Description: Flow matching diffusion policy using U-Net model.
 
@@ -454,4 +454,4 @@ class DiffPoUnetPolicy(PreTrainedPolicy):
         # print(f"Predict action batch after normalization: {batch[ACTION]}")
         naction = self.diffpo_model.predict_action(batch)
         action = self.normalizer[ACTION].unnormalize(naction)
-        return ActionPredictionOutput(action=action, action_meta=None)
+        return ActionPredictionOutput(action=action)
