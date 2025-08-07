@@ -4,7 +4,7 @@ Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan siyuan.huang@quantgroup.com
 LastEditTime: 2025-03-05 15:16:09
 FilePath: /code/policy_learning_pipline/robot_learning/deployment/common/action_stamped_buffer.py
-Description: Stamped action buffer for deployment.
+Description: TODO: deprecated. use action_buffers.py instead.
 ChangeLog:
 """
 

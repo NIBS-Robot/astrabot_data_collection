@@ -1,3 +1,7 @@
+"""
+TODO: Deprecate this. Left for reference.
+"""
+
 import time
 import torch
 import logging
@@ -124,13 +128,14 @@ class DeployPolicyWrapper:
         batch = self._preprocess_obs(batch)
         # Here, data format is the same as inside of dataset class except that the batch dimension is added.
 
-        if self.cfg.use_relative_action:
-            # Prepare the parent pose for each action.
-            for action_key, parent_pose_key in self.cfg.action_relative_to_pose.items():
-                self.parent_pose_tf_mapping[action_key] = Transform.from_rep(
-                    batch[parent_pose_key][0, self.cfg.n_obs_steps - 1, ...],
-                    from_rep="rotation_6d",  # TODO: Get from config.
-                )
+        pose_left_tf = Transform.from_rep(
+                batch["observation_states_ee_pose_left"][0, -1, ...],
+                from_rep="rotation_6d",
+            )
+        pose_right_tf = Transform.from_rep(
+                batch["observation_states_ee_pose_right"][0, -1, ...],
+                from_rep="rotation_6d",
+            )
 
         batch = self.dataset_postprocessor(batch, eval_mode=True)
         batch = self.model_preprocessor(batch, eval_mode=True)

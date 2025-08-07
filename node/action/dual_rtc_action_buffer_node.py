@@ -50,7 +50,7 @@ def main():
         from_repr=RotationRepr.EULER,
         to_repr=RotationRepr.ROTATION_6D,
         # Conversion kwargs.
-        kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
     )
 
     for event in node:

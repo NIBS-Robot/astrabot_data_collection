@@ -13,16 +13,15 @@ import draccus
 import json
 from typing import Dict
 from dataclasses import dataclass, field
-from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
-from policy_learning.training.train_configs import TrainPipelineConfig
-from policy_learning.policy import PreTrainedConfig
-from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
-from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.utils.utils_fn import (
     auto_select_torch_device,
     is_torch_device_available,
 )
+from policy_learning.policy import PreTrainedConfig
+from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.data_transform_fn import DataTransformConfig
+from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
+from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 
 
 @dataclass
@@ -123,40 +122,53 @@ class DeployMultiPolicyPipelineConfig:
 
 
 @dataclass
-class DeployPipelineConfig:
+class SinglePolicyDeployConfig:
     """
-    Config for the policy deployment pipeline.
+    Args:
+        pretrained_policy_path: Path to the pretrained policy.
+        device: Device to load the policy to.
+        n_action_steps: Number of action steps to execute.
+        prompt: Prompt to use for the policy.
+        norm_images: Whether to normalize the images to [0, 1].
+        torch_compile: Whether to use torch compile when loading the model.
+        action_relative_to_pose: Provides a way to override the action relative to pose, TODO: for now used in UMI deployment.
     """
+    # Specify these by user.
     pretrained_policy_path: str
-    pretrained_policy: PreTrainedConfig | None = None
-    device: str | torch.device | None = None
-    # Number of action steps to execute.\
-    n_obs_steps: int | None = None
+    device: str | torch.device = "cuda"
+    # Number of action steps to execute.
+    # If not provided, use the n_action_steps in the pretrained policy.
     n_action_steps: int | None = None
-    chunk_size: int | None = None
-    action_interpolation: int | None = None
-    # This provides an override for the use_relative_action in the pretrained policy.
-    use_relative_action: bool | None = None
-    action_relative_to_pose: Dict[str, str] | None = None
+    control_fps: float | None = None  # TODO: should we get this from robot config?
+    interpolation_redundancy: int = 0
+    inference_delay: float = 0  # For determining the action execution offset.
+
+    prompt: str = "Perform the default action."
     norm_images: bool = True  # Pre normalize the images to [0, 1]
+    torch_compile: bool = True  # Whether to use torch compile when loading the model.
+    # Provides a way to override the action relative to pose, TODO: for now used in UMI deployment.
+    action_relative_to_pose: Dict[str, str] | None = None
+    
+    # # The followings are filled from the pretrained policy.
+    # pretrained_policy: PreTrainedConfig | None = None
+    # use_relative_action: bool | None = None
+    # action_meta: Dict[str, PolicyFeatureMeta] | None = None
+    # data_transform: DataTransformConfig | None = None
+    # sensor_features: Dict[str, PolicyFeatureMeta] | None = None
 
-    data_transform: DataTransformConfig | None = None
-
-    # Data retrieval latency in seconds.
-    data_retrieval_latency: float = 0
-
-    # policy_features: Dict[str, PolicyFeatureMeta] | None = None
-    sensor_features: Dict[str, PolicyFeatureMeta] | None = None
-
-    torch_compile: bool = False
-
-    prompt: str | None = None
 
     def __post_init__(self):
         # check pretrained policy path, cuz we are initializing from pretrained policy path.
         assert (
             self.pretrained_policy_path is not None
         ), "pretrained_policy_path must be provided"
+        # init device
+        if not self.device or not is_torch_device_available(self.device):
+            auto_device = auto_select_torch_device()
+            print(
+                f"[DeployPipelineConfig] Device '{self.device}' is not available. Switching to '{auto_device}'."
+            )
+            self.device = auto_device.type
 
         # init policy config
         self.pretrained_policy_path = os.path.expanduser(self.pretrained_policy_path)
@@ -164,6 +176,18 @@ class DeployPipelineConfig:
             pretrained_name_or_path=self.pretrained_policy_path
         )
         self.pretrained_policy.pretrained_path = self.pretrained_policy_path
+        if self.n_action_steps is None:
+            self.n_action_steps = self.pretrained_policy.n_action_steps
+        # init n_obs_steps
+        if self.n_obs_steps is None:
+            self.n_obs_steps = self.pretrained_policy.n_obs_steps
+        # init chunk_size
+        if self.chunk_size is None:
+            self.chunk_size = self.pretrained_policy.chunk_size
+        self.use_relative_action = self.pretrained_policy.use_relative_action
+
+        # init the frequency of the policy:
+        self.policy_fps = self.pretrained_policy.freq
 
         # init task config
         train_config_path = os.path.join(self.pretrained_policy_path, TRAIN_CONFIG_NAME)
@@ -179,55 +203,26 @@ class DeployPipelineConfig:
 
         robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)
         self.data_transform = robot_setup_config.data_transform
-
-        # init device
-        self.device = self.pretrained_policy.device if not self.device else self.device
-        if not self.device or not is_torch_device_available(self.device):
-            auto_device = auto_select_torch_device()
-            logging.warning(
-                f"Device '{self.device}' is not available. Switching to '{auto_device}'."
-            )
-            self.device = auto_device.type
-
-        # init n_action_steps
-        # We can override the n_action_steps in the pretrained policy.
-        # If not provided, use the n_action_steps in the pretrained policy.
-        if self.n_action_steps is None:
-            self.n_action_steps = self.pretrained_policy.n_action_steps
-
-        # init n_obs_steps
-        if self.n_obs_steps is None:
-            self.n_obs_steps = self.pretrained_policy.n_obs_steps
-
-        # init chunk_size
-        if self.chunk_size is None:
-            self.chunk_size = self.pretrained_policy.chunk_size
-
-        # init use_relative_action
-        self.use_relative_action = self.pretrained_policy.use_relative_action
-
         if self.action_relative_to_pose is None:
             self.action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
-
+        self.action_meta = robot_setup_config.robot.actions  # For action relativity conversion.
         # init policy features
         self.sensor_features = robot_setup_config.sensor_features
-        # self.dataset_features = train_cfg.task.dataset_features
 
-        logging.info("====================================================")
-        logging.info("Deploy config:")
-        # logging.info(f"Robot setup: {RobotSetupConfig.get_choice_name(robot_setup_config)}")
-        logging.info(f"Pretrained policy path: {self.pretrained_policy_path}")
-        logging.info(f"Device: {self.device}")
-        logging.info(f"n_action_steps: {self.n_action_steps}")
-        logging.info(f"n_obs_steps: {self.n_obs_steps}")
-        logging.info(f"chunk_size: {self.chunk_size}")
-        logging.info(f"Use relative action: {self.use_relative_action}")
-        logging.info(f"Action relative to pose: {self.action_relative_to_pose}")
-        logging.info("====================================================")
+        print("====================================================")
+        print("Deploy config:")
+        print(f"Pretrained policy path: {self.pretrained_policy_path}")
+        print(f"Device: {self.device}")
+        print(f"n_action_steps: {self.n_action_steps}")
+        print(f"n_obs_steps: {self.n_obs_steps}")
+        print(f"chunk_size: {self.chunk_size}")
+        print(f"Use relative action: {self.use_relative_action}")
+        print(f"Action relative to pose: {self.action_relative_to_pose}")
+        print("====================================================")
 
 
 if __name__ == "__main__":
-    cfg = DeployPipelineConfig(
+    cfg = SinglePolicyDeployConfig(
         pretrained_policy_path="/home/qtus/test_model/080000/pretrained_model/"
     )
     print(cfg)
