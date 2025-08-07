@@ -43,7 +43,7 @@ def read_trajectory_from_parquet(file_path: str):
     return actions
 
 
-def execute_trajectory(robot: XarmWsgRobotControl, actions: list, delay: float = 0.1):
+def execute_trajectory(robot: XarmWsgRobotControl, actions: list, delay: float = 2):
     """Execute a trajectory on the robot.
 
     Args:
@@ -58,6 +58,7 @@ def execute_trajectory(robot: XarmWsgRobotControl, actions: list, delay: float =
         action = umi_action_to_robot_action(action, data_type="test")
         try:
             # Execute the action
+            # print(f"Executing action {i + 1}/{len(actions)}: {action}")
             robot.step(action)
             print(f"Executed action {i + 1}/{len(actions)}")
 
@@ -78,7 +79,7 @@ def test_trajectory_execution(robot_ip: str, parquet_file: str, delay: float = 0
         delay: Delay between actions
     """
     # Initialize robot
-    robot = XarmWsgRobotControl(ip=robot_ip, is_radian=False)
+    robot = XarmWsgRobotControl(xarm_ip=robot_ip, is_radian=False)
 
     try:
         # Activate robot
@@ -110,35 +111,36 @@ def main():
     """Main function to test trajectory execution."""
     # Robot configuration
     robot_ip = "192.168.10.239"  # Change this to your robot's IP
-    parquet_file = "/home/house3/nas/datasets/xarm_umi/UMI_100_2025-07-30/data/chunk-000/episode_000001.parquet"  # Change this to your parquet file
+    parquet_file = "/home/qtus-szx/do-space/datasets/xarm_umi/UMI_100_2025-07-31/data/chunk-000/episode_000001.parquet"  # Change this to your parquet file
 
     # Initialize robot
-    robot = XarmWsgRobotControl(ip=robot_ip, is_radian=False)
+    robot = XarmWsgRobotControl(xarm_ip=robot_ip, is_radian=False)
 
-    try:
-        # Activate robot
-        if not robot.activation():
-            print("Failed to activate robot")
-            return
+    # try:
+    # Activate robot
+    robot.activation()
+    robot.reset()
+    time.sleep(5)
+    # Set new origin (current position as reference)
+    robot.set_new_origin()
+    print("Robot activated and origin set")
 
-        # Set new origin (current position as reference)
-        robot.set_new_origin()
-        print("Robot activated and origin set")
+    # Read trajectory from parquet file
+    actions = read_trajectory_from_parquet(parquet_file)
+    print(f"Loaded {len(actions)} actions from {parquet_file}")
+    time.sleep(5)
+    # Execute trajectory
+    print("Executing trajectory")
+    execute_trajectory(robot, actions, delay=2)
 
-        # Read trajectory from parquet file
-        actions = read_trajectory_from_parquet(parquet_file)
+    print("Trajectory execution completed")
 
-        # Execute trajectory
-        execute_trajectory(robot, actions, delay=0.1)
+    # except Exception as e:
+    #     print(f"Error during execution: {e}")
 
-        print("Trajectory execution completed")
-
-    except Exception as e:
-        print(f"Error during execution: {e}")
-
-    finally:
-        # Close robot connection
-        robot.close()
+    # finally:
+    #     # Close robot connection
+    robot.close()
 
 
 if __name__ == "__main__":
