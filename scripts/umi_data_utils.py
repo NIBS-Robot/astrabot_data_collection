@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-25 19:01:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-07 13:40:37
+LastEditTime: 2025-08-07 15:09:37
 FilePath: /rndcode/projects/robot_data_collection/scripts/umi_data_utils.py
 Description:
 
@@ -20,7 +20,7 @@ def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
     """ """
 
     # change the quest action to the umi action
-    # quest_action[:3] *= 1000.0  # xarm needs mm.
+    # xarm needs mm.
     quest_action_converted = np.concatenate(
         [quest_action[:3] * 1000.0, quest_action[3:]]
     )
@@ -28,13 +28,13 @@ def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
 
 
 def umi_action_to_robot_action(
-    umi_action: np.ndarray, data_type: str = "euler"
+    umi_action: np.ndarray, data_type: str = "quat"
 ) -> np.ndarray:
     """
     Convert the umi action (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame
     to the robot action (x, y, z, euler/rotation_6d, gripper_states) in robot gripper frame.
     """
-    assert data_type in ["euler", "rotation_6d"], "Invalid data type"
+    assert data_type in ["euler", "rotation_6d", "quat", "test"], "Invalid data type"
 
     if data_type == "euler":
         # change the umi action to tf
@@ -119,6 +119,30 @@ def umi_action_to_robot_action(
 
         # keep the gripper state
         robot_action = np.concatenate([target_robot_ee, umi_action[9:]])
+
+    elif data_type == "quat":
+        # umi action is in the base frame.
+        tf_umi = Transform.from_rep(
+            tf=umi_action[:7],
+            from_rep=RotationRepr.QUAT,
+        )
+
+        # calculate the fix frame transform from the quest frame to the robot frame.
+        fixed_tf_to_ee = Transform(
+            rotation=Rotation.from_euler(
+                seq="ZYX", angles=[-90.0, -90.0, -90.0], degrees=True
+            ),
+            translation=np.zeros(3),
+        )
+
+        # calculate the robot action in the base frame
+        tf_robot = tf_umi * fixed_tf_to_ee.inverse()
+
+        # Convert to quat representation
+        robot_action = tf_robot.to_rep(to_rep=RotationRepr.QUAT)
+
+        # keep the gripper state
+        robot_action = np.concatenate([robot_action, umi_action[7:]])
 
     return robot_action
 

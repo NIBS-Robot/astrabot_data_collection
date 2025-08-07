@@ -1,7 +1,7 @@
 # @Author: Junhao Tu junhao.tu@astrabot.com
 # @Date: 2025-07-23 15:06:00
-# @LastEditors: Junhao Tu
-# @LastEditTime: 2025-07-23 15:06:00
+# @LastEditors: Junhao Tu junhao.tu@astrabot.com
+# @LastEditTime: 2025-08-07 14:52:00
 # @FilePath:
 # @Description:
 
@@ -29,46 +29,6 @@ nodes:
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
 
 # ================Quest publishers===============
-  # - id: robot_livekit_publisher
-  #   custom:
-  #     build: cargo build -p livekit-dora-bridge -r
-  #     source: ../../../target/release/livekit-bridge-publisher
-  #     inputs:
-  #       tick: dora/timer/millis/33
-  #       stop: keyboard/esc
-  #       # Action from teleop.
-  #       # data_actions_left: control_left/action
-  #       # data_actions_right: control_right/action
-  #       data_boardcast: recorder/data_collection_instruction
-  #       # data_recording_started:
-  #     envs:
-  #       RUST_LOG: debug
-  #       FPS: 30
-  #       TOKIO_WORKER_THREADS: 4
-  #       LIVEKIT_SERVER_IP: 192.168.10.18
-  #       LIVEKIT_SERVER_PORT: 7880
-  #       LIVEKIT_TOKEN_PORT: 5000
-  #       LIVEKIT_ROOM_NAME: dual-room
-  #       LIVEKIT_IDENTITY: UMI_PUBLISHER
-
-  # - id: robot_livekit_subscriber
-  #   custom:
-  #     build: cargo build -p livekit-dora-bridge -r/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph
-  #     source: ../../../target/release/livekit-bridge-subscriber # replace
-  #     inputs:
-  #       # tick: dora/timer/millis/33
-  #       stop: keyboard/esc
-  #     outputs:
-  #       - teleop_UMI_PUBLISHER
-  #     envs:
-  #       FPS: 30
-  #       LIVEKIT_SERVER_IP: 192.168.10.18
-  #       LIVEKIT_SERVER_PORT: 7880
-  #       LIVEKIT_TOKEN_PORT: 5000
-  #       LIVEKIT_ROOM_NAME: policy-room2
-  #       LIVEKIT_IDENTITY: UMI_SUBSCRIBER
-  #       # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
-
   - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
@@ -184,7 +144,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/33
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_right: umi_right_action_processor/umi_action
+        action_right: umi_right_action_processor/robot_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
