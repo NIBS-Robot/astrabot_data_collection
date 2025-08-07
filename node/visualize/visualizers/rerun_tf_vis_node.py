@@ -89,7 +89,9 @@ class RerunTfVisNode(RerunBaseNode):
             rotation = data[3:]
         elif data.shape == (6,):
             translation = data[:3] / 1000.0 if self.is_mm else data[:3]
-            rotation = Rotation.from_euler("ZYX", data[3:], degrees=False).as_quat()
+            rotation = Rotation.from_euler(
+                "ZYX", data[[5, 4, 3]], degrees=False
+            ).as_quat()
         elif data.shape == (9,):
             print(f"data: {data}")
             translation = data[:3] / 1000.0 if self.is_mm else data[:3]
