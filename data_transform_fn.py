@@ -13,27 +13,18 @@ import copy
 import torch
 import draccus
 import numpy as np
-from typing import Any, Union
+from typing import Any
 import torch.nn.functional as F
 from typing import Dict, List, Tuple
-import torchvision.transforms.v2 as v2
-from dataclasses import dataclass, field
 from robot_common.data_types import (
     RotationRepr,
     PoseControlRepr,
-    ActionRelativity,
 )
+import torchvision.transforms.v2 as v2
+from dataclasses import dataclass, field
+from robot_common.utils.transform_util import Transform
 from robot_common.constants import OBS_STATE_POSE, ACTION_PREFIX
 from robot_common.data_structs import PoseGripperAction, PolicyFeatureMeta
-from robot_common.utils.transform_util import Transform
-
-
-# from robot_common.constants import (
-#     IMAGE_DEFAULT_RAW_SHAPE,
-#     IMAGE_DEFAULT_SHAPE
-# )
-# TODO: We should not import torchvision here.
-# from torchvision.transforms import v2
 
 
 # ============================== Base Data Transform Interface ==============================
@@ -223,8 +214,10 @@ class PoseConversionTransform(DataTransform):
 
     from_repr: RotationRepr | str | None = None
     to_repr: RotationRepr | str | None = None
+    from_kwargs: Dict = field(default_factory=dict)
+    to_kwargs: Dict = field(default_factory=dict)
     # Additional kwargs for the conversion.
-    kwargs: Dict = field(default_factory=dict)
+    kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
 
     def __call__(self, data: np.ndarray | torch.Tensor, **kwargs):
         to_tensor = isinstance(data, torch.Tensor)
@@ -243,7 +236,9 @@ class PoseConversionTransform(DataTransform):
                     cpu_data,
                     from_rep=self.from_repr,
                     to_rep=self.to_repr,
-                    **self.kwargs,
+                    from_kwargs=self.from_kwargs,
+                    to_kwargs=self.to_kwargs,
+                    **self.kwargs,  # TODO: deprecate this
                 )
                 converted_torch = torch.from_numpy(converted).to(data.device)
                 converted_batches.append(converted_torch)
@@ -260,7 +255,9 @@ class PoseConversionTransform(DataTransform):
                     data,
                     from_rep=self.from_repr,
                     to_rep=self.to_repr,
-                    **self.kwargs,
+                    from_kwargs=self.from_kwargs,
+                    to_kwargs=self.to_kwargs,
+                    **self.kwargs,  # TODO: deprecate this
                 )
             else:
                 # Move tensor to CPU before conversion
@@ -269,7 +266,9 @@ class PoseConversionTransform(DataTransform):
                     cpu_data,
                     from_rep=self.from_repr,
                     to_rep=self.to_repr,
-                    **self.kwargs,
+                    from_kwargs=self.from_kwargs,
+                    to_kwargs=self.to_kwargs,
+                    **self.kwargs,  # TODO: deprecate this
                 )
                 # Move back to original device if needed
                 if to_tensor:
@@ -282,134 +281,178 @@ class PoseConversionTransform(DataTransform):
 class ActionConversionTransform(DataTransform):
     """
     Convert the action to the desired representation.
+    TODO: Need to be renamed - indicate that its for pose control action.
     """
 
     # Additional kwargs for the conversion.
     from_repr: RotationRepr | str
     to_repr: RotationRepr | str | None = None
-    kwargs: Dict = field(default_factory=dict)
+    from_kwargs: Dict = field(default_factory=dict)
+    to_kwargs: Dict = field(default_factory=dict)
+    kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
 
     def __call__(self, data: np.ndarray | torch.Tensor, **kwargs):
         to_tensor = isinstance(data, torch.Tensor)
-        if not to_tensor:
-            return PoseGripperAction.convert(
-                data, from_rep=self.from_repr, to_rep=self.to_repr, **self.kwargs
-            )
-        else:
-            return torch.from_numpy(
-                PoseGripperAction.convert(
-                    data, from_rep=self.from_repr, to_rep=self.to_repr, **self.kwargs
-                )
-            )
+        result = PoseGripperAction.convert(
+            data,
+            from_rep=self.from_repr,
+            to_rep=self.to_repr,
+            from_kwargs=self.from_kwargs,
+            to_kwargs=self.to_kwargs,
+            **self.kwargs,  # TODO: deprecate this
+        )
+        return torch.from_numpy(result) if to_tensor else result
 
 
+# @dataclass(frozen=True)
+# class ActionRelativityTransform(DataTransform):
+#     """
+#     Acts on dictionary as we need both pose and action in the dictionary.
+#     """
+
+#     from_repr: RotationRepr | str
+#     to_repr: RotationRepr | str | None = None
+#     relativity: ActionRelativity = ActionRelativity.RELATIVE
+#     # TODO(refector): is there a better way to do this?
+#     action_pose_mapping: Dict[str, str] = field(default_factory=dict)
+#     pose_kwargs: Dict = field(default_factory=dict)
+#     action_kwargs: Dict = field(default_factory=dict)
+
+#     def __post_init__(self):
+#         if self.to_repr is None:
+#             object.__setattr__(self, "to_repr", self.from_repr)
+
+#     def __call__(self, data: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+
+#         match self.relativity:
+#             case ActionRelativity.RELATIVE:
+#                 for action_key, pose_key in self.action_pose_mapping.items():
+#                     pose_tf = Transform.from_rep(data[pose_key], **self.pose_kwargs)
+#                     to_tensor = isinstance(data[action_key], torch.Tensor)
+#                     action_tf = PoseGripperAction.from_rep(
+#                         data[action_key], **self.action_kwargs
+#                     )
+#                     action_tf.to_relative(pose_tf)
+#                     if to_tensor:
+#                         data[action_key] = torch.from_numpy(
+#                             action_tf.to_rep(to_rep=self.to_repr, **self.action_kwargs)
+#                         )
+#                     else:
+#                         data[action_key] = action_tf.to_rep(
+#                             to_rep=self.to_repr, **self.action_kwargs
+#                         )
+#             case ActionRelativity.ABSOLUTE:
+#                 for action_key, pose_key in self.action_pose_mapping.items():
+#                     pose_tf = Transform.from_rep(data[pose_key], **self.pose_kwargs)
+#                     to_tensor = isinstance(data[action_key], torch.Tensor)
+#                     action_tf = PoseGripperAction.from_rep(
+#                         data[action_key], **self.action_kwargs
+#                     )
+#                     action_tf.to_absolute(pose_tf)
+#                     if to_tensor:
+#                         data[action_key] = torch.from_numpy(
+#                             action_tf.to_rep(to_rep=self.to_repr, **self.action_kwargs)
+#                         )
+#                     else:
+#                         data[action_key] = action_tf.to_rep(
+#                             to_rep=self.to_repr, **self.action_kwargs
+#                         )
+#         return data
+
+
+# TODO We need a universal action output transform that can be used for all the robots.
+# Include stuffs like - joint control.
+# class ActionOutputTransform(DataTransform):
+#     """
+#     This transform is used to convert the action output to the desired representation for robot to execute.
+#     """
+
+#     def __call__(self, data: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+#         pass
+
+
+@DataTransform.register_subclass("eef_action_output")
 @dataclass(frozen=True)
-class ActionRelativityTransform(DataTransform):
+class EEFActionOutputTransform(DataTransform):
     """
-    Acts on dictionary as we need both pose and action in the dictionary.
-    """
-
-    from_repr: RotationRepr | str
-    to_repr: RotationRepr | str | None = None
-    relativity: ActionRelativity = ActionRelativity.RELATIVE
-    # TODO(refector): is there a better way to do this?
-    action_pose_mapping: Dict[str, str] = field(default_factory=dict)
-    pose_kwargs: Dict = field(default_factory=dict)
-    action_kwargs: Dict = field(default_factory=dict)
-
-    def __post_init__(self):
-        if self.to_repr is None:
-            object.__setattr__(self, "to_repr", self.from_repr)
-
-    def __call__(self, data: Dict[str, Any], **kwargs) -> Dict[str, Any]:
-
-        match self.relativity:
-            case ActionRelativity.RELATIVE:
-                for action_key, pose_key in self.action_pose_mapping.items():
-                    pose_tf = Transform.from_rep(data[pose_key], **self.pose_kwargs)
-                    to_tensor = isinstance(data[action_key], torch.Tensor)
-                    action_tf = PoseGripperAction.from_rep(
-                        data[action_key], **self.action_kwargs
-                    )
-                    action_tf.to_relative(pose_tf)
-                    if to_tensor:
-                        data[action_key] = torch.from_numpy(
-                            action_tf.to_rep(to_rep=self.to_repr, **self.action_kwargs)
-                        )
-                    else:
-                        data[action_key] = action_tf.to_rep(
-                            to_rep=self.to_repr, **self.action_kwargs
-                        )
-            case ActionRelativity.ABSOLUTE:
-                for action_key, pose_key in self.action_pose_mapping.items():
-                    pose_tf = Transform.from_rep(data[pose_key], **self.pose_kwargs)
-                    to_tensor = isinstance(data[action_key], torch.Tensor)
-                    action_tf = PoseGripperAction.from_rep(
-                        data[action_key], **self.action_kwargs
-                    )
-                    action_tf.to_absolute(pose_tf)
-                    if to_tensor:
-                        data[action_key] = torch.from_numpy(
-                            action_tf.to_rep(to_rep=self.to_repr, **self.action_kwargs)
-                        )
-                    else:
-                        data[action_key] = action_tf.to_rep(
-                            to_rep=self.to_repr, **self.action_kwargs
-                        )
-        return data
-
-
-@dataclass(frozen=True)
-class ActionTransform(DataTransform):
-    """
-    TODO(refactor): Experimental transform that compose repr conversion and relativity transform.
+    TODO(refactor): Experimental transform that compose repr conversion and relativity.
 
     As they basically initialize a Transform class and then convert the action,
     we can aviod initializing the Transform class twice.
     """
-
     from_repr: RotationRepr | str
+    from_kwargs: Dict = field(default_factory=dict)
     to_repr: RotationRepr | str | None = None
-    action_mapping: Dict[str, str] | list[str] = field(default_factory=dict)
-    action_kwargs: Dict = field(default_factory=dict)
-    # If specified, the action will be converted to the desired relativity.
-    relativity: ActionRelativity | str | None = None
-    pose_kwargs: Dict | None = None
-    # to_tensor: bool = True
+    to_kwargs: Dict = field(default_factory=dict)
+    split_pattern: Dict[str, Dict[str, Tuple[int, int]]] | None = None
 
     def __post_init__(self):
         if self.to_repr is None:
             object.__setattr__(self, "to_repr", self.from_repr)
 
-    def __call__(self, data: Dict[str, Any], **kwargs) -> Dict[str, Any]:
-        # print(data)
-        for action_key in self.action_mapping:
+    def __call__(
+        self,
+        data: Dict[str, np.ndarray],
+        action_pose_mapping: Dict[str, Transform] | None = None,
+        interpolation_num: int | None = None,
+        action_slice: tuple[int, int] | None = None,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        This transform is used to convert the action output to the desired representation for robot to execute.
+        Procedure:
+        - Create action instance from the action tensor.
+        (- convert relativity, if desired)
+        (- Interpolate the action, if desired)
+        - Convert action to array in the desired representation.
+        (- slice the action steps, if desired.)
 
-            # This is a hack to keep the type of the action.
-            # TODO(refactor): Imporve efficiency.
-            # print(action_key)
-            this_action = data[action_key]
-            to_tensor = isinstance(this_action, torch.Tensor)
-            action_tf = PoseGripperAction.from_rep(
-                this_action, from_rep=self.from_repr, **self.action_kwargs
+        Args:
+            data (Dict[str, Any]): _description_
+            action_pose_mapping (Dict[str, str] | None, optional): _description_. Defaults to None.
+            interpolation_num (int | None, optional): _description_. Defaults to None.
+            action_slice (tuple[int, int] | None, optional): _description_. Defaults to None.
+
+        Returns:
+            Dict[str, Any]: _description_
+        """
+        if self.split_pattern is not None:
+            for action_key_to_slice, pattern in self.split_pattern.items():
+                original_action = data.pop(action_key_to_slice)
+                assert len(original_action.shape) == 2, \
+                    "Action should be two dimensional of shape (steps, action_dim)"
+                for action_key, slice_range in pattern.items():
+                    data[action_key] = original_action[:, slice_range[0]:slice_range[1]]
+        for action_key in list(data.keys()):
+            if not action_key.startswith(ACTION_PREFIX):
+                continue
+            this_action = data.pop(action_key)
+            # to_tensor = isinstance(this_action, torch.Tensor)
+            action_instance = PoseGripperAction.from_rep(
+                this_action, from_rep=self.from_repr, **self.from_kwargs
             )
-            if self.relativity is not None:
-                # Here we assume the last index is the current pose.
-                pose_tf = Transform.from_rep(
-                    data[self.action_mapping[action_key]][-1], **self.pose_kwargs
-                )
-                action_tf.convert_relativity(
-                    relativity=self.relativity, parent_transform=pose_tf
-                )
-            if to_tensor:
-                data[action_key] = torch.from_numpy(
-                    action_tf.to_rep(to_rep=self.to_repr, **self.action_kwargs)
+            if action_pose_mapping is not None:
+                pose_tf = action_pose_mapping.get(action_key, None)
+                print("pose_tf", pose_tf)
+                if pose_tf is not None:
+                    # Indicates that the action is relative to pose.
+                    action_instance.to_absolute(parent_transform=pose_tf)
+            if interpolation_num is not None:
+                action_array_processed = action_instance.interpolate(
+                    interpolation_num=interpolation_num,
+                    to_rep=self.to_repr,
+                    **self.to_kwargs,
                 )
             else:
-                data[action_key] = action_tf.to_rep(
-                    to_rep=self.to_repr, **self.action_kwargs
+                action_array_processed = action_instance.to_rep(
+                    to_rep=self.to_repr,
+                    **self.to_kwargs,
                 )
-            # print(data[action_key])
+
+            if action_slice is not None:
+                action_array_processed = action_array_processed[action_slice[0]:action_slice[1]]
+
+            data[action_key] = action_array_processed
         return data
 
 
@@ -460,14 +503,7 @@ def resolve_output_repr_single_tf(
             for tf in tfs:
                 if isinstance(tf, PoseConversionTransform):
                     last_pose_repr = tf.to_repr
-                elif isinstance(
-                    tf,
-                    Union[
-                        ActionConversionTransform,
-                        ActionRelativityTransform,
-                        ActionTransform,
-                    ],
-                ):
+                elif isinstance(tf, ActionConversionTransform | EEFActionOutputTransform):
                     last_action_repr = tf.to_repr
     if last_pose_repr is None:
         last_pose_repr = input_pose_repr
@@ -770,6 +806,7 @@ class SplitDictTransform(DataTransform):
 
     pattern: Dict[str, Dict[str, str]] = field(default_factory=dict)
     transform_fn: Dict = field(default_factory=dict)
+    
 
     def _parse_slice(self, slice_str: str) -> slice:
         """Convert string slice representation 'start:end' to slice object"""
@@ -794,6 +831,52 @@ class SplitDictTransform(DataTransform):
             # update with split results
             data.update(split_results)
         return data
+
+
+@DataTransform.register_subclass("split_array")
+@dataclass(frozen=True)
+class SplitArrayTransform(DataTransform):
+    """
+    Repack the dictionary into a new dictionary.
+    Typically used for splitting the action into multiple actions.
+
+    Usage example:
+    output_processor: DictMatchedTransform = field(
+        default_factory=lambda: SplitArrayTransform(pattern={
+            "action_left": "0:10",
+            "action_right": "10:20"
+        })
+    )
+
+    Input data:
+    np.array with shape (..., 20)
+    Output data:
+    {
+        "action_left": np.array with shape (..., 10),
+        "action_right": np.array with shape (..., 10),
+    }
+    """
+
+    pattern: Dict[str, str] = field(default_factory=dict)
+    dim: int = -1
+    transform_fn: Dict = field(default_factory=dict)
+
+    def _parse_slice(self, slice_str: str) -> slice:
+        """Convert string slice representation 'start:end' to slice object"""
+        start, end = map(int, slice_str.split(":"))
+        return slice(start, end)
+
+    def _split_array(
+        self, array: np.ndarray | torch.Tensor, splits: Dict[str, str]
+    ) -> Dict:
+        result = {}
+        for new_key, slice_str in splits.items():
+            slice_obj = self._parse_slice(slice_str)
+            result[new_key] = array[..., slice_obj]
+        return result
+
+    def __call__(self, data: np.ndarray | torch.Tensor, **kwargs) -> Dict:
+        return self._split_array(data, self.pattern)
 
 
 @DataTransform.register_subclass("inject_default_prompt")
@@ -978,7 +1061,7 @@ class ImageRandomCrop(DataTransform):
         is_numpy = isinstance(img, np.ndarray)
         if is_numpy:
             img = torch.from_numpy(img)
-        
+
         input_shape = tuple(img.shape[-2:])
         # Apply crop based on eval flag
         if not eval_mode:

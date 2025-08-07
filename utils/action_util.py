@@ -8,237 +8,9 @@ Description: TODO: Legacy version for compatibility with existing code.
 """
 
 import numpy as np
-from scipy.spatial.transform import Rotation as R, Slerp
-from robot_common.utils.transform_util import (
-    Transform,
-    rotation_from_rep,
-    rotation_to_rep,
-)
-from typing import Optional
 from scipy.interpolate import interp1d
-from dataclasses import dataclass
-from enum import Enum
-
-
-class ActionType(str, Enum):
-    ARM = "arm"
-    HEAD = "head"
-    BASE = "base"
-    # TODO: Add more action types.
-
-
-@dataclass
-class Action:
-    def from_rep(self):
-        raise NotImplementedError("Subclass must implement this method.")
-
-    def to_rep(self):
-        raise NotImplementedError("Subclass must implement this method.")
-
-
-# TODO(Jihai): try to use dataclass
-# Note: Keep this class for now for compatibility with existing code.
-# After data_structs.py is implemented and fully tested, we can remove this class.
-class PoseGripperAction:
-    def __init__(
-        self,
-        transform: Transform,
-        gripper_position: Optional[np.ndarray] = None,  # (Ta, 1) or (1,), in [0, 1]
-        # The followings are for 3_pts conversion.
-        gripper_scale: Optional[float] = None,
-        tcp_offset: Optional[float] = None,
-        gripper_offset_scale: Optional[float] = None,
-    ):
-        """Class for pose control with gripper position actions.
-        The action is (rotation, translation, gripper_position).
-
-        Args:
-            rotation (Scipy Rotation): Can be initialized from single rot or multiple rots.
-            translation (np.ndarray): (3,) or (Ta, 3)
-            gripper_position (np.ndarray): (1,) or (Ta, 1), in [0, 1]
-        """
-        self.transform = transform
-        self.gripper_position = gripper_position  # For 3_pts conversion.
-        self.gripper_scale = gripper_scale
-        self.tcp_offset = tcp_offset
-        self.gripper_offset_scale = gripper_offset_scale
-
-    @classmethod
-    def from_rep(
-        cls,
-        action: np.ndarray,
-        from_rep: str,
-        seq: str = "ZYX",
-        degrees: bool = False,
-        euler_in_rpy: bool = True,
-        gripper_scale: Optional[float] = None,
-        tcp_offset: Optional[float] = None,
-        gripper_offset_scale: Optional[float] = None,
-        **kwargs
-    ):
-        """Assume gripper position is always the last element of the action.
-
-        Args:
-            from_rep (str): in [euler, rotation_6d, 3_pts, quat]
-            seq (str, optional): _description_. Defaults to "ZYX".
-            degrees (bool, optional): _description_. Defaults to False.
-            euler_in_rpy (bool, optional): _description_. Defaults to True.
-        """
-        # Do not support matrix representation for now.
-        assert from_rep != "matrix", "Do not support matrix representation for now."
-        if from_rep == "3_pts":
-            assert action.shape[-1] == 9, "action must be (n_action_steps, 9) for 3_pts"
-            # TODO: Hardcoded for xarm.
-            pt_1 = action[..., :3]  # ee_pos
-            pt_2 = action[..., 3:6]  # gripper_right
-            pt_3 = action[..., 6:9]  # gripper_left
-            tfs = Transform.look_at_ee(
-                ee_pos=pt_1, center=(pt_2 + pt_3) / 2, y=pt_2 - pt_3
-            )  # Tranform class
-            # Clip gripper position to [0, 1]
-            gripper_position = np.clip(
-                1.0 + gripper_offset_scale - np.linalg.norm(pt_2 - pt_3, axis=-1, keepdims=True) / gripper_scale,
-                0,
-                1,
-            )
-        else:
-            tfs = Transform.from_rep(
-                action[..., :-1], from_rep, seq, degrees, euler_in_rpy
-            )  # Tranform class
-            gripper_position = action[..., -1:]
-        # Set action attributes.
-        return cls(
-            transform=tfs,
-            gripper_position=gripper_position,
-            gripper_scale=gripper_scale,
-            tcp_offset=tcp_offset,
-            gripper_offset_scale=gripper_offset_scale,
-        )
-
-    def to_rep(
-        self,
-        to_rep: str,
-        seq: str = "ZYX",
-        degrees: bool = False,
-        euler_in_rpy: bool = True,
-        **kwargs
-    ):
-        """
-        Convert to the desired representation.
-
-        Note: Gripper position 0 means the gripper is open; 1 means the gripper is closed.
-        """
-        if to_rep == "3_pts":
-            # TODO: Hardcoded for xarm.
-            assert (
-                self.gripper_scale is not None and self.tcp_offset is not None
-            ), "Gripper scale and tcp offset must be set."
-            pt_ee = self.transform.translation
-            gripper_r_in_ee_frame = np.zeros_like(self.gripper_position).repeat(
-                3, axis=-1
-            )  # (Ta, 3)
-            # gripper_offset_scale is to avoid the distance between the two grippers becomes zero,
-            # leading to the gripper rotation being too sensitive.
-            gripper_r_in_ee_frame[..., [1]] = (
-                self.gripper_scale / 2 * (1.0 - self.gripper_position + self.gripper_offset_scale)
-            )
-            gripper_r_in_ee_frame[..., 2] = self.tcp_offset
-            pt_gripper_r = self.transform.transform_point(
-                gripper_r_in_ee_frame
-            )  # Right gripper in world frame
-            gripper_r_in_ee_frame[..., 1] *= -1
-            pt_gripper_l = self.transform.transform_point(
-                gripper_r_in_ee_frame
-            )  # Left gripper in world frame
-            return np.concatenate([pt_ee, pt_gripper_r, pt_gripper_l], axis=-1)
-        else:
-            pose_rep = self.transform.to_rep(
-                to_rep, seq=seq, degrees=degrees, euler_in_rpy=euler_in_rpy
-            )
-            # print(pose_rep.shape)
-            return np.concatenate([pose_rep, self.gripper_position], axis=-1)
-
-    @classmethod
-    def convert(
-        cls,
-        action: np.ndarray,
-        from_rep: str,
-        to_rep: str,
-        seq: str = "ZYX",
-        degrees: bool = False,
-        euler_in_rpy: bool = True,
-        gripper_scale: Optional[float] = None,
-        tcp_offset: Optional[float] = None,
-        gripper_offset_scale: Optional[float] = None,
-        **kwargs
-    ):
-        """
-        Conversion between action representations: [euler, rotation_6d, 3_pts, quaternion].
-        For euler, rotation_6d, quaternion, assume the action is in the order of [translation, rotation, gripper_position].
-        For 3_pts, assume the action is in the order of [pt1_xyz, pt2_xyz, pt3_xyz].
-
-        Args:
-            action (np.ndarray): _description_
-            from_rep (str): _description_
-            to_rep (str): _description_
-            seq (str, optional): _description_. Defaults to "ZYX".
-            degrees (bool, optional): _description_. Defaults to False.
-            euler_in_rpy (bool, optional): _description_. Defaults to True.
-        """
-        return cls.from_rep(
-            action,
-            from_rep,
-            seq=seq,
-            degrees=degrees,
-            euler_in_rpy=euler_in_rpy,
-            gripper_scale=gripper_scale,
-            tcp_offset=tcp_offset,
-            gripper_offset_scale=gripper_offset_scale,
-        ).to_rep(to_rep=to_rep, seq=seq, degrees=degrees, euler_in_rpy=euler_in_rpy)
-
-    def to_relative(self, parent_transform: Transform):
-        self.transform = self.transform.to_relative(parent_transform)
-
-
-    def to_absolute(self, parent_transform: Transform):
-        self.transform = self.transform.to_absolute(parent_transform)
-
-    def interpolate(self, action: np.ndarray, interpolation_num: int, inplace: bool = False):
-        """Interpolates between actions.
-        TODO: Suppo
-
-        Args:
-            action (np.ndarray): (action_length, 7) (x, y, z, roll, pitch, yaw, gripper_position)
-            interpolation_num (int): # of interpolation points
-
-        Returns:
-            np.ndarray: (interpolation_num, 7)
-        """
-        original_action_steps = action.shape[0]
-
-        output = np.zeros((interpolation_num, 7), dtype=np.float32)
-        # Create time points for interpolation
-        key_times = np.linspace(0, 1, original_action_steps)
-        # Setup rotation interpolation
-        key_rots = R.from_euler(seq="ZYX", angles=action[:, [5, 4, 3]], degrees=False)
-        rot_slerp = Slerp(key_times, key_rots)
-
-        # Setup translation interpolation
-        linear_interp = interp1d(
-            key_times, action[:, [0, 1, 2]], axis=0, kind="linear", assume_sorted=True  #
-        )
-        grip_interp = interp1d(
-            key_times, action[:, 6], axis=0, kind="previous", assume_sorted=True  #
-        )
-
-        output[:, 3:6] = rot_slerp(np.linspace(0, 1, interpolation_num)).as_euler(
-            seq="ZYX", degrees=False
-        )[..., ::-1]
-        output[:, [0, 1, 2]] = linear_interp(np.linspace(0, 1, interpolation_num))
-        output[:, 6] = grip_interp(np.linspace(0, 1, interpolation_num))
-        # out_grip = grip_interp(np.linspace(0, 1, interpolation_num))
-        return list(output)  # To be appended to action deque.
-
+from robot_common.utils.transform_util import Transform
+from scipy.spatial.transform import Rotation as R, Slerp
 
 
 # ================================ Action representation conversion =================================
@@ -307,6 +79,7 @@ def interpolate_joint_angles_with_gripper(
     )
     output = linear_interp(np.linspace(0, 1, interpolation_num))
     return output.tolist()
+
 
 def interpolate_smoothing_joint_angles_with_gripper(
     action_joint_angles: np.ndarray, interpolation_num: int, window_length: int = 21, poly_order: int = 3
@@ -459,132 +232,171 @@ def interpolate_transform_with_gripper(
     return output_with_gripper
 
 
-class ActionInterpolator:
-    def __init__(
-        self,
-        interpolation_num: int,
-        use_gripper: bool = True,
-        action_rep: str = "euler",
-        seq: str = "ZYX",
-        degrees: bool = False,
-    ):
-        """Action interpolator for deployment. Interpolate between actions.
+def get_rotation_slerp(
+    key_times: np.ndarray,
+    rotation: R,
+) -> Slerp:
+    """Get the rotation slerp.
 
-        Args:
-            action_horizon (int): Action horizon before interpolation.
-            interpolation_num (int): # of interpolation points.
-            use_gripper (bool, optional): Whether to use gripper. Defaults to True.
-            action_rep (str, optional): Action representation. Defaults to "euler".
-            seq (str, optional): Convention for euler angles. Defaults to "ZYX".
-            degrees (bool, optional): Whether to use degrees. Defaults to False.
-        """
-        assert action_rep == "euler", "Only support euler for now."
-        self.interpolation_num = interpolation_num
-        self.interpolated_steps = np.linspace(0, 1, self.interpolation_num)
-        self.use_gripper = use_gripper
-        self.action_rep = action_rep
-        self.seq = seq
-        self.degrees = degrees
+    Args:
+        key_times (np.ndarray): (action_steps,)
+        rotation (R): (action_steps, 3)
 
-    def _interp_tf_gripper(self, action: np.ndarray) -> np.ndarray:
-        """Interpolate gripper action.
-
-        Args:
-            action (np.ndarray): (action_steps, 7)
-
-        Returns:
-            np.ndarray: (interpolation_num, 7)
-        """
-        original_action_steps = action.shape[0]
-        output = np.zeros((self.interpolation_num, 7), dtype=np.float32)
-        # Create time points for interpolation
-        key_times = np.linspace(0, 1, original_action_steps)
-        key_rots = rotation_from_rep(
-            action[:, 3:6], from_rep=self.action_rep, seq=self.seq, degrees=self.degrees
-        )
-
-        # Setup rotation interpolation
-        rot_slerp = Slerp(key_times, key_rots)
-        # Setup translation interpolation
-        linear_interp = interp1d(
-            key_times,
-            action[:, [0, 1, 2, 6]],
-            axis=0,
-            kind="linear",
-            assume_sorted=True,
-        )
-        # Interpolate
-        output[:, [0, 1, 2, 6]] = linear_interp(self.interpolated_steps)
-        output[:, 3:6] = rotation_to_rep(
-            rot_slerp(self.interpolated_steps),
-            to_rep=self.action_rep,
-            seq=self.seq,
-            degrees=self.degrees,
-        )
-        return output
-
-    def _interp_tf(self, action_tf: np.ndarray) -> np.ndarray:
-        """Interpolate tf action.
-
-        Args:
-            action (np.ndarray): (action_steps, 6) (x, y, z, roll, pitch, yaw)
-
-        Returns:
-            np.ndarray: (interpolation_num, 6)
-        """
-        # TODO: Test this
-        original_action_steps = action_tf.shape[0]
-        output = np.zeros((self.interpolation_num, 6), dtype=np.float32)
-        # Create time points for interpolation
-        key_times = np.linspace(0, 1, original_action_steps)
-        key_rots = rotation_from_rep(
-            action_tf[:, 3:6],
-            from_rep=self.action_rep,
-            seq=self.seq,
-            degrees=self.degrees,
-        )
-
-        # Setup rotation interpolation
-        rot_slerp = Slerp(key_times, key_rots)
-        # Setup translation interpolation
-        trans_interp = interp1d(
-            key_times, action_tf[:, :3], axis=0, kind="linear", assume_sorted=True
-        )
-        # Interpolate
-        output[:, :3] = trans_interp(self.interpolated_steps)
-        output[:, 3:6] = rotation_to_rep(
-            rot_slerp(self.interpolated_steps),
-            to_rep=self.action_rep,
-            seq=self.seq,
-            degrees=self.degrees,
-        )
-        return output
-
-    def interpolate(self, action: np.ndarray) -> np.ndarray:
-        """
-        If using gripper, action is (action_steps, 7) (x, y, z, roll, pitch, yaw, gripper_position)
-        If not using gripper, action is (action_steps, 6) (x, y, z, roll, pitch, yaw)
-
-        Args:
-            action (np.ndarray): (action_steps, 7) or (action_steps, 6)
-
-        Returns:
-            np.ndarray: (interpolation_num, 7) or (interpolation_num, 6)
-        """
-        if self.use_gripper:
-            return self._interp_tf_gripper(action)
-        else:
-            return self._interp_tf(action)
+    Returns:
+        Slerp: The rotation slerp.
+    """
+    return Slerp(key_times, rotation)
 
 
-def test():
-    # test interp1d
-    x = np.array([1, 2, 3, 4, 5])
-    y = np.array([1, 2, 3, 4, 5])
-    interp = interp1d(x, y, kind="linear")
-    print(interp(np.array([2.5])))
-    return
+def get_linear_interp(
+    key_times: np.ndarray,
+    translation: np.ndarray,
+    kind: str = "linear",
+) -> interp1d:
+    """Get the linear interpolation.
+
+    Args:
+        key_times (np.ndarray): (action_steps,)
+        translation (np.ndarray): (action_steps, N)
+
+    Returns:
+        interp1d: The linear interpolation.
+    """
+    return interp1d(
+        key_times,
+        translation,
+        axis=0,
+        kind=kind,
+        assume_sorted=True,
+    )
 
 
-if __name__ == "__main__":
-    test()
+# class ActionInterpolator:
+#     def __init__(
+#         self,
+#         interpolation_num: int,
+#         use_gripper: bool = True,
+#         action_rep: str = "euler",
+#         seq: str = "ZYX",
+#         degrees: bool = False,
+#     ):
+#         """Action interpolator for deployment. Interpolate between actions.
+
+#         Args:
+#             action_horizon (int): Action horizon before interpolation.
+#             interpolation_num (int): # of interpolation points.
+#             use_gripper (bool, optional): Whether to use gripper. Defaults to True.
+#             action_rep (str, optional): Action representation. Defaults to "euler".
+#             seq (str, optional): Convention for euler angles. Defaults to "ZYX".
+#             degrees (bool, optional): Whether to use degrees. Defaults to False.
+#         """
+#         assert action_rep == "euler", "Only support euler for now."
+#         self.interpolation_num = interpolation_num
+#         self.interpolated_steps = np.linspace(0, 1, self.interpolation_num)
+#         self.use_gripper = use_gripper
+#         self.action_rep = action_rep
+#         self.seq = seq
+#         self.degrees = degrees
+
+#     def _interp_tf_gripper(self, action: np.ndarray) -> np.ndarray:
+#         """Interpolate gripper action.
+
+#         Args:
+#             action (np.ndarray): (action_steps, 7)
+
+#         Returns:
+#             np.ndarray: (interpolation_num, 7)
+#         """
+#         original_action_steps = action.shape[0]
+#         output = np.zeros((self.interpolation_num, 7), dtype=np.float32)
+#         # Create time points for interpolation
+#         key_times = np.linspace(0, 1, original_action_steps)
+#         key_rots = rotation_from_rep(
+#             action[:, 3:6], from_rep=self.action_rep, seq=self.seq, degrees=self.degrees
+#         )
+
+#         # Setup rotation interpolation
+#         rot_slerp = Slerp(key_times, key_rots)
+#         # Setup translation interpolation
+#         linear_interp = interp1d(
+#             key_times,
+#             action[:, [0, 1, 2, 6]],
+#             axis=0,
+#             kind="linear",
+#             assume_sorted=True,
+#         )
+#         # Interpolate
+#         output[:, [0, 1, 2, 6]] = linear_interp(self.interpolated_steps)
+#         output[:, 3:6] = rotation_to_rep(
+#             rot_slerp(self.interpolated_steps),
+#             to_rep=self.action_rep,
+#             seq=self.seq,
+#             degrees=self.degrees,
+#         )
+#         return output
+
+#     def _interp_tf(self, action_tf: np.ndarray) -> np.ndarray:
+#         """Interpolate tf action.
+
+#         Args:
+#             action (np.ndarray): (action_steps, 6) (x, y, z, roll, pitch, yaw)
+
+#         Returns:
+#             np.ndarray: (interpolation_num, 6)
+#         """
+#         # TODO: Test this
+#         original_action_steps = action_tf.shape[0]
+#         output = np.zeros((self.interpolation_num, 6), dtype=np.float32)
+#         # Create time points for interpolation
+#         key_times = np.linspace(0, 1, original_action_steps)
+#         key_rots = rotation_from_rep(
+#             action_tf[:, 3:6],
+#             from_rep=self.action_rep,
+#             seq=self.seq,
+#             degrees=self.degrees,
+#         )
+
+#         # Setup rotation interpolation
+#         rot_slerp = Slerp(key_times, key_rots)
+#         # Setup translation interpolation
+#         trans_interp = interp1d(
+#             key_times, action_tf[:, :3], axis=0, kind="linear", assume_sorted=True
+#         )
+#         # Interpolate
+#         output[:, :3] = trans_interp(self.interpolated_steps)
+#         output[:, 3:6] = rotation_to_rep(
+#             rot_slerp(self.interpolated_steps),
+#             to_rep=self.action_rep,
+#             seq=self.seq,
+#             degrees=self.degrees,
+#         )
+#         return output
+
+#     def interpolate(self, action: np.ndarray) -> np.ndarray:
+#         """
+#         If using gripper, action is (action_steps, 7) (x, y, z, roll, pitch, yaw, gripper_position)
+#         If not using gripper, action is (action_steps, 6) (x, y, z, roll, pitch, yaw)
+
+#         Args:
+#             action (np.ndarray): (action_steps, 7) or (action_steps, 6)
+
+#         Returns:
+#             np.ndarray: (interpolation_num, 7) or (interpolation_num, 6)
+#         """
+#         if self.use_gripper:
+#             return self._interp_tf_gripper(action)
+#         else:
+#             return self._interp_tf(action)
+
+
+# def test():
+#     # test interp1d
+#     x = np.array([1, 2, 3, 4, 5])
+#     y = np.array([1, 2, 3, 4, 5])
+#     interp = interp1d(x, y, kind="linear")
+#     print(interp(np.array([2.5])))
+#     return
+
+
+# if __name__ == "__main__":
+#     test()
