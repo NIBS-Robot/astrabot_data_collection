@@ -69,4 +69,4 @@ nodes:
       outputs:
         - umi_action
       envs:
-        DATASET_PATH: /home/house1/junhao/rndcode/projects/robot_data_collection/graph/data/dataset_2025-08-07_13-55-15/data/chunk-000/episode_000000.parquet
+        DATASET_PATH: /home/house1/junhao/rndcode/projects/robot_data_collection/graph/data/dataset_2025-08-07_14-58-56/data/chunk-000/episode_000000.parquet
