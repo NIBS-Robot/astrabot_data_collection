@@ -332,7 +332,7 @@ class LeRobotDatasetRecorder:
                 self.log(f"Set initial skill: {skill_instruction}")
                 self.episode_skill_labels["skill_sequence"] = [skill_id]
 
-    def toggle_recording(self):
+    def toggle_recording(self) -> bool:
         """Toggle recording state and handle episode start/stop."""
         if not self.episode_start:
             # Handle post-recording sanity checks.
