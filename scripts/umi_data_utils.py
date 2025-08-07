@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-25 19:01:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-01 16:36:25
+LastEditTime: 2025-08-07 13:40:37
 FilePath: /rndcode/projects/robot_data_collection/scripts/umi_data_utils.py
 Description:
 
@@ -17,25 +17,14 @@ from robot_common.data_types import RotationRepr
 
 
 def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
-    """
-    Convert the quest action (x, y, z, qx, qy, qz, qw, gripper_states)
-    to the umi action (x, y, z, roll, pitch, yaw, gripper_states).
-    """
+    """ """
 
     # change the quest action to the umi action
-    tf_translation = quest_action[:3] * 1000.0  # xarm needs mm.
-    tf_rotation = Rotation.from_quat(quest_action[3:7])
-
-    tf_umi = Transform(rotation=tf_rotation, translation=tf_translation)
-
-    target_umi_ee = tf_umi.to_rep(
-        to_rep="euler", seq="ZYX", degrees=True, euler_in_rpy=True
+    # quest_action[:3] *= 1000.0  # xarm needs mm.
+    quest_action_converted = np.concatenate(
+        [quest_action[:3] * 1000.0, quest_action[3:]]
     )
-
-    # keep the gripper state
-    umi_action = np.concatenate([target_umi_ee, quest_action[7:]])
-
-    return umi_action
+    return quest_action_converted
 
 
 def umi_action_to_robot_action(

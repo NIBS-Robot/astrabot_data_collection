@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-06 14:27:23
-FilePath: /rndcode/projects/robot_data_collection/scripts/umi_action_processor_node.py
+LastEditTime: 2025-08-07 12:48:42
+FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_action_node.py
 Description:
 """
 
@@ -16,7 +16,7 @@ from robot_data_collection.scripts.umi_cv_utils import (
 )
 from robot_data_collection.scripts.umi_data_utils import (
     quest_action_to_umi_action,
-    umi_action_to_robot_action,
+    # umi_action_to_robot_action,
 )
 import yaml
 import numpy as np
@@ -91,8 +91,8 @@ def main():
                         # fallback
                         # print(f"[umi_action_processor_node] Sending action: {action}")
                         node.send_output("umi_action", pa.array(action))
-                    robot_action = umi_action_to_robot_action(action)
-                    node.send_output("robot_action", pa.array(robot_action))
+                    # robot_action = umi_action_to_robot_action(action)
+                    # node.send_output("robot_action", pa.array(robot_action))
             elif dora_id == "stop":
                 break
 
