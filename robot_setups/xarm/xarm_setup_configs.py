@@ -24,7 +24,7 @@ from robot_common.data_transform_fn import DataTransformConfig
 from robot_common.robot_setups.xarm.xarm_data_configs import (
     XarmDataCfg,
     XarmDualDataCfg,
-    XarmJointDataCfg,
+    #XarmJointDataCfg,
     XarmMobileDualDataCfg,
     XarmMobileDualMaskDataCfg,
     XarmDualPI0DataCfg,
@@ -61,27 +61,27 @@ class XarmWsgSetupConfig(RobotSetupConfig):
     data_transform: DataTransformConfig = field(default_factory=XarmDataCfg)
 
 
-@RobotSetupConfig.register_subclass("xarm_wsg_joint")
-@dataclass
-class XarmWsgJointSetupConfig(RobotSetupConfig):
-    """
-    The task config for the xarm with wsg gripper.
-    """
+# @RobotSetupConfig.register_subclass("xarm_wsg_joint")
+# @dataclass
+# class XarmWsgJointSetupConfig(RobotSetupConfig):
+#     """
+#     The task config for the xarm with wsg gripper.
+#     """
 
-    # Default to xarm_wsg config.
-    robot: RobotConfig = field(default_factory=XarmWsgJointConfig)
-    # External D455 camera.
-    # ext_sensor: SensorFeaturesConfig = field(
-    #     default_factory=lambda: SensorFeaturesConfig(
-    #         _obs_features={
-    #             f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
-    #                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-    #             )
-    #         }
-    #     )
-    # )
-    # Dataflow pipeline config.
-    data_transform: DataTransformConfig = field(default_factory=XarmJointDataCfg)
+#     # Default to xarm_wsg config.
+#     robot: RobotConfig = field(default_factory=XarmWsgJointConfig)
+#     # External D455 camera.
+#     # ext_sensor: SensorFeaturesConfig = field(
+#     #     default_factory=lambda: SensorFeaturesConfig(
+#     #         _obs_features={
+#     #             f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
+#     #                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+#     #             )
+#     #         }
+#     #     )
+#     # )
+#     # Dataflow pipeline config.
+#     data_transform: DataTransformConfig = field(default_factory=XarmJointDataCfg)
 
 
 @RobotSetupConfig.register_subclass("xarm_dual")
