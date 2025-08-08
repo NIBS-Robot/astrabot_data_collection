@@ -42,8 +42,6 @@ def purge_image_data(frame: dict) -> dict:
 class DataBufferNodeV3(DoraNode):
     def __init__(self) -> None:
         super().__init__(name="DataBufferNodeV3")
-
-        # ENV variables
         self.data_buffer_mode = self.get_env(
             "MODE", cast=DataBufferMode, default=DataBufferMode.DATA_COLLECTION
         )
@@ -90,8 +88,10 @@ class DataBufferNodeV3(DoraNode):
             data_retrival_latency=data_retrival_latency,
             flatten_data=True,  # Data in the buffer is flattened.
         )
+        # Register multiple features to share the same callback.
+        for key in self.buffer_features.keys():
+            self.register_input_callback(key, self.on_feature_input)
 
-    @register_callback(lambda self: self.buffer_features.keys())
     def on_feature_input(self, event: Dict[str, Any]) -> None:
         # Receive observation / action data.
         dora_id: str = event["id"]

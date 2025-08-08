@@ -63,7 +63,7 @@ class DoraNode:
     def global_envs(self) -> Dict[str, Any]:
         """
         Get the global envs of the node.
-        TODO: This is a hack to get the global envs of the node.
+        HACK: This is a hack to get the global envs of the node.
         """
         global_envs = {}
         for node_descriptor_dict in self.dataflow_descriptor:
@@ -105,7 +105,7 @@ class DoraNode:
                     self._input_callbacks[input_id] = attr
                 # print(f"[{self.name}] Registered handler '{attr_name}' for inputs {input_ids}")
 
-    def set_input_callback(self, input_id: str, callback: Callable) -> None:
+    def register_input_callback(self, input_id: str, callback: Callable) -> None:
         """
         Set the input callback for a specific input ID.
         """
@@ -126,7 +126,7 @@ class DoraNode:
                 # except Exception as e:
                 #     print(f"[{self.name}] Error handling event '{event_id}': {e}")
             else:
-                raise NotImplementedError(f"[{self.name}] No handler registered for input '{event_id}'")
+                raise NotImplementedError(f"No handler registered for input '{event_id}'")
             if self._terminate_main_loop:
                 break
         self.cleanup()
@@ -162,11 +162,16 @@ class DoraNode:
         Returns:
             The typed value.
         """
-        present = key in os.environ
-        if not present and required and default is None:
-            raise ValueError(f"[{self.name}] Required env '{key}' is not set")
+        if key in os.environ:
+            raw_value = os.environ.get(key)
+        elif key in self.global_envs:
+            raw_value = self.global_envs.get(key)
+            print(f"Got env '{key}' from global envs: {raw_value}")
+        elif required:
+            raise ValueError(f"Required env '{key}' is not set")
+        else:
+            raw_value = None
 
-        raw_value = os.environ.get(key)
         if raw_value is None:
             value = default
         else:
@@ -210,7 +215,7 @@ class DoraNode:
 
     @register_callback("stop")
     def on_stop(self, event) -> None:
-        print(f"[{self.name}] Received stop signal, exiting main loop soon...")
+        print(f"Received stop signal, exiting main loop soon...")
         self.terminate_main_loop()
 
     def terminate_main_loop(self) -> None:
