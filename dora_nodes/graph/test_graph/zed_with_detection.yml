@@ -1,0 +1,35 @@
+nodes:
+  # ZED Camera Node - captures stereo images
+  - id: zed_camera
+    path: single_zed_node.py
+    outputs:
+      - left_image
+      - right_image
+      - raw_left_image
+      - raw_right_image
+    env:
+      IMAGE_WIDTH: "640"
+      IMAGE_HEIGHT: "480"
+      FPS: "30"
+      ZED_RESOLUTION: "HD720"
+      ZED_DEPTH_MODE: "QUALITY"
+      ENABLE_AUTO_EXPOSURE: "1"
+      VISUALIZE: "0"
+      ENABLE_RECORDING_SVO2: "0"
+
+  # ZED Object Detection Node - performs 3D object detection
+  - id: zed_object_detection
+    path: zed_object_detection_input_node.py
+    inputs:
+      left_image: zed_camera/left_image
+      tick: timer/tick
+    outputs:
+      - detected_objects
+      - annotated_image
+    env:
+      IMAGE_WIDTH: "640"
+      IMAGE_HEIGHT: "480"
+      FPS: "30"
+      DETECTION_CONFIDENCE: "60"
+      ENABLE_BATCHING_REID: "0"
+      VISUALIZE: "1"
