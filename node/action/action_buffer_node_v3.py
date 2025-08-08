@@ -23,6 +23,7 @@ Node outputs:
 import pyarrow as pa
 from typing import Any, Dict
 from robot_common.robot_setups import RobotConfig
+from robot_common.utils.pytorch_util import dict_apply
 from robot_policy_deploy.common.action.action_buffers_v3 import (
     ActionBufferMode,
     MultiActionBuffer,
@@ -84,15 +85,13 @@ class ActionBufferNodeV3(DoraNode):
             print(f"[ActionBufferNode] Sending replan trigger.")
             self.send_output("replan_trigger", pa.array([True]))
             deploy_stats = self.action_buffer.get_deployment_latency_stats()
+            print(f"[ActionBufferNode] Deploy stats when sending replan trigger: {deploy_stats.as_dict()}")
             self.send_output(
                 "deploy_stats",
                 pa.array([deploy_stats.as_dict()]),
             )
 
         for action_name, action_value in action.items():
-            print(
-                f"[ActionBufferNode] Sending action: {action_name}, shape: {getattr(action_value, 'shape', None)}."
-            )
             self.send_output(
                 f"{action_name}",
                 pa.array(action_value),
@@ -103,12 +102,19 @@ class ActionBufferNodeV3(DoraNode):
     def on_action_pred(self, event: Dict[str, Any]) -> None:
         # Update action buffer with the new action prediction.
         action_pred_dict = event["value"].to_numpy(zero_copy_only=False)[0]
+        # metadata = event["metadata"]
+        # action_steps = metadata["action_steps"]
+        # action_pred_dict = dict_apply(
+        #     action_pred_dict,
+        #     lambda x: x.reshape(action_steps, -1)
+        # )
         # Update action buffer and update the deployment latency stats.
         self.action_buffer.update_action(action_pred_dict)
         deploy_stats = self.action_buffer.get_deployment_latency_stats()
+        print(f"[ActionBufferNode] Deploy stats when updating action: {deploy_stats.as_dict()}")
         self.send_output(
             "deploy_stats",
-            pa.array([deploy_stats]),
+            pa.array([deploy_stats.as_dict()]),
         )
         assert not self.action_buffer.replanning_needed, (
             "Replanning is not properly implemented."

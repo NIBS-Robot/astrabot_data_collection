@@ -37,7 +37,7 @@ class DeployLatencyRunningStats(DeployLatencyStats):
         if self.inference_delay_window > 0:
             # initialize the inference delay buffer.
             self.inference_delay_buffer = deque(
-                [self._inference_delay_in_steps],
+                [],
                 maxlen=self.inference_delay_window
             )
 
@@ -47,9 +47,15 @@ class DeployLatencyRunningStats(DeployLatencyStats):
         else:
             self._inference_delay_in_steps = latency
 
+    def update_inference_interval(self, interval: float):
+        # if self.inference_delay_window > 0:
+        #     self.inference_interval_buffer.append(interval)
+        # else:
+        self._inference_interval_in_steps = interval
+
     @property
     def inference_delay_in_steps(self) -> int:
-        if self.inference_delay_window > 0:
+        if self.inference_delay_window > 0 and len(self.inference_delay_buffer) > 0:
             return max(self.inference_delay_buffer)
         else:
             return self._inference_delay_in_steps
@@ -95,6 +101,8 @@ class SingleActionBuffer(ActionBuffer):
         deployment_latency_preset: DeployLatencyStats,
         replan_threshold: int = -1,
         compute_stats: bool = False,
+        update_replan_threshold: bool = False,
+        abort_first_stats: bool = True  # usually the first inference delay is too high.
     ):
         """Naive action buffer for deployment.
         Send replanning trigger when the action buffer is empty.
@@ -109,10 +117,13 @@ class SingleActionBuffer(ActionBuffer):
         self.deployment_latency_preset = deployment_latency_preset
         self.inference_latency_in_steps = 0  # d in RTC literature.
         self.inference_interval_in_steps = 0  # s in RTC literature.
+        self.update_replan_threshold = update_replan_threshold
+        self.abort_first_stats = abort_first_stats
         if replan_threshold == -1:
             # Set replan threshold reset to the inference interval preset with some tolerance.
             # TODO: If we do not provide a preset there will be a problem.
             replan_threshold = int(self.deployment_latency_preset.inference_delay_in_steps * 1.1)
+            self.update_replan_threshold = True
         self.replan_threshold = replan_threshold  # Number of action steps to be executed before replanning in interpolated action steps.
         if self.compute_stats:
             # This stats is needed by such algorithms as LIPO and linear fusion.
@@ -121,14 +132,14 @@ class SingleActionBuffer(ActionBuffer):
                 inference_delay_window=5,
             )
 
-    def update_replan_threshold(self, tol: float = 1.1):
+    def set_replan_threshold(self, tol: float = 1.1):
         """
         Update the replan threshold based on the inference delay stats.
         TODO: Adjust the replan threshold on the fly.
         """
         if self.compute_stats:
             self.replan_threshold = int(self.deployment_latency_stats.inference_delay_in_steps * tol)
-            print(f"[SingleActionBuffer] DEBUG: Updating replan threshold to {self.replan_threshold}.")
+            # print(f"[SingleActionBuffer] DEBUG: Updating replan threshold to {self.replan_threshold}.")
         # else:
         #     self.replan_threshold = int(self.deployment_latency_preset.inference_delay_in_steps * tol)
         #     print(f"[SingleActionBuffer] DEBUG: Updating replan threshold to {self.replan_threshold}.")
@@ -175,10 +186,10 @@ class SingleActionBuffer(ActionBuffer):
                 raise ValueError(f"Invalid update mode: {self.update_mode}")
         # Update the deployment latency stats.
         if self.compute_stats:
-            self.deployment_latency_stats.update_inference_latency(
-                self.inference_interval_in_steps
+            self.deployment_latency_stats.update_inference_delay(
+                self.inference_latency_in_steps
             )
-        self.inference_interval_in_steps = 0
+        self.inference_latency_in_steps = 0  # No replanning sent yet.
 
     def _extend_action(
         self,
@@ -236,7 +247,7 @@ class SingleActionBuffer(ActionBuffer):
         Check if the action buffer is empty.
         Call in the pop method.
         """
-        print(f"[SingleActionBuffer] DEBUG: inference_latency_in_steps: {self.inference_latency_in_steps}.")
+        # print(f"[SingleActionBuffer] DEBUG: inference_latency_in_steps: {self.inference_latency_in_steps}.")
         if self.inference_latency_in_steps > 0:
             # Means replanning sent yet no action is received.
             # No need to send again; accumulate the number of action steps waited.
@@ -252,17 +263,18 @@ class SingleActionBuffer(ActionBuffer):
             self.inference_latency_in_steps = 1  # Start to accumulate the number of action steps waited.
             # Update the deployment latency stats.
             if self.inference_interval_in_steps > 0 and self.compute_stats:
-                self.deployment_latency_stats._inference_interval_in_steps \
-                    = self.inference_interval_in_steps
+                self.deployment_latency_stats.update_inference_interval(
+                    self.inference_interval_in_steps
+                )
             # reset the number of steps between two replanning.
             self.inference_interval_in_steps = 0
         else:
             # Accumulate the number of steps between two replanning.
             self.inference_interval_in_steps += 1
-        print(f"[SingleActionBuffer] DEBUG: send_replan_trigger_this_step: {send_replan_trigger_this_step}"
-              f"inference_latency_in_steps: {self.inference_latency_in_steps}, "
-              f"inference_interval_in_steps: {self.inference_interval_in_steps}"
-              f"replanning_needed: {self.replanning_needed}.")
+        # print(f"[SingleActionBuffer] DEBUG: send_replan_trigger_this_step: {send_replan_trigger_this_step}"
+        #       f"inference_latency_in_steps: {self.inference_latency_in_steps}, "
+        #       f"inference_interval_in_steps: {self.inference_interval_in_steps}"
+        #       f"replanning_needed: {self.replanning_needed}.")
         return send_replan_trigger_this_step
 
     def reset(self):
@@ -319,10 +331,6 @@ class MultiActionBuffer(ActionBuffer):
             if action is not None:
                 popped_actions[action_name] = action
             send_replanning_needed_list.append(send_replan_trigger_this_step)
-        print(
-            "[MultiActionBuffer] DEBUG: send_replanning_needed_list: ",
-            send_replanning_needed_list,
-        )
         return popped_actions, send_replan_trigger_this_step
 
     def get_deployment_latency_stats(self) -> DeployLatencyStats:

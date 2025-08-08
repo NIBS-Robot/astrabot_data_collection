@@ -73,24 +73,19 @@ class SinglePolicyNodeV3(DoraNode):
         obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
         print("[Policy Node] Triggered by obs_dict.")
         action_pred = self.deploy_policy.predict_action(obs_dict)
-        print("--------------------------------")
         for key in action_pred.keys():
-            try:
-                shape_str = getattr(action_pred[key], "shape", None)
-            except Exception:
-                shape_str = None
-            print(f"[Policy Node] {key} action pred with shape {shape_str}.")
-        print("--------------------------------")
+            num_action_steps = action_pred[key].shape[0]
+            action_pred[key] = list(action_pred[key])
+        metadata = {"action_steps": num_action_steps}
 
         self.send_output(
             "action_pred",
             pa.array([action_pred]),
-            metadata=event.get("metadata"),
+            metadata=metadata,
         )
 
     @register_callback("deploy_stats")
     def on_deploy_stats(self, event: Dict[str, Any]) -> None:
-        print("[Policy Node] Deploy stats received.")
         deploy_stats = event["value"].to_numpy(zero_copy_only=False)[0]
         print(f"[Policy Node] Deploy stats {deploy_stats}, {type(deploy_stats)}")
         self.deploy_policy.update_deployment_latency_stats(deploy_stats)

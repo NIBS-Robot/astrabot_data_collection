@@ -64,7 +64,7 @@ class SinglePolicyDeployConfig:
 
     def __post_init__(self):
         # check pretrained policy path, cuz we are initializing from pretrained policy path.
-        # start_time = time.time()
+        start_time = time.time()
         assert (
             self.pretrained_policy_path is not None
         ), "pretrained_policy_path must be provided"
@@ -94,11 +94,11 @@ class SinglePolicyDeployConfig:
         self.policy_fps = self.pretrained_policy.freq
 
         # init task config
+        train_config_path = os.path.join(self.pretrained_policy_path, TRAIN_CONFIG_NAME)
+        # train_cfg = draccus.parse(TrainPipelineConfig, train_config_path)
+        # self.data_transform = train_cfg.task.data_transform
+        train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
         if self.load_setup_from_policy:
-            train_config_path = os.path.join(self.pretrained_policy_path, TRAIN_CONFIG_NAME)
-            # train_cfg = draccus.parse(TrainPipelineConfig, train_config_path)
-            # self.data_transform = train_cfg.task.data_transform
-            train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
             # TODO: for backward compatibility, we still use the task config.
             try:
                 robot_setup_config_json = train_config_json["robot_setup"]
@@ -113,8 +113,9 @@ class SinglePolicyDeployConfig:
             if self.pretrained_policy.data_transform_override is not None:
                 robot_setup_config.data_transform.update(self.pretrained_policy.data_transform_override)
                 logging.info(f"data transform overriden by policy: {self.pretrained_policy.data_transform_override}")
-            if self.pretrained_policy.ignore_feature_keys is not None:
-                robot_setup_config.set_ignore_feature_keys(self.pretrained_policy.ignore_feature_keys)
+            ignore_feature_keys = train_config_json["robot_setup"].get("ignore_feature_keys", None)
+            if ignore_feature_keys is not None:
+                robot_setup_config.set_ignore_feature_keys(ignore_feature_keys)
 
         self.data_transform = robot_setup_config.data_transform
         if self.action_relative_to_pose is None:
@@ -122,8 +123,8 @@ class SinglePolicyDeployConfig:
         self.action_meta = robot_setup_config.robot.actions  # For action relativity conversion.
         # init policy features
         self.sensor_features = robot_setup_config.sensor_features
-        # end_time = time.time()
-
+        end_time = time.time()
+        logging.info(f"Time taken to initialize the policy config: {end_time - start_time} seconds")
 
 @dataclass
 class SkillSequentialPolicyDeployConfig:
