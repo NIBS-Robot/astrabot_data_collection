@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-01-18 00:20:08
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 14:42:55
+LastEditTime: 2025-08-08 15:00:38
 FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
 Description:
 1. Multi-observation ring buffer using new DoraNode convention.
@@ -11,15 +11,12 @@ Description:
 '''
 
 import time
-from copy import deepcopy
-from tkinter.constants import X
-from typing import Any, Dict
-
 import numpy as np
 import pyarrow as pa
-
-from robot_common.dora_nodes.base_node import DoraNode, register_callback
+from copy import deepcopy
+from typing import Any, Dict
 from robot_common.robot_setups import RobotSetupConfig
+from robot_common.dora_nodes.base_node import DoraNode, register_callback
 from robot_common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
     MultiDataRingBuffer,
     DataBufferMode,
@@ -47,14 +44,14 @@ class DataBufferNodeV3(DoraNode):
         super().__init__(name="DataBufferNodeV3")
 
         # ENV variables
-        self.data_buffer_mode = DataBufferMode(
-            self.get_env("MODE", cast=str, default="data_collection")
+        self.data_buffer_mode = self.get_env(
+            "MODE", cast=DataBufferMode, default=DataBufferMode.DATA_COLLECTION
         )
         print(f"[data_buffer_node] Data buffer mode: {self.data_buffer_mode}")
         obs_step = self.get_env("OBS_STEP", cast=int, default=1)  # Must be specified for deployment.
         robot_type = self.get_env("ROBOT_TYPE", cast=str, required=True)
         sample_fps = self.get_env("SAMPLE_FPS", cast=float, default=0.0)  # Must be specified now.
-        data_retrival_latency = self.get_env("DATA_RETRIVAL_LATENCY", cast=float, default=0.001)
+        data_retrival_latency = self.get_env("DATA_RETRIVAL_LATENCY", cast=float, default=0.01)
 
         # ======================Task setup init============================
         # Acquire the task setup config.
@@ -67,16 +64,17 @@ class DataBufferNodeV3(DoraNode):
 
         # Configuration depending on mode
         self.record_episode_start: bool = False
-        if self.data_buffer_mode == DataBufferMode.DATA_COLLECTION:
-            buffer_action = True
-            # Sensor features includes action features.
-            self.buffer_features = task_setup_config.sensor_features
-        elif self.data_buffer_mode == DataBufferMode.POLICY_ROLLOUT:
-            assert sample_fps != 0, "Sample FPS must be specified."
-            buffer_action = False
-            self.buffer_features = task_setup_config.obs_features
-        else:
-            raise ValueError(f"Invalid data buffer mode: {self.data_buffer_mode}")
+        match self.data_buffer_mode:
+            case DataBufferMode.DATA_COLLECTION:
+                buffer_action = True
+                self.buffer_features = task_setup_config.sensor_features
+            case DataBufferMode.POLICY_ROLLOUT:
+                assert sample_fps != 0, "Sample FPS must be specified."
+                buffer_action = False
+                self.buffer_features = task_setup_config.obs_features
+            case _:
+                raise ValueError(f"Invalid data buffer mode: {self.data_buffer_mode}")
+
         print("--------------------------------")
         print("[data_buffer_node] buffer features: ")
         for key in self.buffer_features.keys():
@@ -88,7 +86,7 @@ class DataBufferNodeV3(DoraNode):
             obs_step=obs_step,  # when used for recording.
             sample_fps=sample_fps,
             redundency_step=2,
-            buffer_action=buffer_action,
+            buffer_action=buffer_action,  # TODO: This is not functioning as expected.
             data_retrival_latency=data_retrival_latency,
             flatten_data=True,  # Data in the buffer is flattened.
         )
@@ -144,10 +142,7 @@ class DataBufferNodeV3(DoraNode):
     def on_episode_status(self, event: Dict[str, Any]) -> None:
         # Start/stop recording flag
         # Accept both pyarrow scalar and numpy conversions
-        try:
-            self.record_episode_start = event["value"].to_numpy(zero_copy_only=False)[0]
-        except Exception:
-            self.record_episode_start = bool(event["value"][0].as_py())
+        self.record_episode_start = event["value"][0].as_py()
 
     @register_callback("reset")
     def on_reset(self, _event: Dict[str, Any]) -> None:
