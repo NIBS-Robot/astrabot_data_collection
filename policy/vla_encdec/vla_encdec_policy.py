@@ -285,7 +285,7 @@ class VLAEncoderDecoderPolicy(PreTrainedPolicy):
         nactions = self.model.predict_action(nbatch)
         # nactions = nactions[:, :, :self.config.action_dim]  # exclude the padding dims
         actions = self.normalizer[ACTION].unnormalize(nactions)
-        return ActionPredictionOutput(action=actions, action_meta=None)
+        return ActionPredictionOutput(action=actions)
 
     def forward(
         self,

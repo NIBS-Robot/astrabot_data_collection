@@ -159,7 +159,7 @@ class PI0Policy(PreTrainedPolicy):
         # # `self.model.forward` returns a (batch_size, n_action_steps, action_dim) tensor, but the queue
         # # effectively has shape (n_action_steps, batch_size, *), hence the transpose.
         # self._action_queue.extend(actions.transpose(0, 1))
-        return ActionPredictionOutput(action=actions, action_meta=None)
+        return ActionPredictionOutput(action=actions)
 
     def forward(
         self,
@@ -481,7 +481,7 @@ class PI0PolicyLoRA(PreTrainedPolicy):
         # # `self.model.forward` returns a (batch_size, n_action_steps, action_dim) tensor, but the queue
         # # effectively has shape (n_action_steps, batch_size, *), hence the transpose.
         # self._action_queue.extend(actions.transpose(0, 1))
-        return ActionPredictionOutput(action=actions, action_meta=None)
+        return ActionPredictionOutput(action=actions)
 
     def forward(
         self,

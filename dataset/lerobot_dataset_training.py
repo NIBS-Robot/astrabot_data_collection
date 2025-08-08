@@ -331,7 +331,7 @@ class LeRobotSingleDataset(BaseDataset):
 
     def set_dataset_postprocess(
         self,
-        dataset_postprocess: Callable | None=None,
+        dataset_postprocess: Callable | None = None,
     ):
         """
         Set the dataset postprocess.

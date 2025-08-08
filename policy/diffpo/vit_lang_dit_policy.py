@@ -581,6 +581,5 @@ class ViTLanguageDiTPolicy(PreTrainedPolicy):
         naction = self.diffpo_model.predict_action(batch)
         action = self.normalizer[ACTION].unnormalize(naction)
         return ActionPredictionOutput(
-            action=action, 
-            action_meta=None
+            action=action,
         )

@@ -16,7 +16,7 @@ from robot_common.robot_setups.xarm.xarm_setup_configs import (
     XarmMobileDualPI0JaxSetupConfig,
 )
 import time
-from robot_policy_deploy.common.deploy_policy_pi0 import Pi0DeployPolicyWrapper
+from robot_policy_deploy.common.policy.deploy_policy_pi0 import Pi0DeployPolicyWrapper
 
 # Disable XLA autotuning that causes precision issues
 os.environ["XLA_FLAGS"] = "--xla_gpu_autotune_level=0"
