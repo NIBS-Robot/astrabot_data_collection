@@ -7,11 +7,11 @@ import numpy as np
 import time
 import matplotlib.pyplot as plt
 import matplotlib as mpl
-from robot_policy_deploy.common.action_stamped_buffer import (
+from robot_policy_deploy.common.action.action_stamped_buffer import (
     SingleActionLiPoBuffer,
     DualActionLiPoBuffer,
 )
-from robot_policy_deploy.common.lipo import ActionLiPo
+from robot_policy_deploy.common.action.lipo import ActionLiPo
 
 # Set up matplotlib for better plots
 mpl.rcParams.update(

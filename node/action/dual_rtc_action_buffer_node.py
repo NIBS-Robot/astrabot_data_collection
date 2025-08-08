@@ -10,7 +10,7 @@ Description:
 import dora
 import numpy as np
 import pyarrow as pa
-from robot_policy_deploy.common.action_stamped_buffer import (
+from robot_policy_deploy.common.action.action_stamped_buffer import (
     RTCDualBuffer,
 )
 from robot_common.data_transform_fn import (
@@ -50,7 +50,7 @@ def main():
         from_repr=RotationRepr.EULER,
         to_repr=RotationRepr.ROTATION_6D,
         # Conversion kwargs.
-        kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
     )
 
     for event in node:

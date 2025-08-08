@@ -13,8 +13,8 @@ import numpy as np
 
 import dora
 import pyarrow as pa
-from common.utils.transform_util import Transform
-from common.multi_policy_manager_jax import JaxVlaPolicyManager, process_observation
+from robot_common.utils.transform_util import Transform
+from robot_policy_deploy.common.policy.multi_policy_manager_jax import JaxVlaPolicyManager, process_observation
 
 
 def process_action(action_pred, state, relative_pose: bool = False):

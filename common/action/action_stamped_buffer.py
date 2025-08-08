@@ -4,7 +4,7 @@ Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan siyuan.huang@quantgroup.com
 LastEditTime: 2025-07-30 15:16:09
 FilePath: /code/policy_learning_pipline/robot_learning/deployment/common/action_stamped_buffer.py
-Description: Stamped action buffer for deployment.
+Description: TODO: deprecated. use action_buffers.py instead.
 ChangeLog:
 """
 
@@ -23,7 +23,7 @@ from robot_common.utils.action_util import (
     interpolate_smoothing_joint_angles_with_gripper,
 )
 # from enum import Enum
-from robot_policy_deploy.common.lipo import ActionLiPo
+from robot_policy_deploy.common.action.lipo import ActionLiPo
 
 # # @numba.jit(nopython=True)
 # def append_action_stamped_with_interpolation(
@@ -136,17 +136,16 @@ def update_action_stamped_with_interpolation(
     )
     return incoming_action, incoming_ts
 
+# class RobotActionBuffer:
+#     def __init__(self, interpolation_num: int):
+#         self.action_buffer = deque([])
+#         self.interpolation_num = interpolation_num
 
-class RobotActionBuffer:
-    def __init__(self, interpolation_num: int):
-        self.action_buffer = deque([])
-        self.interpolation_num = interpolation_num
 
-
-class DualArmActionBuffer:
-    def __init__(self, interpolation_num: int):
-        self.action_buffer = deque([])
-        self.interpolation_num = interpolation_num
+# class DualArmActionBuffer:
+#     def __init__(self, interpolation_num: int):
+#         self.action_buffer = deque([])
+#         self.interpolation_num = interpolation_num
 
 
 class SingleActionBuffer:

@@ -14,7 +14,6 @@ import json
 from typing import Dict
 from dataclasses import dataclass, field
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
-from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.policy import PreTrainedConfig
 from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
 from robot_common.data_structs import PolicyFeatureMeta
