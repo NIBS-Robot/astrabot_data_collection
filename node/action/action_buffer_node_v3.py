@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-06 12:17:34
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 15:19:46
+LastEditTime: 2025-08-08 19:46:19
 FilePath: /rndcode/projects/robot_policy_deploy/node/action/action_buffer_node_v3.py
 Description: Action buffer node v3 rewritten to use the new DoraNode base with
 decorator-registered input handlers.
@@ -23,7 +23,6 @@ Node outputs:
 import pyarrow as pa
 from typing import Any, Dict
 from robot_common.robot_setups import RobotConfig
-from robot_common.utils.pytorch_util import dict_apply
 from robot_policy_deploy.common.action.action_buffers_v3 import (
     ActionBufferMode,
     MultiActionBuffer,
@@ -32,7 +31,7 @@ from robot_policy_deploy.common.action.action_buffers_v3 import (
 from robot_common.dora_nodes.base_node import DoraNode, register_callback
 
 
-class ActionBufferNodeV3(DoraNode):
+class ActionBufferNode_V3(DoraNode):
     def __init__(self) -> None:
         super().__init__(name="ActionBufferNode_v3")
 
@@ -82,15 +81,13 @@ class ActionBufferNodeV3(DoraNode):
         action, send_replan_trigger = self.action_buffer.pop()
         # Check if replanning is needed.
         if send_replan_trigger:
-            print(f"[ActionBufferNode] Sending replan trigger.")
-            self.send_output("replan_trigger", pa.array([True]))
             deploy_stats = self.action_buffer.get_deployment_latency_stats()
-            print(f"[ActionBufferNode] Deploy stats when sending replan trigger: {deploy_stats.as_dict()}")
             self.send_output(
                 "deploy_stats",
                 pa.array([deploy_stats.as_dict()]),
             )
-
+            self.send_output("replan_trigger", pa.array([True]))
+            print(f"[ActionBufferNode] Sending replan trigger, stats: {deploy_stats}")
         for action_name, action_value in action.items():
             self.send_output(
                 f"{action_name}",
@@ -102,23 +99,11 @@ class ActionBufferNodeV3(DoraNode):
     def on_action_pred(self, event: Dict[str, Any]) -> None:
         # Update action buffer with the new action prediction.
         action_pred_dict = event["value"].to_numpy(zero_copy_only=False)[0]
-        # metadata = event["metadata"]
-        # action_steps = metadata["action_steps"]
-        # action_pred_dict = dict_apply(
-        #     action_pred_dict,
-        #     lambda x: x.reshape(action_steps, -1)
-        # )
         # Update action buffer and update the deployment latency stats.
         self.action_buffer.update_action(action_pred_dict)
-        deploy_stats = self.action_buffer.get_deployment_latency_stats()
-        print(f"[ActionBufferNode] Deploy stats when updating action: {deploy_stats.as_dict()}")
-        self.send_output(
-            "deploy_stats",
-            pa.array([deploy_stats.as_dict()]),
-        )
-        assert not self.action_buffer.replanning_needed, (
-            "Replanning is not properly implemented."
-        )
+        # assert not self.action_buffer.replanning_needed, (
+        #     "Replanning is not properly implemented."
+        # )
 
     @register_callback("reset")
     def on_reset(self, _) -> None:
