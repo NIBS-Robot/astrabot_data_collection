@@ -37,17 +37,17 @@ features:
     - width
     - channel
     hz: 30
-  observation_images_left_wrist:
-    dtype: video
-    shape:
-    - 480
-    - 640
-    - 3
-    names:
-    - height
-    - width
-    - channel
-    hz: 30
+  # observation_images_left_wrist:
+  #   dtype: video
+  #   shape:
+  #   - 480
+  #   - 640
+  #   - 3
+  #   names:
+  #   - height
+  #   - width
+  #   - channel
+  #   hz: 30
   observation_images_right_wrist:
     dtype: video
     shape:
