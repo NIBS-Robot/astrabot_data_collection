@@ -8,7 +8,19 @@ Description: action buffer node v3:
 - Initialize the action buffer based on the registered setup name.
 - Dynamically initialize the number of action buffers based on the action meta.
 - This deprecates the so-called `dual_action_buffer_node.py` hardcoded for dual arm.
-- The action interpolation is now handled inside of the policy.
+- The action interpolation is now handled inside of the policy node, not here.
+
+Node inputs:
+- rollout_toggle: Boolean
+- action_popping_tick: Boolean
+- action_pred: Action prediction from the policy node.
+- reset: Boolean
+- stop: Boolean
+
+Node outputs:
+- action_*: Multiple action outputs.
+- replan_trigger: Boolean
+- deploy_stats: Deployment latency stats.
 '''
 
 import os
@@ -32,10 +44,6 @@ def main():
     # replan_timeout = float(os.getenv("REPLAN_TIMEOUT", 5.0))
 
     assert robot_type is not None, "ROBOT_TYPE is not set."
-
-    # Check if the buffer update mode is valid.
-    assert buffer_update_mode in ActionBufferMode.__members__, \
-        f"Invalid buffer update mode: {buffer_update_mode}, available modes: {ActionBufferMode.__members__}"
 
     # Get action meta from the registered robot config.
     robot_config = RobotConfig.get_config_from_name(robot_type)
@@ -62,29 +70,26 @@ def main():
             case "rollout_toggle":
                 # Controls rollout.
                 rollout_status = not rollout_status
-            case "action_popping_tick":
+            case "action_popping_tick" if rollout_status:
                 # Pop action from the action buffer.
-                if not rollout_status:
-                    continue
                 action, send_replan_trigger = action_buffer.pop()
                 # Check if replanning is needed.
                 if send_replan_trigger:
+                    print(f"[ActionBufferNode] Sending replan trigger.")
                     node.send_output("replan_trigger", pa.array([True]))
                     deploy_stats = action_buffer.get_deployment_latency_stats()
                     node.send_output(
                         "deploy_stats",
-                        pa.array([deploy_stats]),
+                        pa.array([deploy_stats.as_dict()]),
                     )
-                if action is None:
-                    continue
-                else:
-                    # Send the action.
-                    for action_name, action_value in action.items():
-                        node.send_output(
-                            f"{action_name}",
-                            pa.array(action_value),
-                            metadata={"is_valid": True},
-                        )
+
+                for action_name, action_value in action.items():
+                    print(f"[ActionBufferNode] Sending action: {action_name}, shape: {action_value.shape}.")
+                    node.send_output(
+                        f"{action_name}",
+                        pa.array(action_value),
+                        metadata={"is_valid": True},
+                    )
             case "action_pred":
                 # Update action buffer with the new action prediction.
                 # Recover the shape of the action.

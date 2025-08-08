@@ -61,7 +61,12 @@ def main():
                 # This is the way of getting the dictionary from pa,
                 # but cannot take advantage of zero copy.
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
+                print(f"[Policy Node] Triggered by obs_dict.")
                 action_pred = deploy_policy.predict_action(obs_dict)
+                print("--------------------------------")
+                for key in action_pred.keys():
+                    print(f"[Policy Node] {key} action pred with shape {action_pred[key].shape}.")
+                print("--------------------------------")
                 # {"action_left": [1, T, D], "action_right": [1, T, D], ...}
                 node.send_output(
                     "action_pred",
@@ -69,6 +74,7 @@ def main():
                     metadata=event["metadata"],
                 )
             case "deploy_stats":
+                print(f"[Policy Node] Deploy stats received.")
                 deploy_stats = event["value"].to_numpy(zero_copy_only=False)[0]
                 print(f"[Policy Node] Deploy stats {deploy_stats}, {type(deploy_stats)}")
                 deploy_policy.update_deployment_latency_stats(deploy_stats)

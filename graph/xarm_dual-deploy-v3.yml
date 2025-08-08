@@ -6,7 +6,7 @@ nodes:
     source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
     # source: ../../robot/xarm/nodes/xarm_robot_joint_control_node.py
     inputs:
-      action: action_buffer/action_left
+      # action: action_buffer/action_left
       state_tick: dora/timer/millis/20 # Publish state at 50Hz.
       reset: keyboard/shift_r
       stop: keyboard/esc
@@ -24,7 +24,7 @@ nodes:
     source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
     # source: ../../robot/xarm/nodes/xarm_robot_joint_control_node.py
     inputs:
-      action: action_buffer/action_right
+      # action: action_buffer/action_right
       state_tick: dora/timer/millis/20 # Publish state at 50Hz.
       reset: keyboard/shift_r
       stop: keyboard/esc
@@ -179,7 +179,7 @@ nodes:
       - action_pred
     envs:  
       # CKPT_PATH: /media/zhexin/t7-hsy/test_model/2025.03.28/pour_q99_16/034999/pretrained_model_ema
-      CKPT_PATH: /path/to/ckpt
+      CKPT_PATH: /media/zhexin/t7-hsy/models/smolvla_none_packing/200000/pretrained_model/
       CONTROL_FPS: 200
       DEVICE: cuda
       N_ACTION_STEPS: 36
@@ -187,7 +187,7 @@ nodes:
       USE_RTC: 0
       DEFAULT_PROMPT: "Open blue travel bag"
       NORM_IMAGES: 1
-      TORCH_COMPILE: 0
+      TORCH_COMPILE: 1
 
 - id: action_buffer
   custom:
@@ -206,8 +206,8 @@ nodes:
       - replan_trigger
       - deploy_stats
     envs:
-      ROBOT_TYPE: xarm_dual
+      ROBOT_TYPE: 'xarm_dual'
       CONTROL_FPS: 200
       BUFFER_UPDATE_MODE: replace
-      REPLAN_THRESHOLD: -1
-      INFERENCE_DELAY_TIME_PRESET: 0.0
+      REPLAN_THRESHOLD: '-1'
+      INFERENCE_DELAY_TIME_PRESET: '0.05'
