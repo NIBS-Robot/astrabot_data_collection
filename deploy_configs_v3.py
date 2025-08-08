@@ -18,15 +18,16 @@ from robot_common.utils.utils_fn import (
     is_torch_device_available,
 )
 from policy_learning.policy import PreTrainedConfig
-from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.data_transform_fn import DataTransformConfig
 from policy_learning.training.train_configs import TRAIN_CONFIG_NAME
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+from robot_common.data_structs import PolicyFeatureMeta
 
 
 @dataclass
-class DeployMultiPolicyPipelineConfig:
+class SkillSequentialPolicyDeployConfig:
     """
+    TODO(deploy): Implementí this. Suppoort multiple policies; a mixture of jax and torch policies.í
     Config for the policy deployment pipeline.
 
     This config assumes the policy shares the same data transform config.
@@ -124,6 +125,7 @@ class DeployMultiPolicyPipelineConfig:
 @dataclass
 class SinglePolicyDeployConfig:
     """
+    Deploy config for a single policy.
     Args:
         pretrained_policy_path: Path to the pretrained policy.
         device: Device to load the policy to.
@@ -135,20 +137,23 @@ class SinglePolicyDeployConfig:
     """
     # Specify these by user.
     pretrained_policy_path: str
+    control_fps: float  # TODO: should we get this from robot config?
     device: str | torch.device = "cuda"
     # Number of action steps to execute.
     # If not provided, use the n_action_steps in the pretrained policy.
     n_action_steps: int | None = None
-    control_fps: float | None = None  # TODO: should we get this from robot config?
+    # Interpolation settings:
     interpolation_redundancy: int = 0
-    inference_delay: float = 0  # For determining the action execution offset.
+
+    use_rtc: bool = False  # Whether to use RTC.
 
     prompt: str = "Perform the default action."
-    norm_images: bool = True  # Pre normalize the images to [0, 1]
+    norm_images: bool = True  # Pre normalize the images to [0, 1] before sending to normalizer.
     torch_compile: bool = True  # Whether to use torch compile when loading the model.
+
     # Provides a way to override the action relative to pose, TODO: for now used in UMI deployment.
     action_relative_to_pose: Dict[str, str] | None = None
-    
+
     # # The followings are filled from the pretrained policy.
     # pretrained_policy: PreTrainedConfig | None = None
     # use_relative_action: bool | None = None
@@ -177,7 +182,7 @@ class SinglePolicyDeployConfig:
         )
         self.pretrained_policy.pretrained_path = self.pretrained_policy_path
         if self.n_action_steps is None:
-            self.n_action_steps = self.pretrained_policy.n_action_steps
+            self.n_action_steps = self.pretrained_policy.chunk_size - self.pretrained_policy.n_obs_steps + 1
         # init n_obs_steps
         if self.n_obs_steps is None:
             self.n_obs_steps = self.pretrained_policy.n_obs_steps

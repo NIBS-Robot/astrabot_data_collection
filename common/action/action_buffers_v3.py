@@ -2,36 +2,61 @@
 Author: Si-Yuan Huang
 Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-06 17:33:49
-FilePath: /rndcode/projects/robot_policy_deploy/common/action_buffers_v3.py
+LastEditTime: 2025-08-07 19:28:09
+FilePath: /rndcode/projects/robot_policy_deploy/common/action/action_buffers_v3.py
 Description:
 TODO: This is for v3 deployment code.
 - Initialize the action buffer based on the registered setup name.
 - The action interpolation is now handled inside of the policy.
-- Now the acion buffer only acts as a deque that poppes the action,
-- Without the need of creating multiple buffer variants.
+- Without the need of creating multiple buffer variants, like `dual_action_buffer_node.py`.
 '''
 
-import time
-import threading
 import numpy as np
-from math import floor, ceil
-from typing import Dict, Any
+from enum import Enum
 from collections import deque
 from abc import ABC, abstractmethod
-from robot_common.data_types import (
-    ActionType,
-    PoseControlRepr,
-)
 from robot_common.data_structs import (
-    PolicyFeatureMeta,
-    get_action_cls,
+    DeployLatencyStats,
 )
-from robot_common.utils.action_util import (
-    interpolate_action_with_gripper,
-    # interpolate_joint_angles_with_gripper,
-    # interpolate_smoothing_joint_angles_with_gripper,
-)
+from dataclasses import dataclass
+from typing import Dict, List, Tuple
+
+
+class ActionBufferMode(str, Enum):
+    EXTEND = "extend"
+    REPLACE = "replace"
+    LINEAR_INTERPOLATE = "linear_interpolate"
+    LIPO = "lipo"
+
+
+@dataclass
+class DeployLatencyRunningStats(DeployLatencyStats):
+    inference_delay_window: int = 0
+
+    def __post_init__(self):
+        if self.inference_delay_window > 0:
+            self.inference_delay_buffer = deque(
+                maxlen=self.inference_delay_window
+            )
+
+    def update_inference_delay(self, latency: float):
+        if self.inference_delay_window > 0:
+            self.inference_delay_buffer.append(latency)
+        else:
+            self._inference_delay_in_steps = latency
+
+    @property
+    def inference_delay_in_steps(self) -> int:
+        if self.inference_delay_window > 0:
+            return max(self.inference_delay_buffer)
+        else:
+            return self._inference_delay_in_steps
+
+    def get_reduced_stats(self) -> DeployLatencyStats:
+        return DeployLatencyStats(
+            _inference_interval_in_steps=self.inference_interval_in_steps,
+            _inference_delay_in_steps=self.inference_delay_in_steps,
+        )
 
 
 class ActionBuffer(ABC):
@@ -64,58 +89,162 @@ class SingleActionBuffer(ActionBuffer):
     """
     def __init__(
         self,
-        action_type: ActionType,
-        rep: PoseControlRepr | str | None = None,
-        rep_kwargs: Dict[str, Any] = {},
-        sample_fps: float = 15.0,
-        control_fps: float = 200.0,
-        interpolate_redundancy: int = 0,
+        update_mode: ActionBufferMode,
+        deployment_latency_preset: DeployLatencyStats,
+        replan_threshold: int = 0,
+        compute_stats: bool = False,
     ):
         """Naive action buffer for deployment.
         Send replanning trigger when the action buffer is empty.
-
-        Args:
-            action_type (ActionType): Type of the action, being pose control, joint control, etc.
-            rep (PoseControlRepr | str | None, optional): Representation of the action. Defaults to None.
-            rep_kwargs (Dict[str, Any], optional): Keyword arguments for the representation. Defaults to {}.
-            sample_fps (float, optional): FPS for the raw action prediction from the policy.
-            control_fps (float, optional): FPS for the control signal. Defaults to 200.0.
-            interpolate_redundancy (int, optional): Add some redundancy to the interpolated action steps. Defaults to 0.
         """
         super().__init__()
-        self.action_buffer = deque([])
-        self.interpolation_num = ceil(control_fps / sample_fps) + interpolate_redundancy
-        self.action_cls = get_action_cls(action_type)
-        self.rep_kwargs = {
-            "from_rep": rep,
-            **rep_kwargs,
-        }  # HACK: This is very hacky. Need to unify rep and rep_kwargs, maybe a dataclass?
+        self.action_buffer: deque[np.ndarray] = deque([])
+        self.update_mode = update_mode
+        self.compute_stats = compute_stats
+        self.replan_threshold = replan_threshold  # Number of action steps to be executed before replanning in interpolated action steps.
+        # the difference here is that the deployment_latency_preset is a fixed preset,
+        # while the deployment_latency_stats is a dynamic stats based on actual deployment latency.
+        self.deployment_latency_preset = deployment_latency_preset
+        self.inference_latency_in_steps = 0  # d in RTC literature.
+        self.inference_interval_in_steps = 0  # s in RTC literature.
+        if self.compute_stats:
+            # This stats is needed by such algorithms as LIPO and linear fusion.
+            self.deployment_latency_stats = DeployLatencyRunningStats(
+                **self.deployment_latency_preset, 
+                inference_delay_window=5,
+            )
 
     @property
-    def is_empty(self):
+    def is_empty(self) -> bool:
         return len(self.action_buffer) == 0
 
     @property
-    def replanning_needed(self):
-        return len(self.action_buffer) == 0
+    def replanning_needed(self) -> bool:
+        return len(self.action_buffer) <= self.replan_threshold
+
+    def get_deployment_latency_stats(self) -> DeployLatencyStats:
+        """
+        Get the deployment latency stats.
+        """
+        return (
+            self.deployment_latency_preset
+            if not self.compute_stats
+            else self.deployment_latency_stats.get_reduced_stats()
+        )
 
     def update_action(
         self,
         action: np.ndarray,
     ):
-        # assert action.shape[-1] == current_pose[-1] + 1
-        action_instance = self.action_cls.from_rep(action, **self.rep_kwargs)
-        action_interpolated = action_instance.interpolate(self.interpolation_num)
-        self.action_buffer.extend(action_interpolated)
+        """
+        Args:
+            action: List[np.ndarray] | np.ndarray: (n_action_steps, action_dim)
+            mode: str: "extend", "replace", "linear", "lipo"
+        """
+        if isinstance(action, np.ndarray):
+            action: List[np.ndarray] = list(action)
+        match self.update_mode:
+            case ActionBufferMode.EXTEND:
+                self._extend_action(action)
+            case ActionBufferMode.REPLACE:
+                self._replace_action(action)
+            case ActionBufferMode.LIPO:
+                self._lipo_fuse_action(action)
+            case ActionBufferMode.LINEAR_INTERPOLATE:
+                self._linear_fuse_action(action)
+            case _:
+                raise ValueError(f"Invalid update mode: {self.update_mode}")
+        # Update the deployment latency stats.
+        if self.compute_stats:
+            self.deployment_latency_stats.update_inference_latency(
+                self.inference_interval_in_steps
+            )
+        self.inference_interval_in_steps = 0
 
-    def pop(self):
+    def _extend_action(
+        self,
+        action: List[np.ndarray],
+    ):
+        """
+        Args:
+            action: List[np.ndarray] | np.ndarray: (n_action_steps, action_dim)
+        """
+        # Account for latency.
+        self.action_buffer.extend(action[self.replan_threshold:])
+
+    def _replace_action(
+        self,
+        action: List[np.ndarray],
+    ):
+        """
+        Args:
+            action: List[np.ndarray]: (n_action_steps, action_dim)
+        """
+        action_slice_start = min(self.replan_threshold, self.inference_latency_in_steps)
+        self.action_buffer = deque(action[action_slice_start:])
+
+    def _linear_fuse_action(
+        self,
+        action: List[np.ndarray],
+    ):
+        """
+        Args:
+            action: List[np.ndarray]: (n_action_steps, action_dim)
+        """
+        pass
+
+    def _lipo_fuse_action(
+        self,
+        action: List[np.ndarray],
+    ):
+        """
+        """
+        pass
+
+    def pop(self) -> Tuple[np.ndarray | None, bool]:
+        """
+        Returns:
+            Tuple[np.ndarray | None, bool]: The action & whether the replanning is needed.
+        """
         if self.is_empty:
-            return None
+            return None, True
         else:
-            return self.action_buffer.popleft()
+            return self.action_buffer.popleft(), self._check_replanning_needed()
+
+    def _check_replanning_needed(self):
+        """
+        Check if the action buffer is empty.
+        Call in the pop method.
+        """
+        if self.inference_latency_in_steps > 0:
+            # Means replanning sent yet no action is received.
+            # No need to send again; accumulate the number of action steps waited.
+            self.inference_latency_in_steps += 1
+            send_replan_trigger_this_step = False
+        else:
+            # No replanning sent. determine by if replanning is needed.
+            send_replan_trigger_this_step = self.replanning_needed
+
+        # update the inference_interval_in_steps (s in RTC literature).
+        # This is the number of steps between two replanning (measures the frequency of replanning).
+        if send_replan_trigger_this_step:
+            self.inference_latency_in_steps = 1  # Start to accumulate the number of action steps waited.
+            # Update the deployment latency stats.
+            if self.inference_interval_in_steps > 0 and self.compute_stats:
+                self.deployment_latency_stats._inference_interval_in_steps \
+                    = self.inference_interval_in_steps
+            # reset the number of steps between two replanning.
+            self.inference_interval_in_steps = 0
+        else:
+            # Accumulate the number of steps between two replanning.
+            self.inference_interval_in_steps += 1
+            
+        return send_replan_trigger_this_step
 
     def reset(self):
         self.action_buffer.clear()
+        self.inference_latency_in_steps = 0
+        self.inference_interval_in_steps = 0
 
 
 class MultiActionBuffer(ActionBuffer):
@@ -124,51 +253,63 @@ class MultiActionBuffer(ActionBuffer):
     """
     def __init__(
         self,
-        action_meta: Dict[str, PolicyFeatureMeta],
-        sample_fps: float = 15.0,
-        control_fps: float = 200.0,
-        interpolate_redundancy: int = 0,
+        action_keys: List[str],
+        update_mode: ActionBufferMode,
+        deployment_latency_preset: DeployLatencyStats,
+        replan_threshold: int = 0,
+        compute_stats: bool = False,
     ):
         """
         Args:
-            action_meta: Dict[str, PolicyFeatureMeta]: Usually `RobotConfig.actions`
-            sample_fps (float, optional): FPS for the raw action prediction from the policy.
-            control_fps (float, optional): FPS for the control signal. Defaults to 200.0.
-            interpolate_redundancy (int, optional): Add some redundancy to the interpolated action steps. Defaults to 0.
+            action_keys: List[str]: Usually `RobotConfig.actions`
         """
         super().__init__()
         self.action_buffers: Dict[str, SingleActionBuffer] = {}
-        for action_name, this_action_meta in action_meta.items():
-            action_type: ActionType = this_action_meta.dtype  # ActionType
+        for action_name in action_keys:
             self.action_buffers[action_name] = SingleActionBuffer(
-                action_type,
-                this_action_meta.rep_kwargs,  # TODO: Replace with rep.
-                sample_fps=sample_fps,
-                control_fps=control_fps,
-                interpolate_redundancy=interpolate_redundancy,
+                update_mode=update_mode,
+                deployment_latency_preset=deployment_latency_preset,
+                replan_threshold=replan_threshold,
+                compute_stats=compute_stats,
             )
+        self.action_keys = action_keys
+        self.first_action_key = action_keys[0]
 
     @property
-    def is_empty(self):
-        return next(iter(self.action_buffers.values())).is_empty
+    def is_empty(self) -> bool:
+        return self.action_buffers[self.first_action_key].is_empty
 
     @property
-    def replanning_needed(self):
+    def replanning_needed(self) -> bool:
         """
         We have an assumption here that all the action buffers are synced.
         Hence, we only need to check if the first action buffer is empty.
         """
-        return next(iter(self.action_buffers.values())).replanning_needed
+        return self.action_buffers[self.first_action_key].replanning_needed
 
-    def pop(self) -> Dict[str, np.ndarray] | None:
+    def pop(self) -> Tuple[Dict[str, np.ndarray] | None, bool]:
         if self.is_empty:
-            return None
+            return None, True
 
         popped_actions = {}
+        send_replanning_needed_list = []  # DEBUG
         for action_name, action_buffer in self.action_buffers.items():
-            action = action_buffer.pop()
+            action, send_replan_trigger_this_step = action_buffer.pop()
             popped_actions[action_name] = action
-        return popped_actions
+            send_replanning_needed_list.append(send_replan_trigger_this_step)
+        print(
+            "[MultiActionBuffer] DEBUG: send_replanning_needed_list: ",
+            send_replanning_needed_list,
+        )
+        return popped_actions, send_replan_trigger_this_step
+
+    def get_deployment_latency_stats(self) -> DeployLatencyStats:
+        """
+        Get the first action buffer's deployment latency stats.
+        """
+        return self.action_buffers[
+            self.first_action_key
+        ].get_deployment_latency_stats()
 
     def reset(self):
         for action_buffer in self.action_buffers.values():
@@ -178,335 +319,12 @@ class MultiActionBuffer(ActionBuffer):
         self,
         action: Dict[str, np.ndarray],
     ):
+        """
+        Args:
+            action: Dict[str, np.ndarray]: (n_action_steps, action_dim)
+        """
         for action_name, action in action.items():
             if action_name not in self.action_buffers:
                 print(f"!!Action name {action_name} not found in action buffers.")
                 continue
             self.action_buffers[action_name].update_action(action)
-
-
-class SingleActionAsyncBuffer(ActionBuffer):
-    def __init__(
-        self,
-        action_type: ActionType,
-        rep: PoseControlRepr | str | None = None,
-        rep_kwargs: Dict[str, Any] = {},
-        # Caluculates the interpolation num based on these.
-        sample_fps: float = 15.0,
-        control_fps: float = 200.0,
-        replan_threshold: int = 0,
-        inference_delay: int = 0,
-        interpolate_redundancy: int = 0,
-    ):
-        """
-        The interpolation num is calculated as:
-        `interpolation_num = int(self.interpolation_ratio * action_length) + self.interpolate_redundancy`
-
-        The replanning threshold logic is that when the action buffer contains `replan_threshold`
-        number of interpolated action steps, we trigger replanning. Note that action buffer contains interpolated actions.
-
-        The inference delay logic is that when the new action is received, we exclude the first
-
-        Args:
-            action_type (ActionType): Type of the action, being pose control, joint control, etc.
-            rep (PoseControlRepr | str | None, optional): Representation of the action. Defaults to None.
-            rep_kwargs (Dict[str, Any], optional): Keyword arguments for the representation. Defaults to {}.
-            sample_fps (float, optional): FPS for the raw action prediction from the policy.
-            control_fps (float, optional): FPS for the control signal. Defaults to 200.0.
-            replan_threshold (int, optional): Number of action steps to be executed before replanning in interpolated action steps. Defaults to 0.
-            inference_delay (int, optional): Number of action steps to be executed before replanning in raw action steps. Defaults to 0.
-            interpolate_redundancy (int, optional): Add some redundancy to the interpolated action steps. Defaults to 0.
-        """
-        super().__init__()
-        # self.action_dim = action_dim
-        # self.action_steps = action_steps
-        self.action_buffer = deque([])
-
-        self.interpolation_ratio = control_fps / sample_fps  # interpolation num per step.
-        self.replan_threshold = replan_threshold  # replan thres after interpolation.
-        self.inference_delay = inference_delay  # Number of action steps to be executed before replanning in raw action steps.
-        self.interpolate_redundancy = interpolate_redundancy  # Add some redundancy to the interpolated action steps.
-
-        assert self.inference_delay <= self.replan_threshold / self.interpolation_ratio, \
-            "Replan threshold should be no smaller than the inference delay."
-
-        # Initialize the action class and representation.
-        self.action_cls = get_action_cls(action_type)
-        self.rep_kwargs = {
-            "from_rep": rep,
-            **rep_kwargs,
-        }  # HACK: This is very hacky. Need to unify rep and rep_kwargs, maybe a dataclass?
-
-        self.buffer_lock = threading.Lock()
-        print(
-            f"!!Interpolation ratio: {self.interpolation_ratio}, "
-            f"Replan threshold: {self.replan_threshold}, "
-            f"Inference delay: {self.inference_delay}, "
-            f"Interpolate safe redundancy: {self.interpolate_redundancy}"
-        )
-        # self.action_ts = np.zeros(action_horizon)
-
-    @property
-    def is_empty(self):
-        with self.buffer_lock:
-            return len(self.action_buffer) == 0
-
-    @property
-    def replanning_needed(self):
-        with self.buffer_lock:
-            return len(self.action_buffer) <= self.replan_threshold
-
-    def update_action(self, action: np.ndarray):
-        """
-        Two scenarios:
-        1. The action buffer is empty - [current_pose, action]
-        2. The action buffer is not empty - [action_buffer[-1], action]
-
-        Args:
-            - action: (action_length, action_dim)
-            - current_pose: (pose_dim, ), action_dim = pose_dim + 1(gripper)
-        """
-
-        # assert action.shape[-1] == current_pose[-1] + 1
-        # Apply action exec offset.
-        def update_function_thread(action):  # Removed self parameter
-            if len(self.action_buffer) == 0:
-                # Empty buffer, append current pose to the beginning of the action.
-                # first_gripper_action = action[0, [-1]] # (1, )
-                # current_action = np.concatenate([current_pose, first_gripper_action], axis=0)  # (action_dim, )
-                action = action
-            else:
-                action = action[self.inference_delay :, ...]
-                # Append the last action to the beginning of the action.
-                last_action = self.action_buffer[-1][
-                    np.newaxis, ...
-                ]  # (1, action_dim)
-                action = np.concatenate(
-                    [last_action, action], axis=0
-                )  # (action_length + 1, action_dim)
-
-            action_length = action.shape[0]
-            interpolation_num = int(self.interpolation_ratio * action_length) + self.interpolate_redundancy
-            action_instance = self.action_cls.from_rep(action, **self.rep_kwargs)
-            action_interpolated = action_instance.interpolate(interpolation_num)
-            with self.buffer_lock:
-                self.action_buffer.extend(action_interpolated)
-
-        # Create and start thread with proper arguments
-        thread = threading.Thread(
-            target=update_function_thread, args=(action, )
-        )
-        thread.start()
-
-    def pop(self):
-        with self.buffer_lock:
-            if self.is_empty:
-                return None
-            return self.action_buffer.popleft()
-
-    def reset(self):
-        with self.buffer_lock:
-            self.action_buffer.clear()
-
-
-class MultiActionAsyncBuffer(ActionBuffer):
-    """
-    TODO: Implement this.
-    """
-
-
-class RTCSingleBuffer:
-    """
-    TODO: Implement this.
-    """
-    def __init__(
-        self,
-        sample_fps: float = 15.0,  # Interpolation ratio = control_fps / sample_fps
-        control_fps: float = 200.0,
-        d: int = 5,  # Set an initial inference delay steps, actual delay time = inference_delay / sample_fps
-        s: int = 10,  # minimum action chunk steps to be executed.
-        update_delay: bool = False,  # Update the inference delay dynamically.
-        max_delay_queue_length: int = 10,
-        interpolate_safe_redundancy: int = 0,
-    ):
-        # Action queue for the current chunk.
-        self.action_buffer = deque([])
-        self.buffer_lock = threading.Lock()
-        self.sample_fps = sample_fps
-        self.control_fps = control_fps
-        self.interpolation_ratio = control_fps / sample_fps
-        self.interpolate_safe_redundancy = interpolate_safe_redundancy
-
-        # RTC related parameters.
-        self.d = d
-        self.s = s
-        self.action_executed = np.inf
-
-        self.past_action_chunk = None
-
-        # Update delay dynamically.
-        self.update_delay = update_delay
-        if self.update_delay:
-            self.delay_queue = deque([self.d], maxlen=max_delay_queue_length)
-            self.replan_start_time = None
-
-    @property
-    def replanning_needed(self):
-        """ """
-        if self.action_executed > (self.s - 1) * self.interpolation_ratio:
-            # Have executed minimum number of action steps, trigger replanning.
-            if self.past_action_chunk is not None:
-                return True, self.past_action_chunk[self.s :], self.d
-            else:
-                return True, None, self.d
-        else:
-            return False, None, None
-
-    def update_inference_delay(self):
-        if self.replan_start_time is not None:
-            this_delay = (
-                floor((time.time() - self.replan_start_time) * self.sample_fps) + 1
-            )
-            self.delay_queue.append(this_delay)
-            self.d = np.max(self.delay_queue)
-            print(f"!!Updated inference delay: {self.d}")
-
-    def update_action(self, action: np.ndarray, current_pose: np.ndarray):
-        """
-        Two scenarios:
-        1. The action buffer is empty - [current_pose, action]
-        2. The action buffer is not empty - [action_buffer[-1], action]
-
-        Args:
-            - action: (action_length, action_dim)
-            - current_pose: (pose_dim, ), action_dim = pose_dim + 1(gripper)
-        """
-        if self.update_delay:
-            self.update_inference_delay()
-
-        # assert action.shape[-1] == current_pose[-1] + 1
-        # Apply action exec offset.
-        self.past_action_chunk = action.copy()
-
-        def update_function_thread(action, current_pose):  # Removed self parameter
-            if len(self.action_buffer) == 0:
-                # Empty buffer, append current pose to the beginning of the action.
-                # first_gripper_action = action[0, [-1]] # (1, )
-                # current_action = np.concatenate([current_pose, first_gripper_action], axis=0)  # (action_dim, )
-                action = action
-            else:
-                action = action[self.d :, ...]
-                # new_action_gripper = action[0, -1]  # (1, )
-                # last_action = self.action_buffer[-1][
-                #     np.newaxis, ...
-                # ]  # (1, action_length, action_dim)
-                # last_action[0, -1] = new_action_gripper
-                # # print(f"!!Last action: {last_action}")
-                # action = np.concatenate(
-                #     [last_action, action], axis=0
-                # )  # (action_length + action_length, action_dim)
-                # print("action_to_interpolate: ", action.shape)
-            action_length = action.shape[0]
-            action_interpolated = interpolate_action_with_gripper(
-                action=action,
-                interpolation_num=int(self.interpolation_ratio * action_length)
-                + self.interpolate_safe_redundancy,
-            )  # array of (action_length, action_dim)
-            # print(f"!!Action length: {action_length}, Action interpolated: {len(action_interpolated)}")
-            with self.buffer_lock:
-                self.action_buffer.clear()
-                self.action_buffer.extend(action_interpolated)
-                # make action interpolated as the new action buffer.
-                # self.action_buffer = action_interpolated  # as deque
-                self.action_executed = self.d  # Assume first d actions are executed.
-
-        # Create and start thread with proper arguments
-        thread = threading.Thread(
-            target=update_function_thread, args=(action, current_pose)
-        )
-        thread.start()
-
-    def pop(self):
-        with self.buffer_lock:
-            if len(self.action_buffer) == 0:
-                return None
-            self.action_executed += 1
-            return self.action_buffer.popleft()
-
-    def reset(self):
-        with self.buffer_lock:
-            self.action_buffer.clear()
-
-
-class RTCDualBuffer:
-    def __init__(
-        self,
-        sample_fps: float = 15.0,  # Interpolation ratio = control_fps / sample_fps
-        control_fps: float = 200.0,
-        d: int = 5,  # Set an initial inference delay steps, actual delay time = inference_delay / sample_fps
-        s: int = 10,  # minimum action chunk steps to be executed.
-        update_delay: bool = False,  # Update the inference delay dynamically.
-        max_delay_queue_length: int = 10,
-        interpolate_safe_redundancy: int = 0,
-    ):
-        """Naive action buffer for deployment.
-        Send replanning trigger when the action buffer is empty.
-
-        Args:
-            action_steps (int): Number of action to be executed, e.g. 8
-            action_dim (int): dimension of the action
-            interpolation_num (int): Interpolate to this number of action.
-        """
-        # self.action_dim = action_dim
-        # self.action_steps = action_steps
-        self.action_buffer_left = RTCSingleBuffer(
-            sample_fps=sample_fps,
-            control_fps=control_fps,
-            d=d,
-            s=s,
-            update_delay=update_delay,
-            max_delay_queue_length=max_delay_queue_length,
-            interpolate_safe_redundancy=interpolate_safe_redundancy,
-        )
-        self.action_buffer_right = RTCSingleBuffer(
-            sample_fps=sample_fps,
-            control_fps=control_fps,
-            d=d,
-            s=s,
-            update_delay=update_delay,
-            max_delay_queue_length=max_delay_queue_length,
-            interpolate_safe_redundancy=interpolate_safe_redundancy,
-        )
-
-        # self.action_ts = np.zeros(action_horizon)
-
-    @property
-    def replanning_needed(self):
-        # We assume that the left and right buffer are synced, hence only check the left buffer.
-        replanning_needed_left, action_chunk_left, delay_left = (
-            self.action_buffer_left.replanning_needed
-        )
-        _, action_chunk_right, _ = self.action_buffer_right.replanning_needed
-        return replanning_needed_left, action_chunk_left, action_chunk_right, delay_left
-
-    def update_action(self, action, current_pose=None):
-        # assert action.shape[-1] == current_pose[-1] + 1
-        # assert len(self.action_buffer_left.action_buffer) == 0 \
-        #     and len(self.action_buffer_right.action_buffer) == 0
-        # For this method we don't implement planning in advance.
-        self.action_buffer_left.update_action(action[..., :7], current_pose)
-        self.action_buffer_right.update_action(action[..., 7:], current_pose)
-
-    def pop(self):
-        if (
-            len(self.action_buffer_left.action_buffer) == 0
-            or len(self.action_buffer_right.action_buffer) == 0
-        ):
-            return None
-        action_left = self.action_buffer_left.pop()
-        action_right = self.action_buffer_right.pop()
-        return np.concatenate([action_left, action_right], axis=-1)
-
-    def reset(self):
-        self.action_buffer_left.reset()
-        self.action_buffer_right.reset()

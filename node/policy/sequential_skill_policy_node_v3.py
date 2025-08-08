@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2024-12-30 12:08:54
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-06 15:02:19
-FilePath: /rndcode/projects/robot_policy_deploy/node/policy/policy_node_v3.py
+LastEditTime: 2025-08-07 18:48:18
+FilePath: /rndcode/projects/robot_policy_deploy/node/policy/sequential_skill_policy_node_v3.py
 Description: Dora-based xarm-wsg action buffered control.
 '''
 
@@ -11,8 +11,8 @@ import os
 import dora
 import json
 import pyarrow as pa
-from robot_policy_deploy.deploy_configs import SinglePolicyDeployConfig
-from robot_policy_deploy.common.deploy_policy_wrapper_v3 import SinglePolicyDeployWrapper
+from robot_policy_deploy.deploy_configs_v3 import SinglePolicyDeployConfig
+from robot_policy_deploy.common.policy.deploy_policy_wrapper_v3 import SinglePolicyDeployWrapper
 
 
 def main():

@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-06 21:33:24
+LastEditTime: 2025-08-07 20:00:59
 FilePath: /rndcode/projects/robot_policy_deploy/common/policy/deploy_policy_wrapper_v3.py
 Description:
 TODO: This is for v3 deployment code, still implementing.
@@ -20,6 +20,7 @@ from robot_common.data_types import FeatureType
 from robot_common.constants import PROMPT_PREFIX
 from robot_policy_deploy.deploy_configs_v3 import (
     SinglePolicyDeployConfig,
+    DeployLatencyStats,
 )
 from robot_common.utils.pytorch_util import dict_apply
 from policy_learning.policy.factory import make_policy
@@ -46,8 +47,12 @@ class SinglePolicyDeployWrapper:
             use_compile=cfg.torch_compile,
         )
         self.policy.eval()
-        print(f"[DeployPolicyWrapper] Policy Param: {sum(p.numel() for p in self.policy.parameters())}")
-        print(f"[DeployPolicyWrapper] Policy VRAM usage: {torch.cuda.memory_allocated() / 1024 ** 3} GB")
+        print(
+            f"[SinglePolicyDeployWrapper] Policy Param: {sum(p.numel() for p in self.policy.parameters())}"
+        )
+        print(
+            f"[SinglePolicyDeployWrapper] Policy VRAM usage: {torch.cuda.memory_allocated() / 1024 ** 3} GB"
+        )
 
         # Get the slice for action to execute.
         start_idx = cfg.pretrained_policy.n_obs_steps - 1
@@ -71,15 +76,13 @@ class SinglePolicyDeployWrapper:
             self.parent_pose_kwargs = {}
 
 
-        self.inference_delay_in_control_steps = math.ceil(
-            self.cfg.control_fps * self.cfg.inference_delay
-        ) 
+        self.deployment_latency_stats = None  # This is only used in RTC.
 
         self.norm_images = cfg.norm_images
+        self.use_rtc = cfg.use_rtc
 
-    def update_inference_delay(self, delay: float):
-        # TODO: Exponential moving average for the inference delay.
-        raise NotImplementedError("Not implemented yet.")
+    def update_deployment_latency_stats(self, deployment_latency_stats: DeployLatencyStats):
+        self.deployment_latency_stats = deployment_latency_stats
 
     def update_prompt(self, prompt: str):
         print(f"[DeployPolicyWrapper] Updating prompt to: {prompt}")
@@ -129,7 +132,10 @@ class SinglePolicyDeployWrapper:
         return batch
 
     @torch.no_grad()
-    def predict_action(self, batch: Dict[str, torch.Tensor]):
+    def predict_action(
+        self,
+        batch: Dict[str, torch.Tensor]
+    ) -> Dict[str, np.ndarray]:
         # Prepare the batch for the model.
         # Resize the flattened observation tensor and preprocess the sensor data.
         batch = self._preprocess_obs(batch)
@@ -157,11 +163,10 @@ class SinglePolicyDeployWrapper:
 
         start_time = time.time()
         output = self.policy.predict_action(batch)
-
         # TODO: The design here is not decided yet.
         output = {
             "action": output.action.detach().cpu().numpy()[0, self.output_action_slice, ...],
-        }
+        }  # (n_action_steps, action_dim)
         end_time = time.time()
         print(f"Time taken to predict action: {end_time - start_time} seconds")
 
@@ -173,21 +178,12 @@ class SinglePolicyDeployWrapper:
                 output,
                 action_pose_mapping=self.parent_pose_tf_mapping,
                 interpolation_num=self.interpolation_num,
-                action_slice=(
-                    self.inference_delay_in_control_steps,
-                    self.interpolation_num,
-                ),
             )
         else:
             output = self.transform.output_processor(
                 output,
                 interpolation_num=self.interpolation_num,
-                action_slice=(
-                    self.inference_delay_in_control_steps,
-                    self.interpolation_num,
-                ),
-            )
-
+            )  # (interpolation_num, action_dim)
         return output
 
 
