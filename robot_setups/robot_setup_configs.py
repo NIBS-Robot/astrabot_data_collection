@@ -58,6 +58,9 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
                     # raise ValueError(f"Feature {key} not found in the robot features.")
                     logging.warning(f"Feature {key} not found in the robot features.")
 
+    def set_ignore_feature_keys(self, ignore_feature_keys: List[str]):
+        self.ignore_feature_keys = ignore_feature_keys
+
     @classmethod
     def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
         """

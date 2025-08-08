@@ -63,7 +63,7 @@ class DoraNode:
         global_envs = {}
         for node_descriptor_dict in self.dataflow_descriptor:
             if node_descriptor_dict["id"] == "global_envs":
-                global_envs = node_descriptor_dict["envs"]
+                global_envs = node_descriptor_dict["env"]
                 break
         return global_envs
 
@@ -127,7 +127,7 @@ class DoraNode:
             required: If True and the env var is missing, raises a ValueError (unless `default` provided).
 
         Returns:
-            The typed value. Also cached in `self.env[key]`.
+            The typed value.
         """
         present = key in os.environ
         if not present and required and default is None:
