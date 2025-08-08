@@ -81,6 +81,21 @@ class SinglePolicyDeployWrapper:
         self.norm_images = cfg.norm_images
         self.use_rtc = cfg.use_rtc
 
+        print("--------------------------------")
+        print("[SinglePolicyDeployWrapper] Policy summary:")
+        print(f"Pretrained policy path: {cfg.pretrained_policy_path}")
+        print(f"Device: {cfg.device}")
+        print(f"Policy FPS: {cfg.policy_fps}")
+        print(f"n_action_steps: {cfg.n_action_steps}")
+        print(f"n_obs_steps: {cfg.n_obs_steps}")
+        print(f"chunk_size: {cfg.chunk_size}")
+        print(f"Use RTC: {cfg.use_rtc}")
+        print(f"Use relative action: {cfg.use_relative_action}")
+        print(f"Action relative to pose: {cfg.action_relative_to_pose}")
+        print(f"Prompt: {cfg.prompt}")
+        print(f"interpolation_num: {self.interpolation_num}")
+        print("--------------------------------")
+
     def update_deployment_latency_stats(
         self,
         deployment_latency_stats: DeployLatencyStats | Dict[str, Any],

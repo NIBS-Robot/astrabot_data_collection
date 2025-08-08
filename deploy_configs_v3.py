@@ -55,19 +55,16 @@ class SinglePolicyDeployConfig:
     norm_images: bool = True  # Pre normalize the images to [0, 1] before sending to normalizer.
     torch_compile: bool = True  # Whether to use torch compile when loading the model.
 
-    # Provides a way to override the action relative to pose, TODO: for now used in UMI deployment.
-    action_relative_to_pose: Dict[str, str] | None = None
+    robot_type: str | None = None
+    load_setup_from_policy: bool = True
 
-    # # The followings are filled from the pretrained policy.
-    # pretrained_policy: PreTrainedConfig | None = None
-    # use_relative_action: bool | None = None
-    # action_meta: Dict[str, PolicyFeatureMeta] | None = None
-    # data_transform: DataTransformConfig | None = None
-    # sensor_features: Dict[str, PolicyFeatureMeta] | None = None
+    # Provides a way to override the action relative to pose
+    # TODO: for now used in UMI deployment.
+    action_relative_to_pose: Dict[str, str] | None = None
 
     def __post_init__(self):
         # check pretrained policy path, cuz we are initializing from pretrained policy path.
-        start_time = time.time()
+        # start_time = time.time()
         assert (
             self.pretrained_policy_path is not None
         ), "pretrained_policy_path must be provided"
@@ -97,38 +94,35 @@ class SinglePolicyDeployConfig:
         self.policy_fps = self.pretrained_policy.freq
 
         # init task config
-        train_config_path = os.path.join(self.pretrained_policy_path, TRAIN_CONFIG_NAME)
-        # train_cfg = draccus.parse(TrainPipelineConfig, train_config_path)
-        # self.data_transform = train_cfg.task.data_transform
-        train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
-        # TODO: for backward compatibility, we still use the task config.
-        try:
-            robot_setup_config_json = train_config_json["robot_setup"]
-        except KeyError:
-            logging.warning("Using the task config for backward compatibility.")
-            robot_setup_config_json = train_config_json["task"]
+        if self.load_setup_from_policy:
+            train_config_path = os.path.join(self.pretrained_policy_path, TRAIN_CONFIG_NAME)
+            # train_cfg = draccus.parse(TrainPipelineConfig, train_config_path)
+            # self.data_transform = train_cfg.task.data_transform
+            train_config_json = json.load(open(train_config_path, "r", encoding="utf-8"))
+            # TODO: for backward compatibility, we still use the task config.
+            try:
+                robot_setup_config_json = train_config_json["robot_setup"]
+            except KeyError:
+                logging.warning("Using the task config for backward compatibility.")
+                robot_setup_config_json = train_config_json["task"]
+            robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)
+        else:
+            assert self.robot_type is not None, \
+                "robot_type must be provided if load_setup_from_policy is False"
+            robot_setup_config = RobotSetupConfig.get_task_config(self.robot_type)
+            if self.pretrained_policy.data_transform_override is not None:
+                robot_setup_config.data_transform.update(self.pretrained_policy.data_transform_override)
+                logging.info(f"data transform overriden by policy: {self.pretrained_policy.data_transform_override}")
+            if self.pretrained_policy.ignore_feature_keys is not None:
+                robot_setup_config.set_ignore_feature_keys(self.pretrained_policy.ignore_feature_keys)
 
-        robot_setup_config = draccus.decode(RobotSetupConfig, robot_setup_config_json)
         self.data_transform = robot_setup_config.data_transform
         if self.action_relative_to_pose is None:
             self.action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
         self.action_meta = robot_setup_config.robot.actions  # For action relativity conversion.
         # init policy features
         self.sensor_features = robot_setup_config.sensor_features
-        end_time = time.time()
-        print("--------------------------------")
-        print("[SinglePolicyDeployConfig] Config summary:")
-        print(f"Pretrained policy path: {self.pretrained_policy_path}")
-        print(f"Device: {self.device}")
-        print(f"Policy FPS: {self.policy_fps}")
-        print(f"n_action_steps: {self.n_action_steps}")
-        print(f"n_obs_steps: {self.n_obs_steps}")
-        print(f"chunk_size: {self.chunk_size}")
-        print(f"Use RTC: {self.use_rtc}")
-        print(f"Use relative action: {self.use_relative_action}")
-        print(f"Action relative to pose: {self.action_relative_to_pose}")
-        print(f"Time taken to initialize config: {end_time - start_time} seconds.")
-        print("--------------------------------")
+        # end_time = time.time()
 
 
 @dataclass

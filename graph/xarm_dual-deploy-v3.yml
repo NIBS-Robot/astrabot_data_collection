@@ -1,6 +1,12 @@
 # amp
 nodes:
 # ==========Control Node==========
+- id: global_envs
+  custom:
+    source: ../../robot_common/dora_nodes/null_node.py
+  env:
+    ROBOT_TYPE: xarm_dual
+
 - id: control_left
   custom:
     source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
@@ -184,10 +190,12 @@ nodes:
       DEVICE: cuda
       N_ACTION_STEPS: 36
       INTERPOLATION_REDUNDANCY: 0
-      USE_RTC: 0
+      USE_RTC: false
       DEFAULT_PROMPT: "Open blue travel bag"
-      NORM_IMAGES: 1
-      TORCH_COMPILE: 1
+      NORM_IMAGES: true
+      TORCH_COMPILE: true
+      ROBOT_TYPE: xarm_dual
+      LOAD_SETUP_FROM_POLICY: false
 
 - id: action_buffer
   custom:
