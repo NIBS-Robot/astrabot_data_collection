@@ -526,3 +526,23 @@ def get_action_cls(action_type: ActionType) -> type[BaseAction]:
 #     waist: JointAction
 #     head: HeadAction
 #     base: BaseAction
+
+
+# Deployment data structs
+@dataclass
+class DeployLatencyStats(DictStruct):
+    """
+    Statistics for the inference delay.
+
+    NOTE: Measured in interpolated steps, as this comes from action buffer.
+    """
+    _inference_interval_in_steps: int  # d in RTC literature.
+    _inference_delay_in_steps: int  # s in RTC literature.
+
+    @property
+    def inference_interval_in_steps(self):
+        return self._inference_interval_in_steps
+
+    @property
+    def inference_delay_in_steps(self):
+        return self._inference_delay_in_steps
