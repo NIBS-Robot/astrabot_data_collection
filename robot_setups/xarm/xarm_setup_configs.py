@@ -15,7 +15,7 @@ from robot_common.robot_setups.robot_configs import (
 )
 from robot_common.robot_setups.xarm.xarm_robot_configs import (
     XarmWsgConfig,
-    XarmWsgJointConfig,
+    # XarmWsgJointConfig,
     XarmDualConfig,
     XarmMobileDualConfig,
     XarmMobileDualMaskConfig,

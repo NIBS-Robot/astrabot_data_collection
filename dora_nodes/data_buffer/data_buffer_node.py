@@ -46,13 +46,9 @@ def purge_image_data(frame: dict) -> dict:
 def main():
     data_buffer_mode = DataBufferMode(os.getenv("MODE", "data_collection"))
     obs_step = int(os.getenv("OBS_STEP", 1))  # Must be specified for deployment.
-    robot_type = str(
-        os.getenv("ROBOT_TYPE")
-    )  # Must be registered in the robot setup config.
+    robot_type = str(os.getenv("ROBOT_TYPE"))
     sample_fps = float(os.getenv("SAMPLE_FPS", 0))  # Must be specified now.
-    data_retrival_latency = float(
-        os.getenv("DATA_RETRIVAL_LATENCY", "0.001")
-    )  # Must be specified for deployment.
+    data_retrival_latency = float(os.getenv("DATA_RETRIVAL_LATENCY", "0.001"))
 
     assert robot_type is not None, (
         "ROBOT_TYPE must be specified in the environment variable."

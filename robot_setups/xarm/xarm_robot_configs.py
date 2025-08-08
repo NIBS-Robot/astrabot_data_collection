@@ -88,55 +88,55 @@ class XarmWsgConfig(RobotConfig):
     )
 
 
-@RobotConfig.register_subclass("xarm_wsg_joint")
-@dataclass(frozen=True)
-class XarmWsgJointConfig(RobotConfig):
-    """
-    Single Xarm with WSG gripper.
-    TODO: How to handle different control modes for the same robot, i.e. joint and pose control?
-    """
+# @RobotConfig.register_subclass("xarm_wsg_joint")
+# @dataclass(frozen=True)
+# class XarmWsgJointConfig(RobotConfig):
+#     """
+#     Single Xarm with WSG gripper.
+#     TODO: How to handle different control modes for the same robot, i.e. joint and pose control?
+#     """
 
-    # ip: str = "192.168.10.239"
-    # gripper_ip: str = "192.168.10.240"
-    # gripper_port: int = 1000
-    # control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
-    # Observations comming out of this robot config.
-    _obs_features: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{OBS_IMAGE_PREFIX}_{'gopro'}": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
-            f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
-            OBS_STATE_JOINT: PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(7,), fps=50
-            ),
-            OBS_STATE_POSE: PolicyFeatureMeta(
-                dtype=FeatureType.STATE,
-                rep=RotationRepr.EULER,
-                rep_kwargs={
-                    "seq": "ZYX",
-                    "degrees": False,
-                    "euler_in_rpy": True,
-                },
-                shape=(6,), fps=50
-            ),
-            OBS_STATE_GRIPPER: PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(1,), fps=50
-            ),
-        }
-    )
-    # Desired action input to robot.
-    _actions: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{ACTION_PREFIX}": PolicyFeatureMeta(
-                dtype=ActionType.JOINT,
-                shape=(7,),
-                fps=200,
-            )
-        }
-    )
+#     # ip: str = "192.168.10.239"
+#     # gripper_ip: str = "192.168.10.240"
+#     # gripper_port: int = 1000
+#     # control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
+#     # Observations comming out of this robot config.
+#     _obs_features: dict[str, PolicyFeatureMeta] = field(
+#         default_factory=lambda: {
+#             f"{OBS_IMAGE_PREFIX}_{'gopro'}": PolicyFeatureMeta(
+#                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+#             ),
+#             f"{OBS_IMAGE_PREFIX}_{'d455'}": PolicyFeatureMeta(
+#                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+#             ),
+#             OBS_STATE_JOINT: PolicyFeatureMeta(
+#                 dtype=FeatureType.STATE, shape=(7,), fps=50
+#             ),
+#             OBS_STATE_POSE: PolicyFeatureMeta(
+#                 dtype=FeatureType.STATE,
+#                 rep=RotationRepr.EULER,
+#                 rep_kwargs={
+#                     "seq": "ZYX",
+#                     "degrees": False,
+#                     "euler_in_rpy": True,
+#                 },
+#                 shape=(6,), fps=50
+#             ),
+#             OBS_STATE_GRIPPER: PolicyFeatureMeta(
+#                 dtype=FeatureType.STATE, shape=(1,), fps=50
+#             ),
+#         }
+#     )
+#     # Desired action input to robot.
+#     _actions: dict[str, PolicyFeatureMeta] = field(
+#         default_factory=lambda: {
+#             f"{ACTION_PREFIX}": PolicyFeatureMeta(
+#                 dtype=ActionType.JOINT,
+#                 shape=(7,),
+#                 fps=200,
+#             )
+#         }
+#     )
 
 
 # TODO: Dual xarm can be created by using double single xarm configs.
