@@ -2,14 +2,15 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-08 10:01:23
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 12:21:32
-FilePath: /rndcode/projects/robot_common/dora_nodes/base_nodes.py
+LastEditTime: 2025-08-08 12:38:52
+FilePath: /rndcode/projects/robot_common/dora_nodes/base_node.py
 Description: Base class for all Dora nodes with decorator-based input callback registration.
 '''
 
 import os
 import dora
-from typing import Dict, Callable, Any, Union
+from functools import cached_property
+from typing import Dict, Callable, Any, Union, List
 
 
 def register_callback(input_id: str):
@@ -47,18 +48,24 @@ class DoraNode:
         self._register_all_callbacks()
 
     @property
-    def dataflow_descriptor(self) -> Dict[str, Any]:
+    def dataflow_descriptor(self) -> List[Dict[str, Any]]:
         """
         Get the graph where the node is part of.
         """
         return self.node.dataflow_descriptor()["nodes"]
 
-    @property
+    @cached_property
     def global_envs(self) -> Dict[str, Any]:
         """
         Get the global envs of the node.
+        TODO: This is a hack to get the global envs of the node.
         """
-        return self.dataflow_descriptor["global_envs"]["envs"]
+        global_envs = {}
+        for node_descriptor_dict in self.dataflow_descriptor:
+            if node_descriptor_dict["id"] == "global_envs":
+                global_envs = node_descriptor_dict["envs"]
+                break
+        return global_envs
 
     def _register_all_callbacks(self):
         """
@@ -184,3 +191,7 @@ class DoraNode:
     def cleanup(self) -> None:
         # Define how should we cleanup the process
         pass
+
+    # def parse_event_value(self, event: Dict[str, Any], cast: Any = None) -> Any:
+    #     metadata = event.get("metadata", {})
+        
