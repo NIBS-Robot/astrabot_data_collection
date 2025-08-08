@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 00:48:14
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-24 11:08:38
-FilePath: /rndcode/projects/common/robot_setups/robot_configs.py
+LastEditTime: 2025-08-06 14:15:27
+FilePath: /rndcode/projects/robot_common/robot_setups/robot_configs.py
 Description:
 1. Base Robot configs for all the robots.
 2. New robots should inherit from this class, define under the robot folder named `{robot_name}_configs.py`
@@ -31,7 +31,7 @@ class SensorFeaturesConfig:
     _obs_features: Dict[str, PolicyFeatureMeta] = field(default_factory=lambda: {})
 
     @property
-    def obs_features(self) -> list[PolicyFeatureMeta]:
+    def obs_features(self) -> Dict[str, PolicyFeatureMeta]:
         return self._obs_features
 
 
@@ -57,22 +57,29 @@ class RobotConfig(draccus.ChoiceRegistry, SensorFeaturesConfig):
             )
 
     @property
-    def actions(self) -> list[PolicyFeatureMeta]:
+    def actions(self) -> Dict[str, PolicyFeatureMeta]:
         return self._actions
 
     @property
-    def obs_features(self) -> list[PolicyFeatureMeta]:
+    def obs_features(self) -> Dict[str, PolicyFeatureMeta]:
         """
         Observations, not including actions.
         """
         return self._obs_features
 
     @property
-    def features(self) -> list[PolicyFeatureMeta]:
+    def features(self) -> Dict[str, PolicyFeatureMeta]:
         """
         Include both observations and actions.
         """
         return {**self._obs_features, **self._actions}
+
+    @classmethod
+    def get_config_from_name(cls, name: str, **kwargs) -> "RobotConfig":
+        """
+        Get the robot config from the name.
+        """
+        return cls.get_choice_class(name)(**kwargs)
 
     def build_control_class(self):
         """

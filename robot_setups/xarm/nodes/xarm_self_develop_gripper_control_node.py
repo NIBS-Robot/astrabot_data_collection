@@ -1,29 +1,38 @@
 """
-Author: zhexin.shen jefferyshen1015@gmail.com
-Date: 2025-03-20 13:57:40
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-03-25 11:34:26
-FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/xarm_dual_interference.py
+Author: JihaiZhao jihai518@gmail.com
+Date: 2025-07-14 12:48:43
+LastEditors: JihaiZhao jihai518@gmail.com
+LastEditTime: 2025-08-05 10:24:22
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm/nodes/xarm_self_develop_gripper_control_node.py
 Description:
-
 """
 
 import os
 import time
 import dora
 import pyarrow as pa
-from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
+from robot_common.robot_setups.xarm.control.xarm_self_develop_gripper_control import (
+    XarmSelfDevelopGripperRobot,
+)
 
 
 def main():
     # ================Initialize robot.==============
     xarm_ip = str(os.getenv("XARM_IP"))
-    teleop_mode = False
+    enable_gripper = bool(int(os.getenv("ENABLE_GRIPPER")))
+    teleop_mode = bool(int(os.getenv("TELEOP_MODE", 1)))
+    # gripper: left or right
+    gripper = str(os.getenv("GRIPPER"))
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
+    print("[xarm_wsg_control] Enable WSG: ", enable_gripper)
+    if enable_gripper:
+        print("[xarm_wsg_control] Gripper: ", gripper)
 
-    robot = XarmGripperRobotControl(
+    robot = XarmSelfDevelopGripperRobot(
         xarm_ip=xarm_ip,
+        enable_gripper=enable_gripper,
+        gripper=gripper,
         is_radian=True,  # Everything is in radian.
     )
 
@@ -40,19 +49,10 @@ def main():
         if event["type"] == "INPUT":
             dora_id = event["id"]
             dora_data = event["value"]
-            if dora_id == "interfer_trigger":
-                if dora_data[0].as_py():
-                    teleop_mode = not teleop_mode
-                    if not teleop_mode:
-                        print("!!Replanning both arms.")
-                        node.send_output("replan_policy_trigger", pa.array([True]))
-                    else:
-                        robot.set_new_origin()
-                    print("[xarm_dual_interference] Teleop mode: ", teleop_mode)
-                    node.send_output("teleop_mode", pa.array([teleop_mode]))
-            if dora_id == "action_policy":
-                if teleop_mode:
-                    continue
+            if dora_id == "action":
+                # End effector position control.
+                # if not teleop_mode:
+                # TODO(jinhong): Add a flag to indicate if the joystick grip is released.
                 metadata = event["metadata"]
                 is_action_valid = metadata["is_valid"]
                 if is_action_valid:
@@ -63,31 +63,33 @@ def main():
 
                     action = dora_data.to_numpy()  # In case of modifying original data.
                     # print("!!Action: ", action)
-
-                    # action = robot.teleop_convert(action)
-                    node.send_output("action", pa.array(action))
-                    # node.send_output("recording",pa.array([True]))
-                    robot.step(action)
-            if dora_id == "action_teleop":
-                if not teleop_mode:
-                    node.send_output("recording", pa.array([False]))
-                    continue
-                metadata = event["metadata"]
-                is_action_valid = metadata["is_valid"]
-                if is_action_valid:
-                    action = dora_data.to_numpy()  # In case of modifying original data.
-                    # print("!!Action: ", action)
-
-                    action = robot.teleop_convert(
-                        action
-                    )  # In teleop mode, the action is converted to the action for the robot.
-                    node.send_output("action", pa.array(action))
-                    node.send_output("recording", pa.array([True]))
-                    # print("!!Action: ", action)
+                    if teleop_mode:
+                        action = robot.teleop_convert(action)
+                        node.send_output("action", pa.array(action))
                     robot.step(action)
                 else:
-                    node.send_output("recording", pa.array([False]))
-                    robot.set_new_origin()
+                    if teleop_mode:
+                        robot.set_new_origin()
+                # else:
+                #     tf = np.array(dora_data[0].as_py()) # TODO(jinhong): use zero-copy for these array transfer.
+                #     # TODO(jinhong): use metadata to determine if the grip is triggered.
+                #     # is_action_valid = metadata["is_valid"]
+                #     # if not is_action_valid:
+                #     #     robot.set_new_origin()
+                #     if np.allclose(
+                #         tf[:7], np.array([0., 0., 0., 0., 0., 0., 1.]), atol = 1e-5
+                #     ): # stop
+                #         # When joystick grip is released, set the new origin.
+                #         robot.set_new_origin()
+                #     else:
+                #         action = robot.teleop_convert(tf)
+                #         # print("[xarm_wsg_control] Command: ", command)
+                #         robot.step(action)
+                #         # print("[xarm_wsg_control] Action: ", action)
+                #         node.send_output("action", pa.array(action))
+                # states = robot.get_state()
+                # for key, value in states.items():
+                #     node.send_output(key, pa.array(value))
             elif dora_id == "state_tick":
                 # This is an optional way to update the state at a fixed frequency.
                 # Enabling updating state at a lower rate like 50Hz, even though xarm can update state at 2000hz.
@@ -107,6 +109,7 @@ def main():
                     robot.reset()
             elif dora_id == "stop":
                 break
+
     robot.reset()
     time.sleep(3.0)
     robot.close()

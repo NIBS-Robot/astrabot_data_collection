@@ -94,12 +94,6 @@ DEFAULT_FEATURES = {
     "skill_id": {"dtype": "string", "shape": (1,), "names": None},
 }
 
-MAPPING_DTYPE = {
-    FeatureType.VISUAL: "video",
-    FeatureType.STATE: "float32",
-    FeatureType.ACTION: "float32",
-}
-
 DATASET_TORCH_DTYPE_MAPPING = {
     "float32": torch.float32,
     "int64": torch.int64,

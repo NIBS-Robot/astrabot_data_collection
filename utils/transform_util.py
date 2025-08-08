@@ -11,17 +11,11 @@ Change log:
     3. add 6D rotation representation support.
 """
 
-import numpy as np
-from scipy.spatial.transform import Rotation as R
 import torch
-
-# from enum import Enum
-from typing import Union
-
-# import sys
-# import os
+import numpy as np
+from typing import Union, Dict
 from robot_common.data_types import RotationRepr
-
+from scipy.spatial.transform import Rotation as R
 
 # ====Mappings to get the order of euler angles in rpy.====
 # Most of the states we get from robot are in rpy order,
@@ -201,13 +195,23 @@ class Transform(object):
         translation (np.ndarray)
     """
 
-    def __init__(self, rotation, translation):
-        assert isinstance(rotation, R)
-        assert isinstance(translation, (np.ndarray, list, torch.Tensor))
+    def __init__(self, rotation: R, translation: np.ndarray):
+        # assert isinstance(rotation, R)
+        # assert isinstance(translation, (np.ndarray, list, torch.Tensor))
 
         self.rotation = rotation
         self.translation = np.asarray(translation, np.double)
-        # self.parent_transform = None
+
+    @property
+    def num_steps(self):
+        """
+        If this is a multi-step transform, return the number of steps.
+        If this is a single-step transform, return 0.
+        """
+        if self.rotation.single:
+            return 0
+        else:
+            return len(self.rotation)
 
     def as_matrix(self):
         """Represent as a 4x4 matrix."""
@@ -496,6 +500,8 @@ class Transform(object):
         *,
         from_rep: Union[str, RotationRepr],
         to_rep: Union[str, RotationRepr],
+        from_kwargs: Dict = {},
+        to_kwargs: Dict = {},
         **kwargs,
     ):
         """Class method to convert transform between different representations directly.
@@ -519,8 +525,8 @@ class Transform(object):
                     If False, the rotation should match the seq order.
                         E.g. for seq="ZYX", the transform should be in [x, y, z, Z, Y, X] order.
         """
-        return cls.from_rep(tf=tf, from_rep=from_rep, **kwargs).to_rep(
-            to_rep=to_rep, **kwargs
+        return cls.from_rep(tf=tf, from_rep=from_rep, **from_kwargs, **kwargs).to_rep(
+            to_rep=to_rep, **to_kwargs, **kwargs
         )
 
     def to_relative(self, parent_transform: "Transform"):
@@ -534,31 +540,25 @@ class Transform(object):
     def to_absolute(self, parent_transform: "Transform"):
         return parent_transform * self
 
-    def interpolate(self, interpolation_num: int):
-        """
-        In-place interpolation of the transform.
-        """
+    # def interpolate(self, interpolation_num: int):
+    #     """
+    #     In-place interpolation of the transform.
+    #     """
 
 
-if __name__ == "__main__":
-    # tf = Transform.look_at(
-    #     eye = np.array([1.0, 1.0, 1.0]),
-    #     center = np.array([1.0, 0.0, 0.0]),
-    #     up = np.array([0.0, 0.0, 1.0])
+# if __name__ == "__main__":
+    # tf = Transform.look_at_ee(
+    #     ee_pos=np.array([0.0, 0.0, 0.0]),
+    #     center=np.array([1.0, 0.0, 0.0]),
+    #     y=np.array([0.0, -1.0, 0.0]),
     # )
-    # print(tf.as_matrix())
-    tf = Transform.look_at_ee(
-        ee_pos=np.array([0.0, 0.0, 0.0]),
-        center=np.array([1.0, 0.0, 0.0]),
-        y=np.array([0.0, -1.0, 0.0]),
-    )
-    mtx1 = tf.as_matrix()
+    # mtx1 = tf.as_matrix()
 
-    tf = Transform.from_rep(
-        tfs=np.array([0, 0, 0, -90, -90, -90]),
-        from_rep="euler",
-        seq="ZYX",
-        degrees=True,
-        euler_in_rpy=True,
-    )
-    print(np.allclose(mtx1, tf.as_matrix()))
+    # tf = Transform.from_rep(
+    #     tfs=np.array([0, 0, 0, -90, -90, -90]),
+    #     from_rep="euler",
+    #     seq="ZYX",
+    #     degrees=True,
+    #     euler_in_rpy=True,
+    # )
+    # print(np.allclose(mtx1, tf.as_matrix()))
