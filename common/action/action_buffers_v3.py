@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 19:53:38
+LastEditTime: 2025-08-08 19:54:40
 FilePath: /rndcode/projects/robot_policy_deploy/common/action/action_buffers_v3.py
 Description:
 TODO: This is for v3 deployment code.
@@ -100,8 +100,8 @@ class SingleActionBuffer(ActionBuffer):
         update_mode: ActionBufferMode,
         deployment_latency_preset: DeployLatencyStats,
         replan_threshold: int = -1,
-        compute_stats: bool = False,
         update_replan_threshold: bool = False,
+        compute_stats: bool = False,
         abort_first_stats: bool = True  # usually the first inference delay is too high.
     ):
         """Naive action buffer for deployment.
