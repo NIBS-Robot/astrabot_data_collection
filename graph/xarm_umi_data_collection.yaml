@@ -32,7 +32,7 @@ nodes:
   - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: /home/house1/livekit-bridge_v0_0_1
+      source: /home/qtus-szx/Downloads/livekit-bridge_v0_0_1
       inputs:
         data_boardcast: recorder/data_collection_instruction
       outputs:
@@ -113,7 +113,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: 2
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -183,7 +183,7 @@ nodes:
         SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
         # TODO: change this to the name of the collector.
-        COLLECTOR_NAME: yuchin
+        COLLECTOR_NAME: jinhong
         # RESUME_PATH: /home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/dataset_2025-07-30_15-46-39
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
