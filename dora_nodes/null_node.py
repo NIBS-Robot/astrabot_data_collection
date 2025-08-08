@@ -1,3 +1,6 @@
+"""
+Work as a placeholder in the dataflow graph.
+"""
 from robot_common.dora_nodes.base_node import DoraNode
 
 

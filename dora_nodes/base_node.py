@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-08 10:01:23
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 12:38:52
+LastEditTime: 2025-08-08 14:50:36
 FilePath: /rndcode/projects/robot_common/dora_nodes/base_node.py
 Description: Base class for all Dora nodes with decorator-based input callback registration.
 '''
@@ -10,18 +10,23 @@ Description: Base class for all Dora nodes with decorator-based input callback r
 import os
 import dora
 from functools import cached_property
-from typing import Dict, Callable, Any, Union, List
+from typing import Dict, Callable, Any, Union, List, Iterable
 
 
-def register_callback(input_id: str):
+def register_callback(
+    input_ids: Union[str, Iterable[str], Callable[[Any], Iterable[str]]]
+):
     """
-    Decorator to register a method as an input handler for a specific input ID.
-    
-    Args:
-        input_id: The input ID that this handler should respond to
+    Decorator to register a method as an input handler for one or more input IDs.
+
+    Supports:
+    - A single string ID
+    - An iterable of string IDs (list/tuple/set)
+    - A callable taking `self` and returning an iterable of IDs (resolved at instance init)
     """
     def decorator(func: Callable) -> Callable:
-        func._dora_input_id = input_id
+        # Store as `_dora_input_ids` for flexibility; keep backward compatibility in registry
+        func._dora_input_ids = input_ids
         return func
     return decorator
 
@@ -67,16 +72,44 @@ class DoraNode:
                 break
         return global_envs
 
+    @property
+    def input_ids(self) -> List[str]:
+        """
+        Get the input IDs of the node.
+        """
+        return list(self._input_callbacks.keys())
+
     def _register_all_callbacks(self):
         """
         Automatically discover and register all methods decorated with @register_fn
         """
         for attr_name in dir(self):
-            attr = getattr(self, attr_name)
-            if callable(attr) and hasattr(attr, '_dora_input_id'):
-                input_id = attr._dora_input_id
-                self._input_callbacks[input_id] = attr
-                print(f"[{self.name}] Registered handler '{attr_name}' for input '{input_id}'")
+            attr = getattr(self, attr_name)  # Self-method.
+            if callable(attr) and hasattr(attr, '_dora_input_ids'):
+                # Prefer new multi-id attribute; fall back to legacy single-id
+                ids_spec = getattr(attr, '_dora_input_ids', None)
+
+                # Resolve callable spec with instance if needed
+                if callable(ids_spec) and not isinstance(ids_spec, (str, bytes)):
+                    resolved_ids = ids_spec(self)  # Sometimes need attributes in the instance to resolve.
+                else:
+                    resolved_ids = ids_spec
+
+                # Normalize to iterable of strings
+                if isinstance(resolved_ids, (str, bytes)):
+                    input_ids: List[str] = [str(resolved_ids)]
+                else:
+                    input_ids = [str(x) for x in resolved_ids]
+
+                for input_id in input_ids:
+                    self._input_callbacks[input_id] = attr
+                # print(f"[{self.name}] Registered handler '{attr_name}' for inputs {input_ids}")
+
+    def set_input_callback(self, input_id: str, callback: Callable) -> None:
+        """
+        Set the input callback for a specific input ID.
+        """
+        self._input_callbacks[input_id] = callback
 
     def run(self):
         """
@@ -178,9 +211,9 @@ class DoraNode:
     @register_callback("stop")
     def on_stop(self, event) -> None:
         print(f"[{self.name}] Received stop signal, exiting main loop soon...")
-        self.request_stop()
+        self.terminate_main_loop()
 
-    def request_stop(self) -> None:
+    def terminate_main_loop(self) -> None:
         """Cooperatively request the main loop to stop.
 
         Safe to call from any input callback. The loop will exit after the
