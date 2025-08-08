@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-06 12:17:34
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 14:54:57
+LastEditTime: 2025-08-08 15:19:46
 FilePath: /rndcode/projects/robot_policy_deploy/node/action/action_buffer_node_v3.py
 Description: Action buffer node v3 rewritten to use the new DoraNode base with
 decorator-registered input handlers.
@@ -36,13 +36,21 @@ class ActionBufferNodeV3(DoraNode):
         super().__init__(name="ActionBufferNode_v3")
 
         # ENV variables
-        control_fps = self.get_env("CONTROL_FPS", cast=float, default=200.0)
-        buffer_update_mode = self.get_env("BUFFER_UPDATE_MODE", cast=str, default="replace")
-        replan_threshold = self.get_env("REPLAN_THRESHOLD", cast=int, default=-1)
+        control_fps = self.get_env(
+            "CONTROL_FPS", cast=float, default=200.0
+        )
+        buffer_update_mode = self.get_env(
+            "BUFFER_UPDATE_MODE", cast=ActionBufferMode, default=ActionBufferMode.REPLACE
+        )
+        replan_threshold = self.get_env(
+            "REPLAN_THRESHOLD", cast=int, default=-1
+        )
         inference_delay_time_preset = self.get_env(
             "INFERENCE_DELAY_TIME_PRESET", cast=float, default=0.0
         )
-        robot_type = self.get_env("ROBOT_TYPE", cast=str, required=True)
+        robot_type = self.get_env(
+            "ROBOT_TYPE", cast=str, required=True
+        )
         # replan_timeout = self.get_env("REPLAN_TIMEOUT", cast=float, default=5.0)
 
         # Get action meta from the registered robot config.
