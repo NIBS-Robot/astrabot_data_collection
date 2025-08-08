@@ -131,6 +131,8 @@ nodes:
       VISUALIZE: 1
 
 # ================Data Buffer===============
+# TODO:
+# 1. How to initialize from policy configs so as to include the ignore key feature?
 - id: data_buffer
   custom:
     source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
@@ -148,9 +150,9 @@ nodes:
       observation_states_ee_pose_right: control_right/ee_pose
       observation_states_gripper_position_left: control_left/gripper_position
       observation_states_gripper_position_right: control_right/gripper_position
-      # Action from teleop.
-      action_left: control_left/action
-      action_right: control_right/action
+      # # Action from teleop.
+      # action_left: control_left/action
+      # action_right: control_right/action
 
       replan_trigger: action_buffer/replan_trigger
       # record_toggle: teleop/Button_A
@@ -170,7 +172,7 @@ nodes:
     source: ../node/policy/single_policy_node_v3.py
     inputs:
       deploy_stats: action_buffer/deploy_stats
-      obs_dict: obs_buffer/obs_dict
+      obs_dict: data_buffer/obs_dict
       update_prompt: language_input_node/language_input
       stop: keyboard/esc
     outputs:
