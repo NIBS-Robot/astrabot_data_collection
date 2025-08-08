@@ -120,12 +120,15 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         """
         return self.robot.actions
 
-    # @property
-    # def obs_features(self) -> dict[str, PolicyFeatureMeta]:
-    #     """
-    #     The observation features of the task.
-    #     """
-    #     return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+    @cached_property
+    def obs_features(self) -> dict[str, PolicyFeatureMeta]:
+        """
+        The observation features of the task.
+        """
+        if self.ext_sensor is not None:
+            return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+        else:
+            return self.robot.obs_features
 
 
 # if __name__ == "__main__":
