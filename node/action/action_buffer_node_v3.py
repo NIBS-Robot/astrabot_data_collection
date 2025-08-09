@@ -2,114 +2,126 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-06 12:17:34
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-07 19:47:36
+LastEditTime: 2025-08-08 19:46:19
 FilePath: /rndcode/projects/robot_policy_deploy/node/action/action_buffer_node_v3.py
-Description: action buffer node v3:
-- Initialize the action buffer based on the registered setup name.
-- Dynamically initialize the number of action buffers based on the action meta.
-- This deprecates the so-called `dual_action_buffer_node.py` hardcoded for dual arm.
-- The action interpolation is now handled inside of the policy.
+Description: Action buffer node v3 rewritten to use the new DoraNode base with
+decorator-registered input handlers.
+
+Node inputs:
+- rollout_toggle: Boolean
+- action_popping_tick: Boolean
+- action_pred: Action prediction from the policy node.
+- reset: Boolean
+- stop: Boolean (handled by base class to cooperatively terminate run loop)
+
+Node outputs:
+- action_*: Multiple action outputs.
+- replan_trigger: Boolean
+- deploy_stats: Deployment latency stats.
 '''
 
-import os
-import dora
 import pyarrow as pa
+from typing import Any, Dict
 from robot_common.robot_setups import RobotConfig
 from robot_policy_deploy.common.action.action_buffers_v3 import (
     ActionBufferMode,
     MultiActionBuffer,
     DeployLatencyStats,
 )
+from robot_common.dora_nodes.base_node import DoraNode, register_callback
 
 
-def main():
-    # ENV variables
-    control_fps = float(os.getenv("CONTROL_FPS", 200.0))
-    buffer_update_mode = os.getenv("BUFFER_UPDATE_MODE", "replace")
-    replan_threshold = int(os.getenv("REPLAN_THRESHOLD", -1))  # If -1, determine by delay.
-    inference_delay_time_preset = float(os.getenv("INFERENCE_DELAY_TIME_PRESET", 0.0))
-    robot_type = os.getenv("ROBOT_TYPE")
-    # replan_timeout = float(os.getenv("REPLAN_TIMEOUT", 5.0))
+class ActionBufferNode_V3(DoraNode):
+    def __init__(self) -> None:
+        super().__init__(name="ActionBufferNode_v3")
 
-    assert robot_type is not None, "ROBOT_TYPE is not set."
+        # ENV variables
+        control_fps = self.get_env(
+            "CONTROL_FPS", cast=float, default=200.0
+        )
+        buffer_update_mode = self.get_env(
+            "BUFFER_UPDATE_MODE", cast=ActionBufferMode, default=ActionBufferMode.REPLACE
+        )
+        replan_threshold = self.get_env(
+            "REPLAN_THRESHOLD", cast=int, default=-1
+        )
+        inference_delay_time_preset = self.get_env(
+            "INFERENCE_DELAY_TIME_PRESET", cast=float, default=0.0
+        )
+        robot_type = self.get_env(
+            "ROBOT_TYPE", cast=str, required=True
+        )
+        # replan_timeout = self.get_env("REPLAN_TIMEOUT", cast=float, default=5.0)
 
-    # Check if the buffer update mode is valid.
-    assert buffer_update_mode in ActionBufferMode.__members__, \
-        f"Invalid buffer update mode: {buffer_update_mode}, available modes: {ActionBufferMode.__members__}"
+        # Get action meta from the registered robot config.
+        robot_config = RobotConfig.get_config_from_name(robot_type)
+        self.action_buffer = MultiActionBuffer(
+            action_keys=list(robot_config.actions.keys()),
+            update_mode=ActionBufferMode(buffer_update_mode),
+            deployment_latency_preset=DeployLatencyStats(
+                _inference_interval_in_steps=0,
+                _inference_delay_in_steps=int(control_fps * inference_delay_time_preset),
+            ),
+            replan_threshold=replan_threshold,
+            compute_stats=True,
+        )
 
-    # Get action meta from the registered robot config.
-    robot_config = RobotConfig.get_config_from_name(robot_type)
-    action_buffer = MultiActionBuffer(
-        action_keys=list(robot_config.actions.keys()),
-        update_mode=ActionBufferMode(buffer_update_mode),
-        deployment_latency_preset=DeployLatencyStats(
-            _inference_interval_in_steps=0,
-            _inference_delay_in_steps=int(control_fps * inference_delay_time_preset),
-        ),
-        replan_threshold=replan_threshold,
-        compute_stats=True,
-    )
+        # Rollout status control.
+        self.rollout_status: bool = False
 
-    # Rollout status control.
-    rollout_status = False
+    @register_callback("rollout_toggle")
+    def on_rollout_toggle(self, _) -> None:
+        self.rollout_status = not self.rollout_status
 
-    # Main loop.
-    node = dora.Node()
-    for event in node:
-        if event["type"] != "INPUT":
-            continue
-        match event["id"]:
-            case "rollout_toggle":
-                # Controls rollout.
-                rollout_status = not rollout_status
-            case "action_popping_tick":
-                # Pop action from the action buffer.
-                if not rollout_status:
-                    continue
-                action, send_replan_trigger = action_buffer.pop()
-                # Check if replanning is needed.
-                if send_replan_trigger:
-                    node.send_output("replan_trigger", pa.array([True]))
-                    deploy_stats = action_buffer.get_deployment_latency_stats()
-                    node.send_output(
-                        "deploy_stats",
-                        pa.array([deploy_stats]),
-                    )
-                if action is None:
-                    continue
-                else:
-                    # Send the action.
-                    for action_name, action_value in action.items():
-                        node.send_output(
-                            f"{action_name}",
-                            pa.array(action_value),
-                            metadata={"is_valid": True},
-                        )
-            case "action_pred":
-                # Update action buffer with the new action prediction.
-                # Recover the shape of the action.
-                # action_step = event["metadata"]["action_step"]
-                action_pred_dict = event["value"].to_numpy(zero_copy_only=False)[0]
-                # Update action buffer and update the deployment latency stats.
-                action_buffer.update_action(action_pred_dict)
-                deploy_stats = action_buffer.get_deployment_latency_stats()
-                node.send_output(
-                    "deploy_stats",
-                    pa.array([deploy_stats]),
-                )
-                assert not action_buffer.replanning_needed, \
-                    "Replanning is not properly implemented."
-            case "reset":
-                # Reset everything.
-                rollout_status = False
-                action_buffer.reset()
-            case "stop":
-                # Stop the node.
-                rollout_status = False
-                action_buffer.reset()
-                break
-    print("[ActionBufferNode] Node stopped.")
-    return
+    @register_callback("action_popping_tick")
+    def on_action_popping_tick(self, _) -> None:
+        if not self.rollout_status:
+            return
+        # Pop action from the action buffer.
+        action, send_replan_trigger = self.action_buffer.pop()
+        # Check if replanning is needed.
+        if send_replan_trigger:
+            deploy_stats = self.action_buffer.get_deployment_latency_stats()
+            self.send_output(
+                "deploy_stats",
+                pa.array([deploy_stats.as_dict()]),
+            )
+            self.send_output("replan_trigger", pa.array([True]))
+            print(f"[ActionBufferNode] Sending replan trigger, stats: {deploy_stats}")
+        for action_name, action_value in action.items():
+            self.send_output(
+                f"{action_name}",
+                pa.array(action_value),
+                metadata={"is_valid": True},
+            )
+
+    @register_callback("action_pred")
+    def on_action_pred(self, event: Dict[str, Any]) -> None:
+        # Update action buffer with the new action prediction.
+        action_pred_dict = event["value"].to_numpy(zero_copy_only=False)[0]
+        # Update action buffer and update the deployment latency stats.
+        self.action_buffer.update_action(action_pred_dict)
+        # assert not self.action_buffer.replanning_needed, (
+        #     "Replanning is not properly implemented."
+        # )
+
+    @register_callback("reset")
+    def on_reset(self, _) -> None:
+        # Reset everything.
+        self.rollout_status = False
+        self.action_buffer.reset()
+
+    @register_callback("stop")
+    def on_stop(self, _) -> None:
+        # Ensure we reset before stopping the main loop
+        self.rollout_status = False
+        self.action_buffer.reset()
+        self.terminate_main_loop()
+
+
+def main() -> None:
+    node = ActionBufferNodeV3()
+    node.run()
 
 
 if __name__ == "__main__":

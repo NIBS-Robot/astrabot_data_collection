@@ -15,16 +15,16 @@ import math
 import torch
 # import threading
 import numpy as np
-from typing import Dict
+from typing import Dict, Any
 from robot_common.data_types import FeatureType
 from robot_common.constants import PROMPT_PREFIX
 from robot_policy_deploy.deploy_configs_v3 import (
     SinglePolicyDeployConfig,
-    DeployLatencyStats,
 )
 from robot_common.utils.pytorch_util import dict_apply
 from policy_learning.policy.factory import make_policy
 from robot_common.utils.transform_util import Transform
+from robot_common.data_structs import DeployLatencyStats
 
 
 class SinglePolicyDeployWrapper:
@@ -72,7 +72,7 @@ class SinglePolicyDeployWrapper:
             self.parent_pose_tf_mapping = dict(
                 [(key, None) for key in self.cfg.action_relative_to_pose.keys()]
             )
-            self.parent_pose_repr = "rotation_6d"  # TODO: get from config.
+            self.parent_pose_repr = "rotation_6d"  # TODO(deploy): get from config.
             self.parent_pose_kwargs = {}
 
 
@@ -81,8 +81,37 @@ class SinglePolicyDeployWrapper:
         self.norm_images = cfg.norm_images
         self.use_rtc = cfg.use_rtc
 
-    def update_deployment_latency_stats(self, deployment_latency_stats: DeployLatencyStats):
-        self.deployment_latency_stats = deployment_latency_stats
+        print("--------------------------------")
+        print("[SinglePolicyDeployWrapper] Policy summary:")
+        print(f"Pretrained policy path: {cfg.pretrained_policy_path}")
+        print(f"Device: {cfg.device}")
+        print(f"Policy FPS: {cfg.policy_fps}")
+        print(f"n_action_steps: {cfg.n_action_steps}")
+        print(f"n_obs_steps: {cfg.n_obs_steps}")
+        print(f"chunk_size: {cfg.chunk_size}")
+        print(f"Use RTC: {cfg.use_rtc}")
+        print(f"Use relative action: {cfg.use_relative_action}")
+        print(f"Action relative to pose: {cfg.action_relative_to_pose}")
+        print(f"Prompt: {cfg.prompt}")
+        print(f"interpolation_num: {self.interpolation_num}")
+        print("--------------------------------")
+
+    def update_deployment_latency_stats(
+        self,
+        deployment_latency_stats: DeployLatencyStats | Dict[str, Any],
+    ):
+        """
+        Update the deployment latency stats.
+        """
+        print(
+            f"[DeployPolicyWrapper] Updating deployment latency stats: {deployment_latency_stats}."
+        )
+        if isinstance(deployment_latency_stats, DeployLatencyStats):
+            self.deployment_latency_stats = deployment_latency_stats
+        elif isinstance(deployment_latency_stats, dict):
+            self.deployment_latency_stats = DeployLatencyStats(**deployment_latency_stats)
+        else:
+            raise ValueError(f"Invalid deployment latency stats: {deployment_latency_stats}.")
 
     def update_prompt(self, prompt: str):
         print(f"[DeployPolicyWrapper] Updating prompt to: {prompt}")
@@ -98,7 +127,10 @@ class SinglePolicyDeployWrapper:
         Args:
             obs_dict (Dict[str, torch.Tensor]): Observation dictionary.
         """
+        processed_batch = {}
         for key, tensor in batch.items():
+            if key not in self.cfg.sensor_features:
+                continue
             this_shape = self.cfg.sensor_features[key].shape
             if self.cfg.sensor_features[key].dtype == FeatureType.VISUAL \
                     or self.cfg.sensor_features[key].dtype == FeatureType.IMAGE \
@@ -108,28 +140,35 @@ class SinglePolicyDeployWrapper:
                     # Reshape tensor to (h, w, c)
                     this_shape = (this_shape[1], this_shape[2], this_shape[0])
                 if self.norm_images:
-                    batch[key] = (
+                    processed_batch[key] = (
                         torch.tensor(tensor, dtype=torch.float32)
                         .reshape(1, self.cfg.n_obs_steps, *this_shape)
                         .permute(0, 1, 4, 2, 3) / 255.0  # To channel-first format.
                     )
                 else:
-                    batch[key] = (
+                    processed_batch[key] = (
                         torch.tensor(tensor, dtype=torch.uint8)
                         .reshape(1, self.cfg.n_obs_steps, *this_shape)
                         .permute(0, 1, 4, 2, 3)  # To channel-first format.
                     )
             else:
                 # Handle low-dimensional state features.
-                batch[key] = torch.tensor(tensor).reshape(
+                processed_batch[key] = torch.tensor(tensor).reshape(
                     1, self.cfg.n_obs_steps, *this_shape
                 )
-
         # Preprocess the sensor data.
-        batch = self.transform.sensor_preprocessor(batch, eval_mode=True)
+        processed_batch = self.transform.sensor_preprocessor(
+            processed_batch, eval_mode=True
+        )
+
+        print(f"[DeployPolicyWrapper] Preprocessed obs batch:")
+        for key in processed_batch.keys():
+            print(f"{key} {processed_batch[key].shape}.")
+        print("--------------------------------")
+
         if self.cfg.prompt is not None:
-            batch[PROMPT_PREFIX] = [self.cfg.prompt]
-        return batch
+            processed_batch[PROMPT_PREFIX] = [self.cfg.prompt]
+        return processed_batch
 
     @torch.no_grad()
     def predict_action(
