@@ -63,11 +63,8 @@ from robot_common.dataset.dataset_utils.normalize_util import (
     array_to_stats,
     calculate_dataset_statistics,
 )
-
-
 from robot_common.utils.torchvision_util import ImageTransforms
 from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
-
 
 
 CODEBASE_VERSION = "v2.0"  # TODO: Define our own codebase version.
@@ -237,7 +234,11 @@ class LeRobotSingleDataset(BaseDataset):
 
         self.episodes = episodes if episodes is not None else self.meta.episodes
         logging.info(
-            f"Loading episodes: {len(self.episodes)}, dataset total episodes: {self.meta.total_episodes}"
+            colored(
+                f"[LeRobotSingleDataset] Loading episodes: {len(self.episodes)}/{self.meta.total_episodes}.",
+                "green",
+                attrs=["bold"],
+            )
         )
 
         self.delta_indices = None
@@ -254,6 +255,7 @@ class LeRobotSingleDataset(BaseDataset):
         self.episode_data_index = get_episode_global_index(
             self.meta.episodes, self.episodes
         )
+        # filter the frame indices using the skill id and quality filters.
         self.frame_indices = filter_frame_indices(
             self.episode_data_index,
             self.episodes,
@@ -261,6 +263,15 @@ class LeRobotSingleDataset(BaseDataset):
             select_skill_ids=skill_id_filter,
             select_skill_quality=quality_filter,
         )
+        if self.frame_indices is not None and len(self.frame_indices) != len(self.hf_dataset):
+            logging.info(
+                colored(
+                    f"[LeRobotSingleDataset] Loading frames: {len(self.frame_indices)}/{len(self.hf_dataset)}, "
+                    f"based on `{skill_id_filter=}` and `{quality_filter=}`.",
+                    "green",
+                    attrs=["bold"],
+                )
+            )
 
         self.consolidated = self.meta.stats is not None
         if self.consolidated:
@@ -816,9 +827,11 @@ class LeRobotSingleDataset(BaseDataset):
         return item
 
     def __getitem__(self, idx) -> Dict[str, Any]:
+        # threadpool_limits(1)
         if self.frame_indices is not None:
             idx = self.frame_indices[idx]  # Convert to valid frame index.
-        # threadpool_limits(1)
+            # logging.info(f"from frame index: {idx}")
+
         hf_dataset_item = self.hf_dataset[idx]  # does not include video frames.
         if self.load_additional_info:
             # Includes more information for debugging.
@@ -826,6 +839,7 @@ class LeRobotSingleDataset(BaseDataset):
         else:
             # Only includes essential features for training.
             item = {}
+
         ep_idx = hf_dataset_item["episode_index"].item()  # The real episode index.
         # query_indices = None
         ep_index_loaded = (
@@ -1023,7 +1037,11 @@ class LeRobotSingleDataset(BaseDataset):
         if len(missing_action_stats_keys) == 0:
             return relative_action_stats
         logging.info(
-            f"Preparing relative action stats for {missing_action_stats_keys}."
+            colored(
+                f"[LeRobotSingleDataset] Preparing relative action stats for {missing_action_stats_keys}.",
+                "green",
+                attrs=["bold"],
+            )
         )
         this_dataloader = self._get_self_dataloader(
             batch_size=128, shuffle=False, num_workers=32
@@ -1317,14 +1335,34 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 self.uncommon_features.update(missing_info.keys())
 
         if len(self.dataset_missing_features) > 0:
-            logging.warning(f"[LerobotMultiDataset] Missing keys found in datasets: {self.dataset_missing_features}.")
+            logging.warning(colored(
+                f"[LerobotMultiDataset] Missing keys found in datasets: {self.dataset_missing_features}.",
+                "red",
+                attrs=["bold"],
+            ))
             if self.uncommon_feature_handling == "fill":
-                logging.info("[LerobotMultiDataset] Will fill null values for the missing keys.")
+                logging.info(
+                    colored(
+                        "[LerobotMultiDataset] Will fill null values for the missing keys.",
+                        "green",
+                        attrs=["bold"],
+                    )
+                )
             elif self.uncommon_feature_handling == "discard":
-                logging.info("[LerobotMultiDataset] Will discard keys that are not shared across datasets.")
+                logging.info(
+                    colored(
+                        "[LerobotMultiDataset] Will discard keys that are not shared across datasets.",
+                        "green",
+                        attrs=["bold"],
+                    )
+                )
             else:
                 # TODO: Action feature is very likely to be unshared.
-                logging.warning("[LerobotMultiDataset] No handling of uncommon features - may cause issues.")
+                logging.warning(colored(
+                    "[LerobotMultiDataset] No handling of uncommon features - may cause issues.",
+                    "red",
+                    attrs=["bold"],
+                ))
 
     def _merge_metadata(self, percentile_mixing_method: str = "min_max"):
         # Stage 1: Merge the stats:
@@ -1335,7 +1373,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             for key, value in dataset.stats.items():
                 if self.uncommon_feature_handling == "discard" and key in self.uncommon_features:
                     # If we ignore the uncommon features, we will not aggregate them.
-                    logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
+                    # logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
                     continue
                 if key in self.ignore_feature_keys:
                     # Not aggregating keys declared in the ignore_feature_keys.
@@ -1343,9 +1381,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 stats_aggregated[key].append(value)
             # Handle missing features for this dataset if we are filling them.
             if self.uncommon_feature_handling == "fill" and dataset_index in self.dataset_missing_features:
-                logging.debug(
-                    f"[LerobotMultiDataset] Filling {self.dataset_missing_features[dataset_index]} for dataset {dataset_index} when computing stats."
-                )
+                # logging.debug(
+                #     f"[LerobotMultiDataset] Filling {self.dataset_missing_features[dataset_index]} for dataset {dataset_index} when computing stats."
+                # )
                 for key in self.dataset_missing_features[dataset_index].keys():
                     if key in self.ignore_feature_keys:
                         # Not aggregating keys declared in the ignore_feature_keys.
