@@ -27,8 +27,14 @@ CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learn
 """
 
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
-from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import XarmUmiConfig
-from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import XarmUmiDataCfg
+from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
+    XarmUmiConfig,
+    XarmUmiGripperObsConfig,
+)
+from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
+    XarmUmiDataCfg,
+    XarmUmiGripperObsDataCfg,
+)
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
 from dataclasses import dataclass, field
@@ -44,3 +50,17 @@ class XarmUmiSetupConfig(RobotSetupConfig):
 
     robot: RobotConfig = field(default_factory=XarmUmiConfig)
     data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_gripper_obs")
+@dataclass
+class XarmUmiGripperObsSetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection
+    TODO(junhao): register umi as a robot types is weird, need to fina a better way.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiGripperObsConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmUmiGripperObsDataCfg
+    )

@@ -12,6 +12,7 @@ from robot_common.constants import (
     OBS_IMAGE_PREFIX,
     RIGHT_SUFFIX,
     ACTION,
+    OBS_STATE_PREFIX,
 )
 from robot_common.data_transform_fn import (
     # Outer Wrappers
@@ -59,6 +60,50 @@ class XarmUmiDataCfg(DataTransformConfig):
             pattern={
                 ACTION: (
                     f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+            }
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_umi_gripper_obs")
+@dataclass
+class XarmUmiGripperObsDataCfg(DataTransformConfig):
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+            }
+        )
+    )
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    )
+                ],
+            }
+        )
+    )
+
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
                     -1,
                 ),
             }
