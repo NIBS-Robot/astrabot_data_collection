@@ -154,6 +154,11 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
                     " Please update safetensors to version 0.4.3 or above for improved performance."
                 )
                 model.to(map_location)
+        elif packaging.version.parse(safetensors.__version__) >= packaging.version.parse(
+            "0.6.0"
+        ):
+            # TODO: resolve the issue of loading the normalizer with safetensors version 0.6.0 
+            raise NotImplementedError("Safetensors version 0.6.0 is not supported yet.")
         else:
             safetensors.torch.load_model(
                 model, model_file, strict=strict, device=map_location

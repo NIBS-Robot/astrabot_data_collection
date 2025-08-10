@@ -1,13 +1,14 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-09 22:40:35
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-09 23:01:28
+LastEditors: Zhexin Shen jefferyshen1015@gmail.com
+LastEditTime: 2025-08-09 23:56:42
 FilePath: /rndcode/projects/policy_learning/script/tests/load_pretrained_policy.py
 Description: 
 
 '''
 import argparse
+from robot_common.utils.utils_fn import init_logging
 from policy_learning.policy import PreTrainedConfig
 from policy_learning.policy.factory import make_training_policy
 from pathlib import Path
@@ -41,9 +42,10 @@ def main():
     # Check the dtype of the data inside of the normalizer:
     normalizer = policy.normalizer.params_dict
     for k, v in normalizer.items():
-        print(k, v.dtype)
+        print(k, v)
     return
 
 
 if __name__ == "__main__":
+    init_logging()
     main()
