@@ -13,6 +13,7 @@ from robot_common.constants import (
     RIGHT_SUFFIX,
     ACTION,
     OBS_STATE_PREFIX,
+    LEFT_SUFFIX,
 )
 from robot_common.data_transform_fn import (
     # Outer Wrappers
@@ -22,6 +23,8 @@ from robot_common.data_transform_fn import (
     DataTransformConfig,
     ImagePaddingResize,
     RepackDictTransform,
+    ImageRandomCrop,
+    DictSharedTransform,
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr
@@ -104,6 +107,61 @@ class XarmUmiGripperObsDataCfg(DataTransformConfig):
                 ),
                 OBS_STATE_PREFIX: (
                     f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
+                    -1,
+                ),
+            }
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_umi_dual_gripper_obs")
+@dataclass
+class XarmUmiDualGripperObsDataCfg(DataTransformConfig):
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+                f"{ACTION_PREFIX}_{LEFT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+            }
+        )
+    )
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                (
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera",
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera",
+                ): [
+                    ImageRandomCrop(
+                        output_shape=(224, 224), crop_ratio=0.9, crop_square=True
+                    )
+                ],
+            }
+        )
+    )
+
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
+                    -1,
+                ),
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
+                    f"{OBS_STATE_PREFIX}_{LEFT_SUFFIX}_gripper_width",
                     -1,
                 ),
             }
