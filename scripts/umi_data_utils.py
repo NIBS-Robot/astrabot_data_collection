@@ -17,7 +17,15 @@ from robot_common.data_types import RotationRepr
 
 
 def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
-    """ """
+    """
+    Convert the quest action (x, y, z, euler/rotation_6d, gripper_states) in quest gripper frame
+    to the umi action (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame.
+
+    Args:
+        quest_action (np.ndarray): The quest action in quest gripper frame.
+
+    Returns:
+    """
 
     # change the quest action to the umi action
     # xarm needs mm.
