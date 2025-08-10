@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2024-12-17 22:47:46
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-07 20:00:59
+LastEditTime: 2025-08-09 22:49:48
 FilePath: /rndcode/projects/robot_policy_deploy/common/policy/deploy_policy_wrapper_v3.py
 Description:
 TODO: This is for v3 deployment code, still implementing.
@@ -45,6 +45,7 @@ class SinglePolicyDeployWrapper:
             dataset_stats=None,
             robot_setup=None,
             use_compile=cfg.torch_compile,
+            reset_normalizer=True,
         )
         self.policy.eval()
         print(
