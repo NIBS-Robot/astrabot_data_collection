@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-04 05:05:18
+LastEditTime: 2025-08-09 11:17:52
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
 Description: Distributed training with Accelerate.
 '''
@@ -138,6 +138,7 @@ def main(cfg: TrainPipelineConfig):
             use_ema=cfg.ema.use_ema,
             resume=cfg.resume,  # If resuming from checkpoint, load pretrained EMA model.
             ema_config=cfg.ema,
+            reset_normalizer=cfg.reset_normalizer,
         )
         checkpoint_manager = CheckpointManager(
             total_steps=cfg.steps,
@@ -153,6 +154,7 @@ def main(cfg: TrainPipelineConfig):
             robot_setup=cfg.robot_setup,
             use_compile=cfg.torch_compile,
             use_ema=False,
+            reset_normalizer=cfg.reset_normalizer,
         )
 
     optimizer, lr_scheduler = make_optimizer_and_scheduler(cfg, policy)

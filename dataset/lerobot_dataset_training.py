@@ -1322,6 +1322,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     # If we ignore the uncommon features, we will not aggregate them.
                     logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
                     continue
+                if key in self.ignore_feature_keys:
+                    # Not aggregating keys declared in the ignore_feature_keys.
+                    continue
                 stats_aggregated[key].append(value)
             # Handle missing features for this dataset if we are filling them.
             if self.uncommon_feature_handling == "fill" and dataset_index in self.dataset_missing_features:
@@ -1329,6 +1332,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     f"[LerobotMultiDataset] Filling {self.dataset_missing_features[dataset_index]} for dataset {dataset_index} when computing stats."
                 )
                 for key in self.dataset_missing_features[dataset_index].keys():
+                    if key in self.ignore_feature_keys:
+                        # Not aggregating keys declared in the ignore_feature_keys.
+                        continue
                     stats_aggregated[key].append(None)
         # logging.info(f"[LerobotMultiDataset] Stats aggregated: {stats_aggregated}")
         for key, values in stats_aggregated.items():
