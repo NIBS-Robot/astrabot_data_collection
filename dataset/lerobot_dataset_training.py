@@ -816,6 +816,8 @@ class LeRobotSingleDataset(BaseDataset):
         return item
 
     def __getitem__(self, idx) -> Dict[str, Any]:
+        if self.frame_indices is not None:
+            idx = self.frame_indices[idx]  # Convert to valid frame index.
         # threadpool_limits(1)
         hf_dataset_item = self.hf_dataset[idx]  # does not include video frames.
         if self.load_additional_info:
@@ -1181,6 +1183,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
     ):
         """
         Multi-dataset class for training.
+        NOTE: Use config.build to create the dataset instance.
         
         Args:
             datasets: List of LeRobotSingleDataset instances.
