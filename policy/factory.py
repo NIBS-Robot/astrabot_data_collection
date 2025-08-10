@@ -137,6 +137,7 @@ def make_policy(
             policy.set_normalizer(policy.get_normalizer(dataset_stats))
     else:
         # Make a fresh policy.
+        assert dataset_stats is not None, "dataset_stats must be provided to make a fresh policy."
         policy = policy_cls(**kwargs)
         # Init specific weights, if defined. Usually this load weights to the part of the model
         # that uses some pretrained weights, for example, the pretrained VLM in VLA models.
