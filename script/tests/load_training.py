@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-09 22:40:35
 LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-08-10 00:41:07
+LastEditTime: 2025-08-10 00:58:48
 FilePath: /rndcode/projects/policy_learning/script/tests/load_training.py
 Description: 
 
@@ -17,6 +17,7 @@ from robot_common.dataset.dataset_configs import (
 from policy_learning.policy import PreTrainedConfig
 from policy_learning.policy.factory import make_training_policy
 from robot_common.robot_setups.xarm.xarm_setup_configs import XarmDualSetupConfig
+from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
 # from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
 
 # from policy_learning.dataset.factory import make_training_dataset
@@ -59,8 +60,11 @@ def main():
 
     pretrained_path = Path(pretrained_path)
     # pretrained_config_path = pretrained_path / "config.json"
-    cfg = PreTrainedConfig.from_pretrained(pretrained_path)
+    cfg: SmolVLAConfig = PreTrainedConfig.from_pretrained(pretrained_path)
     cfg.pretrained_path = pretrained_path
+    cfg.freeze_vision_encoder = True
+    cfg.train_expert_only = True
+    cfg.train_state_proj = True
 
     training_dataset = dataset_config.build(
         dataset_postprocess=robot_setup.data_transform.dataset_postprocessor,
@@ -90,10 +94,8 @@ def main():
     )
     print('--------------------------------')
     print(policy)
-    # Check the dtype of the data inside of the normalizer:
-    normalizer = policy.normalizer.params_dict
-    for k, v in normalizer.items():
-        print(k, v)
+    # Print the number of trainable parameters:
+    print(sum(p.numel() for p in policy.parameters() if p.requires_grad))
     return
 
 
