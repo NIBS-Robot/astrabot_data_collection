@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-09 22:40:35
 LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-08-10 00:58:48
+LastEditTime: 2025-08-10 02:49:12
 FilePath: /rndcode/projects/policy_learning/script/tests/load_training.py
 Description: 
 
@@ -35,7 +35,10 @@ def main():
         "data/packing_stage1_250806",
     ]
     pretrained_path = Path("data/smolvla_pt/200000/pretrained_model")
-    cfg = PreTrainedConfig.from_pretrained(pretrained_path)
+    cfg = PreTrainedConfig.from_pretrained(
+        pretrained_path, 
+        cli_overrides=["--freeze_vision_encoder=true", "--train_expert_only=true", "--train_state_proj=true"],
+    )
     device = "cuda:0"
 
 
@@ -60,11 +63,8 @@ def main():
 
     pretrained_path = Path(pretrained_path)
     # pretrained_config_path = pretrained_path / "config.json"
-    cfg: SmolVLAConfig = PreTrainedConfig.from_pretrained(pretrained_path)
+    # cfg: SmolVLAConfig = PreTrainedConfig.from_pretrained(pretrained_path)
     cfg.pretrained_path = pretrained_path
-    cfg.freeze_vision_encoder = True
-    cfg.train_expert_only = True
-    cfg.train_state_proj = True
 
     training_dataset = dataset_config.build(
         dataset_postprocess=robot_setup.data_transform.dataset_postprocessor,

@@ -11,6 +11,7 @@ Description:
 import os
 import abc
 import logging
+import json
 import draccus
 from pathlib import Path
 from typing import Type, TypeVar, Dict
@@ -36,6 +37,7 @@ from robot_common.utils.utils_fn import (
     is_torch_device_available,
     is_amp_available,
 )
+from policy_learning.config import policy_argparsing
 # from robot_common.data_types import FeatureType
 
 # Generic variable that is either PreTrainedConfig or a subclass thereof
@@ -299,6 +301,14 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
         # ideally we'd like to be able to do that natively with draccus
         # something like --policy.path (in addition to --policy.type)
         cli_overrides = policy_kwargs.pop("cli_overrides", [])
-        # Load config from json file.
-        # print(cls, config_file, cli_overrides)
-        return draccus.parse(cls, config_file, args=cli_overrides)
+
+        # Original impl cannot handle overrides when loading pretrained policy.
+        # return draccus.parse(cls, config_file, args=cli_overrides)
+
+        # HACK: This is a hack to work around the issue.
+        with open(config_file, "r", encoding="utf-8") as f:
+            config_dict = json.load(f)
+        policy_class = cls.get_choice_class(name=config_dict["type"])
+        return policy_argparsing.parse(
+            policy_class, config_file, args=cli_overrides
+        )
