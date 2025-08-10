@@ -1,74 +1,76 @@
 """
-Author: Adapted from LeRobotDataset
+Author: Si-Yuan Huang
 Date: 2025-01-14 15:47:06
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
 LastEditTime: 2025-03-11 18:47:42
 FilePath: /code/policy_learning_pipline/robot_learning/dataset/lerobot_dataset.py
 Description:
-1. Training dataset using single lerobot dataset
+1. Training dataset using single lerobot dataset or multiple lerobot datasets.
 """
 
-import logging
 import os
+import torch
 import shutil
-from termcolor import colored
-from pathlib import Path
-from collections import defaultdict
+import logging
 import datasets
 import numpy as np
-import torch
-import torch.utils
-from datasets import load_dataset
 from tqdm import tqdm
-from functools import cached_property
-# from collections import defaultdict
-from robot_common.dataset.base_dataset import BaseDataset
-from robot_common.utils.pytorch_util import dict_apply
-from robot_common.dataset.dataset_utils.normalize_util import (
-    array_to_stats,
-    calculate_dataset_statistics,
-)
-from typing import Callable, Dict, List, Any, Tuple, Set
-from robot_common.dataset.dataset_utils.utils import (
-    DEFAULT_IMAGE_PATH,
-    STATS_PATH,
-    ACTION_STATS_PATH,
-    DATASET_TORCH_DTYPE_MAPPING,
-    check_delta_timestamps,
-    check_timestamps_sync,
-    check_version_compatibility,
-    check_stats_compatibility,
-    get_delta_indices,
-    get_episode_global_index,
-    get_hf_features_from_features,
-    hf_transform_to_torch,
-    write_json,
-    prepare_timestamps,
-    serialize_dict,
-    safe_hash,
-)
-from robot_common.dataset.dataset_utils.video_utils import (
-    get_frames_by_indices,
-    encode_video_frames_cv2,
-)
-from robot_common.dataset.dataset_utils.video_cache import (
-    VideoSharedCache,
-    VideoCache,
-    VideoFileCache,
-)
-from robot_common.utils.torchvision_util import ImageTransforms
-from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
+from pathlib import Path
+from termcolor import colored
+from datasets import load_dataset
+from collections import defaultdict
 from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
     PROMPT_PREFIX,
     OBS_IMAGE_PREFIX,
 )
+from functools import cached_property
+from robot_common.utils.pytorch_util import dict_apply
+from robot_common.dataset.dataset_utils.utils import (
+    STATS_PATH,
+    ACTION_STATS_PATH,
+    DEFAULT_IMAGE_PATH,
+    DATASET_TORCH_DTYPE_MAPPING,
+    safe_hash,
+    write_json,
+    serialize_dict,
+    get_delta_indices,
+    prepare_timestamps,
+    filter_frame_indices,
+    check_timestamps_sync,
+    hf_transform_to_torch,
+    check_delta_timestamps,
+    get_episode_global_index,
+    check_stats_compatibility,
+    check_version_compatibility,
+    get_hf_features_from_features,
+)
 from robot_common.data_structs import PoseGripperAction
 from robot_common.utils.transform_util import Transform
+from typing import Callable, Dict, List, Any, Tuple, Set
+from robot_common.dataset.base_dataset import BaseDataset
+from robot_common.dataset.dataset_utils.video_utils import (
+    get_frames_by_indices,
+    encode_video_frames_cv2,
+)
+from robot_common.dataset.dataset_utils.video_cache import (
+    VideoCache,
+    VideoFileCache,
+    VideoSharedCache,
+)
+from robot_common.dataset.dataset_utils.normalize_util import (
+    array_to_stats,
+    calculate_dataset_statistics,
+)
 
-# For maintainers, see lerobot/common/datasets/push_dataset_to_hub/CODEBASE_VERSION.md
-CODEBASE_VERSION = "v2.0"
+
+from robot_common.utils.torchvision_util import ImageTransforms
+from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
+
+
+
+CODEBASE_VERSION = "v2.0"  # TODO: Define our own codebase version.
 LEROBOT_HOME = Path(os.getenv("LEROBOT_HOME", "~/.cache/dataset")).expanduser()
 
 
@@ -84,7 +86,6 @@ class LeRobotSingleDataset(BaseDataset):
         n_obs_steps: int | None = 1,
         action_horizon: int | None = 1,
         sample_fps: float | None = None,
-        tolerance_s: float = 1e-4,
         use_relative_action: bool = False,
         action_relative_to_pose: Dict[str, str] | None = None,
         load_additional_info: bool = True,
@@ -93,17 +94,15 @@ class LeRobotSingleDataset(BaseDataset):
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
-        validity_labels_filter: List[str] = [
-            "smooth",
-            "corrected",
-        ],  # This will be episode level filter.
+        quality_filter: List[str] = ["smooth", "corrected"],
+        skill_id_filter: List[str] | None = None,
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
-
         fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
         ignore_feature_keys: List[str] | None = None,
 
-        # TODO(policy): experimental design of remapping the feature key and stats key when training with multiple setups.
+        # TODO(policy): experimental design of remapping the feature key
+        # and stats key when training with multiple setups.
         feature_key_remapping: Dict[str, str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
@@ -125,7 +124,7 @@ class LeRobotSingleDataset(BaseDataset):
             video_backend (str | None, optional): The video backend. Defaults to "decord".
             cache_frame_size (tuple[int, int] | None, optional): The cache frame size. Only works with cache_video_frames. Defaults to None.
             cache_video_workers (int | None, optional): The cache video workers. Only works with cache_video_frames. Defaults to None.
-            validity_labels_filter (List[str], optional): The validity labels filter. Defaults to [ "success", "recovered", ].
+            quality_filter (List[str], optional): The validity labels filter. Defaults to [ "success", "recovered", ].
             normalize_images (bool, optional): Whether to normalize the images. Defaults to True.
             long_horizon_training (bool, optional): Whether to use long horizon training. Defaults to True.
             fill_missing_features (bool, optional): Whether to fill missing features. Defaults to True.
@@ -138,7 +137,6 @@ class LeRobotSingleDataset(BaseDataset):
             self.root = Path(root)
         else:
             self.root = root
-        self.tolerance_s = tolerance_s
         self.image_transforms = image_augmentation
         self.dataset_postprocess = dataset_postprocess
         self.run_dataset_postprocess = True
@@ -177,7 +175,8 @@ class LeRobotSingleDataset(BaseDataset):
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
 
-        # Feature key remapping. TODO: Current implementation has some strong assumptions:
+        # Feature key remapping.
+        # TODO(multi-dataset): Current implementation has some strong assumptions:
         # - Assumption: the data postprocess is the same for all datasets, operation is on the remapped keys.
         # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
         self.feature_key_remapping = feature_key_remapping
@@ -222,11 +221,11 @@ class LeRobotSingleDataset(BaseDataset):
             slices = slice(int(start), int(end), int(step))
             episodes = episode_indices[slices].tolist()
 
-        if validity_labels_filter is not None:
+        if quality_filter is not None:
             # TODO(Siyuan): Put the episode level filter here.
             quality_labels = self.meta.get_quality_labels()
             filtered_episodes = []
-            for label in validity_labels_filter:
+            for label in quality_filter:
                 filtered_episodes.extend(quality_labels[label])
             if episodes is None:
                 episodes = filtered_episodes
@@ -247,13 +246,20 @@ class LeRobotSingleDataset(BaseDataset):
                 sample_fps, action_horizon, n_obs_steps
             )
 
-            check_delta_timestamps(self.delta_timestamps, self.fps, self.tolerance_s)
+            check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
             self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
             logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
             self.meta.episodes, self.episodes
+        )
+        self.frame_indices = filter_frame_indices(
+            self.episode_data_index,
+            self.episodes,
+            self.meta.episodes,
+            select_skill_ids=skill_id_filter,
+            select_skill_quality=quality_filter,
         )
 
         self.consolidated = self.meta.stats is not None
@@ -274,7 +280,7 @@ class LeRobotSingleDataset(BaseDataset):
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
         check_timestamps_sync(
-            self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
+            self.hf_dataset, self.episode_data_index, self.fps, tolerance_s=1e-4
         )
 
     def _remap_feature_key(self, original_key: str) -> str:
@@ -345,9 +351,15 @@ class LeRobotSingleDataset(BaseDataset):
         """
         self.epoch = epoch
 
+    # Those properties are used to access the meta info from outside.
+    # If we have the feature key remapping, all the info will be remapped to the new key.
+    # While within this class itself, the meta will not be modified.
     @property
     def stats(self) -> Dict[str, Dict[str, torch.Tensor]]:
         """
+        
+        Within this class itself, the stats is stored in the meta.stats which should not be modified.
+        This method is used to remap the stats key to the new key if the feature key remapping is not None.
         Stats Meta:
         {
             "key_1": {
@@ -381,8 +393,8 @@ class LeRobotSingleDataset(BaseDataset):
     def num_frames(self) -> int:
         """Number of frames in selected episodes."""
         return (
-            len(self.hf_dataset)
-            if self.hf_dataset is not None
+            len(self.frame_indices) if self.frame_indices is not None
+            else len(self.hf_dataset) if self.hf_dataset is not None
             else self.meta.total_frames
         )
 
@@ -484,7 +496,7 @@ class LeRobotSingleDataset(BaseDataset):
     ):
         # TODO: Not updated to new format.
         self.delta_timestamps = delta_timestamps
-        check_delta_timestamps(self.delta_timestamps, self.fps, self.tolerance_s)
+        check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
         self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
 
     def get_episode_frame(self, episode: int, frame: int, keys: str = None):
@@ -528,13 +540,13 @@ class LeRobotSingleDataset(BaseDataset):
         if self.long_horizon_training:
             # Get skill_breakpoints for this episode - safely access with default None
             # TODO(Siyuan): Udpate the way of getting breakpoints after the skill breakpoint labeling is updated.
-            try:
-                skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"][
-                    "breakpoints"
-                ]
-            except KeyError:
-                # Rolling back to old format.
-                skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
+            # try:
+            skill_breakpoints = self.meta.episodes[ep_idx]["frame_labels"]["skill"][
+                "breakpoints"
+            ]
+            # except KeyError:
+            #     # Rolling back to old format.
+            #     skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
             assert skill_breakpoints is not None, f"No breakpoints found for episode {ep_idx}"
             if len(skill_breakpoints) == 0:
                 global_segment_start = ep_start.item()
@@ -1111,7 +1123,7 @@ class LeRobotSingleDataset(BaseDataset):
             self.meta.episodes, self.episodes
         )
         check_timestamps_sync(
-            self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
+            self.hf_dataset, self.episode_data_index, self.fps, tolerance_s=1e-4
         )
 
         if len(self.meta.video_keys) > 0:
