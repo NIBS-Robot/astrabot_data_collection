@@ -14,14 +14,82 @@ from dora import Node
 import pyarrow as pa
 import os
 from robot_common.utils.dora import DoraImageCodec, RGB8
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.constants import OBS_IMAGE_PREFIX
 
 # import time
 import json
 
-# specify the camera params in the env field in yml graph.
-IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "640"))
-IMAGE_HEIGHT = int(os.getenv("IMAGE_HEIGHT", "480"))
-FPS = int(os.getenv("FPS", 30))
+# =============Dynamic Configuration=============
+
+def parse_node_id_and_get_config():
+    """
+    Parse NODE_ID environment variable to extract robot type and observation key,
+    then get the corresponding configuration from robot setup.
+    
+    Expected NODE_ID format: {robot_type}_{observation_key}
+    e.g., "xarm_mobile_dual_observation_images_left_wrist"
+    
+    Returns:
+        tuple: (IMAGE_WIDTH, IMAGE_HEIGHT, FPS) from robot config
+    """
+    node_id = os.getenv("NODE_ID", "")
+    
+    # Default fallback values
+    default_width, default_height, default_fps = 640, 480, 30
+    
+    if not node_id:
+        print("[WARN] NODE_ID not set, using default RealSense configuration")
+        return default_width, default_height, default_fps
+    
+    try:
+        # Parse NODE_ID to extract robot type and observation key
+        # Expected format: {robot_type}_{observation_key}
+        # e.g., "xarm_mobile_dual_observation_images_left_wrist"
+        
+        # Find the robot type by looking for known robot types
+        known_robot_types = ["xarm_dual", "xarm_wsg", "xarm_mobile_dual", "xarm_mobile_dual_mask", "evt1c_arm"]
+        robot_type = None
+        observation_key = None
+        
+        for rt in known_robot_types:
+            if node_id.startswith(rt + "_"):
+                robot_type = rt
+                observation_key = node_id[len(rt) + 1:]  # Remove robot_type + "_"
+                break
+        
+        if not robot_type or not observation_key:
+            print(f"[WARN] Could not parse NODE_ID '{node_id}', using default RealSense configuration")
+            return default_width, default_height, default_fps
+        
+        # Get robot setup configuration
+        robot_setup_config = RobotSetupConfig.get_task_config(robot_type)
+        
+        # Look for the observation key in sensor features
+        sensor_features = robot_setup_config.sensor_features
+        
+        if observation_key in sensor_features:
+            feature_meta = sensor_features[observation_key]
+            height, width, channels = feature_meta.shape  # Shape is (height, width, channels)
+            fps = feature_meta.fps
+            
+            print(f"[INFO] Loaded RealSense config from robot setup '{robot_type}':")
+            print(f"  Observation key: {observation_key}")
+            print(f"  Resolution: {width}x{height}")
+            print(f"  FPS: {fps}")
+            
+            return width, height, fps
+        else:
+            print(f"[WARN] Observation key '{observation_key}' not found in robot config '{robot_type}'")
+            print(f"  Available keys: {list(sensor_features.keys())}")
+            return default_width, default_height, default_fps
+            
+    except Exception as e:
+        print(f"[ERROR] Failed to parse robot config from NODE_ID '{node_id}': {e}")
+        return default_width, default_height, default_fps
+
+# Get dynamic configuration from robot setup
+IMAGE_WIDTH, IMAGE_HEIGHT, FPS = parse_node_id_and_get_config()
 CAMERA_ID = os.getenv("SERIAL_NUMBER")
 VISUALIZE = bool(int(os.getenv("VISUALIZE")))
 if VISUALIZE:
