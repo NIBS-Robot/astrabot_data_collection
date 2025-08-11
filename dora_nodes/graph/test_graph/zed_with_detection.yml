@@ -4,11 +4,12 @@ nodes:
       source: ../../sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
-        stop: keyboard/esc
+        # stop: keyboard/esc
       outputs:
         - left_image
         - right_image
         - depth
+        - detected_objects
       envs:
         SERIAL_NUMBER: 37527129  #ZED 2i
         # SERIAL_NUMBER: 14342998  #ZED M
@@ -17,6 +18,7 @@ nodes:
         ZED_RESOLUTION: HD720
         FPS: 30 # Hardware update rate.
         VISUALIZE: 1
+        ENABLE_OBJECT_DETECTION: 1
         ENABLE_DEPTH: 0
         VISUALIZE_DEPTH: 0
         DEPTH_FILTER: 0
@@ -40,6 +42,7 @@ nodes:
       inputs:
         left_image: zed/left_image
         tick: dora/timer/millis/67
+        detected_objects: zed/detected_objects
       outputs:
         - detected_objects
         - annotated_image
