@@ -92,10 +92,10 @@ from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 import accelerate
 from accelerate import Accelerator
-from simulation.env.robomimic.robomimic_image_runner import RobomimicImageRunner
-from simulation.env.robomimic.utils.utils import get_sim_meta
-from simulation.env.robomimic.robomimic_task_configs import MimicSingleArmTaskConfig
-from simulation.env.robomimic.robomimic_data_configs import MimicSingleArmDataConfig
+from simulation.robomimic.robomimic_image_runner import RobomimicImageRunner
+from simulation.robomimic.dataset.utils import get_sim_meta
+from simulation.robomimic.configs import MimicSingleArmTaskConfig
+from simulation.robomimic.configs import MimicSingleArmDataConfig
 
 
 def step_training(
