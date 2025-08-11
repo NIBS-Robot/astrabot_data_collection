@@ -32,7 +32,8 @@ nodes:
   - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: /home/qtus-szx/Downloads/livekit-bridge_v0_0_1
+      source: /home/house1/livekit-bridge_v0_0_1
+      # source: /home/qtus-szx/Downloads/livekit-bridge_v0_0_1
       inputs:
         data_boardcast: recorder/data_collection_instruction
       outputs:
@@ -113,7 +114,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: 4
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -129,7 +130,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 1
+        CAMERA_ID: 0
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -146,8 +147,8 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_exit
       outputs:
-        - left_umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - left_robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
+        - robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
@@ -163,8 +164,8 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_exit
       outputs:
-        - right_umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - right_robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
+        - robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
@@ -178,14 +179,14 @@ nodes:
         tick: dora/timer/millis/33
         observation_images_left_wrist_camera: left_wrist_camera/image
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_left: umi_left_action_processor/left_robot_action
-        action_right: umi_right_action_processor/right_robot_action
+        action_left: umi_left_action_processor/robot_action
+        action_right: umi_right_action_processor/robot_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
       envs:
         MODE: data_collection
-        ROBOT_TYPE: xarm_umi
+        ROBOT_TYPE: xarm_umi_dual_gripper_obs
         DATA_RETRIVAL_LATENCY: "0.001"
 
   - id: recorder
@@ -214,7 +215,7 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        ROBOT_TYPE: xarm_umi
+        ROBOT_TYPE: xarm_umi_dual_gripper_obs
         SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
         # TODO: change this to the name of the collector.

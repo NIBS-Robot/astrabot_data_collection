@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-29 17:10:57
+LastEditTime: 2025-08-11 18:50:05
 FilePath: /rndcode/projects/robot_data_collection/scripts/umi_cv_utils.py
 Description:
 """
@@ -234,6 +234,7 @@ def detect_gripper_from_image(
     # wsg_max_width: float = 145.0,
     if_debug: bool = False,
     use_interpolation: bool = True,
+    interpolator: RealTimeGripperInterpolator = None,
 ) -> float:
     """
     Detect the gripper from the image using ArUco markers with real-time interpolation.
@@ -246,6 +247,7 @@ def detect_gripper_from_image(
         wsg_max_width (float): Maximum width of WSG gripper (in mm).
         if_debug (bool): Whether to visualize marker detection and distance.
         use_interpolation (bool): Whether to use real-time interpolation for smooth transitions.
+        interpolator (RealTimeGripperInterpolator): Custom interpolator instance. If None and use_interpolation is True, uses global interpolator.
 
     Returns:
         float: Gripper state in [0, 1] based on real-world distance between two markers.
@@ -270,7 +272,10 @@ def detect_gripper_from_image(
         print(colored("Less than two ArUco markers detected.", "red"))
         if use_interpolation:
             # Use interpolated state when detection fails
-            return _gripper_interpolator.get_smoothed_state()
+            if interpolator is not None:
+                return interpolator.get_smoothed_state()
+            else:
+                return _gripper_interpolator.get_smoothed_state()
         return 0.0
 
     # Pose estimation
@@ -281,13 +286,19 @@ def detect_gripper_from_image(
         if len(tvecs) < 2:
             print(colored("Failed to estimate pose for at least 2 markers.", "red"))
             if use_interpolation:
-                return _gripper_interpolator.get_smoothed_state()
+                if interpolator is not None:
+                    return interpolator.get_smoothed_state()
+                else:
+                    return _gripper_interpolator.get_smoothed_state()
             return 0.0
         tvec1, tvec2 = tvecs[0][0], tvecs[1][0]
     except Exception as e:
         print(colored(f"Error in pose estimation: {e}", "red"))
         if use_interpolation:
-            return _gripper_interpolator.get_smoothed_state()
+            if interpolator is not None:
+                return interpolator.get_smoothed_state()
+            else:
+                return _gripper_interpolator.get_smoothed_state()
         return 0.0
 
     # Distance calculation
@@ -299,12 +310,18 @@ def detect_gripper_from_image(
     except Exception as e:
         print(colored(f"Error in distance calculation: {e}", "red"))
         if use_interpolation:
-            return _gripper_interpolator.get_smoothed_state()
+            if interpolator is not None:
+                return interpolator.get_smoothed_state()
+            else:
+                return _gripper_interpolator.get_smoothed_state()
         return 0.0
 
     # Apply real-time interpolation if enabled
     if use_interpolation:
-        gripper_state = _gripper_interpolator.update(gripper_state)
+        if interpolator is not None:
+            gripper_state = interpolator.update(gripper_state)
+        else:
+            gripper_state = _gripper_interpolator.update(gripper_state)
 
     if if_debug:
         vis = image.copy()
@@ -349,6 +366,35 @@ def reset_gripper_interpolator(gripper_state: float = None):
     """
     global _gripper_interpolator
     _gripper_interpolator.reset(gripper_state)
+
+
+def create_gripper_interpolator(
+    buffer_size: int = 30,
+    max_change_rate: float = 2.0,
+    default_gripper_state: float = 0.0,
+    interpolation_window: float = 0.1,
+    enable_performance_monitoring: bool = False,
+) -> RealTimeGripperInterpolator:
+    """
+    Create a new gripper interpolator instance for independent gripper detection.
+
+    Args:
+        buffer_size: Number of recent gripper states to keep in buffer (default optimized for 60Hz)
+        max_change_rate: Maximum allowed change per second (default optimized for 60Hz)
+        default_gripper_state: Default state when no valid detection
+        interpolation_window: Time window for interpolation in seconds (default optimized for 60Hz)
+        enable_performance_monitoring: Whether to enable performance monitoring
+
+    Returns:
+        RealTimeGripperInterpolator: New interpolator instance
+    """
+    return RealTimeGripperInterpolator(
+        buffer_size=buffer_size,
+        max_change_rate=max_change_rate,
+        default_gripper_state=default_gripper_state,
+        interpolation_window=interpolation_window,
+        enable_performance_monitoring=enable_performance_monitoring,
+    )
 
 
 @click.command()
@@ -540,6 +586,35 @@ def test_detect_gripper_from_image_with_interpolation():
     )
     image = np.array(image)
     detect_gripper_from_image(image, camera_info, if_debug=True, use_interpolation=True)
+
+
+def test_multiple_interpolators():
+    """Test that multiple interpolator instances work independently."""
+    # Create two separate interpolator instances
+    interpolator_left = create_gripper_interpolator(enable_performance_monitoring=False)
+    interpolator_right = create_gripper_interpolator(
+        enable_performance_monitoring=False
+    )
+
+    # Test that they maintain independent states
+    left_state = interpolator_left.update(0.8)
+    right_state = interpolator_right.update(0.2)
+
+    print(f"Left interpolator state: {left_state:.3f}")
+    print(f"Right interpolator state: {right_state:.3f}")
+
+    # Update them with different values
+    left_state = interpolator_left.update(0.9)
+    right_state = interpolator_right.update(0.1)
+
+    print(f"Left interpolator state after update: {left_state:.3f}")
+    print(f"Right interpolator state after update: {right_state:.3f}")
+
+    # Verify they are different
+    assert abs(left_state - right_state) > 0.1, (
+        "Interpolators should maintain independent states"
+    )
+    print("✓ Multiple interpolator instances work independently!")
 
 
 if __name__ == "__main__":
