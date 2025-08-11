@@ -12,7 +12,7 @@ nodes:
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: dual-room
+        LIVEKIT_ROOM_NAME: hong-room
         LIVEKIT_IDENTITY: TABLE_XARM
 
   - id: teleop
@@ -112,22 +112,22 @@ nodes:
   #       LIVEKIT_URL: ws://192.168.10.13:7880
   #       LIVEKIT_ROOM_NAME: my-room
 
-  - id: control_left
-    custom:
-      source: ../../../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
-      inputs:
-        action: teleop/Action_R
-        state_tick: dora/timer/millis/20 # Publish state at 50Hz.
-        reset: teleop/Button_Y
-        stop: teleop/Fun_exit
-      outputs:
-        - joint_angle
-        - ee_pose
-        - gripper_position
-        - action
-      envs:
-        XARM_IP: 192.168.10.245 # TODO: specify the ip address.
-        TELEOP_MODE: 1
+  # - id: control_left
+  #   custom:
+  #     source: ../../../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
+  #     inputs:
+  #       action: teleop/Action_R
+  #       state_tick: dora/timer/millis/20 # Publish state at 50Hz.
+  #       reset: teleop/Button_Y
+  #       stop: teleop/Fun_exit
+  #     outputs:
+  #       - joint_angle
+  #       - ee_pose
+  #       - gripper_position
+  #       - action
+  #     envs:
+  #       XARM_IP: 192.168.10.245 # TODO: specify the ip address.
+  #       TELEOP_MODE: 1
 
   # - id: control_right
   #   custom:
@@ -162,16 +162,17 @@ nodes:
       source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
       inputs:
         # data: rerun_fakedata_pub/fake_tf
-        # data: teleop/Action_R
-        data: control_left/ee_pose
+        data: teleop/Action_R
+        # data: control_left/ee_pose
         # data: teleop/Action_Head
       envs:
-        IS_MM: 1
+        IS_MM: 0
         IS_BASE: 0
         DASHBOARD_NAME: dora_vis
         RECORDING_ID: dora_vis_id
         TF_NAME: fake_tf
-        WITH_GRIPPER: 0
+        WITH_GRIPPER: 1
+        PLOT_TRANSFORM: 1
 
   # - id: livekit_video_subscriber
   #   custom:

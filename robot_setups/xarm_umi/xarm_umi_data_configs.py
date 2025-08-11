@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:52:39
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-07 12:21:46
+LastEditTime: 2025-08-11 16:06:16
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_data_configs.py
 Description:
 """

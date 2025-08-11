@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 17:04:34
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-07 13:38:39
+LastEditTime: 2025-08-11 16:20:33
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_robot_configs.py
 Description:
 
@@ -104,23 +104,39 @@ class XarmUmiDualGripperObsConfig(RobotConfig):
     Dual UMI gripper with umi gripper as observation.
     """
 
-    # UMI has visual observation and gripper width as observation.
-    _obs_features: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
-            f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
-            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(1,), fps=50
-            ),
-            f"{OBS_STATE_PREFIX}_{LEFT_SUFFIX}_gripper_width": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(1,), fps=50
-            ),
-        }
-    )
+    mode: str = field(default="umi")  # ["umi", "robot"]
+
+    def __post_init__(self):
+        # Set _obs_features based on mode
+        if self.mode == "umi":
+            obs_features = {
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+                ),
+                f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+                ),
+            }
+        elif self.mode == "robot":
+            obs_features = {
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+                ),
+                f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+                    dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+                ),
+                f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
+                    dtype=FeatureType.STATE, shape=(1,), fps=50
+                ),
+                f"{OBS_STATE_PREFIX}_{LEFT_SUFFIX}_gripper_width": PolicyFeatureMeta(
+                    dtype=FeatureType.STATE, shape=(1,), fps=50
+                ),
+            }
+        else:
+            raise ValueError(f"Invalid mode: {self.mode}. Must be 'umi' or 'robot'")
+
+        # Use object.__setattr__ to bypass frozen dataclass restriction
+        object.__setattr__(self, "_obs_features", obs_features)
 
     # Desired action input to robot.
     _actions: dict[str, PolicyFeatureMeta] = field(
