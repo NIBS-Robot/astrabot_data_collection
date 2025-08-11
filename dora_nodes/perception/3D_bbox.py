@@ -11,7 +11,7 @@ from dora import Node
 import numpy as np
 import pyarrow as pa
 import cv2
-
+import os
 import torch
 from PIL import Image
 from transformers import AutoProcessor, AutoModelForZeroShotObjectDetection
@@ -180,80 +180,129 @@ def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
         bbox_3d = detection["bbox_3d"]
         label = detection["label"]
         score = detection["score"]
-
-        # Project 3D corners back to 2D for visualization
-        corners_3d = bbox_3d["corners"]
-        fx, fy = camera_intrinsics["fx"], camera_intrinsics["fy"]
-        cx, cy = camera_intrinsics["cx"], camera_intrinsics["cy"]
-
-        corners_2d = []
-        for corner in corners_3d:
-            x_3d, y_3d, z_3d = corner
-            if z_3d > 0:
-                x_2d = int(fx * x_3d / z_3d + cx)
-                y_2d = int(fy * y_3d / z_3d + cy)
-                corners_2d.append([x_2d, y_2d])
-
-        if len(corners_2d) >= 4:
-            corners_2d = np.array(corners_2d[:8])  # Max 8 corners
-
-            # Draw 3D wireframe
-            for i in range(0, len(corners_2d), 2):
-                if i + 1 < len(corners_2d):
-                    pt1 = tuple(corners_2d[i])
-                    pt2 = tuple(corners_2d[i + 1])
-                    cv2.line(image_with_3d, pt1, pt2, (0, 255, 0), 2)
-
-            # Draw connections between front and back faces
-            for i in range(0, min(4, len(corners_2d) // 2)):
-                if 2 * i < len(corners_2d) and 2 * i + 1 < len(corners_2d):
-                    front = tuple(corners_2d[2 * i])
-                    back = tuple(corners_2d[2 * i + 1])
-                    cv2.line(image_with_3d, front, back, (255, 0, 0), 2)
-
-        # Add 3D info text
         center = bbox_3d["center"]
         dimensions = bbox_3d["dimensions"]
-        # depth = bbox_3d["median_depth"] / 1000.0  # Convert to meters
 
+        # Create proper 3D box corners from center and dimensions
+        dx, dy, dz = dimensions / 2
+        cx, cy, cz = center
+
+        # Define 8 corners of 3D bounding box
+        corners_3d_world = np.array(
+            [
+                [cx - dx, cy - dy, cz - dz],  # 0: bottom-front-left
+                [cx + dx, cy - dy, cz - dz],  # 1: bottom-front-right
+                [cx + dx, cy + dy, cz - dz],  # 2: bottom-back-right
+                [cx - dx, cy + dy, cz - dz],  # 3: bottom-back-left
+                [cx - dx, cy - dy, cz + dz],  # 4: top-front-left
+                [cx + dx, cy - dy, cz + dz],  # 5: top-front-right
+                [cx + dx, cy + dy, cz + dz],  # 6: top-back-right
+                [cx - dx, cy + dy, cz + dz],  # 7: top-back-left
+            ]
+        )
+
+        # Project 3D corners to 2D
+        fx, fy = camera_intrinsics["fx"], camera_intrinsics["fy"]
+        cx_cam, cy_cam = camera_intrinsics["cx"], camera_intrinsics["cy"]
+
+        corners_2d = []
+        for corner in corners_3d_world:
+            x_3d, y_3d, z_3d = corner
+            if z_3d > 0.01:  # Avoid division by zero
+                x_2d = int(fx * x_3d / z_3d + cx_cam)
+                y_2d = int(fy * y_3d / z_3d + cy_cam)
+                corners_2d.append([x_2d, y_2d])
+            else:
+                corners_2d.append([0, 0])
+
+        if len(corners_2d) == 8:
+            corners_2d = np.array(corners_2d)
+
+            # Draw bottom face (green)
+            bottom_face = [0, 1, 2, 3, 0]
+            for i in range(len(bottom_face) - 1):
+                pt1 = tuple(corners_2d[bottom_face[i]])
+                pt2 = tuple(corners_2d[bottom_face[i + 1]])
+                cv2.line(image_with_3d, pt1, pt2, (0, 255, 0), 2)
+
+            # Draw top face (blue)
+            top_face = [4, 5, 6, 7, 4]
+            for i in range(len(top_face) - 1):
+                pt1 = tuple(corners_2d[top_face[i]])
+                pt2 = tuple(corners_2d[top_face[i + 1]])
+                cv2.line(image_with_3d, pt1, pt2, (255, 0, 0), 2)
+
+            # Draw vertical edges (red)
+            vertical_edges = [(0, 4), (1, 5), (2, 6), (3, 7)]
+            for edge in vertical_edges:
+                pt1 = tuple(corners_2d[edge[0]])
+                pt2 = tuple(corners_2d[edge[1]])
+                cv2.line(image_with_3d, pt1, pt2, (0, 0, 255), 2)
+
+            # Draw center point
+            center_2d = np.mean(corners_2d, axis=0).astype(int)
+            cv2.circle(image_with_3d, tuple(center_2d), 5, (255, 255, 255), -1)
+
+        # Draw 2D bbox for reference (cyan)
+        bbox_2d = detection["bbox_2d"]
+        x1, y1, x2, y2 = [int(coord) for coord in bbox_2d]
+        cv2.rectangle(image_with_3d, (x1, y1), (x2, y2), (255, 255, 0), 1)
+
+        # Add text info
         text = f"{label}: {score:.3f}"
         text2 = f"Pos: ({center[0]:.2f}, {center[1]:.2f}, {center[2]:.2f})"
         text3 = f"Size: ({dimensions[0]:.2f}, {dimensions[1]:.2f}, {dimensions[2]:.2f})"
 
-        # Draw 2D bbox for reference
-        bbox_2d = detection["bbox_2d"]
-        x1, y1, x2, y2 = [int(coord) for coord in bbox_2d]
-        cv2.rectangle(image_with_3d, (x1, y1), (x2, y2), (0, 255, 255), 1)
-
         cv2.putText(
             image_with_3d,
             text,
-            (x1, y1 - 30),
+            (x1, y1 - 45),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.5,
-            (255, 255, 0),
+            (255, 255, 255),
             1,
         )
         cv2.putText(
             image_with_3d,
             text2,
-            (x1, y1 - 15),
+            (x1, y1 - 30),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.4,
-            (255, 255, 0),
+            (255, 255, 255),
             1,
         )
         cv2.putText(
             image_with_3d,
             text3,
-            (x1, y1 - 5),
+            (x1, y1 - 15),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.4,
-            (255, 255, 0),
+            (255, 255, 255),
             1,
         )
 
     return image_with_3d
+
+
+def save_detection_data(detections_3d, filename="detections_3d.json"):
+    """Save detection results to JSON file"""
+    import json
+
+    # Convert numpy arrays to lists for JSON serialization
+    data = []
+    for detection in detections_3d:
+        detection_copy = detection.copy()
+        detection_copy["bbox_3d"]["center"] = detection["bbox_3d"]["center"].tolist()
+        detection_copy["bbox_3d"]["dimensions"] = detection["bbox_3d"][
+            "dimensions"
+        ].tolist()
+        detection_copy["bbox_3d"]["corners"] = detection["bbox_3d"]["corners"].tolist()
+        data.append(detection_copy)
+
+    with open(filename, "w") as f:
+        json.dump(data, f, indent=2)
+
+    print(f"Saved detection data to: {filename}")
 
 
 def main():
@@ -264,10 +313,12 @@ def main():
     current_depth = None
     current_intrinsics = None
 
+    visualize = bool(int(os.getenv("VISUALIZE", "0")))
+
     for event in node:
         if event["id"] == "stop":
             break
-        elif event["id"] == "image":
+        elif event["id"] == "left_image" or event["id"] == "right_image":
             current_image = event["value"].to_numpy(zero_copy_only=False)
             current_image = current_image.reshape(event["metadata"]["shape"])
         elif event["id"] == "depth":
@@ -281,6 +332,8 @@ def main():
                 "cx": intrinsics_data[2],
                 "cy": intrinsics_data[3],
             }
+        elif event["id"] == "stop":
+            break
 
         # Process when we have all required data
         if (
@@ -311,11 +364,25 @@ def main():
                 annotated_image = draw_3d_bbox_on_image(
                     current_image, detections_3d, current_intrinsics
                 )
+                if visualize:
+                    cv2.imshow("annotated_image", annotated_image)
+                    cv2.waitKey(1)
+
                 node.send_output(
                     "annotated_image",
                     pa.array(annotated_image.flatten()),
                     {"shape": annotated_image.shape},
                 )
+
+                # Print detection info
+                print(f"Found {len(detections_3d)} objects:")
+                for detection in detections_3d:
+                    center = detection["bbox_3d"]["center"]
+                    dims = detection["bbox_3d"]["dimensions"]
+                    print(
+                        f"  {detection['label']}: pos=({center[0]:.2f},{center[1]:.2f},{center[2]:.2f}) "
+                        f"size=({dims[0]:.2f},{dims[1]:.2f},{dims[2]:.2f}) conf={detection['score']:.3f}"
+                    )
 
 
 if __name__ == "__main__":

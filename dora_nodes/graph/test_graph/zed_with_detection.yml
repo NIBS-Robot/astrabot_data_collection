@@ -9,7 +9,7 @@ nodes:
         - left_image
         - right_image
         - depth
-        - detected_objects
+        - intrinsics
       envs:
         SERIAL_NUMBER: 37527129  #ZED 2i
         # SERIAL_NUMBER: 14342998  #ZED M
@@ -18,10 +18,10 @@ nodes:
         ZED_RESOLUTION: HD720
         FPS: 30 # Hardware update rate.
         VISUALIZE: 1
-        ENABLE_OBJECT_DETECTION: 1
-        ENABLE_DEPTH: 0
         VISUALIZE_DEPTH: 0
         DEPTH_FILTER: 0
+        ENABLE_INTRINSICS: 1
+        SEND_DEPTH: 1
 
   - id: keyboard
     custom:
@@ -38,15 +38,15 @@ nodes:
   # ZED Object Detection Node - performs 3D object detection
   - id: zed_object_detection
     custom:
-      source: ../../sensors/zed_object_detection_input_node.py
+      source: ../../perception/3D_bbox.py
       inputs:
         left_image: zed/left_image
+        depth: zed/depth
+        intrinsics: zed/intrinsics
         tick: dora/timer/millis/67
-        detected_objects: zed/detected_objects
+        stop: keyboard/esc
       outputs:
-        - detected_objects
         - annotated_image
+        - detections_3d
       env:
-        DETECTION_CONFIDENCE: 60
-        ENABLE_BATCHING_REID: 0
         VISUALIZE: 1
