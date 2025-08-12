@@ -6,13 +6,13 @@ LastEditTime: 2025-08-11 19:01:20
 FilePath: /rndcode/projects/robot_common/dora_nodes/perception/3D_bbox.py
 Description: a node to draw 3D bounding box on image: GroundDino for object detection with ZED depth
 """
-
 from dora import Node
 import numpy as np
 import pyarrow as pa
 import cv2
 import os
 import torch
+import json
 from PIL import Image
 from transformers import AutoProcessor, AutoModelForZeroShotObjectDetection
 
@@ -81,9 +81,9 @@ class Object3DDetector:
             return None
 
         fx, fy = self.camera_intrinsics["fx"], self.camera_intrinsics["fy"]
-        cx, cy = self.camera_intrinsics["cx"], self.camera_intrinsics["cy"]
+        cx, cy = self.camera_intrinsics["ppx"], self.camera_intrinsics["ppy"]
 
-        z = depth_value / 1000.0  # Convert mm to meters
+        z = depth_value  # depth already in meters
         x_3d = (x - cx) * z / fx
         y_3d = (y - cy) * z / fy
 
@@ -102,15 +102,18 @@ class Object3DDetector:
         # Use median depth for robustness
         median_depth = np.median(depth_region)
         min_depth = np.min(depth_region)
+        print(f"min_depth: {min_depth}")
         max_depth = np.max(depth_region)
-
+        print(f"max_depth: {max_depth}")
         # Project 2D bbox corners to 3D
         corners_2d = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
 
         corners_3d = []
         for x, y in corners_2d:
             point_3d_near = self.project_2d_to_3d(x, y, min_depth)
+            print(f"point_3d_near: {point_3d_near}")
             point_3d_far = self.project_2d_to_3d(x, y, max_depth)
+            print(f"point_3d_far: {point_3d_far}")
             if point_3d_near is not None and point_3d_far is not None:
                 corners_3d.extend([point_3d_near, point_3d_far])
 
@@ -149,6 +152,7 @@ class Object3DDetector:
         detections_2d = self.detect_objects(
             image, text_labels, threshold, text_threshold
         )
+        print(f"detections_2d: {detections_2d}")
 
         # Convert to 3D
         detections_3d = []
@@ -203,7 +207,7 @@ def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
 
         # Project 3D corners to 2D
         fx, fy = camera_intrinsics["fx"], camera_intrinsics["fy"]
-        cx_cam, cy_cam = camera_intrinsics["cx"], camera_intrinsics["cy"]
+        cx_cam, cy_cam = camera_intrinsics["ppx"], camera_intrinsics["ppy"]
 
         corners_2d = []
         for corner in corners_3d_world:
@@ -326,12 +330,7 @@ def main():
             current_depth = current_depth.reshape(event["metadata"]["shape"])
         elif event["id"] == "intrinsics":
             intrinsics_data = event["value"].to_numpy(zero_copy_only=False)
-            current_intrinsics = {
-                "fx": intrinsics_data[0],
-                "fy": intrinsics_data[1],
-                "cx": intrinsics_data[2],
-                "cy": intrinsics_data[3],
-            }
+            current_intrinsics = json.loads(intrinsics_data[0])
         elif event["id"] == "stop":
             break
 
@@ -341,10 +340,11 @@ def main():
             and current_depth is not None
             and current_intrinsics is not None
         ):
-            text_labels = [["chessboard", "scissors"]]
+            text_labels = [["box"]]
             detections_3d = detector.detect_3d_objects(
                 current_image, current_depth, current_intrinsics, text_labels
             )
+            print(f"detections_3d: {detections_3d}")
 
             if detections_3d:
                 # Send 3D detection results
@@ -366,7 +366,8 @@ def main():
                 )
                 if visualize:
                     cv2.imshow("annotated_image", annotated_image)
-                    cv2.waitKey(1)
+                    if cv2.waitKey(1) & 0xFF == ord("q"):
+                        break
 
                 node.send_output(
                     "annotated_image",
