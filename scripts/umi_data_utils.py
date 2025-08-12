@@ -1,34 +1,137 @@
-'''
+"""
 Author: junhao.tu junhao.tu@astrabot.com
-Date: 2025-07-23 16:55:02
+Date: 2025-07-25 19:01:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-23 18:27:23
-FilePath: /rndcode/projects/robot_data_collection/scripts/gripper_detector.py
-Description: 
-'''
+LastEditTime: 2025-08-01 16:36:25
+FilePath: /rndcode/projects/robot_data_collection/scripts/umi_data_utils.py
+Description:
+
+"""
+
+import logging
 import numpy as np
+import pandas as pd
+from pathlib import Path
 from robot_common.utils.transform_util import Transform, Rotation
 
 
 def quest_action_to_umi_action(action: np.ndarray) -> np.ndarray:
-    '''
-    Convert the quest action (x, y, z, qx, qy, qz, qw, gripper_states) 
+    """
+    Convert the quest action (x, y, z, qx, qy, qz, qw, gripper_states)
     to the umi action (x, y, z, roll, pitch, yaw, gripper_states).
-    '''
-    
+    """
+
     # change the quest action to the umi action
-    tf_translation = action[:3] * 1000.  # xarm needs mm.
+    tf_translation = action[:3] * 1000.0  # xarm needs mm.
     tf_rotation = Rotation.from_quat(action[3:7])
-    
-    tf_umi = Transform(
-        rotation=tf_rotation, translation=tf_translation
-    )
+
+    tf_umi = Transform(rotation=tf_rotation, translation=tf_translation)
 
     target_ee = tf_umi.to_rep(
         to_rep="euler", seq="ZYX", degrees=True, euler_in_rpy=True
     )
-    
+
     # keep the gripper state
     action = np.concatenate([target_ee, action[7:]])
 
     return action
+
+
+def interpolate_gripper_state(data_path: str) -> None:
+    """
+    Linearly interpolate the gripper state if the gripper state is None.
+
+    Args:
+        data_path (str): Path to the folder containing .parquet files.
+                         e.g., "data/chunk-000/episode_000001.parquet"
+
+    Notes:
+        - Assumes each row's action is a list or ndarray with gripper state as the last element.
+        - Saves changes in-place to each .parquet file.
+    """
+    data_folder = Path(data_path)
+    parquet_files = list(data_folder.glob("data/**/*.parquet"))
+
+    for parquet_file in parquet_files:
+        df = pd.read_parquet(parquet_file)
+        action_columns = [col for col in df.columns if col.startswith("action_")]
+
+        if not action_columns:
+            logging.warning(f"No action_* columns found in {parquet_file}")
+            continue
+
+        for action_col in action_columns:
+            # Extract gripper state as a NumPy array (last element of each action)
+            gripper_states = (
+                df[action_col]
+                .apply(
+                    lambda x: x[-1]
+                    if isinstance(x, (list, np.ndarray)) and len(x) > 0
+                    else np.nan
+                )
+                .to_numpy(dtype=float)
+            )
+
+            none_indices = np.where(np.isnan(gripper_states))[0]
+            valid_indices = np.where(~np.isnan(gripper_states))[0]
+
+            if len(none_indices) == 0:
+                logging.info(
+                    f"No missing gripper states in {parquet_file} for {action_col}"
+                )
+                continue
+
+            if len(valid_indices) < 2:
+                logging.warning(
+                    f"Not enough valid gripper states for interpolation in {parquet_file} for {action_col}"
+                )
+                continue
+
+            # Group consecutive missing indices
+            consecutive_groups = []
+            if len(none_indices) > 0:
+                current_group = [none_indices[0]]
+                for i in range(1, len(none_indices)):
+                    if none_indices[i] == none_indices[i - 1] + 1:
+                        current_group.append(none_indices[i])
+                    else:
+                        consecutive_groups.append(current_group)
+                        current_group = [none_indices[i]]
+                consecutive_groups.append(current_group)
+
+            # Interpolation
+            for group in consecutive_groups:
+                start_idx, end_idx = group[0], group[-1]
+                before = valid_indices[valid_indices < start_idx]
+                after = valid_indices[valid_indices > end_idx]
+
+                if len(before) == 0 and len(after) == 0:
+                    continue
+                elif len(before) == 0:
+                    gripper_states[group] = gripper_states[after[0]]
+                elif len(after) == 0:
+                    gripper_states[group] = gripper_states[before[-1]]
+                else:
+                    b_idx, a_idx = before[-1], after[0]
+                    b_val, a_val = gripper_states[b_idx], gripper_states[a_idx]
+                    for i, idx in enumerate(group):
+                        weight = (idx - b_idx) / (a_idx - b_idx)
+                        gripper_states[idx] = b_val + weight * (a_val - b_val)
+
+            # Update actions with new gripper states
+            new_actions = []
+            for i, action in enumerate(df[action_col]):
+                if isinstance(action, (list, np.ndarray)) and len(action) > 0:
+                    updated = list(action)
+                    updated[-1] = gripper_states[i]
+                    new_actions.append(updated)
+                else:
+                    new_actions.append(action)
+
+            df[action_col] = new_actions
+            logging.info(
+                f"Interpolated {len(none_indices)} missing gripper states in {parquet_file.name} for {action_col}"
+            )
+
+        # Save updated DataFrame
+        df.to_parquet(parquet_file, index=False)

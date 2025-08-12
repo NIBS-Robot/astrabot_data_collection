@@ -32,55 +32,66 @@ class TeleopFrame:
         header, length, data, sequence, timestamp, checksum, end = data_str.split("|")
         data_parts = data.split(";")
 
-        data_dict = {
-            # Actions: pose + quat + gripper
-            "Action_R": list(map(float, data_parts[0].split(",")))
-            + [float(data_parts[17])],
-            "Action_L": list(map(float, data_parts[1].split(",")))
-            + [float(data_parts[18])],
-            "Action_Head": list(map(float, data_parts[2].split(","))) + [0.0],
-            # Buttons: Boolean
-            "Button_A": True if data_parts[3] == "1" else False,
-            "Button_B": True if data_parts[4] == "1" else False,
-            "Button_X": True if data_parts[5] == "1" else False,
-            "Button_Y": True if data_parts[6] == "1" else False,
-            "Button_RJS": True if data_parts[7] == "1" else False,
-            "Button_LJS": True if data_parts[8] == "1" else False,
-            # Touch Buttons: Boolean
-            "Button_Touch_A": True if data_parts[9] == "1" else False,
-            "Button_Touch_B": True if data_parts[10] == "1" else False,
-            "Button_Touch_X": True if data_parts[11] == "1" else False,
-            "Button_Touch_Y": True if data_parts[12] == "1" else False,
-            "Button_Touch_RJS": True if data_parts[13] == "1" else False,
-            "Button_Touch_LJS": True if data_parts[14] == "1" else False,
-            "Button_Touch_IndexTrigger_R": True if data_parts[15] == "1" else False,
-            "Button_Touch_IndexTrigger_L": True if data_parts[16] == "1" else False,
-            # Axes: Float
-            "Axis_IndexTrigger_R": float(data_parts[17]),
-            "Axis_IndexTrigger_L": float(data_parts[18]),
-            "Axis_HandTrigger_R": float(data_parts[19]),
-            "Axis_HandTrigger_L": float(data_parts[20]),
-            "Axis_RJS": list(map(float, data_parts[21].split(","))),
-            "Axis_LJS": list(map(float, data_parts[22].split(","))),
-            # Safety and active states
-            "isSafe_R": True if data_parts[23] == "1" else False,
-            "isSafe_L": True if data_parts[24] == "1" else False,
-            "isActive_Head": True if data_parts[25] == "1" else False,
-            "Pose_to_CalibrationBase_R": list(map(float, data_parts[26].split(","))),
-            "Pose_to_CalibrationBase_L": list(map(float, data_parts[27].split(","))),
-            "Pose_to_CalibrationBase_Head": list(map(float, data_parts[28].split(","))),
-            "Function_Calibrate": True if data_parts[29] == "1" else False,
-            "Function_CurrentMode": int(data_parts[30]),
-            "Function_EpisodeMarking": int(data_parts[31]),
-            "Function_Exit": True if data_parts[32] == "1" else False,
-        }
-        data_dict = cls.update_gripper(data_dict, gripper_mode, previous_status)
-        return cls(
-            timestamp=int(timestamp),
-            sequence=int(sequence),
-            gripper_mode=gripper_mode,
-            data=data_dict,
-        )
+        try:
+            data_dict = {
+                # Actions: pose + quat + gripper
+                "Action_R": list(map(float, data_parts[0].split(",")))
+                + [float(data_parts[17])],
+                "Action_L": list(map(float, data_parts[1].split(",")))
+                + [float(data_parts[18])],
+                "Action_Head": list(map(float, data_parts[2].split(","))) + [0.0],
+                # Buttons: Boolean
+                "Button_A": True if data_parts[3] == "1" else False,
+                "Button_B": True if data_parts[4] == "1" else False,
+                "Button_X": True if data_parts[5] == "1" else False,
+                "Button_Y": True if data_parts[6] == "1" else False,
+                "Button_RJS": True if data_parts[7] == "1" else False,
+                "Button_LJS": True if data_parts[8] == "1" else False,
+                # Touch Buttons: Boolean
+                "Button_Touch_A": True if data_parts[9] == "1" else False,
+                "Button_Touch_B": True if data_parts[10] == "1" else False,
+                "Button_Touch_X": True if data_parts[11] == "1" else False,
+                "Button_Touch_Y": True if data_parts[12] == "1" else False,
+                "Button_Touch_RJS": True if data_parts[13] == "1" else False,
+                "Button_Touch_LJS": True if data_parts[14] == "1" else False,
+                "Button_Touch_IndexTrigger_R": True if data_parts[15] == "1" else False,
+                "Button_Touch_IndexTrigger_L": True if data_parts[16] == "1" else False,
+                # Axes: Float
+                "Axis_IndexTrigger_R": float(data_parts[17]),
+                "Axis_IndexTrigger_L": float(data_parts[18]),
+                "Axis_HandTrigger_R": float(data_parts[19]),
+                "Axis_HandTrigger_L": float(data_parts[20]),
+                "Axis_RJS": list(map(float, data_parts[21].split(","))),
+                "Axis_LJS": list(map(float, data_parts[22].split(","))),
+                # Safety and active states
+                "isSafe_R": True if data_parts[23] == "1" else False,
+                "isSafe_L": True if data_parts[24] == "1" else False,
+                "isActive_Head": True if data_parts[25] == "1" else False,
+                "Pose_to_CalibrationBase_R": list(
+                    map(float, data_parts[26].split(","))
+                ),
+                "Pose_to_CalibrationBase_L": list(
+                    map(float, data_parts[27].split(","))
+                ),
+                "Pose_to_CalibrationBase_Head": list(
+                    map(float, data_parts[28].split(","))
+                ),
+                "Function_Calibrate": True if data_parts[29] == "1" else False,
+                "Function_CurrentMode": int(data_parts[30]),
+                "Function_EpisodeMarking": int(data_parts[31]),
+                "Function_Exit": True if data_parts[32] == "1" else False,
+            }
+            data_dict = cls.update_gripper(data_dict, gripper_mode, previous_status)
+            return cls(
+                timestamp=int(timestamp),
+                sequence=int(sequence),
+                gripper_mode=gripper_mode,
+                data=data_dict,
+            )
+        except Exception as e:
+            print(f"data with error:{data_str}")
+            print(f"Error processing VR data: {e}")
+            return cls.default_data(gripper_mode)
 
     @classmethod
     def update_gripper(
