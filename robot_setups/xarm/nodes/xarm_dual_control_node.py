@@ -1,12 +1,11 @@
-"""
+'''
 Author: Zhexin Shen jefferyshen1015@gmail.com
 Date: 2025-02-20 12:08:54
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-04-10 11:56:00
-FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/xarm_dual_control_node.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-07 11:53:54
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
 Description: Dora-based xarm-gripper Teleoperation control.
-"""
-
+'''
 import os
 import time
 import dora
@@ -42,22 +41,17 @@ def main():
             dora_id = event["id"]
             dora_data = event["value"]
             if dora_id == "action":
-                # End effector position control.
-                # if not teleop_mode:
-                # TODO(jinhong): Add a flag to indicate if the joystick grip is released.
-                # print("action received")
+                # End effector pose control.
                 metadata = event["metadata"]
+                # TODO(siyuan): Can we use a metadata dataclass for this?
                 is_action_valid = metadata["is_valid"]
                 if is_action_valid:
-                    # TODO(siyuan): unify this.
-                    # In deployment this means this is the action to be executed;
-                    # In teleop mode this means the trigger is pressed and action is sent.
                     # to_numpy() uses zero-copy, so avoid modifying orginal data in-place.
                     action = dora_data.to_numpy()  # In case of modifying original data.
                     # print("!!Action: ", action)
                     if teleop_mode:
                         action = robot.teleop_convert(action)
-                        node.send_output("action", pa.array(action))
+                        node.send_output("action", pa.array(action))  # As feature to dataset.
                         # print("!!Action: ", action)
                     robot.step(action)
                 else:
@@ -66,7 +60,7 @@ def main():
             elif dora_id == "state_tick":
                 # This is an optional way to update the state at a fixed frequency.
                 # Enabling updating state at a lower rate like 50Hz, even though xarm can update state at 2000hz.
-                # TODO(siyuan): We need to think about if put it here or after action execution.
+                # TODO(siyuan): Maybe use a new thread for this? We shuold avoid blocking the main thread.
                 # start_ts = time.time()
                 states = robot.get_state()
                 for key, value in states.items():

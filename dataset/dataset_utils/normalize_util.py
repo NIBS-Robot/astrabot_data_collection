@@ -55,14 +55,14 @@ def array_to_stats(
     else:
         arr_numpy = arr.numpy()
     stat = {
-        "mean": torch.mean(arr, axis=0),
-        "std": torch.std(arr, axis=0),
-        "min": torch.min(arr, axis=0).values,
-        "max": torch.max(arr, axis=0).values,
+        "mean": torch.mean(arr, axis=0, dtype=torch.float32),
+        "std": torch.std(arr, axis=0).to(dtype=torch.float32),
+        "min": torch.min(arr, axis=0).values.to(dtype=torch.float32),
+        "max": torch.max(arr, axis=0).values.to(dtype=torch.float32),
         # "q01": torch.quantile(arr, 0.01, axis=0),  # Issue: quantile() input tensor is too large
         # "q99": torch.quantile(arr, 0.99, axis=0),
-        "q01": torch.from_numpy(np.percentile(arr_numpy, q=1, axis=0)),  
-        "q99": torch.from_numpy(np.percentile(arr_numpy, q=99, axis=0)),
+        "q01": torch.from_numpy(np.percentile(arr_numpy, q=1, axis=0)).to(dtype=torch.float32),
+        "q99": torch.from_numpy(np.percentile(arr_numpy, q=99, axis=0)).to(dtype=torch.float32),
     }
     return stat
 
@@ -110,12 +110,12 @@ def calculate_dataset_statistics(
         # from [0, 1] to [-1, 1].
         for video_key in video_keys:
             dataset_statistics[video_key] = {
-                "mean": torch.ones((3, 1, 1)) * 0.5,
-                "std": torch.ones((3, 1, 1)) * 0.5,
-                "min": torch.zeros((3, 1, 1)),
-                "max": torch.ones((3, 1, 1)),
-                "q01": torch.ones((3, 1, 1)),
-                "q99": torch.ones((3, 1, 1)),
+                "mean": torch.ones((3, 1, 1), dtype=torch.float32) * 0.5,
+                "std": torch.ones((3, 1, 1), dtype=torch.float32) * 0.5,
+                "min": torch.zeros((3, 1, 1), dtype=torch.float32),
+                "max": torch.ones((3, 1, 1), dtype=torch.float32),
+                "q01": torch.ones((3, 1, 1), dtype=torch.float32),
+                "q99": torch.ones((3, 1, 1), dtype=torch.float32),
             }
     return dataset_statistics
 
@@ -321,29 +321,29 @@ def action_normalizer_from_stat(
 
     def get_rot_param_info(stat):
         example = stat["max"]
-        scale = np.ones_like(example)
-        offset = np.zeros_like(example)
+        scale = np.ones_like(example, dtype=np.float32)
+        offset = np.zeros_like(example, dtype=np.float32)
         info = {
-            "max": np.ones_like(example),
-            "min": np.full_like(example, -1),
-            "mean": np.zeros_like(example),
-            "std": np.ones_like(example),
-            "q01": np.zeros_like(example),
-            "q99": np.ones_like(example),
+            "max": np.ones_like(example, dtype=np.float32),
+            "min": np.full_like(example, -1, dtype=np.float32),
+            "mean": np.zeros_like(example, dtype=np.float32),
+            "std": np.ones_like(example, dtype=np.float32),
+            "q01": np.zeros_like(example, dtype=np.float32),
+            "q99": np.ones_like(example, dtype=np.float32),
         }
         return {"scale": scale, "offset": offset}, info
 
     def get_gripper_param_info(stat):
         example = stat["max"]
-        scale = np.ones_like(example) * 2
-        offset = np.ones_like(example) * -1
+        scale = np.ones_like(example, dtype=np.float32) * 2
+        offset = np.ones_like(example, dtype=np.float32) * -1
         info = {
-            "max": np.ones_like(example),
-            "min": np.zeros_like(example),
-            "mean": np.ones_like(example) * 0.5,
-            "std": np.ones_like(example) * 1 / 12,
-            "q01": np.zeros_like(example),
-            "q99": np.ones_like(example),
+            "max": np.ones_like(example, dtype=np.float32),
+            "min": np.zeros_like(example, dtype=np.float32),
+            "mean": np.ones_like(example, dtype=np.float32) * 0.5,
+            "std": np.ones_like(example, dtype=np.float32) * 1 / 12,
+            "q01": np.zeros_like(example, dtype=np.float32),
+            "q99": np.ones_like(example, dtype=np.float32),
         }
         return {"scale": scale, "offset": offset}, info
 
@@ -419,25 +419,25 @@ def robomimic_abs_action_normalizer_from_stat(stat, rotation_transformer):
 
     def get_rot_param_info(stat):
         example = rotation_transformer.forward(stat["mean"])
-        scale = np.ones_like(example)
-        offset = np.zeros_like(example)
+        scale = np.ones_like(example, dtype=np.float32)
+        offset = np.zeros_like(example, dtype=np.float32)
         info = {
-            "max": np.ones_like(example),
-            "min": np.full_like(example, -1),
-            "mean": np.zeros_like(example),
-            "std": np.ones_like(example),
+            "max": np.ones_like(example, dtype=np.float32),
+            "min": np.full_like(example, -1, dtype=np.float32),
+            "mean": np.zeros_like(example, dtype=np.float32),
+            "std": np.ones_like(example, dtype=np.float32),
         }
         return {"scale": scale, "offset": offset}, info
 
     def get_gripper_param_info(stat):
         example = stat["max"]
-        scale = np.ones_like(example)
-        offset = np.zeros_like(example)
+        scale = np.ones_like(example, dtype=np.float32)
+        offset = np.zeros_like(example, dtype=np.float32)
         info = {
-            "max": np.ones_like(example),
-            "min": np.full_like(example, -1),
-            "mean": np.zeros_like(example),
-            "std": np.ones_like(example),
+            "max": np.ones_like(example, dtype=np.float32),
+            "min": np.full_like(example, -1, dtype=np.float32),
+            "mean": np.zeros_like(example, dtype=np.float32),
+            "std": np.ones_like(example, dtype=np.float32),
         }
         return {"scale": scale, "offset": offset}, info
 
@@ -475,13 +475,13 @@ def robomimic_abs_action_only_normalizer_from_stat(stat):
 
     def get_other_param_info(stat):
         example = stat["max"]
-        scale = np.ones_like(example)
-        offset = np.zeros_like(example)
+        scale = np.ones_like(example, dtype=np.float32)
+        offset = np.zeros_like(example, dtype=np.float32)
         info = {
-            "max": np.ones_like(example),
-            "min": np.full_like(example, -1),
-            "mean": np.zeros_like(example),
-            "std": np.ones_like(example),
+            "max": np.ones_like(example, dtype=np.float32),
+            "min": np.full_like(example, -1, dtype=np.float32),
+            "mean": np.zeros_like(example, dtype=np.float32),
+            "std": np.ones_like(example, dtype=np.float32),
         }
         return {"scale": scale, "offset": offset}, info
 
@@ -528,13 +528,13 @@ def robomimic_abs_action_only_dual_arm_normalizer_from_stat(stat):
 
     def get_other_param_info(stat):
         example = stat["max"]
-        scale = np.ones_like(example)
-        offset = np.zeros_like(example)
+        scale = np.ones_like(example, dtype=np.float32)
+        offset = np.zeros_like(example, dtype=np.float32)
         info = {
-            "max": np.ones_like(example),
-            "min": np.full_like(example, -1),
-            "mean": np.zeros_like(example),
-            "std": np.ones_like(example),
+            "max": np.ones_like(example, dtype=np.float32),
+            "min": np.full_like(example, -1, dtype=np.float32),
+            "mean": np.zeros_like(example, dtype=np.float32),
+            "std": np.ones_like(example, dtype=np.float32),
         }
         return {"scale": scale, "offset": offset}, info
 
