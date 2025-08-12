@@ -25,27 +25,49 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
 
 # ================Quest publishers===============
-  - id: robot_livekit_subscriber
+  - id: robot_livekit_publisher
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../../livekit-bridge-subscriber
+      source: ../../../target/release/livekit-bridge-publisher
+      inputs:
+        tick: dora/timer/millis/33
+        stop: keyboard/esc
+        # Action from teleop.
+        # data_actions_left: control_left/action
+        # data_actions_right: control_right/action
+        data_boardcast: recorder/data_collection_instruction
+        # data_recording_started:
+      envs:
+        RUST_LOG: debug
+        FPS: 30
+        TOKIO_WORKER_THREADS: 4
+        LIVEKIT_SERVER_IP: 192.168.10.18
+        LIVEKIT_SERVER_PORT: 7880
+        LIVEKIT_TOKEN_PORT: 5000  
+        LIVEKIT_ROOM_NAME: policy-room2
+        LIVEKIT_IDENTITY: UMI_PUBLISHER
+
+  - id: robot_livekit_subscriber
+    custom:
+      build: cargo build -p livekit-dora-bridge -r/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph
+      source: ../../../target/release/livekit-bridge-subscriber # replace
       inputs:
         # tick: dora/timer/millis/33
         stop: keyboard/esc
       outputs:
-        - teleop_XARM_MOBILE_SUBSCRIBER
+        - teleop_UMI_PUBLISHER
       envs:
         FPS: 30
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: umi-test-room
-        LIVEKIT_IDENTITY: XARM_MOBILE_SUBSCRIBER
-        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
+        LIVEKIT_ROOM_NAME: policy-room2
+        LIVEKIT_IDENTITY: UMI_SUBSCRIBER
+        # OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: teleop
     custom:
@@ -53,7 +75,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: robot_livekit_subscriber/teleop_XARM_MOBILE_SUBSCRIBER
+        teleop_raw_data: robot_livekit_subscriber/teleop_UMI_PUBLISHER
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -111,7 +133,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: 18
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -129,9 +151,9 @@ nodes:
       outputs:
         - action # 3 + 3 + 1 (pose + zyx_euler + gripper)
       envs:
-        IF_DETECT_GRIPPER: 0
+        IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
-        CAMERA_INFO_PATH: /home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml
+        CAMERA_INFO_PATH: ../config/xarm_umi/camera_info.yaml
 
 # ================Data recorder===============
   - id: data_buffer
@@ -146,7 +168,7 @@ nodes:
         - obs_dict
       envs:
         MODE: data_collection
-        ROBOT_TYPE: umi
+        ROBOT_TYPE: xarm_umi
         DATA_RETRIVAL_LATENCY: "0.001"
 
   - id: recorder
@@ -158,10 +180,14 @@ nodes:
         # Keyboard control. TODO: use teleop instead.
         record_toggle: teleop/Button_A
         # Save status control.
-        status_abort: teleop/Fun_status_abort
-        status_smooth: teleop/Fun_status_smooth
-        status_fail: teleop/Fun_status_fail
-        status_corrected: teleop/Fun_status_corrected
+        # status_abort: teleop/Fun_status_abort
+        # status_smooth: teleop/Fun_status_smooth
+        # status_fail: teleop/Fun_status_fail
+        # status_corrected: teleop/Fun_status_corrected
+        status_abort: keyboard/backspace
+        status_smooth: teleop/Fun_exit
+        status_fail: keyboard/shift_l
+        status_corrected: keyboard/shift_r
         # status_corrected: keyboard/ctrl_l
         # Terminate the program.
         terminate: keyboard/esc
@@ -171,16 +197,17 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        ROBOT_TYPE: umi
-        SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        ROBOT_TYPE: xarm_umi
+        SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
         # TODO: change this to the name of the collector.
-        COLLECTOR_NAME: Yu-chin
+        COLLECTOR_NAME: yuchin
+        RESUME_PATH: /home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/dataset_2025-07-30_15-46-39
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 0
-        TASK_ID: xarm_mobile_dual:chess_play
+        TASK_ID: xarm_umi:pick_place_chess
         FPS: 30
 # ================Keyboard Node===============
   - id: keyboard
@@ -194,5 +221,6 @@ nodes:
         - ctrl_l
         - esc
         - shift_l
+        - shift_r
       envs:
         NODE_ID: keyboard
