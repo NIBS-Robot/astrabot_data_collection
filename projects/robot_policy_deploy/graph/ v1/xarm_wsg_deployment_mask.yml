@@ -70,7 +70,7 @@ nodes:
   #       OVERLAP_SIZE: 1
   #       ASR_DEVICE: cpu
   #       NUM_THREADS: 4
-  #       # RECORD_LAST_SNIPPET: false  
+  #       # RECORD_LAST_SNIPPET: false
 
   # ================Terminal Input Node===============
   - id: terminal_input
@@ -186,7 +186,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30 # Hardware update rate. this is now limited by 30hz. higher fps causes latency.
-        VISUALIZE: 0 
+        VISUALIZE: 0
 
   - id: obs_buffer
     custom:
