@@ -20,8 +20,8 @@ class XarmUmiDataKinematicFilter:
         num_retries: int = 5,
         lr: float = 0.2,
         lambda2: float = 1e-2,
-        trans_tol: float = 0.001,
-        rot_tol: float = np.deg2rad(2),
+        trans_tol: float = 0.0005,
+        rot_tol: float = np.deg2rad(1),
         num_processes: int = 1,
     ):
         # 参数初始化
@@ -204,11 +204,11 @@ class XarmUmiDataKinematicFilter:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     filt = XarmUmiDataKinematicFilter(
-        urdf_path="/home/house3/junhao/rndcode/projects/common/asset/urdf/xarm7.urdf",
+        urdf_path="/home/house3/junhao/rndcode/projects/robot_common/asset/urdf/xarm7.urdf",
         end_effector_link="link7",
         num_processes=8,
     )
-    filt.load_data("/home/house3/nas/datasets/xarm_umi/UMI_100_2025-07-31")
+    filt.load_data("/home/house3/do-spaces/datasets/xarm_umi/UMI_100_2025-08-07")
     valid, rate = filt.filter(use_multiprocessing=True, debug=False)
     filt.update_skill_quality("episodes.jsonl")
     stats = filt.get_statistics()

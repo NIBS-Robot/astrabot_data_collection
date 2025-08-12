@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-29 15:07:34
-FilePath: /rndcode/projects/robot_data_collection/scripts/umi_action_processor_node.py
+LastEditTime: 2025-08-07 14:50:34
+FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_action_node.py
 Description:
 """
 
@@ -16,6 +16,7 @@ from robot_data_collection.scripts.umi_cv_utils import (
 )
 from robot_data_collection.scripts.umi_data_utils import (
     quest_action_to_umi_action,
+    umi_action_to_robot_action,
 )
 import yaml
 import numpy as np
@@ -64,7 +65,7 @@ def main():
                         # if not detect gripper, set gripper to 0
                         action[-1] = 0.0
                         # print(f"[umi_action_processor_node] Sending action: {action}")
-                        node.send_output("action", pa.array(action))
+                        node.send_output("umi_action", pa.array(action))
                     elif if_detect_gripper == 1:
                         # if detect gripper, set gripper to the value detected from the image
                         if cached_image is not None:
@@ -75,7 +76,7 @@ def main():
                             )
                             action[-1] = float(gripper_value)
                             # print(f"[umi_action_processor_node detect gripper] Sending action: {action}")
-                            node.send_output("action", pa.array(action))
+                            node.send_output("umi_action", pa.array(action))
                         else:
                             # if detect gripper but no image, use interpolated state
                             gripper_value = detect_gripper_from_image(
@@ -85,11 +86,13 @@ def main():
                             )
                             action[-1] = float(gripper_value)
                             # print(f"[umi_action_processor_node not detect gripper] Sending action: {action}")
-                            node.send_output("action", pa.array(action))
+                            node.send_output("umi_action", pa.array(action))
                     else:
                         # fallback
                         # print(f"[umi_action_processor_node] Sending action: {action}")
-                        node.send_output("action", pa.array(action))
+                        node.send_output("umi_action", pa.array(action))
+                    robot_action = umi_action_to_robot_action(action, data_type="quat")
+                    node.send_output("robot_action", pa.array(robot_action))
             elif dora_id == "stop":
                 break
 
