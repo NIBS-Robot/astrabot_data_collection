@@ -1,16 +1,9 @@
 
-<<<<<<< HEAD
 
 nodes:
   - id: teleop
     custom:
       source: ../../node/teleop/astrabot_teleop_node.py
-=======
-nodes:
-  - id: teleop
-    custom:
-      source: ../../node/astrabot_teleop/teleop_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
@@ -33,22 +26,13 @@ nodes:
         - Axis_RJS
         - Axis_LJS
       envs:
-<<<<<<< HEAD
         SERVER_CONFIG: ../../node/teleop/config/teleop/server_config_new.yaml
         TELEOP_CONFIG: ../../node/teleop/config/teleop_config.yaml
-=======
-        SERVER_CONFIG: ../../config/teleop/server_config_new.yaml
-        TELEOP_CONFIG: ../../config/teleop/teleop_config.yaml
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
 
   # ==========Control Node==========
   - id: control_astrabot
     custom:
-<<<<<<< HEAD
       source: ../../robot_common/dora_nodes/robot/astrabot_control_node.py
-=======
-      source: ../../node/robot/astrabot_control_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         action_l: teleop/Action_L
         action_r: teleop/Action_R
@@ -78,11 +62,7 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-<<<<<<< HEAD
       source: ../../robot_common/dora_nodes/keyboard/keyboard_node.py
-=======
-      source: ../../node/keyboard/keyboard_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         tick: dora/timer/millis/5
       outputs:
@@ -92,16 +72,10 @@ nodes:
         - esc
         - shift_l
 
-<<<<<<< HEAD
   # ================Sensor publishers===============
   - id: head_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/single_realsense_node.py
-=======
-  - id: head_camera
-    custom:
-      source: ../../node/robot/astrabot_realsense_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -116,11 +90,7 @@ nodes:
 
   - id: left_wrist_camera
     custom:
-<<<<<<< HEAD
       source: ../../robot_common/dora_nodes/sensors/webcam_node.py
-=======
-      source: ../../node/robot/astrabot_webcam_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -135,11 +105,7 @@ nodes:
 
   - id: right_wrist_camera
     custom:
-<<<<<<< HEAD
       source: ../../robot_common/dora_nodes/sensors/webcam_node.py
-=======
-      source: ../../node/robot/astrabot_webcam_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -154,11 +120,7 @@ nodes:
 
   - id: chest_camera
     custom:
-<<<<<<< HEAD
       source: ../../robot_common/dora_nodes/sensors/webcam_node_fisheye.py
-=======
-      source: ../../node/robot/astrabot_fisheyecam_node.py
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -171,7 +133,6 @@ nodes:
         FPS: 30
         VISUALIZE: 1
 
-<<<<<<< HEAD
 
   # ================Planning Node===============
   - id: planning
@@ -201,15 +162,6 @@ nodes:
       inputs:
         tick: dora/timer/millis/33
         observation_images_head: head_camera/right_image
-=======
-  # ================Data recorder===============
-  - id: obs_buffer
-    custom:
-      source: ../../node/recorder/observation_node.py
-      inputs:
-        tick: dora/timer/millis/33
-        observation_images_head: head_camera/image
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
         observation_images_left_wrist: left_wrist_camera/image
         observation_images_right_wrist: right_wrist_camera/image
         observation_images_chest: chest_camera/image
@@ -230,7 +182,6 @@ nodes:
         stop: keyboard/esc
       outputs:
         - obs_dict
-<<<<<<< HEAD
         - obs_dict_remote
       envs:
         MODE: data_collection
@@ -263,41 +214,4 @@ nodes:
         USE_DEPTH: 1
         TASK_ID: astrabot_evt1b:dafan
         FPS: 30
-=======
-      envs:
-        DATASET_CONFIG: ../config/astrabot_features_no_chassis.yaml
-
-  - id: recorder
-    custom:
-      source: ../../node/recorder/recorder_node.py
-      inputs:
-        obs_dict: obs_buffer/obs_dict
-        # Keyboard control. TODO: use teleop instead.
-        record_toggle: teleop/Button_A
-        breakpoints_success: teleop/Button_X
-        breakpoints_recovered: teleop/Button_LJS
-        breakpoints_fail: teleop/Button_RJS
-        # Save status control.
-        status_abort: keyboard/backspace
-        status_success: keyboard/space
-        status_fail: keyboard/shift_l
-        status_recovered: keyboard/ctrl_l
-        # Terminate the program.
-        terminate: keyboard/esc
-      outputs:
-        - episode_status
-        - initial_condition
-        - terminal_condition
-        - instruction
-      envs:
-        DATASET_CONFIG: ../config/astrabot_features_no_chassis.yaml
-        COLLECTOR_NAME: "yubohua,rongzipeng"
-        IMAGE_WRITER_THREADS: 16
-        VIDEO_ENCODE_METHOD: cv2
-        GROUNDED_SKILL_PATH: ../planning/grounded_skills/evt11_task_id_receive_rice/skills
-        SEND_SKILL_CONDITIONS: 1
-        ROBOT_NAME: astrabot_evt1b
-        SEND_INSTRUCTION: 1
-        USE_SAY: 1
->>>>>>> 30a9182bcc611e85bea2196a60a1b8c3354510d3
         # RESUME_PATH: 
