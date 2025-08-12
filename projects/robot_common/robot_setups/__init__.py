@@ -1,8 +1,8 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-17 13:20:33
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-07-30 12:15:59
 FilePath: /rndcode/projects/common/robot_setups/__init__.py
 Description:
 
@@ -39,8 +39,10 @@ from robot_common.robot_setups.xarm.xarm_setup_configs import (
     XarmMobileDualMaskSetupConfig,
 )
 
-from robot_common.robot_setups.umi.umi_setup_configs import (
-    UmiSetupConfig,
+
+from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
+    XarmUmiSetupConfig,
+    XarmUmiGripperObsSetupConfig,
 )
 
 __all__ = [
@@ -52,5 +54,6 @@ __all__ = [
     "XarmMobileDualSetupConfig",
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
-    "UmiSetupConfig",
+    "XarmUmiSetupConfig",
+    "XarmUmiGripperObsSetupConfig",
 ]

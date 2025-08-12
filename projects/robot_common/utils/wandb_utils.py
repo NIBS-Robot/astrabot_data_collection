@@ -128,7 +128,7 @@ class WandBLogger:
             save_code=False,
             # TODO(lerobot): split train and eval, and run async eval with job_type="eval"
             job_type="train_eval",
-            resume="must" if cfg.resume else None,
+            resume="allow" if cfg.resume else None,
         )
         wandb.config.update(
             {

@@ -85,10 +85,11 @@ def main():
     buffer_features, keys_to_convert = parse_buffer_features(
         features, buffer_action=buffer_action
     )
+    run_convert_keys = os.getenv("RUN_CONVERT_KEYS", "true").lower() == "true"
     remote_output: bool = os.getenv("REMOTE_OUTPUT", "false").lower() == "true"
     print(f"[obs_buffer_node] Buffer features: {list(buffer_features.keys())}")
     print(f"[obs_buffer_node] Keys to convert: {keys_to_convert}")
-
+    print(f"[obs_buffer_node] Run convert keys: {run_convert_keys}")
     # Add shape info for buffer features
     for key, value in buffer_features.items():
         print(f"[obs_buffer_node] Feature {key} shape: {value.get('shape', 'unknown')}")
@@ -155,27 +156,28 @@ def main():
                 # print(f"[obs_buffer_node] Frame keys before conversion: {list(frame.keys())}")
 
                 # print(f"[obs_buffer] Frame keys before conversion: ", list(frame.keys()))
-                for key in keys_to_convert:
-                    # TODO(zhexin): This is hard-coded for single arm scenario.
-                    # For multi-arm scenario, The action shape is (20);
-                    # The first 10 is for the first arm, the last 10 is for the second arm.
-                    # Modify this to support multi-arm scenario.
+                if run_convert_keys:
+                    for key in keys_to_convert:
+                        # TODO(zhexin): This is hard-coded for single arm scenario.
+                        # For multi-arm scenario, The action shape is (20);
+                        # The first 10 is for the first arm, the last 10 is for the second arm.
+                        # Modify this to support multi-arm scenario.
 
-                    # convert all pose representations to pos_3d + rotation_6d (+ gripper)
-                    # This can handle both (T, 9) and (T, 10)
-                    gripper = frame[key][..., 6:]  # (1,) or ()
-                    pose_converted = Transform.convert(
-                        frame[key][..., :6],
-                        from_rep="euler",
-                        to_rep="rotation_6d",
-                        seq="ZYX",
-                        degrees=False,
-                        euler_in_rpy=True,
-                    )
-                    key_converted = np.concatenate(
-                        [pose_converted, gripper], axis=-1, dtype=np.float32
-                    )
-                    frame[key] = key_converted
+                        # convert all pose representations to pos_3d + rotation_6d (+ gripper)
+                        # This can handle both (T, 9) and (T, 10)
+                        gripper = frame[key][..., 6:]  # (1,) or ()
+                        pose_converted = Transform.convert(
+                            frame[key][..., :6],
+                            from_rep="euler",
+                            to_rep="rotation_6d",
+                            seq="ZYX",
+                            degrees=False,
+                            euler_in_rpy=True,
+                        )
+                        key_converted = np.concatenate(
+                            [pose_converted, gripper], axis=-1, dtype=np.float32
+                        )
+                        frame[key] = key_converted
 
                 # Print shapes after conversion
                 # print(f"[obs_buffer_node] Frame keys after conversion: {list(frame.keys())}")
@@ -205,23 +207,24 @@ def main():
                 frame = shared_obs_buffer.get()
                 # for key in frame.keys():
                 #     print(key,frame[key].shape)
-                for key in keys_to_convert:
-                    # convert all pose representations to pos_3d + rotation_6d (+ gripper)
-                    # This can handle both (T, 9) and (T, 10)
-                    pose_for_conversion = frame[key].reshape(obs_step, -1)
-                    gripper = pose_for_conversion[..., 6:]  # (1,) or ()
-                    pose_converted = Transform.convert(
-                        pose_for_conversion[..., :6],
-                        from_rep="euler",
-                        to_rep="rotation_6d",
-                        seq="ZYX",
-                        degrees=False,
-                        euler_in_rpy=True,
-                    )
-                    key_converted = np.concatenate(
-                        [pose_converted, gripper], axis=-1, dtype=np.float32
-                    )
-                    frame[key] = key_converted.ravel()
+                if run_convert_keys:
+                    for key in keys_to_convert:
+                        # convert all pose representations to pos_3d + rotation_6d (+ gripper)
+                        # This can handle both (T, 9) and (T, 10)
+                        pose_for_conversion = frame[key].reshape(obs_step, -1)
+                        gripper = pose_for_conversion[..., 6:]  # (1,) or ()
+                        pose_converted = Transform.convert(
+                            pose_for_conversion[..., :6],
+                            from_rep="euler",
+                            to_rep="rotation_6d",
+                            seq="ZYX",
+                            degrees=False,
+                            euler_in_rpy=True,
+                        )
+                        key_converted = np.concatenate(
+                            [pose_converted, gripper], axis=-1, dtype=np.float32
+                        )
+                        frame[key] = key_converted.ravel()
                 # This is the way used to publish the dictionary.
                 this_frame_time_us = int(time.time() * 1e6)
                 node.send_output(
