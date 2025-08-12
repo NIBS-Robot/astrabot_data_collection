@@ -120,7 +120,7 @@ if ENABLE_INTRINSICS:
         "ppx": float(intrinsics.cx),
         "ppy": float(intrinsics.cy),
         "coeffs": [
-            float(c) for c in intrinsics.coeffs
+            float(c) for c in intrinsics.disto
         ],  # Convert coeffs to list of floats
     }
 # -------------------------------------------------------------------------
@@ -284,8 +284,9 @@ for event in node:
         if SEND_DEPTH:
             zed.retrieve_measure(depth_mat, sl.MEASURE.DEPTH)
             depth_np = depth_mat.get_data()
+            print(f"depth_np shape: {depth_np.shape}")
             node.send_output(
-                "depth", pa.array([depth_np]), metadata={"shape": depth_np.shape}
+                "depth", pa.array(depth_np.ravel()), metadata={"shape": depth_np.shape}
             )
 # -------------------------------------------------------------------------
 # Cleanup
