@@ -156,7 +156,7 @@ features:
     names: null
 task_id: xarm_dual:packing
 skill_ids:
+- xarm_dual.package_glasses_into_box_0fb520b9
 - xarm_dual.open_travel_bag_60ba9950
 - xarm_dual.put_item_into_travel_bag_90552fc4
-- xarm_dual.put_item_into_travel_bag_793b400b
 - xarm_dual.put_item_into_travel_bag_a9659f59
