@@ -142,9 +142,9 @@ def main():
                     print(
                         "[obs_buffer_node] !!!!!!Waiting for observation buffer to be full..."
                     )
-                    # for key in shared_obs_buffer.obs_buffers.keys():
-                    #     if not shared_obs_buffer.obs_buffers[key].is_buffer_full:
-                    #         print(f"[obs_buffer_node] {key} is not full.")
+                    for key in data_buffer.obs_buffers.keys():
+                        if not data_buffer.obs_buffers[key].is_buffer_full:
+                            print(f"[obs_buffer_node] {key} is not full.")
                     continue
                 frame = data_buffer.get()
                 # print("--------------------------------")
