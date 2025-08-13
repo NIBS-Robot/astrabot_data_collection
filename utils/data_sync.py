@@ -9,10 +9,10 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def perform_sync_cycle(
-    config: DataSyncConfig, 
+def perform_sync_cycle( 
     output_dir: str, 
-    submission_id: str, 
+    shared_output_dir: str,
+    local_output_dir: str,
     sync_count: Optional[int] = None
 ) -> bool:
     """
@@ -27,7 +27,6 @@ def perform_sync_cycle(
     Returns:
         bool: True if sync was successful, False otherwise
     """
-    shared_output_dir = f"{config.obj_storage_ssh}:{config.obj_storage_data}/ray_outputs/{submission_id}"
     sync_label = f"Sync #{sync_count}" if sync_count is not None else "Sync"
     
     # Check if output directory exists
@@ -66,7 +65,7 @@ def perform_sync_cycle(
                 "rsync",
                 "-av",
                 f"{output_dir}/",
-                f"{config.local_dir}/ray_outputs/{submission_id}/",
+                f"{local_output_dir}/",
             ],
             check=True,
         )
@@ -85,10 +84,14 @@ def start_continuous_sync(
     config: DataSyncConfig, output_dir: str, submission_id: str, sync_interval: int = 60
 ):
     """Start continuous syncing of output directory to DigitalOcean object storage in a background thread."""
+    ray_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
+    os.makedirs(ray_output_dir, exist_ok=True)
 
     shared_output_dir = f"{config.obj_storage_ssh}:{config.obj_storage_data}/ray_outputs/{submission_id}"
+    local_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
 
     logger.info(f"🔄 Starting continuous sync: {output_dir} -> {shared_output_dir}")
+    logger.info(f"   Local output directory: {local_output_dir}")
     logger.info(f"   Sync interval: {sync_interval} seconds")
 
     def sync_worker():
@@ -96,7 +99,7 @@ def start_continuous_sync(
         sync_count = 0
         while True:
             sync_count += 1
-            perform_sync_cycle(config, output_dir, submission_id, sync_count)
+            perform_sync_cycle(output_dir, shared_output_dir, local_output_dir, sync_count)
             
             time.sleep(sync_interval)
 
@@ -118,6 +121,8 @@ def perform_final_sync(
     Perform a final sync cycle and optionally wait for background sync thread to finish.
     """
     logger.info(f"🔄 Performing final sync for {submission_id}...")
+    shared_output_dir = f"{config.obj_storage_ssh}:{config.obj_storage_data}/ray_outputs/{submission_id}"
+    local_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
     
     # Wait for background sync thread if provided
     if wait_for_sync_thread and wait_for_sync_thread.is_alive():
@@ -130,7 +135,7 @@ def perform_final_sync(
             logger.info("✅ Background sync thread finished")
     
     # Perform one final sync cycle
-    success = perform_sync_cycle(config, output_dir, submission_id, "Final")
+    success = perform_sync_cycle(output_dir, shared_output_dir, local_output_dir, "Final")
     
     if success:
         logger.info("✅ Final sync completed successfully")

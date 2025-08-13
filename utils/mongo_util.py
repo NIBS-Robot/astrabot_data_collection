@@ -3,6 +3,9 @@ from dataclasses import dataclass, asdict, field
 from enum import Enum
 from datetime import datetime
 import logging
+from pymongo import MongoClient
+from policy_learning.training.train_configs import MongoConfig
+from policy_learning.training.train_configs import TrainPipelineConfig
 
 logger = logging.getLogger(__name__)
 
@@ -133,3 +136,21 @@ def get_script_contents(script_path: str) -> Optional[str]:
     except Exception as e:
         logger.error(f"Error reading script {script_path}: {e}")
         return None
+
+class RayJobsMongoClient:
+    def __init__(self, config: MongoConfig):
+        self.client = MongoClient(f"mongodb://{config.host}:{config.port}/")
+        self.db = self.client[config.db]
+        self.collection = self.db[config.collection]
+    
+    def insert_job(self, cfg: TrainPipelineConfig, script_path: str):
+        job = JobDocument.from_config(cfg, script_path=script_path)
+        print(f"✅ Job document created: {job.to_dict()}")
+        self.collection.insert_one(job.to_dict())
+        
+
+    def update_job_status(self, submission_id: str, status: JobStatus, error: Optional[str] = None):
+        self.collection.update_one(
+            {"submission_id": submission_id},
+            {"$set": {"status": status, "error": error, "updated_at": get_formatted_timestamp()}}
+        )
