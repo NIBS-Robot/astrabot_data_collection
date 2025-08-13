@@ -8,19 +8,8 @@ Description:
 
 """
 
+import torch
 import logging
-# from typing import Any
-from robot_common.dataset.dataset_utils.normalize_util import (
-    get_image_range_normalizer,
-    get_range_normalizer_from_stat,
-    pose_normalizer_from_stat,
-    action_normalizer_from_stat,
-    action3pts_normalizer_from_stat,
-)
-from policy_learning.policy.modules.normalize.normalizer import (
-    SingleFieldLinearNormalizer,
-    LinearNormalizer,
-)
 import numpy as np
 from robot_common.constants import (
     OBS_NORMALIZER_KEY_PREFIX,
@@ -36,9 +25,18 @@ from robot_common.utils.pytorch_util import (
     dict_apply,
     dict_apply_reduce,
 )
-import torch
-# from robot_common.constants import ACTION_REL_KEY_IN_STATS
 from robot_common.data_types import NormalizationMode
+from robot_common.dataset.dataset_utils.normalize_util import (
+    get_image_range_normalizer,
+    get_range_normalizer_from_stat,
+    pose_normalizer_from_stat,
+    action_normalizer_from_stat,
+    action3pts_normalizer_from_stat,
+)
+from policy_learning.policy.modules.normalize.normalizer import (
+    SingleFieldLinearNormalizer,
+    LinearNormalizer,
+)
 
 
 NORMALIZER_MAP = {
