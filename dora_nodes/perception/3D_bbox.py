@@ -4,8 +4,9 @@ Date: 2025-08-11 17:45:55
 LastEditors: JihaiZhao jihai518@gmail.com
 LastEditTime: 2025-08-11 19:01:20
 FilePath: /rndcode/projects/robot_common/dora_nodes/perception/3D_bbox.py
-Description: a node to draw 3D bounding box on image: GroundDino for object detection with ZED depth
+Description: a node to draw 3D bounding box on image: GroundSAM (by cloud_intelligence) for object detection with ZED depth
 """
+
 from dora import Node
 import numpy as np
 import pyarrow as pa
@@ -15,6 +16,8 @@ import torch
 import json
 from PIL import Image
 from transformers import AutoProcessor, AutoModelForZeroShotObjectDetection
+from cloud_intelligence.adapters.groundedSAM_adapter import GroundedSAMAdapter
+import yaml
 
 
 class Object3DDetector:
@@ -27,6 +30,13 @@ class Object3DDetector:
         )
         self.current_depth = None
         self.camera_intrinsics = None
+
+        # Path to the YAML file
+        yaml_file = "projects/model_runtime/cloud_intelligence/cloud_intelligence/config/grounded_sam.yaml"
+        # Read the YAML file
+        with open(yaml_file, "r") as file:
+            config = yaml.safe_load(file)
+        self.segmenter = GroundedSAMAdapter(config)
 
     def detect_objects(self, image, text_labels, threshold=0.4, text_threshold=0.3):
         if isinstance(image, np.ndarray):
@@ -148,10 +158,12 @@ class Object3DDetector:
         self.current_depth = depth_map
         self.camera_intrinsics = camera_intrinsics
 
-        # Get 2D detections
-        detections_2d = self.detect_objects(
-            image, text_labels, threshold, text_threshold
-        )
+        # # Get 2D detections
+        # detections_2d = self.detect_objects(
+        #     image, text_labels, threshold, text_threshold
+        # )
+        inputs = {"image": image, "prompt": text_labels}
+        detections_2d = self.segmenter.infer(inputs)
         print(f"detections_2d: {detections_2d}")
 
         # Convert to 3D
