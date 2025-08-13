@@ -1,6 +1,6 @@
 [workspace]
 members = [
-    "projects/common/dora_nodes/common/dora-util-nodes",
+    "projects/robot_common/dora_nodes/common/dora-util-nodes",
     "projects/robot_runtime/dora_nodes/livekit-bridge",
     "projects/robot_runtime/robot_learning_rust"
 ]
