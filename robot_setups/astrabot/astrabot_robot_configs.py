@@ -26,17 +26,12 @@ from robot_common.data_structs import ActionType
 from robot_common.robot_setups.robot_configs import RobotConfig
 
 
-@RobotConfig.register_subclass("evt1c_arm")
+@RobotConfig.register_subclass("Astrabot")
 @dataclass(frozen=True)
-class EVT1CArmConfig(RobotConfig):
+class AstrabotArmConfig(RobotConfig):
     """
-    EVT1C Robot with arms only.
+    Astrabot Robot with arms only.
     """
-    # # TODO: These are not required for now, for future data collection and deployment pipeline usage.
-    # ip_left: str = "192.168.10.239"
-    # ip_right: str = "192.168.10.240"
-    # control_class: str = "robot_learning.robot.xarm.control.xarm_wsg_robot.XarmWsgRobot"
-
     # Observations comming out of this robot config.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
