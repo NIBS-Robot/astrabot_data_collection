@@ -11,41 +11,35 @@ Description:
 
 import os
 import re
-import importlib.resources
+import yaml
 import json
+import torch
 import shutil
 import hashlib
 import logging
 import textwrap
-from collections.abc import Iterator
-from itertools import accumulate
-from pathlib import Path
-from pprint import pformat
-from types import SimpleNamespace
-from typing import Any, Dict, List, Set
 import datasets
 import jsonlines
 import numpy as np
-import yaml
+from pathlib import Path
+from pprint import pformat
+import importlib.resources
 from datetime import datetime
-
-# import pyarrow.compute as pc
-import torch
-from datasets.table import embed_table_storage
-from huggingface_hub import DatasetCard, DatasetCardData, HfApi
+from itertools import accumulate
+from types import SimpleNamespace
 from PIL import Image as PILImage
 from torchvision import transforms
-from robot_common.constants import OBS_PREFIX, ACTION
-from robot_common.data_types import FeatureType, ActionType
-from robot_common.data_structs import PolicyFeatureMeta
-from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
-
-# from robot_common.robot_setups import RobotSetupConfig
-from robot_common.data_transform_fn import (
-    DataTransform,
-)
-from robot_common.utils.pytorch_util import dict_getattr_nested
 from collections import OrderedDict
+from collections.abc import Iterator
+from typing import Any, Dict, List, Set
+from datasets.table import embed_table_storage
+from robot_common.constants import OBS_PREFIX, ACTION
+from robot_common.data_structs import PolicyFeatureMeta
+from robot_common.data_transform_fn import DataTransform
+from robot_common.data_types import FeatureType, ActionType
+from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
+from huggingface_hub import DatasetCard, DatasetCardData, HfApi
+from robot_common.utils.pytorch_util import dict_getattr_nested
 
 
 DEFAULT_CHUNK_SIZE = 1000  # Max number of episodes per chunk
@@ -923,6 +917,44 @@ def get_episode_global_index(
         "from": torch.LongTensor([0] + cumulative_lenghts[:-1]),
         "to": torch.LongTensor(cumulative_lenghts),
     }
+
+
+def filter_frame_indices(
+    episode_global_index: Dict[str, torch.Tensor],
+    episodes: List[int],
+    episode_dicts: List[Dict],
+    select_skill_ids: List[str] | None = None,
+    select_skill_quality: List[str] = ["smooth", "corrected"],
+) -> List[int]:
+    """
+    Filter the frame indices based on the select_episodes, select_skill_ids, and select_skill_quality.
+    """
+    frame_indices = []
+    for ep_idx_loaded, ep_idx in enumerate(episodes):
+        # logging.info(f"ep_idx_loaded: {ep_idx_loaded}, ep_idx: {ep_idx}")
+        from_idx = episode_global_index["from"][ep_idx_loaded]
+        to_idx = episode_global_index["to"][ep_idx_loaded]
+
+        skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
+            "breakpoints"
+        ]
+        skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_quality"]
+        skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
+
+        assert len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1, \
+            f"Skill qualities, ids, and breakpoints must have the same length. " \
+            f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}."
+
+        skill_breakpoints = [from_idx] + [segment+from_idx for segment in skill_breakpoints] + [to_idx]
+        # logging.info(f"skill_breakpoints: {skill_breakpoints}")
+        for i, (skill_id, skill_quality) in enumerate(zip(skill_ids, skill_qualities)):
+            is_selected_quality = (select_skill_quality is None) or (skill_quality in select_skill_quality)
+            is_selected_skill_id = (select_skill_ids is None) or (skill_id in select_skill_ids)
+            if is_selected_quality and is_selected_skill_id:
+                frame_indices.extend(list(range(skill_breakpoints[i], skill_breakpoints[i + 1])))
+                # logging.info(f"Adding range from {skill_breakpoints[i]} to {skill_breakpoints[i + 1]}")
+
+    return frame_indices
 
 
 def get_episode_global_index_long_horizon(
