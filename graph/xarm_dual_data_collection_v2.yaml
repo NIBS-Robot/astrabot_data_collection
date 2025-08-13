@@ -266,7 +266,7 @@ nodes:
         action_right: control_right/action
         # replan_trigger: policy/replan_trigger # used in deployment.
         episode_status: recorder/episode_status
-        # reset: teleop/Button_B
+        reset: teleop/Button_B
         stop: keyboard/esc
       outputs:
         - obs_dict
