@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-11 17:49:57
+LastEditTime: 2025-08-13 14:21:36
 FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_action_node.py
 Description:
 """
@@ -10,7 +10,7 @@ Description:
 import os
 import dora
 import pyarrow as pa
-from robot_data_collection.scripts.umi_cv_utils import (
+from robot_data_collection.scripts.umi_gripper_detection import (
     detect_gripper_from_image,
     create_gripper_interpolator,
 )

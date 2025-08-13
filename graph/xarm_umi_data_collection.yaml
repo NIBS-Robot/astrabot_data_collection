@@ -136,7 +136,7 @@ nodes:
       envs:
         IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
-        CAMERA_INFO_PATH: ../config/xarm_umi/camera_info.yaml
+        CAMERA_INFO_PATH: ../config/xarm_umi/camera_right_info.yaml
 
 # ================Data recorder===============
   - id: data_buffer
