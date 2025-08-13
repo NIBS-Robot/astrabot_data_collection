@@ -163,3 +163,40 @@ class XarmUmiDualGripperObsConfig(RobotConfig):
             f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
         }
     )
+
+
+@RobotConfig.register_subclass("xarm_umi_test")
+@dataclass(frozen=True)
+class XarmUmiTestConfig(RobotConfig):
+    """
+    Single UMI gripper with umi gripper as observation.
+    """
+
+    # UMI has visual observation and gripper width as observation.
+    _obs_features: dict[str, PolicyFeatureMeta] = field(
+        default_factory=lambda: {
+            f"observation_images_right_wrist": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            ),
+        }
+    )
+
+    # Desired action input to robot.
+    _actions: dict[str, PolicyFeatureMeta] = field(
+        default_factory=lambda: {
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+                dtype=ActionType.POSE_GRIPPER,
+                rep=PoseControlRepr.QUAT,
+                shape=(8,),
+                fps=200,
+            )
+        }
+    )
+
+    # The mapping of the action to the pose to calculate the relative action.
+    action_relative_to_pose: dict[str, str] = field(
+        default_factory=lambda: {
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
+        }
+    )

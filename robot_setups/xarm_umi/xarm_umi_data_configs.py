@@ -167,3 +167,43 @@ class XarmUmiDualGripperObsDataCfg(DataTransformConfig):
             }
         )
     )
+
+
+@DataTransformConfig.register_subclass("xarm_umi_test")
+@dataclass
+class XarmUmiTestDataCfg(DataTransformConfig):
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+            }
+        )
+    )
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"observation_images_right_wrist": [
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    )
+                ],
+            }
+        )
+    )
+
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+            }
+        )
+    )
