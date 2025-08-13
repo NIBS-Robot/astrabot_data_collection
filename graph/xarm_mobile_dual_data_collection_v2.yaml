@@ -243,7 +243,7 @@ nodes:
         - exit
       envs:
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_mobile_dual
 
   # # # ================Data recorder===============
   - id: data_buffer
@@ -324,7 +324,7 @@ nodes:
         # RESUME_PATH: /home/zhexin/Data/packing
         ROBOT_TYPE: xarm_mobile_dual
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_green_back_red_bowl.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_mobile_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
