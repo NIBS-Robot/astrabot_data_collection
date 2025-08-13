@@ -29,14 +29,13 @@ from policy_learning.config import parser
 from robot_common.utils.utils_fn import init_logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.factory import make_training_dataset
-from robot_common.utils.mongo_util import JobStatus, JobDocument, get_formatted_timestamp
+from robot_common.utils.mongo_util import JobStatus, RayJobsMongoClient
+from robot_common.utils.data_sync import sync_from_cloud
 import ray
 import ray.data
 from ray.train.torch import TorchTrainer
 from ray.train import ScalingConfig
 import torch
-
-from pymongo import MongoClient
 
 def train_func(config):
     # Import all modules inside the function to avoid serialization issues
@@ -60,7 +59,7 @@ def train_func(config):
     from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
     from policy_learning.script.eval import eval_policy_trajectory_plot
     from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
-    from robot_common.utils.data_sync import sync_from_cloud, start_continuous_sync, perform_final_sync
+    from robot_common.utils.data_sync import start_continuous_sync, perform_final_sync
     import accelerate
     from accelerate import Accelerator
     import ray
@@ -74,21 +73,6 @@ def train_func(config):
     sync_thread = None
     shared_output_dir = None
 
-    # Create ray output directory
-    ray_output_dir = f"{cfg.data_sync.local_dir}/ray_outputs/{cfg.ray_job.submission_id}"
-    os.makedirs(ray_output_dir, exist_ok=True)
-
-    # Sync data from cloud to local
-    if cfg.ray_job.synced_files:
-        print("\n🔄 Syncing data on worker node...")
-        try:
-            sync_from_cloud(cfg.data_sync, cfg.ray_job.synced_files)
-            print("✅ Data syncing completed on worker node")
-        except Exception as e:
-            print(f"❌ Data syncing failed on worker node: {e}")
-            raise RuntimeError(f"Data sync failed on worker node: {e}")
-    else:
-        print("\n⏭️  Skipping data sync")
 
     # Start continuous sync if output directory is specified
     if cfg.output_dir:
@@ -454,18 +438,8 @@ def main(cfg: TrainPipelineConfig):
     cfg.validate()
 
     # Connect to MongoDB
-    client = MongoClient(f"mongodb://{cfg.mongo.host}:{cfg.mongo.port}/")
-    db = client[cfg.mongo.db]
-    jobs = db[cfg.mongo.collection]
-
-    # Insert job submission information into MongoDB
-    job_doc = JobDocument.from_config(cfg, script_path=__file__)
-    
-    # Convert to dict for MongoDB
-    job_dict = job_doc.to_dict()
-    print(f"✅ Job document created: {job_dict}")
-    
-    jobs.insert_one(job_dict)
+    client = RayJobsMongoClient(cfg.mongo)
+    client.insert_job(cfg, __file__)
     print(f"✅ Job submission information inserted into MongoDB")
 
     num_gpus_per_worker = getattr(cfg.ray_job, "num_gpus_per_worker", 1)
@@ -482,6 +456,18 @@ def main(cfg: TrainPipelineConfig):
         accelerator_type=cfg.ray_job.accelerator_type,
     )
     
+    # Sync data from cloud to local
+    if cfg.ray_job.synced_files:
+        print("\n🔄 Syncing data on head node...")
+        try:
+            sync_from_cloud(cfg.data_sync, cfg.ray_job.synced_files)
+            print("✅ Data syncing completed on head node")
+        except Exception as e:
+            print(f"❌ Data syncing failed on head node: {e}")
+            raise RuntimeError(f"Data sync failed on head node: {e}")
+    else:
+        print("\n⏭️  Skipping data sync")
+
     # Make the dataset:
     dataset = make_training_dataset(cfg)
     ray_dataset = ray.data.from_torch(dataset)
@@ -500,23 +486,10 @@ def main(cfg: TrainPipelineConfig):
 
         result = trainer.fit()
         print(result)
-        jobs.update_one(
-            {"submission_id": cfg.ray_job.submission_id},
-            {"$set": {
-                "status": JobStatus.COMPLETED.value,
-                "updated_at": get_formatted_timestamp(),
-            }}
-        )
+        client.update_job_status(cfg.ray_job.submission_id, JobStatus.COMPLETED)
+        
     except Exception as e:
-        jobs.update_one(
-            {"submission_id": cfg.ray_job.submission_id},
-            {"$set": {
-                "status": JobStatus.FAILED.value,
-                "updated_at": get_formatted_timestamp(),
-                "error": str(e)
-                }
-            },
-        )
+        client.update_job_status(cfg.ray_job.submission_id, JobStatus.FAILED, str(e))
         print(f"❌ Unexpected error: {e}")
 
 if __name__ == "__main__":
