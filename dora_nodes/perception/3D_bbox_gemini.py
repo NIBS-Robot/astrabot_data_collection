@@ -31,6 +31,7 @@ class Gemini3DBoundingBox:
             temperature=0.5,
         )
 
+    @staticmethod
     def _parse_json(json_output: str) -> str:
         """Parse JSON output by removing markdown fencing"""
         lines = json_output.splitlines()
@@ -117,8 +118,8 @@ class Gemini3DBoundingBox:
         corners = corners[[1, 3, 7, 5, 0, 2, 6, 4]]
 
         # Apply rotation using quaternion
-        quaternion = self.quaternion_from_rpy(*rpy)
-        rotation_matrix = self.quaternion_to_rotation_matrix(quaternion)
+        quaternion = self._quaternion_from_rpy(*rpy)
+        rotation_matrix = self._quaternion_to_rotation_matrix(quaternion)
 
         rotated_corners = corners @ rotation_matrix.T
         world_corners = rotated_corners + center
@@ -154,7 +155,16 @@ for event in node:
 
     if event["id"] == "image":
         image = event["value"].to_numpy(zero_copy_only=False)
-        bounding_boxes_3d = gemini_3d_bbox.detect_3d_bbox(image)
+        image = image.reshape(event["metadata"]["shape"])
+        # Convert numpy array to PIL Image
+        if len(image.shape) == 3 and image.shape[2] == 3:
+            # BGR to RGB conversion if needed
+            image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            pil_image = Image.fromarray(image_rgb)
+        else:
+            pil_image = Image.fromarray(image)
+
+        bounding_boxes_3d = gemini_3d_bbox.detect_3d_bbox(pil_image)
         bounding_boxes_3d = json.loads(gemini_3d_bbox._parse_json(bounding_boxes_3d))
 
         # Draw 3D bounding boxes
