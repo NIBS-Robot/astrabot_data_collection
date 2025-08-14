@@ -615,6 +615,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
             acceptable_statuses: List of status strings considered usable
             shuffle: Whether to shuffle the final list of frame indices
         """
+        #print("DEBUG: SkillTransitionSampler.__init__ called!")
         super().__init__(dataset)
         self.dataset = dataset
         self.shuffle = shuffle
@@ -629,6 +630,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
         for local_list_idx, original_ep_idx in enumerate(
             loaded_episodes_original_indices
         ):
+            #print(f"DEBUG: SkillTransitionSampler processing episode {original_ep_idx} (local index {local_list_idx})")
             ep_meta = next(
                 (
                     meta
@@ -683,7 +685,9 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
             episode_indices = set()
 
             # Add first frame of first skill
-            # episode_indices.add(global_start_of_ep)
+            #print(f"DEBUG: SkillTransitionSampler processing episode {original_ep_idx}")
+            #breakpoint()
+            episode_indices.add(global_start_of_ep)
 
             # Add frames at each breakpoint
             for breakpoint in breakpoints:
@@ -693,7 +697,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
                         max(global_start_of_ep + breakpoint - 1, global_start_of_ep)
                     )
                     # First frame of next skill
-                    # episode_indices.add(global_start_of_ep + breakpoint)
+                    episode_indices.add(global_start_of_ep + breakpoint)
 
             # Add last frame of last skill
             episode_indices.add(global_start_of_ep + episode_length - 1)
