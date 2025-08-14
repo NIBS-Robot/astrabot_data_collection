@@ -24,22 +24,22 @@ CUDA_VISIBLE_DEVICES=1,2,6 accelerate launch --num_processes=3 robot_learning/sc
 --dataloader.num_workers=16
 """
 
-# import os
 from policy_learning.config import parser
 from robot_common.utils.utils_fn import init_logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.factory import make_training_dataset
 from robot_common.utils.mongo_util import JobStatus, RayJobsMongoClient
+from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
+from robot_common.dataset.dataset_utils.utils import hf_transform_to_torch
 from robot_common.utils.data_sync import sync_from_cloud
-import ray
-import ray.data
 from ray.train.torch import TorchTrainer
-from ray.train import ScalingConfig
-import torch
+from ray.train import ScalingConfig, RunConfig
+import signal
 
 def train_func(config):
     # Import all modules inside the function to avoid serialization issues
     import torch
+    from torch.utils.data import DataLoader
     from torch.optim import Optimizer
     from torch.optim.lr_scheduler import LRScheduler
     from tqdm import tqdm
@@ -59,16 +59,27 @@ def train_func(config):
     from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
     from policy_learning.script.eval import eval_policy_trajectory_plot
     from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
-    from robot_common.utils.data_sync import start_continuous_sync, perform_final_sync
+    from robot_common.utils.data_sync import sync_from_cloud, start_continuous_sync, perform_final_sync
     import accelerate
     from accelerate import Accelerator
     import ray
     import ray.train
-    import os
     
     cfg = config["cfg"]
-    dataset = config["dataset"] # Kept an instance to access its properties
-    ds = ray.train.get_dataset_shard("train")
+
+    # Sync data from cloud to local
+    if cfg.ray_job.synced_files and len(cfg.ray_job.synced_files) > 0:
+        print("\n🔄 Syncing data on head node...")
+        try:
+            sync_from_cloud(cfg.data_sync, cfg.ray_job.synced_files)
+            print("✅ Data syncing completed on head node")
+        except Exception as e:
+            print(f"❌ Data syncing failed on head node: {e}")
+            raise RuntimeError(f"Data sync failed on head node: {e}")
+    else:
+        print("\n⏭️  Skipping data sync")
+
+    dataset = make_training_dataset(cfg)
 
     sync_thread = None
     shared_output_dir = None
@@ -235,24 +246,16 @@ def train_func(config):
     accelerator.wait_for_everyone()
 
      # Create dataloader
-    # dataloader = DataLoader(
-    #     dataset,
-    #     num_workers=cfg.dataloader.num_workers,
-    #     batch_size=cfg.dataloader.batch_size,
-    #     shuffle=cfg.dataloader.shuffle,
-    #     sampler=None,  # TODO: Add sampler.
-    #     pin_memory=device.type != "cpu",
-    #     drop_last=False,
-    #     persistent_workers=cfg.dataloader.persistent_workers,
-    #     collate_fn=cfg.dataloader.collate_fn,
-    # )
-
-    dataloader = ds.iter_torch_batches(
-        prefetch_batches=cfg.dataloader.num_workers,
+    dataloader = DataLoader(
+        dataset,
+        num_workers=cfg.dataloader.num_workers,
         batch_size=cfg.dataloader.batch_size,
-        local_shuffle_buffer_size=cfg.dataloader.shuffle,
+        shuffle=cfg.dataloader.shuffle,
+        sampler=None,  # TODO: Add sampler.
+        pin_memory=device.type != "cpu",
         drop_last=False,
-        collate_fn=cfg.dataloader.collate_fn
+        persistent_workers=cfg.dataloader.persistent_workers,
+        collate_fn=cfg.dataloader.collate_fn,
     )
 
     # Prepare with accelerator - this handles the data parallel distribution
@@ -260,7 +263,7 @@ def train_func(config):
         policy, optimizer, dataloader, lr_scheduler
     )
 
-    # dl_iter = cycle(dataloader)
+    dl_iter = cycle(dataloader)
     model_preprocessor = cfg.robot_setup.data_transform.model_preprocessor
 
     # Logging for training metrics.
@@ -308,8 +311,7 @@ def train_func(config):
 
     for _ in pbar:
         start_time = time.perf_counter()
-        #batch = next(dl_iter)
-        batch = next(dataloader)
+        batch = next(dl_iter)
         if train_tracker is not None:
             train_tracker.dataloading_s = time.perf_counter() - start_time
 
@@ -380,9 +382,6 @@ def train_func(config):
                     ema_model=ema.model if ema is not None else None,
                 )
 
-                # Add checkpoint to Ray Train report
-                checkpoint = ray.train.Checkpoint.from_directory(cfg.output_dir)
-                ray.train.report(metrics=train_tracker.to_dict(), checkpoint=checkpoint)
                 # if wandb_logger:
                 #     wandb_logger.log_policy(checkpoint_dir)
 
@@ -410,6 +409,13 @@ def train_func(config):
                         output_dir=cfg.output_dir / "eval",
                         wandb_logger=wandb_logger,
                     )
+                    
+    if accelerator.is_main_process:
+        # Add checkpoint to Ray Train report
+        checkpoint = ray.train.Checkpoint.from_directory(cfg.output_dir)
+        ray.train.report(metrics=train_tracker.to_dict(), checkpoint=checkpoint)
+    else:
+        ray.train.report(metrics={}, checkpoint=None)
 
     # Make sure all processes have completed
     accelerator.wait_for_everyone()
@@ -428,60 +434,55 @@ def train_func(config):
     # End wandb run
     # if accelerator.is_main_process:
     accelerator.end_training()
-        
-
 
 
 @parser.wrap()
 def main(cfg: TrainPipelineConfig):    
-    cfg = TrainPipelineConfig(**cfg) if isinstance(cfg, dict) else cfg
-    cfg.validate()
-
-    # Connect to MongoDB
-    client = RayJobsMongoClient(cfg.mongo)
-    client.insert_job(cfg, __file__)
-    print(f"✅ Job submission information inserted into MongoDB")
-
-    num_gpus_per_worker = getattr(cfg.ray_job, "num_gpus_per_worker", 1)
-    num_cpus_per_worker = getattr(cfg.ray_job, "num_cpus_per_worker", 1)
-
-    # Create scaling config
-    scaling_config = ScalingConfig(
-        num_workers=cfg.ray_job.num_workers,
-        use_gpu=True,
-        resources_per_worker={
-            "GPU": num_gpus_per_worker,
-            "CPU": num_cpus_per_worker
-        },
-        accelerator_type=cfg.ray_job.accelerator_type,
-    )
-    
-    # Sync data from cloud to local
-    if cfg.ray_job.synced_files:
-        print("\n🔄 Syncing data on head node...")
-        try:
-            sync_from_cloud(cfg.data_sync, cfg.ray_job.synced_files)
-            print("✅ Data syncing completed on head node")
-        except Exception as e:
-            print(f"❌ Data syncing failed on head node: {e}")
-            raise RuntimeError(f"Data sync failed on head node: {e}")
-    else:
-        print("\n⏭️  Skipping data sync")
-
-    # Make the dataset:
-    dataset = make_training_dataset(cfg)
-    ray_dataset = ray.data.from_torch(dataset)
-    config = {
-        "cfg": cfg,
-        "dataset": dataset
-    }
-    
     try:
+        cfg = TrainPipelineConfig(**cfg) if isinstance(cfg, dict) else cfg
+        cfg.validate()
+
+        # Connect to MongoDB
+        client = RayJobsMongoClient(cfg.mongo)
+        client.insert_job(cfg, __file__)
+        print(f"✅ Job submission information inserted into MongoDB")
+
+        # Register signal handler for job cancellation
+        def signal_handler(signum, frame):
+            try:
+                client.update_job_status(cfg.ray_job.submission_id, JobStatus.STOPPED)
+            except Exception as e:
+                print(f"❌ Unexpected error: {e}")
+                raise e
+
+        signal.signal(signal.SIGTERM, signal_handler)
+
+        num_gpus_per_worker = getattr(cfg.ray_job, "num_gpus_per_worker", 1)
+        num_cpus_per_worker = getattr(cfg.ray_job, "num_cpus_per_worker", 1)
+
+        # Create scaling config
+        scaling_config = ScalingConfig(
+            num_workers=cfg.ray_job.num_workers,
+            use_gpu=True,
+            resources_per_worker={
+                "GPU": num_gpus_per_worker,
+                "CPU": num_cpus_per_worker
+            },
+            accelerator_type=cfg.ray_job.accelerator_type,
+        )
+
+        config = {
+            "cfg": cfg,
+        }
+
         trainer = TorchTrainer(
             train_func,
             train_loop_config=config,
-            datasets={"train": ray_dataset},
-            scaling_config=scaling_config
+            scaling_config=scaling_config,
+            run_config=RunConfig(
+                name=cfg.ray_job.submission_id,
+                storage_path=cfg.data_sync.nfs_dir
+            )
         )
 
         result = trainer.fit()
@@ -497,6 +498,9 @@ if __name__ == "__main__":
     try:
         main()
     finally:
-        # Properly clean up distributed environment to prevent resource leak warnings
-        if torch.distributed.is_initialized():
-            torch.distributed.destroy_process_group()
+        # # Properly clean up distributed environment to prevent resource leak warnings
+        # if torch.distributed.is_initialized():
+        #     torch.distributed.destroy_process_group()
+
+        # No need to clean up distributed environment, it will be cleaned up by Ray Train.
+        pass
