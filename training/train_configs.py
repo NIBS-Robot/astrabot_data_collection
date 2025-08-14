@@ -110,6 +110,8 @@ class MongoConfig:
 
 @dataclass(frozen=True)
 class RayJobConfig:
+    username: str | None = None
+    email: str | None = None
     submission_id: str | None = None
     description: str | None = None
     num_gpus: int | None = None
