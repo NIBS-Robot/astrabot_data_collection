@@ -58,6 +58,9 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
                     # raise ValueError(f"Feature {key} not found in the robot features.")
                     logging.warning(f"Feature {key} not found in the robot features.")
 
+    def set_ignore_feature_keys(self, ignore_feature_keys: List[str]):
+        self.ignore_feature_keys = ignore_feature_keys
+
     @classmethod
     def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
         """
@@ -120,12 +123,15 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         """
         return self.robot.actions
 
-    # @property
-    # def obs_features(self) -> dict[str, PolicyFeatureMeta]:
-    #     """
-    #     The observation features of the task.
-    #     """
-    #     return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+    @cached_property
+    def obs_features(self) -> dict[str, PolicyFeatureMeta]:
+        """
+        The observation features of the task.
+        """
+        if self.ext_sensor is not None:
+            return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+        else:
+            return self.robot.obs_features
 
 
 # if __name__ == "__main__":

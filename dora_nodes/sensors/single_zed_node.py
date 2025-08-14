@@ -23,19 +23,91 @@ from collections import deque
 import cv2
 from datetime import datetime
 from robot_common.utils.dora import DoraImageCodec, RGB8
-import pyarrow as pa
-import json
+# from robot_common.robot_setups import RobotSetupConfig
+# from robot_common.constants import OBS_IMAGE_PREFIX
 
 numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
 sys.path.insert(0, numpy_path_in_mamba)
 cv2.setNumThreads(1)
 
 # -------------------------------------------------------------------------
-# Environment Variables
+# Environment Variables and Dynamic Configuration
 # -------------------------------------------------------------------------
+
+# def parse_node_id_and_get_config():
+#     """
+#     Parse NODE_ID environment variable to extract robot type and observation key,
+#     then get the corresponding configuration from robot setup.
+
+#     Expected NODE_ID format: {robot_type}_{observation_key}
+#     e.g., "xarm_dual_observation_images_left_eye"
+
+#     Returns:
+#         tuple: (IMAGE_WIDTH, IMAGE_HEIGHT, FPS) from robot config
+#     """
+#     node_id = os.getenv("NODE_ID", "")
+
+#     # Default fallback values
+#     default_width, default_height, default_fps = 640, 480, 30
+
+#     if not node_id:
+#         print("[WARN] NODE_ID not set, using default camera configuration")
+#         return default_width, default_height, default_fps
+
+#     try:
+#         # Parse NODE_ID to extract robot type and observation key
+#         # Expected format: {robot_type}_{observation_key}
+#         # e.g., "xarm_dual_observation_images_left_eye"
+
+#         # Find the robot type by looking for known robot types
+#         known_robot_types = ["xarm_dual", "xarm_wsg", "xarm_mobile_dual", "xarm_mobile_dual_mask", "evt1c_arm"]
+#         robot_type = None
+#         observation_key = None
+
+#         for rt in known_robot_types:
+#             if node_id.startswith(rt + "_"):
+#                 robot_type = rt
+#                 observation_key = node_id[len(rt) + 1:]  # Remove robot_type + "_"
+#                 break
+
+#         if not robot_type or not observation_key:
+#             print(f"[WARN] Could not parse NODE_ID '{node_id}', using default camera configuration")
+#             return default_width, default_height, default_fps
+
+#         # Get robot setup configuration
+#         robot_setup_config = RobotSetupConfig.get_task_config(robot_type)
+
+#         # Look for the observation key in sensor features
+#         sensor_features = robot_setup_config.sensor_features
+
+#         if observation_key in sensor_features:
+#             feature_meta = sensor_features[observation_key]
+#             height, width, channels = feature_meta.shape  # Shape is (height, width, channels)
+#             fps = feature_meta.fps
+
+#             print(f"[INFO] Loaded camera config from robot setup '{robot_type}':")
+#             print(f"  Observation key: {observation_key}")
+#             print(f"  Resolution: {width}x{height}")
+#             print(f"  FPS: {fps}")
+
+#             return width, height, fps
+#         else:
+#             print(f"[WARN] Observation key '{observation_key}' not found in robot config '{robot_type}'")
+#             print(f"  Available keys: {list(sensor_features.keys())}")
+#             return default_width, default_height, default_fps
+
+#     except Exception as e:
+#         print(f"[ERROR] Failed to parse robot config from NODE_ID '{node_id}': {e}")
+#         return default_width, default_height, default_fps
+
+# # Get dynamic configuration from robot setup
+# IMAGE_WIDTH, IMAGE_HEIGHT, FPS = parse_node_id_and_get_config()
+
+# Other environment variables
 IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "640"))
 IMAGE_HEIGHT = int(os.getenv("IMAGE_HEIGHT", "480"))
 FPS = int(os.getenv("FPS", "30"))  # Changed to match our config
+
 CAMERA_ID = os.getenv("SERIAL_NUMBER", None)
 output_dir = os.getenv("OUTPUT_DIR", "svo2_data/")
 os.makedirs(output_dir, exist_ok=True)
@@ -79,11 +151,6 @@ DEPTH_MODE_MAP = {
 }
 ZED_DEPTH_MODE = DEPTH_MODE_MAP.get(ZED_DEPTH_MODE_STR, sl.DEPTH_MODE.PERFORMANCE)
 
-# Add variable to disable intrinsics
-ENABLE_INTRINSICS = bool(int(os.getenv("ENABLE_INTRINSICS", "0")))
-# Add variable to disable depth
-SEND_DEPTH = bool(int(os.getenv("SEND_DEPTH", "0")))
-
 # -------------------------------------------------------------------------
 # Initialize the ZED Camera
 # -------------------------------------------------------------------------
@@ -111,18 +178,6 @@ err = zed.open(init_params)
 if err != sl.ERROR_CODE.SUCCESS:
     raise RuntimeError(f"Failed to open ZED camera: {err}")
 
-if ENABLE_INTRINSICS:
-    # Get camera intrinsics
-    intrinsics = zed.get_camera_information().camera_configuration.calibration_parameters.left_cam
-    intrinsics_dict = {
-        "fx": float(intrinsics.fx),  # Explicitly convert to Python float
-        "fy": float(intrinsics.fy),
-        "ppx": float(intrinsics.cx),
-        "ppy": float(intrinsics.cy),
-        "coeffs": [
-            float(c) for c in intrinsics.disto
-        ],  # Convert coeffs to list of floats
-    }
 # -------------------------------------------------------------------------
 # Configure Exposure
 # -------------------------------------------------------------------------
@@ -162,7 +217,6 @@ print(f"  Resolution: {ZED_RESOLUTION_STR}")
 print(f"  FPS:        {FPS}")
 print(f"  DepthMode:  {ZED_DEPTH_MODE_STR} (ENABLE_DEPTH={enable_recording_svo2})")
 print(f"  AutoExp:    {ENABLE_AUTO_EXPOSURE}")
-print(f"  Intrinsics: {ENABLE_INTRINSICS}")
 if not ENABLE_AUTO_EXPOSURE:
     print(f"  Exposure:   {COLOR_EXPOSURE}")
 print(f"  Visualization: {VISUALIZE}")
@@ -279,15 +333,7 @@ for event in node:
         node.send_output("raw_left_image", raw_left_data, metadata=raw_left_meta)
         time.sleep(1e-4)
         node.send_output("raw_right_image", raw_right_data, metadata=raw_right_meta)
-        if ENABLE_INTRINSICS:
-            node.send_output("intrinsics", pa.array([json.dumps(intrinsics_dict)]))
-        if SEND_DEPTH:
-            zed.retrieve_measure(depth_mat, sl.MEASURE.DEPTH)
-            depth_np = depth_mat.get_data()
-            print(f"depth_np shape: {depth_np.shape}")
-            node.send_output(
-                "depth", pa.array(depth_np.ravel()), metadata={"shape": depth_np.shape}
-            )
+
 # -------------------------------------------------------------------------
 # Cleanup
 # -------------------------------------------------------------------------

@@ -47,6 +47,8 @@ except Exception as e:
 # print("================================================")
 # =============Initialize Node=============
 node = Node()
+# nodes_config = node.dataflow_descriptor()["nodes"]
+# print(nodes_config)
 cv2.setNumThreads(1)
 # =============Main Loop=============
 for event in node:

@@ -45,14 +45,11 @@ def purge_image_data(frame: dict) -> dict:
 
 def main():
     data_buffer_mode = DataBufferMode(os.getenv("MODE", "data_collection"))
+    print(f"[data_buffer_node] Data buffer mode: {data_buffer_mode}")
     obs_step = int(os.getenv("OBS_STEP", 1))  # Must be specified for deployment.
-    robot_type = str(
-        os.getenv("ROBOT_TYPE")
-    )  # Must be registered in the robot setup config.
+    robot_type = str(os.getenv("ROBOT_TYPE"))
     sample_fps = float(os.getenv("SAMPLE_FPS", 0))  # Must be specified now.
-    data_retrival_latency = float(
-        os.getenv("DATA_RETRIVAL_LATENCY", "0.001")
-    )  # Must be specified for deployment.
+    data_retrival_latency = float(os.getenv("DATA_RETRIVAL_LATENCY", "0.001"))
 
     assert robot_type is not None, (
         "ROBOT_TYPE must be specified in the environment variable."
@@ -69,21 +66,22 @@ def main():
             f"Invalid robot type: {robot_type}, is this robot type a valid choice registered in the task setup config?"
         ) from e
 
-    # Acquire the sensor features - buffering raw data.
-    buffer_features = task_setup_config.sensor_features
-
     # TODO: Put this inside of the RingBuffer class.
     if data_buffer_mode == DataBufferMode.DATA_COLLECTION:
         record_episode_start = False
         buffer_action = True
-        # Add action features to the buffer.
-        buffer_features.update(task_setup_config.actions)
+        # Sensor features includes action features.
+        buffer_features = task_setup_config.sensor_features
     elif data_buffer_mode == DataBufferMode.POLICY_ROLLOUT:
         assert sample_fps != 0, "Sample FPS must be specified."
         buffer_action = False
+        buffer_features = task_setup_config.obs_features
     else:
         raise ValueError(f"Invalid data buffer mode: {data_buffer_mode}")
-    print("[data_buffer_node] sensor features: ", buffer_features)
+    print("[data_buffer_node] sensor features: ")
+    for key in buffer_features.keys():
+        print(f"{key} {buffer_features[key].shape}.")
+    print("--------------------------------")
 
     data_buffer = MultiDataRingBuffer(
         feature=buffer_features,
@@ -144,11 +142,15 @@ def main():
                     print(
                         "[obs_buffer_node] !!!!!!Waiting for observation buffer to be full..."
                     )
-                    # for key in shared_obs_buffer.obs_buffers.keys():
-                    #     if not shared_obs_buffer.obs_buffers[key].is_buffer_full:
-                    #         print(f"[obs_buffer_node] {key} is not full.")
+                    for key in data_buffer.obs_buffers.keys():
+                        if not data_buffer.obs_buffers[key].is_buffer_full:
+                            print(f"[obs_buffer_node] {key} is not full.")
                     continue
                 frame = data_buffer.get()
+                # print("--------------------------------")
+                # for key in frame.keys():
+                #     print(f"[obs_buffer_node] {key} feature sent.")
+                # print("--------------------------------")
                 this_frame_time_us = int(
                     time.time() * 1e6
                 )  # TODO: how to pass on the timestamp?

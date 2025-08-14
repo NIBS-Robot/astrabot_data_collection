@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-21 12:15:52
-FilePath: /rndcode/projects/common/data_types.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-05 15:14:56
+FilePath: /rndcode/projects/robot_common/data_types.py
 Description:
 
 '''
@@ -24,31 +24,24 @@ class FeatureType(str, Enum):
     POINT_CLOUD = "point_cloud" 
     PROMPT = "prompt"  # Reserved for large models.
     AUDIO = "audio"
-    ACTION = "action"  # TODO: duplicate with ActionType? Is there a better way to handle this?
+    ACTION = "action"  # This should not be used. Use ActionType instead.
 
+
+class ActionType(str, Enum):
+    POSE = "action_pose"
+    POSE_GRIPPER = "action_pose_gripper"  # Hand gripper control.
+    JOINT = "action_joint"  # Reserved for future use - whole body control.
+    COMPOSED = "action_composed"
 
 class NormalizationMode(str, Enum):
     """
     Normalization mode enum.
     """
-
     MIN_MAX = "min_max"
     Q99 = "q99"  # q99 from pi0
     MEAN_STD = "mean_std"
     IDENTITY = "identity"
     IMAGE_NET = "imagenet"  # For image normalization.
-    # ACTION = "ACTION"
-
-
-# ================================ Task Related =================================
-# class DatasetEpisodeQuality(str, Enum):
-#     # TODO(code): correct this.
-#     SUCCESS = "success"
-#     RECOVERED = "recovered"
-#     FAIL = "fail"
-#     ABORT = "abort"
-#     UNLABELLED = "N/A"
-
 
 class DatasetEpisodeQuality(str, Enum):
     SMOOTH = "smooth"
@@ -68,8 +61,12 @@ class RotationRepr(str, Enum):
     ROT_VEC = "rot_vec"
 
 
-# Presumably, for arm EEF and head pose control.
+# Arm EEF and head pose control.
 class PoseControlRepr(str, Enum):
+    """
+    Pose control representation enum.
+    This is an extension of RotationRepr, as we have more options for pose control.
+    """
     EULER = "euler"
     QUAT = "quat"
     MATRIX = "matrix"
@@ -77,13 +74,6 @@ class PoseControlRepr(str, Enum):
     ROT_VEC = "rot_vec"
     THREE_POINTS = "3_pts"      # TODO: Experimental repr for two-finger gripper.
     FOUR_POINTS = "4_pts"       # TODO: Experimental repr for two-finger gripper.
-
-# TODO: determine this action type enum.
-class ActionType(str, Enum):
-    POSE = "action_pose"
-    POSE_GRIPPER = "action_pose_gripper"
-    JOINT = "action_joint"
-    COMPOSED = "action_composed"
 
 
 # Action relative or absolute.

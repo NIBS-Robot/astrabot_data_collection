@@ -10,18 +10,13 @@ Description: EVT data transform configs.
 from robot_common.data_types import PoseControlRepr, RotationRepr
 from dataclasses import dataclass, field
 from robot_common.data_transform_fn import (
-    # Outer Wrappers
     DataTransform,
-    # DictMatchedTransform,
     DictSharedTransform,
     ActionConversionTransform,
     PoseConversionTransform,
     DataTransformConfig,
     RepackDictTransform,
-    # SplitDictTransform,
-    # ImagePaddingResize,
     ImageRandomCrop,
-    # CompositeDataTransform,
 )
 from robot_common.constants import (
     ACTION,
@@ -29,19 +24,18 @@ from robot_common.constants import (
     OBS_IMAGE_PREFIX,
     OBS_STATE_POSE,
     OBS_STATE_JOINT,
-    # OBS_STATE_GRIPPER,
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
 )
 
 
-@DataTransformConfig.register_subclass("evt1c_arm")
+@DataTransformConfig.register_subclass("Astrabot")
 @dataclass
-class EVT1CArmDataCfg(DataTransformConfig):
+class AstrabotDataCfg(DataTransformConfig):
     """
-    Data transform config for EVT1C arms-only.
+    Data transform config for Astrabot arms-only.
     """
-    # TODO(Yanjun): Change to EVT1C situation.
+    # TODO(Yanjun): Change to Astrabot situation.
     # This is for future data collection pipeline, not required for now.
     sensor_preprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
