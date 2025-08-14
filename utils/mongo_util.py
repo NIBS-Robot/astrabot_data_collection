@@ -152,5 +152,5 @@ class RayJobsMongoClient:
     def update_job_status(self, submission_id: str, status: JobStatus, error: Optional[str] = None):
         self.collection.update_one(
             {"submission_id": submission_id},
-            {"$set": {"status": status, "error": error, "updated_at": get_formatted_timestamp()}}
+            {"$set": {"status": status.value, "error": error, "updated_at": get_formatted_timestamp()}}
         )
