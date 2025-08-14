@@ -32,6 +32,7 @@ from robot_common.dataset.dataset_utils.normalize_util import (
     pose_normalizer_from_stat,
     action_normalizer_from_stat,
     action3pts_normalizer_from_stat,
+    action4pts_normalizer_from_stat,
 )
 from policy_learning.policy.modules.normalize.normalizer import (
     SingleFieldLinearNormalizer,
@@ -56,8 +57,11 @@ NORMALIZER_MAP = {
         PoseControlRepr.ROTATION_6D
     ): action_normalizer_from_stat,
     ACTION_NORMALIZER_KEY_PREFIX.format(
-        PoseControlRepr.THREE_POINTS
+        PoseControlRepr.POINTS_3
     ): action3pts_normalizer_from_stat,
+    ACTION_NORMALIZER_KEY_PREFIX.format(
+        PoseControlRepr.POINTS_4
+    ): action4pts_normalizer_from_stat,
     # TODO(depth): add depth and pointcloud support.
     # OBS_NORMALIZER_KEY_PREFIX.format(
     #     FeatureType.DEPTH

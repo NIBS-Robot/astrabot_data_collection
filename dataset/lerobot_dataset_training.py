@@ -21,6 +21,7 @@ from datasets import load_dataset
 from collections import defaultdict
 from robot_common.constants import (
     ACTION,
+    ACTION_PREFIX,
     OBS_PREFIX,
     PROMPT_PREFIX,
     OBS_IMAGE_PREFIX,
@@ -65,7 +66,8 @@ from robot_common.dataset.dataset_utils.normalize_util import (
 )
 from robot_common.utils.torchvision_util import ImageTransforms
 from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
-
+from robot_common.robot_setups import RobotSetupConfig
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
 
 CODEBASE_VERSION = "v2.0"  # TODO: Define our own codebase version.
 LEROBOT_HOME = Path(os.getenv("LEROBOT_HOME", "~/.cache/dataset")).expanduser()
@@ -77,17 +79,12 @@ class LeRobotSingleDataset(BaseDataset):
         repo_id: str | None = None,
         *,
         root: str | Path | None = None,
+        robot_setup_config: RobotSetupConfig | None = None,
+        policy_config: PreTrainedConfig | None = None,
         episodes: List[int] | str | None = None,
         image_augmentation: ImageTransforms | None = None,
-        dataset_postprocess: Callable | None = None,
-        n_obs_steps: int | None = 1,
-        action_horizon: int | None = 1,
-        sample_fps: float | None = None,
-        use_relative_action: bool = False,
-        action_relative_to_pose: Dict[str, str] | None = None,
         load_additional_info: bool = True,
         load_prompt: bool = True,
-        # load_action_keys: List[str] | None = None,  # TODO: Remove this.
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
@@ -96,10 +93,6 @@ class LeRobotSingleDataset(BaseDataset):
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
         fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
-        ignore_feature_keys: List[str] | None = None,
-
-        # TODO(policy): experimental design of remapping the feature key
-        # and stats key when training with multiple setups.
         feature_key_remapping: Dict[str, str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
@@ -135,13 +128,13 @@ class LeRobotSingleDataset(BaseDataset):
         else:
             self.root = root
         self.image_transforms = image_augmentation
-        self.dataset_postprocess = dataset_postprocess
+        self.dataset_postprocess = robot_setup_config.data_transform.dataset_postprocessor
         self.run_dataset_postprocess = True
-        self.n_obs_steps = n_obs_steps
-        self.action_horizon = action_horizon
+        self.n_obs_steps = policy_config.n_obs_steps
+        self.action_horizon = policy_config.chunk_size
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
-        self.use_relative_action = use_relative_action
+        self.use_relative_action = policy_config.use_relative_action
         self.normalize_images = normalize_images
 
         assert video_backend in [
@@ -166,9 +159,14 @@ class LeRobotSingleDataset(BaseDataset):
             local_files_only=True,
             load_skill_metadata=self.long_horizon_training,
         )
-        # Load dataset action and pose representations.
-        self.dataset_action_rep = self.meta.action_repr
-        self.dataset_pose_rep = self.meta.pose_repr
+
+        self.post_dataset_action_rep_mapping = {
+            key: feature_meta.rep
+            for key, feature_meta
+            in robot_setup_config.post_dataset_features.items()
+            if key.startswith(ACTION_PREFIX)
+        }
+
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
 
@@ -178,12 +176,14 @@ class LeRobotSingleDataset(BaseDataset):
         # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
         self.feature_key_remapping = feature_key_remapping
         self.ignore_feature_keys = (
-            ignore_feature_keys
+            robot_setup_config.ignore_feature_keys
             if self.feature_key_remapping is None
-            else [self._inverse_remap_feature_key(key) for key in ignore_feature_keys]
+            else [self._inverse_remap_feature_key(key) for key in robot_setup_config.ignore_feature_keys]
         )
 
-        if action_relative_to_pose is not None and self.feature_key_remapping is not None:
+        # TODO: We are not sure about if overriding the action relativity still works.
+        action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
+        if self.feature_key_remapping is not None:
             # update the key-value in action_relative_to_pose to the remapped keys.
             action_relative_to_pose = {
                 self._remap_feature_key(k): self._remap_feature_key(v)
@@ -194,8 +194,8 @@ class LeRobotSingleDataset(BaseDataset):
         # Separate to ignore video_keys
         self.ignore_video_keys = []  # Skip video query to save time
         self.ignore_state_keys = []
-        if ignore_feature_keys is not None:
-            for key in ignore_feature_keys:
+        if robot_setup_config.ignore_feature_keys is not None:
+            for key in robot_setup_config.ignore_feature_keys:
                 if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
                     self.ignore_video_keys.append(key)
                 else:
@@ -242,9 +242,9 @@ class LeRobotSingleDataset(BaseDataset):
         )
 
         self.delta_indices = None
-        if sample_fps is not None:
+        if policy_config.freq is not None:
             self.delta_timestamps = prepare_timestamps(
-                sample_fps, action_horizon, n_obs_steps
+                policy_config.freq, policy_config.chunk_size, policy_config.n_obs_steps
             )
 
             check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
@@ -283,10 +283,10 @@ class LeRobotSingleDataset(BaseDataset):
 
         # Action stats is related to the policy setup so should be computed here.
         self._prepare_action_stats(
-            sample_fps=sample_fps,
-            action_horizon=action_horizon,
-            n_obs_steps=n_obs_steps,
-            use_relative_action=use_relative_action,
+            sample_fps=policy_config.freq,
+            action_horizon=policy_config.chunk_size,
+            n_obs_steps=policy_config.n_obs_steps,
+            use_relative_action=policy_config.use_relative_action,
         )
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
@@ -855,13 +855,12 @@ class LeRobotSingleDataset(BaseDataset):
             if self.use_relative_action:
                 for action_key, pose_key in self.action_relative_to_pose.items():
                     # TODO: added for umi action relative to itself. test if this is correct.
-                    parent_pose_is_action=pose_key.startswith(ACTION)
-                    pose_rep = self.dataset_pose_rep if not parent_pose_is_action else self.dataset_action_rep
+                    parent_pose_is_action = pose_key.startswith(ACTION)
                     query_result[action_key] = self._get_relative_action(
                         parent_pose=query_result[pose_key][self.n_obs_steps-1], # The last observation step.
                         action=query_result[action_key],
-                        action_rep=self.dataset_action_rep,
-                        pose_rep=pose_rep,
+                        action_rep=self.meta.features[action_key]["rep"],
+                        pose_rep=self.meta.features[pose_key]["rep"],
                         parent_pose_is_action=parent_pose_is_action,
                     )
 
@@ -1008,16 +1007,18 @@ class LeRobotSingleDataset(BaseDataset):
         )
 
         relative_action_stats = {}
-
         # Get the existing action stats from meta.
         for action_key, pose_key in self.action_relative_to_pose.items():
             if (
                 self.meta.action_stats is not None
                 and action_key in self.meta.action_stats
             ):
+                # There is an cached action stat for this action key.
+                # Check if it is compatible with the current action stats.
+                action_rep = self.post_dataset_action_rep_mapping[action_key]
                 for action_stat_dict in self.meta.action_stats[action_key]:
                     if (
-                        action_stat_dict["rep"] == self.dataset_action_rep
+                        action_stat_dict["rep"] == action_rep
                         and action_stat_dict["relative_to"] == pose_key
                         and action_stat_dict["sample_fps"] == sample_fps
                         and action_stat_dict["action_horizon"] == action_horizon
@@ -1064,8 +1065,9 @@ class LeRobotSingleDataset(BaseDataset):
             stats = array_to_stats(all_rel_actions)
             logging.debug(f"stats for {action_key}: {stats}")
             relative_action_stats[action_key] = stats
+            action_rep = self.post_dataset_action_rep_mapping[action_key]
             this_stats_meta = {
-                "rep": self.dataset_action_rep,
+                "rep": action_rep,
                 "relative_to": self.action_relative_to_pose[action_key],
                 "sample_fps": int(sample_fps),
                 "action_horizon": int(action_horizon),
@@ -1221,7 +1223,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         # Make the datasets.
 
         self.seed = seed
-        self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  #  Store merged stats.
+        self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  # Store merged stats.
         self.ignore_feature_keys = ignore_feature_keys
 
         self.datasets = datasets
