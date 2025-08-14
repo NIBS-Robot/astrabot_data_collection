@@ -64,6 +64,7 @@ def make_policy(
     robot_setup: Optional[RobotSetupConfig] = None,
     # env_cfg: Optional[EnvRunnerConfig] = None,
     use_compile: bool = False,
+    reset_normalizer: bool = False,
 ) -> PreTrainedPolicy:
     """
     Create the policy instance, given the dataset metadata and the task config
@@ -121,13 +122,13 @@ def make_policy(
                 "green",
             )
         )
-        if not policy.normalizer or not policy.normalizer.params_dict:
+        if not policy.normalizer or not policy.normalizer.params_dict or reset_normalizer:
             # If there is no parameter in the normalizer or the normalizer is None
             # This is for the case that the policy is loaded from a pretrained model from other sources,
             # and the normalizer is not included in the pretrained model.
             logging.warning(
                 colored(
-                    "[make_policy] Re-initializing missing linear normalizer from dataset stats.",
+                    "[make_policy] Re-initializing linear normalizer from dataset stats.",
                     "red",
                 )
             )
@@ -136,6 +137,7 @@ def make_policy(
             policy.set_normalizer(policy.get_normalizer(dataset_stats))
     else:
         # Make a fresh policy.
+        assert dataset_stats is not None, "dataset_stats must be provided to make a fresh policy."
         policy = policy_cls(**kwargs)
         # Init specific weights, if defined. Usually this load weights to the part of the model
         # that uses some pretrained weights, for example, the pretrained VLM in VLA models.
@@ -179,6 +181,7 @@ def make_training_policy(
     use_ema: bool = False,
     resume: bool = False,
     ema_config: EMAConfig | None = None,
+    reset_normalizer: bool = False,
 ) -> tuple[PreTrainedPolicy, EMAAveragedModel | None]:
     """
     Create the policy instance, given the dataset metadata and the task config.
@@ -206,7 +209,14 @@ def make_training_policy(
     Returns:
         PreTrainedPolicy: The policy instance.
     """
-    policy = make_policy(cfg, device, dataset_stats, robot_setup, use_compile)
+    policy = make_policy(
+        cfg=cfg,
+        device=device,
+        dataset_stats=dataset_stats,
+        robot_setup=robot_setup,
+        use_compile=use_compile,
+        reset_normalizer=reset_normalizer,
+    )
 
     if not use_ema:
         # not using EMA

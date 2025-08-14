@@ -12,7 +12,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Type
+from typing import Any, Dict, Type
 
 import draccus
 from huggingface_hub import hf_hub_download
@@ -194,11 +194,12 @@ class TrainPipelineConfig(HubMixin):
 
         if policy_path:
             # Only load the policy config
-            cli_overrides = parser.get_cli_overrides("policy")
-            self.policy = PreTrainedConfig.from_pretrained(
-                policy_path, cli_overrides=cli_overrides
-            )
+            cli_overrides: Dict[str, Any] = parser.get_cli_overrides("policy")
+            # policy_config_cls = PreTrainedConfig.get_choice_class()
+            self.policy = PreTrainedConfig.from_pretrained(policy_path, cli_overrides=cli_overrides)
             self.policy.pretrained_path = policy_path
+            # for k, v in cli_overrides.items():
+            #     setattr(self.policy, k, v)
         elif self.resume:
             # The entire train config is already loaded, we just need to get the checkpoint dir
             config_path = parser.parse_arg("config_path")
@@ -213,7 +214,9 @@ class TrainPipelineConfig(HubMixin):
         # data transform config override, if exists in policy config
         if self.policy.data_transform_override is not None:
             self.robot_setup.data_transform.update(self.policy.data_transform_override)
-            logging.info(f"data transform overriden by policy: {self.policy.data_transform_override}")
+            logging.info(
+                f"data transform overriden by policy: {self.policy.data_transform_override}"
+            )
 
         if (
             not self.resume
