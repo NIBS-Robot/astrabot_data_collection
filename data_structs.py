@@ -226,7 +226,7 @@ class PoseGripperAction(BaseAction):
                 # Clip gripper position to [0, 1]
                 eef_action = GripperAction(
                     position=np.clip(
-                        1.0 + kwargs["gripper_offset_scale"] - np.linalg.norm(pt_2 - pt_3, axis=-1, keepdims=True) / kwargs["gripper_width"],
+                        1.0 + kwargs["gripper_width_offset_scale"] - np.linalg.norm(pt_2 - pt_3, axis=-1, keepdims=True) / kwargs["gripper_width"],
                         0,
                         1,
                     ),
@@ -245,7 +245,7 @@ class PoseGripperAction(BaseAction):
                     center=(pt_r + pt_l) / 2, y=pt_r - pt_l
                 )
                 gripper_position = np.clip(
-                    1.0 + kwargs["gripper_offset_scale"] - np.linalg.norm(pt_gripper - pt_ee, axis=-1, keepdims=True) / kwargs["gripper_width"],
+                    1.0 + kwargs["gripper_width_offset_scale"] - np.linalg.norm(pt_gripper - pt_ee, axis=-1, keepdims=True) / kwargs["gripper_width"],
                     0,
                     1,
                 )
