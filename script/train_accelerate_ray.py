@@ -29,9 +29,6 @@ from robot_common.utils.utils_fn import init_logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.factory import make_training_dataset
 from robot_common.utils.mongo_util import JobStatus, RayJobsMongoClient
-from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
-from robot_common.dataset.dataset_utils.utils import hf_transform_to_torch
-from robot_common.utils.data_sync import sync_from_cloud
 from ray.train.torch import TorchTrainer
 from ray.train import ScalingConfig, RunConfig
 import signal
@@ -88,7 +85,7 @@ def train_func(config):
     # Start continuous sync if output directory is specified
     if cfg.output_dir:
         print(f"\n🔄 Starting continuous output sync...")
-        sync_thread, shared_output_dir = start_continuous_sync(
+        sync_thread, shared_output_dir, shutdown_event = start_continuous_sync(
             cfg.data_sync, cfg.output_dir, cfg.ray_job.submission_id, sync_interval=cfg.data_sync.sync_interval
         )
         if sync_thread and shared_output_dir:
@@ -409,7 +406,6 @@ def train_func(config):
                         output_dir=cfg.output_dir / "eval",
                         wandb_logger=wandb_logger,
                     )
-                    
     if accelerator.is_main_process:
         # Add checkpoint to Ray Train report
         checkpoint = ray.train.Checkpoint.from_directory(cfg.output_dir)
@@ -421,13 +417,13 @@ def train_func(config):
     accelerator.wait_for_everyone()
 
     # Perform final sync if continuous sync was started
-    if sync_thread and cfg.output_dir:
+    if sync_thread and cfg.output_dir and shutdown_event:
         print(f"\n🔄 Performing final sync...")
         perform_final_sync(
             config=cfg.data_sync,
             output_dir=cfg.output_dir,
             submission_id=cfg.ray_job.submission_id,
-            wait_for_sync_thread=sync_thread,
+            wait_for_sync_thread=(sync_thread, shutdown_event),
             wait_timeout=30
         )
 
@@ -470,7 +466,7 @@ def main(cfg: TrainPipelineConfig):
             },
             accelerator_type=cfg.ray_job.accelerator_type,
         )
-
+        
         config = {
             "cfg": cfg,
         }
