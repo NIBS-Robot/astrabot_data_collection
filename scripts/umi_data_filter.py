@@ -27,7 +27,7 @@ class XarmUmiDataKinematicFilter:
         urdf_path,
         end_effector_link,
         device="cuda:0",
-        max_iterations=100,
+        max_iterations=50,
         num_retries=20,
         lr=0.1,
         num_processes=3,
@@ -437,14 +437,14 @@ if __name__ == "__main__":
 
     # Initialize filter with device validation and multiprocessing
     filter_obj = XarmUmiDataKinematicFilter(
-        urdf_path="/home/house3/junhao/rndcode/projects/common/asset/urdf/xarm7.urdf",
+        urdf_path="/home/house3/junhao/rndcode/projects/robot_common/asset/urdf/xarm7.urdf",
         end_effector_link="link7",
         device="cuda:0",
         num_processes=1,
     )
 
     # Load data with preprocessing
-    filter_obj.load_data("/home/house3/nas/datasets/xarm_umi/UMI_100_2025-07-30")
+    filter_obj.load_data("/home/house3/do-spaces/datasets/xarm_umi/UMI_100_2025-08-07")
 
     # Filter episodes with multiprocessing
     valid_indices, success_rate = filter_obj.filter(use_multiprocessing=False)
