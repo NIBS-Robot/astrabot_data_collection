@@ -42,6 +42,8 @@ class JobDocument:
     submission_id: str
     status: JobStatus
     description: str
+    username: str
+    email: str
     error: Optional[str] = None
     
     # Job configuration
@@ -99,6 +101,8 @@ class JobDocument:
 
         
         return cls(
+            username=ray_job.username,
+            email=ray_job.email,
             submission_id=ray_job.submission_id,
             status=JobStatus.RUNNING,
             description=ray_job.description,
