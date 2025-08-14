@@ -202,7 +202,7 @@ class PoseGripperAction(BaseAction):
                         - If True, the transform should be in [x, y, z, X, Y, Z] order.
                         - If False, the rotation should match the seq order.
                         - E.g. for seq="ZYX", the transform should be in [x, y, z, Z, Y, X] order.
-                - kwargs specific to RotationRepr.THREE_POINTS:
+                - kwargs specific to RotationRepr.POINTS_3:
                     - gripper_scale: float
                     - tcp_offset: float
                     - gripper_offset_scale: float
@@ -210,7 +210,7 @@ class PoseGripperAction(BaseAction):
         # Do not support matrix representation for now.
         assert from_rep != "matrix", "Do not support matrix representation for now."
         match from_rep:
-            case PoseControlRepr.THREE_POINTS:
+            case PoseControlRepr.POINTS_3:
                 # TODO: Experimental repr for xarm.
                 assert (
                     action.shape[-1] == 9
@@ -234,9 +234,29 @@ class PoseGripperAction(BaseAction):
                     tcp_offset=kwargs["tcp_offset"],
                     gripper_width_offset_scale=kwargs["gripper_width_offset_scale"],
                 )
-            case PoseControlRepr.FOUR_POINTS:
+            case PoseControlRepr.POINTS_4:
                 assert action.shape[-1] == 12, "action must be (n_action_steps, 12) for 4_pts"
-                raise NotImplementedError("4_pts is not implemented yet.")
+                pt_ee = action[..., :3]
+                pt_r = action[..., 3:6]
+                pt_l = action[..., 6:9]
+                pt_gripper = action[..., 9:12]
+                tfs = Transform.look_at_ee(
+                    ee_pos=pt_ee,
+                    center=(pt_r + pt_l) / 2, y=pt_r - pt_l
+                )
+                gripper_position = np.clip(
+                    1.0 + kwargs["gripper_offset_scale"] - np.linalg.norm(pt_gripper - pt_ee, axis=-1, keepdims=True) / kwargs["gripper_width"],
+                    0,
+                    1,
+                )
+                eef_action = GripperAction(
+                    position=gripper_position,
+                    # TODO: Are these kwargs needed to be stored in the action itself?
+                    # Maybe, as we may need to create an aciton instance for action and manipulate them before converting back.
+                    gripper_width=kwargs["gripper_width"],
+                    tcp_offset=kwargs["tcp_offset"],
+                    gripper_width_offset_scale=kwargs["gripper_width_offset_scale"],
+                )
             case _:
                 tfs = Transform.from_rep(
                     action[..., :-1], from_rep=from_rep, **kwargs
@@ -273,28 +293,31 @@ class PoseGripperAction(BaseAction):
                     If True, the transform should be in [x, y, z, X, Y, Z] order.
                     If False, the rotation should match the seq order.
                     E.g. for seq="ZYX", the transform should be in [x, y, z, Z, Y, X] order.
-            kwargs specific to RotationRepr.THREE_POINTS:
+            kwargs specific to RotationRepr.POINTS_3:
                 gripper_scale: float
                 tcp_offset: float
                 gripper_offset_scale: float
         """
         match to_rep:
-            case PoseControlRepr.THREE_POINTS:
+            case PoseControlRepr.POINTS_3:
+                tcp_offset = kwargs["tcp_offset"]
+                gripper_width = kwargs["gripper_width"]
+                gripper_width_offset_scale = kwargs["gripper_width_offset_scale"]
                 # TODO: Hardcoded for xarm.
                 # assert self.gripper_scale is not None and self.tcp_offset is not None,\
                 #   "Gripper scale and tcp offset must be set."
                 pt_ee = self.pose.translation
-                gripper_r_in_ee_frame = np.zeros_like(self.eef.position).repeat(
-                    3, axis=-1
-                )  # (Ta, 3)
+                gripper_r_in_ee_frame = np.zeros_like(
+                    self.eef.position
+                ).repeat(3, axis=-1)  # (Ta, 3)
                 # gripper_offset_scale is to avoid the distance between the two grippers becomes zero,
                 # leading to the gripper rotation being too sensitive.
                 gripper_r_in_ee_frame[..., [1]] = (
-                    self.eef.gripper_width / 2 * (
-                        1.0 - self.eef.position + self.eef.gripper_width_offset_scale
+                    gripper_width / 2 * (
+                        1.0 - self.eef.position + gripper_width_offset_scale
                     )
                 )
-                gripper_r_in_ee_frame[..., 2] = self.eef.tcp_offset
+                gripper_r_in_ee_frame[..., 2] = tcp_offset
                 pt_gripper_r = self.pose.transform_point(
                     gripper_r_in_ee_frame
                 )  # Right gripper in world frame
@@ -304,6 +327,37 @@ class PoseGripperAction(BaseAction):
                 )  # Left gripper in world frame
                 return np.concatenate(
                     [pt_ee, pt_gripper_r, pt_gripper_l],
+                    axis=-1,
+                    dtype=np.float32
+                )
+            case PoseControlRepr.POINTS_4:
+                # assert self.gripper_scale is not None and self.tcp_offset is not None,\
+                #   "Gripper scale and tcp offset must be set."
+                # TODO: Test this implementation.
+                tcp_offset = kwargs["tcp_offset"]
+                gripper_width = kwargs["gripper_width"]
+                gripper_width_offset_scale = kwargs["gripper_width_offset_scale"]
+                # TODO: This way of getting kwargs is confusing.
+                pt_ee = self.pose.translation
+                pt_r_in_ee_frame = np.zeros_like(self.eef.position).repeat(3, axis=-1)
+                # gripper_offset_scale is to avoid the distance between the two grippers becomes zero,
+                # leading to the gripper rotation being too sensitive.
+                pt_r_in_ee_frame[..., 1] = gripper_width / 2
+                pt_r_in_ee_frame[..., 2] = tcp_offset
+                pt_r = self.pose.transform_point(
+                    pt_r_in_ee_frame
+                )  # Right gripper in world frame
+                pt_r_in_ee_frame[..., 1] *= -1
+                pt_l = self.pose.transform_point(pt_r_in_ee_frame)  # Left gripper in world frame
+                # The fourth point is the antipodal point of the right gripper.
+                pt_gripper_in_ee_frame = np.zeros_like(self.eef.position).repeat(3, axis=-1)
+                pt_gripper_in_ee_frame[..., [0]] = (
+                    (1.0 - self.eef.position + gripper_width_offset_scale)
+                    * (gripper_width)
+                )
+                pt_gripper = self.pose.transform_point(pt_gripper_in_ee_frame)
+                return np.concatenate(
+                    [pt_ee, pt_r, pt_l, pt_gripper],
                     axis=-1,
                     dtype=np.float32
                 )
@@ -350,7 +404,7 @@ class PoseGripperAction(BaseAction):
                     If True, the transform should be in [x, y, z, X, Y, Z] order.
                     If False, the rotation should match the seq order.
                     E.g. for seq="ZYX", the transform should be in [x, y, z, Z, Y, X] order.
-            kwargs specific to RotationRepr.THREE_POINTS:
+            kwargs specific to RotationRepr.POINTS_3:
                 gripper_scale: float
                 tcp_offset: float
                 gripper_offset_scale: float
@@ -407,7 +461,7 @@ class PoseGripperAction(BaseAction):
             else:
                 rep_kwargs = kwargs
 
-            if to_rep == PoseControlRepr.THREE_POINTS or to_rep == PoseControlRepr.FOUR_POINTS:
+            if to_rep == PoseControlRepr.POINTS_3 or to_rep == PoseControlRepr.POINTS_4:
                 # TODO: This implementation cannot support 3pts representation.
                 raise NotImplementedError("3pts and 4pts interpolation is not implemented yet.")
 

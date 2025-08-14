@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-05 15:14:56
+LastEditTime: 2025-08-14 12:12:38
 FilePath: /rndcode/projects/robot_common/data_types.py
 Description:
 
@@ -72,8 +72,8 @@ class PoseControlRepr(str, Enum):
     MATRIX = "matrix"
     ROTATION_6D = "rotation_6d"
     ROT_VEC = "rot_vec"
-    THREE_POINTS = "3_pts"      # TODO: Experimental repr for two-finger gripper.
-    FOUR_POINTS = "4_pts"       # TODO: Experimental repr for two-finger gripper.
+    POINTS_3 = "points3"
+    POINTS_4 = "points4"
 
 
 # Action relative or absolute.
