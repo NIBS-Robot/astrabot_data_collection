@@ -255,9 +255,9 @@ class XarmMobileDualConfig(RobotConfig):
     # Observations comming out of this robot config.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
-            f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
+            # f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
+            #     dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            # ),
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),

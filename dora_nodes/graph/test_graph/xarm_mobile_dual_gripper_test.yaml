@@ -128,7 +128,7 @@ nodes:
         XARM_IP: 192.168.10.239 # TODO: specify the ip address.
         TELEOP_MODE: 1
         NODE_ID: control_right
-        ENABLE_WSG: 0
+        ENABLE_WSG: 1
         WSG_IP: 192.168.10.242
         WSG_PORT: 1000
 
