@@ -398,6 +398,59 @@ def action3pts_normalizer_from_stat(stat, abs_action=None):
     )
 
 
+def action4pts_normalizer_from_stat(
+    stat: Dict[str, Any],
+    abs_action: bool,
+    # rep: PoseControlRepr | str = PoseControlRepr.ROTATION_6D,
+    mode: NormalizationMode = NormalizationMode.MIN_MAX,  # TODO(Siyuan): implement this.
+):
+    """
+    If using relative action, we will only apply scaling, without offset to the action to retain the relativitiy.
+    """
+    def get_pos_param_info(
+        stat,
+        abs_action,
+        output_max=1.0,
+        output_min=-1.0,
+        range_eps=1e-7,
+        mode=NormalizationMode.MIN_MAX,
+    ):
+        if mode == NormalizationMode.MIN_MAX or mode == NormalizationMode.Q99:
+            if mode == NormalizationMode.MIN_MAX:
+                max_tag = "max"
+                min_tag = "min"
+            elif mode == NormalizationMode.Q99:
+                max_tag = "q99"
+                min_tag = "q01"
+            if not abs_action:
+                # Relative action, no normalization. testing.
+                # Relative action, scaling only.
+                stacked = np.vstack([np.abs(stat[max_tag]), np.abs(stat[min_tag])])
+                scale = np.max(stacked, axis=0)
+                logging.info(
+                    f"[ActionNormalizer] Relative action, Scale: {scale}, no offset."
+                )
+                return {"scale": 1 / scale, "offset": np.zeros_like(stat["max"])}, stat
+            else:
+                logging.info("[ActionNormalizer] Absolute action.")
+                input_max = stat[max_tag]
+                input_min = stat[min_tag]
+                input_range = input_max - input_min
+                ignore_dim = input_range < range_eps
+                input_range[ignore_dim] = output_max - output_min
+                scale = (output_max - output_min) / input_range
+                offset = output_min - scale * input_min
+                offset[ignore_dim] = (output_max + output_min) / 2 - input_min[ignore_dim]
+                return {"scale": scale, "offset": offset}, stat
+        else:
+            raise ValueError(f"[ActionNormalizer] Invalid normalization mode: {mode}")
+
+    pos_param, pos_info = get_pos_param_info(stat, abs_action, mode=mode)
+    return SingleFieldLinearNormalizer.create_manual(
+        scale=pos_param["scale"], offset=pos_param["offset"], input_stats_dict=pos_info
+    )
+
+
 # ============================ Robomimic ==================================
 def robomimic_abs_action_normalizer_from_stat(stat, rotation_transformer):
     result = dict_apply_split(

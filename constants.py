@@ -56,8 +56,8 @@ ACTION_DIM_MAPPING = {
     PoseControlRepr.QUAT: 8,
     PoseControlRepr.ROTATION_6D: 10,
     PoseControlRepr.ROT_VEC: 7,
-    PoseControlRepr.THREE_POINTS: 9,
-    PoseControlRepr.FOUR_POINTS: 12,
+    PoseControlRepr.POINTS_3: 9,
+    PoseControlRepr.POINTS_4: 12,
 }
 
 # Dimension mapping for pose and pose-only actions.

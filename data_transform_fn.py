@@ -16,15 +16,12 @@ import numpy as np
 from typing import Any
 import torch.nn.functional as F
 from typing import Dict, List, Tuple
-from robot_common.data_types import (
-    RotationRepr,
-    PoseControlRepr,
-)
 import torchvision.transforms.v2 as v2
 from dataclasses import dataclass, field
+from robot_common.constants import ACTION_PREFIX
+from robot_common.data_types import RotationRepr
 from robot_common.utils.transform_util import Transform
-from robot_common.constants import OBS_STATE_POSE, ACTION_PREFIX
-from robot_common.data_structs import PoseGripperAction, PolicyFeatureMeta
+from robot_common.data_structs import PoseGripperAction
 
 
 # ============================== Base Data Transform Interface ==============================
@@ -456,62 +453,6 @@ class EEFActionOutputTransform(DataTransform):
         return data
 
 
-def resolve_output_repr(
-    transform: DataTransform | list[DataTransform],
-    features: Dict[str, PolicyFeatureMeta],
-) -> tuple[RotationRepr | None, PoseControlRepr | None]:
-    """
-    Resolve the output repr of pose and action keys after transforms.
-    """
-    last_pose_repr = None
-    last_action_repr = None
-    for key, feature_meta in features.items():
-        if feature_meta.get("rep", None):
-            if key.startswith(OBS_STATE_POSE):
-                if last_pose_repr is None:
-                    last_pose_repr = feature_meta["rep"]
-            elif key.startswith(ACTION_PREFIX):
-                if last_action_repr is None:
-                    last_action_repr = feature_meta["rep"]
-    if isinstance(transform, list):
-        for tf in transform:
-            last_pose_repr, last_action_repr = resolve_output_repr_single_tf(
-                tf, last_pose_repr, last_action_repr
-            )
-    else:
-        last_pose_repr, last_action_repr = resolve_output_repr_single_tf(
-            transform, last_pose_repr, last_action_repr
-        )
-    last_action_repr = PoseControlRepr(last_action_repr) if last_action_repr is not None else None
-    last_pose_repr = RotationRepr(last_pose_repr) if last_pose_repr is not None else None
-    return last_pose_repr, last_action_repr
-
-
-def resolve_output_repr_single_tf(
-    transform: DataTransform,
-    input_action_repr: PoseControlRepr | None = None,
-    input_pose_repr: RotationRepr | None = None,
-) -> tuple[RotationRepr | None, PoseControlRepr | None]:
-    """
-    Resolve the output repr of pose and action keys after one transform,
-    packed by dictionary transfroms.
-    """
-    last_pose_repr = None
-    last_action_repr = None
-    if isinstance(transform, DictMatchedTransform | DictSharedTransform):
-        for tfs in transform.transform_fn.values():
-            for tf in tfs:
-                if isinstance(tf, PoseConversionTransform):
-                    last_pose_repr = tf.to_repr
-                elif isinstance(tf, ActionConversionTransform | EEFActionOutputTransform):
-                    last_action_repr = tf.to_repr
-    if last_pose_repr is None:
-        last_pose_repr = input_pose_repr
-    if last_action_repr is None:
-        last_action_repr = input_action_repr
-    return last_pose_repr, last_action_repr
-
-
 # ============================== Repack Dictionary Transform ==============================
 @DataTransform.register_subclass("map_dict")
 @dataclass(frozen=True)
@@ -739,41 +680,6 @@ class RepackDictTransform(DataTransform):
 
     def get_composed_keys(self) -> Dict[str, tuple[str, ...]]:
         return self.pattern
-
-
-def resolve_composed_keys(
-    transform: RepackDictTransform | CompositeDataTransform,
-) -> Dict[str, tuple[str, ...]]:
-    """
-    Resolve the composed keys and their corresponding tuples in the data dictionary.
-    We have an assumption here that there is only one RepackDictTransform in the transform chain.
-    """
-    def exclude_any(pattern: tuple, exclude_keys: tuple) -> tuple:
-        banned = set(exclude_keys)          # O(m)
-        return tuple(x for x in pattern if x not in banned)  # O(n)
-    composed_keys = {}
-    exclude_keys = None
-    if isinstance(transform, RepackDictTransform):
-        composed_keys = transform.get_composed_keys().copy()
-        exclude_keys = transform.exclude
-    elif isinstance(transform, CompositeDataTransform):
-        for tf in transform.transforms:
-            if isinstance(tf, RepackDictTransform):
-                composed_keys = tf.get_composed_keys().copy()
-                exclude_keys = tf.exclude
-                break
-    if exclude_keys is not None and len(exclude_keys) > 0:
-        for output_key, pattern in composed_keys.items():
-            filtered_pattern = exclude_any(pattern, exclude_keys)
-            if (
-                len(filtered_pattern) == 0
-                or (len(filtered_pattern) == 1 and isinstance(filtered_pattern[0], int | float))
-            ):
-                # This is the only key exists in the pattern, hence remove the output key.
-                composed_keys.pop(output_key)
-            else:
-                composed_keys[output_key] = filtered_pattern
-    return composed_keys
 
 
 @DataTransform.register_subclass("split_dict")
