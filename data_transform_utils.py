@@ -2,10 +2,9 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-14 16:25:52
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-14 17:13:52
+LastEditTime: 2025-08-14 17:51:45
 FilePath: /rndcode/projects/robot_common/data_transform_utils.py
-Description: 
-
+Description: Utilities for data transform for feature meta.
 '''
 
 import logging
@@ -311,7 +310,10 @@ def convert_feature_meta_to_lerobot_features(
         match feature_meta.dtype:
             # TODO(refactor): Can use PolicyFeatureMeta to replace this.
             case FeatureType.VISUAL:
-                if len(feature_meta.shape) == 3 and feature_meta.shape[0] == 3:
+                if (
+                    len(feature_meta.shape) == 3
+                    and (feature_meta.shape[0] == 3 or feature_meta.shape[0] == 1)
+                ):
                     # Convert from (3, H, W) to (H, W, 3)
                     image_shape = (feature_meta.shape[1], feature_meta.shape[2], feature_meta.shape[0])
                 else:
