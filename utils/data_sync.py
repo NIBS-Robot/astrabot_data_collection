@@ -1,9 +1,8 @@
 from policy_learning.training.train_configs import DataSyncConfig
-import time
 import os
 import subprocess
 import threading
-from typing import Optional
+from typing import Optional, Tuple
 import logging
 
 logger = logging.getLogger(__name__)
@@ -94,27 +93,32 @@ def start_continuous_sync(
     logger.info(f"   Local output directory: {local_output_dir}")
     logger.info(f"   Sync interval: {sync_interval} seconds")
 
+    # Create a shutdown event to stop the sync worker
+    shutdown_event = threading.Event()
+
     def sync_worker():
         """Background worker that continuously syncs the output directory to DigitalOcean."""
         sync_count = 0
-        while True:
+        while not shutdown_event.is_set():
             sync_count += 1
             perform_sync_cycle(output_dir, shared_output_dir, local_output_dir, sync_count)
-            
-            time.sleep(sync_interval)
+
+            # Wait for the sync interval or a shutdown signal
+            if shutdown_event.wait(timeout=sync_interval):
+                break
 
     # Start the sync worker in a daemon thread
     sync_thread = threading.Thread(target=sync_worker, daemon=True)
     sync_thread.start()
 
-    return sync_thread, shared_output_dir
+    return sync_thread, shared_output_dir, shutdown_event
 
 
 def perform_final_sync(
     config: DataSyncConfig, 
     output_dir: str, 
     submission_id: str,
-    wait_for_sync_thread: Optional[threading.Thread] = None,
+    wait_for_sync_thread: Optional[Tuple[threading.Thread, threading.Event]] = None,
     wait_timeout: int = 30
 ) -> bool:
     """
@@ -125,16 +129,21 @@ def perform_final_sync(
     local_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
     
     # Wait for background sync thread if provided
-    if wait_for_sync_thread and wait_for_sync_thread.is_alive():
-        logger.info(f"⏳ Waiting for background sync thread to finish (timeout: {wait_timeout}s)...")
-        wait_for_sync_thread.join(timeout=wait_timeout)
+    if wait_for_sync_thread:
+        sync_thread, shutdown_event = wait_for_sync_thread
         
-        if wait_for_sync_thread.is_alive():
-            logger.warning(f"⚠️  Background sync thread did not finish within {wait_timeout}s")
-        else:
-            logger.info("✅ Background sync thread finished")
-    
-    # Perform one final sync cycle
+        if sync_thread.is_alive():
+            logger.info(f"⏳ Shutting down background sync thread...")
+            shutdown_event.set()
+            logger.info(f"⏳ Waiting for background sync thread to finish (timeout: {wait_timeout}s)...")
+            sync_thread.join(timeout=wait_timeout)
+            
+            if sync_thread.is_alive():
+                logger.warning(f"⚠️  Background sync thread did not finish within {wait_timeout}s")
+            else:
+                logger.info("✅ Background sync thread finished")
+        
+        # Perform one final sync cycle
     success = perform_sync_cycle(output_dir, shared_output_dir, local_output_dir, "Final")
     
     if success:
