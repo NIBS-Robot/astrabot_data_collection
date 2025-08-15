@@ -100,6 +100,39 @@ class EMAConfig:
     dtype: str | None = None
 
 
+@dataclass(frozen=True)
+class MongoConfig:
+    host: str = "localhost"
+    port: int = 27017
+    db: str = "ray_jobs_db"
+    collection: str = "jobs"
+
+
+@dataclass(frozen=True)
+class RayJobConfig:
+    username: str | None = None
+    email: str | None = None
+    submission_id: str | None = None
+    description: str | None = None
+    num_gpus: int | None = None
+    num_cpus: int | None = None
+    synced_files: list[str] | None = None
+    num_workers: int | None = None
+    num_gpus_per_worker: int | None = None
+    num_cpus_per_worker: int | None = None
+    accelerator_type: str | None = None
+
+
+@dataclass(frozen=True)
+class DataSyncConfig:
+    local_dir: str | None = None
+    nfs_dir: str | None = None
+    obj_storage_ssh: str | None = None
+    obj_storage_data: str | None = None
+    sync_interval: int | None = None
+
+
+
 @dataclass
 class TrainPipelineConfig(HubMixin):
     # Training dataset config.
@@ -153,6 +186,13 @@ class TrainPipelineConfig(HubMixin):
     scheduler: LRSchedulerConfig | None = None
     evaluation: EvalConfig = field(default_factory=EvalConfig)
     wandb: WandBConfig = field(default_factory=WandBConfig)
+
+    mongo: MongoConfig = field(default_factory=MongoConfig)
+
+    # Ray Job Submission
+    ray_job: RayJobConfig = field(default_factory=RayJobConfig)
+
+    data_sync: DataSyncConfig = field(default_factory=DataSyncConfig)
 
     def __post_init__(self):
         self.checkpoint_path = None
