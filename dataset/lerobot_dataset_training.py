@@ -79,6 +79,7 @@ class LeRobotSingleDataset(BaseDataset):
         repo_id: str | None = None,
         *,
         root: str | Path | None = None,
+        # TODO: 
         robot_setup_config: RobotSetupConfig | None = None,
         policy_config: PreTrainedConfig | None = None,
         episodes: List[int] | str | None = None,
@@ -203,8 +204,8 @@ class LeRobotSingleDataset(BaseDataset):
                     self.ignore_video_keys.append(key)
                 else:
                     self.ignore_state_keys.append(key)
-            logging.debug(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
-            logging.debug(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
+            # logging.info(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
+            # logging.info(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -252,7 +253,7 @@ class LeRobotSingleDataset(BaseDataset):
 
             check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
             self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
-            logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
+            # logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
@@ -601,8 +602,8 @@ class LeRobotSingleDataset(BaseDataset):
 
         padding = None
         if self.load_additional_info:
-            # # TODO: currently only returns `action_is_pad` and `observation_is_pad`.
-            # # If we need more fine-grained padding, we can return more keys here.
+            # currently only returns `action_is_pad` and `observation_is_pad`.
+            # More fine-grained padding will be returned in the multi-dataset class.
             padding = {  # Pad values outside of current episode range
                 f"{key}_is_pad": torch.BoolTensor(
                     [
@@ -698,7 +699,7 @@ class LeRobotSingleDataset(BaseDataset):
         item = {}
         for video_key in self.meta.video_keys:
             if video_key in self.ignore_video_keys:
-                logging.debug(f"[LeRobotSingleDataset] Ignoring video key: {video_key}")
+                # logging.info(f"[LeRobotSingleDataset] Ignoring video key: {video_key}")
                 continue
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
             if video_path.exists():
@@ -709,6 +710,7 @@ class LeRobotSingleDataset(BaseDataset):
                 )
             else:
                 if self.fill_missing_features:
+                    # TODO: deprecate this. we have a better way to handle this.
                     # Get original video shape from features:
                     video_shape = self.meta.info[video_key]["shape"]  # (H, W, C)
                     frames = torch.zeros(
@@ -716,7 +718,7 @@ class LeRobotSingleDataset(BaseDataset):
                         video_shape[2],
                         video_shape[0],
                         video_shape[1],
-                        dtype=torch.uint8,
+                        dtype=torch.float32,
                     )  # (T, C, H, W)
                 else:
                     raise FileNotFoundError(f"Video file not found: {video_path}")
@@ -1066,7 +1068,7 @@ class LeRobotSingleDataset(BaseDataset):
             all_rel_actions = torch.cat(relative_action_dict[action_key], dim=0)
             # Generate stats.
             stats = array_to_stats(all_rel_actions)
-            logging.debug(f"stats for {action_key}: {stats}")
+            # logging.debug(f"stats for {action_key}: {stats}")
             relative_action_stats[action_key] = stats
             action_rep = self.post_dataset_action_rep_mapping[action_key]
             this_stats_meta = {
@@ -1196,6 +1198,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
     def __init__(
         self,
         datasets: List[LeRobotSingleDataset],
+        load_padding_mask: bool = False,
         select_stats_from_datasets: List[int] | None = None,
         uncommon_feature_handling: str | None = "fill",
         percentile_mixing_method: str | None = "min_max",
@@ -1221,13 +1224,13 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         assert uncommon_feature_handling in ["fill", "discard", "disable"], \
             f"Invalid uncommon feature handling method: {uncommon_feature_handling}."
         self.uncommon_feature_handling = uncommon_feature_handling
-
+        self.load_padding_mask = load_padding_mask
         self.select_stats_from_datasets = select_stats_from_datasets
         # Make the datasets.
 
         self.seed = seed
         self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  # Store merged stats.
-        self.ignore_feature_keys = ignore_feature_keys
+        self.ignore_feature_keys = set(ignore_feature_keys) if ignore_feature_keys is not None else set()
 
         self.datasets = datasets
         for dataset in self.datasets:
@@ -1258,8 +1261,26 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         else:
             self.primary_dataset_indices = None
             self.dataset_sampling_weights = None
-       
 
+        # Prepare the preset padding dict.
+        if self.load_padding_mask:
+            if self.uncommon_feature_handling == "fill":
+                features_to_load = self.all_features - self.ignore_feature_keys
+            elif self.uncommon_feature_handling == "discard":
+                features_to_load = self.all_features - self.uncommon_features - self.ignore_feature_keys
+            else:
+                raise ValueError(f"Invalid uncommon feature handling method: {self.uncommon_feature_handling}.")
+            # TODO: Currently we only take image features into account, we should also take the other features into account.
+            # Need to note that the padding mask is not the same as the is_pad.
+            # is_pad consists of higher level indicator for `observation` and `action` as a whole, if they are padded in the step dim.
+            # The padding mask is used to mask out the padded missing keys. If the key is padded, the padding mask will be True.
+            self.preset_padding_dict = {
+                f"{key}_padding_mask": torch.zeros(dataset.n_obs_steps, dtype=torch.bool)
+                for key in features_to_load
+                if key.startswith(OBS_IMAGE_PREFIX) # TODO: Currently we only take image features into account
+            }
+            logging.info(f"[LerobotMultiDataset] Features to load: {features_to_load}")
+            logging.info(f"[LerobotMultiDataset] Preset padding dict: {self.preset_padding_dict}")
 
         # update the the dataset metadata, including:
         # - Merge dataset stats.
@@ -1322,18 +1343,20 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 # convert to filling shape and dtype.
                 # 1. obs_steps
                 # Get the first dataset's obs_steps. All datasets should have the same obs_steps.
+                fill_dtype = DATASET_TORCH_DTYPE_MAPPING[ref_dtype] if isinstance(ref_dtype, str) else ref_dtype
                 
                 # TODO: Hardcoded for images now.
                 if len(ref_shape) == 3 and ref_shape[-1] == 3:
                     # convert to channel first.
                     ref_shape = (ref_shape[2], ref_shape[0], ref_shape[1])
+                    fill_dtype = torch.float32  # We just fill the image with float32 - expected postprocessing.
 
                 n_obs_steps = self.datasets[dataset_index].n_obs_steps
                 ref_shape = (n_obs_steps, *ref_shape)
 
                 missing_info[key] = {
                     "shape": ref_shape,
-                    "dtype": DATASET_TORCH_DTYPE_MAPPING[ref_dtype] if isinstance(ref_dtype, str) else ref_dtype
+                    "dtype": fill_dtype,
                 }
             if len(missing_info) > 0:
                 self.dataset_missing_features[dataset_index] = missing_info
@@ -1380,7 +1403,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     # If we ignore the uncommon features, we will not aggregate them.
                     # logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
                     continue
-                if self.ignore_feature_keys is not None and key in self.ignore_feature_keys:
+                if key in self.ignore_feature_keys:
                     # Not aggregating keys declared in the ignore_feature_keys.
                     continue
                 stats_aggregated[key].append(value)
@@ -1390,12 +1413,13 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 #     f"[LerobotMultiDataset] Filling {self.dataset_missing_features[dataset_index]} for dataset {dataset_index} when computing stats."
                 # )
                 for key in self.dataset_missing_features[dataset_index].keys():
-                    if self.ignore_feature_keys is not None and key in self.ignore_feature_keys:
+                    if key in self.ignore_feature_keys:
                         # Not aggregating keys declared in the ignore_feature_keys.
                         continue
                     stats_aggregated[key].append(None)
         # logging.info(f"[LerobotMultiDataset] Stats aggregated: {stats_aggregated}")
         for key, values in stats_aggregated.items():
+            # logging.info(f"[LerobotMultiDataset] Aggregating stats for key: {key}, values: {values}")
             assert len(values) == len(self.datasets), \
                 f"Number of datasets ({len(self.datasets)}) does not match the number of values ({len(values)}) for key: {key}."
             self._stats[key] = self._aggregate_single_feature_stats(
@@ -1471,19 +1495,21 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             case "fill":
                 if dataset_idx in self.dataset_missing_features:
                     for key, value in self.dataset_missing_features[dataset_idx].items():
-                        if self.ignore_feature_keys is not None and key in self.ignore_feature_keys:
+                        if key in self.ignore_feature_keys:
                             # Not filling keys declared in the ignore_feature_keys.
                             continue
-                        item[key] = torch.zeros(
-                            value["shape"],
-                            dtype=value["dtype"],
-                        )
-                        logging.debug(f"[LerobotMultiDataset] Filled missing feature: {key} with shape {item[key].shape} and dtype {item[key].dtype}.")
+                        item[key] = torch.zeros(value["shape"], dtype=value["dtype"])
+                        if self.load_padding_mask:
+                            # Indicates that this key is padded with invalid values.
+                            item[f"{key}_padding_mask"] = torch.ones(value["shape"][0], dtype=torch.bool)
+                        # logging.info(
+                        #     f"[LerobotMultiDataset] Filled missing feature: {key} with shape {item[key].shape} and dtype {item[key].dtype}."
+                        # )
             case "discard":
                 for key in self.uncommon_features:
                     if key in item:
                         del item[key]
-                        logging.debug(f"[LerobotMultiDataset] Discarded uncommon feature: {key}.")
+                        # logging.info(f"[LerobotMultiDataset] Discarded uncommon feature: {key}.")
             case _:
                 raise ValueError(f"Invalid uncommon feature handling method: {self.uncommon_feature_handling}.")
         return item
@@ -1497,8 +1523,13 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             step_idx = idx - index_offset
         else:
             dataset_idx, step_idx = self.sample_step(idx)
-        logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
+        # logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
         item = self.datasets[int(dataset_idx)][int(step_idx)]
+        if self.load_padding_mask:
+            item = {
+                **item,
+                **self.preset_padding_dict,
+            }
         item = self._feature_conflict_handling(item, dataset_idx)
 
         # As the filled missing features are not post-processed, we need to do it here.
@@ -1528,7 +1559,11 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         select_stats_from_datasets: List[int] | None = None,
     ) -> Dict[str, torch.Tensor]:
         # Number of dimensions (assuming consistent across tasks)
-        feature_shape = feature_stats_per_dataset[0]["mean"].shape
+        for i in range(len(feature_stats_per_dataset)):
+            if feature_stats_per_dataset[i] is not None:
+                # This is the first non-None feature stats.
+                feature_shape = feature_stats_per_dataset[i]["mean"].shape
+                break
 
         # Initialize accumulators for means and variances
         weighted_means = torch.zeros(feature_shape)
@@ -1571,7 +1606,10 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         this_feature_dataset_weights /= this_feature_dataset_weights.sum()
 
         for dataset_index, stats in enumerate(feature_stats_per_dataset):
-            logging.debug(f"[LerobotMultiDataset] Aggregating stats from dataset {dataset_index} with weight {this_feature_dataset_weights[dataset_index]}.")
+            # logging.debug(
+            #     f"[LerobotMultiDataset] Aggregating stats from dataset {dataset_index} "
+            #     f"with weight {this_feature_dataset_weights[dataset_index]}."
+            # )
             w_i = this_feature_dataset_weights[dataset_index]
             if w_i == 0:
                 # stats is none.
