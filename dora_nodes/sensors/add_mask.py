@@ -32,6 +32,26 @@ def create_mask_around_point(mask, x, y, pixel_size=15):
     return mask
 
 
+def create_mask_from_boundaries(mask, boundaries):
+    """Create mask using precise cell boundaries from corner detection"""
+    left = int(boundaries["left"])
+    top = int(boundaries["top"])
+    right = int(boundaries["right"])
+    bottom = int(boundaries["bottom"])
+
+    # Ensure boundaries are within image bounds
+    height, width = mask.shape[:2]
+    left = max(0, left)
+    top = max(0, top)
+    right = min(width, right)
+    bottom = min(height, bottom)
+
+    # Set the cell region to white
+    mask[top:bottom, left:right, :] = 255
+
+    return mask
+
+
 def main():
     node = Node()
     all_points = []
@@ -61,32 +81,80 @@ def main():
                 # Create mask overlay for visualization with boxes
                 if all_points:  # Only if there are points
                     for point in all_points:
-                        if len(point) == 3:  # [action_type, x, y]
-                            action_type, px, py = point
+                        boundaries = None
+
+                        if len(point) == 4:  # [action_type, x, y, boundaries]
+                            action_type, px, py, boundaries = point
+                        elif (
+                            len(point) == 3
+                        ):  # [action_type, x, y] or [x, y, boundaries]
+                            if isinstance(point[2], dict):  # [x, y, boundaries]
+                                px, py, boundaries = point
+                                action_type = None
+                            else:  # [action_type, x, y]
+                                action_type, px, py = point
                         elif len(point) == 2:  # [x, y]
                             px, py = point
                             action_type = None
                         else:
                             continue  # Skip invalid points
-                        mask = create_mask_around_point(
-                            mask, px, py, pixel_size=pixel_size
-                        )                            
-                        if action_type is not None:
-                            box_size = 30
+
+                        # Create mask using boundaries if available, otherwise use pixel size
+                        if boundaries and "left" in boundaries:
+                            mask = create_mask_from_boundaries(mask, boundaries)
+                            # Get actual cell dimensions for visualization
+                            cell_left = int(boundaries["left"])
+                            cell_top = int(boundaries["top"])
+                            cell_right = int(boundaries["right"])
+                            cell_bottom = int(boundaries["bottom"])
+                        else:
+                            mask = create_mask_around_point(
+                                mask, px, py, pixel_size=pixel_size
+                            )
+                            # Use fixed size for visualization
+                            box_size = pixel_size
                             half_size = box_size // 2
-                            x1, y1 = px - half_size, py - half_size
-                            x2, y2 = px + half_size, py + half_size
-                            
+                            cell_left, cell_top = px - half_size, py - half_size
+                            cell_right, cell_bottom = px + half_size, py + half_size
+
+                        # Draw visualization based on action type
+                        if action_type is not None:
                             if action_type == "pick":
-                                # Green box for pick action
-                                cv2.circle(vis_image, (px, py), 4, (0, 255, 0), -1)
-                                cv2.rectangle(vis_image, (x1, y1), (x2, y2), (0, 255, 0), 3)
+                                # Green circle for pick action
+                                cv2.circle(
+                                    vis_image, (cell_left, cell_top), 4, (0, 255, 0), -1
+                                )
+                                cv2.circle(
+                                    vis_image,
+                                    (cell_right, cell_bottom),
+                                    4,
+                                    (0, 255, 0),
+                                    -1,
+                                )
                             elif action_type == "place":
-                                cv2.circle(vis_image, (px, py), 4, (255, 0, 0), -1)
-                                cv2.rectangle(vis_image, (x1, y1), (x2, y2), (255, 0, 0), 3)
+                                # Red circle for place action
+                                cv2.circle(
+                                    vis_image, (cell_left, cell_top), 4, (0, 0, 255), -1
+                                )
+                                cv2.circle(
+                                    vis_image,
+                                    (cell_right, cell_bottom),
+                                    4,
+                                    (0, 0, 255),
+                                    -1,
+                                )
                         else:
                             # For points without action type, just draw the mask
                             cv2.circle(vis_image, (px, py), 4, (0, 0, 255), -1)
+                            if boundaries:
+                                cv2.rectangle(
+                                    vis_image,
+                                    (cell_left, cell_top),
+                                    (cell_right, cell_bottom),
+                                    (0, 0, 255),
+                                    2,
+                                )
+
                             # Blend mask with visualization image
                             alpha = 0.3  # Transparency factor
                             vis_image = cv2.addWeighted(vis_image, 1, mask, alpha, 0)
@@ -113,17 +181,42 @@ def main():
                         y = int(coord_data["intersectionPoint"]["y"])
                         action_type = coord_data.get("action_type")
 
+                        # Check for enhanced boundary information from corner detection
+                        cell_boundaries = coord_data.get("cell_boundaries")
+                        precise_boundaries = coord_data.get("precise_boundaries")
+
                         # Validate coordinates
                         if 0 <= x < image_width and 0 <= y < image_height:
+                            # Store point with boundary information if available
                             if action_type is not None:
                                 point = [action_type, x, y]
                             else:
                                 point = [x, y]
 
+                            # Add boundary information if available
+                            if (
+                                cell_boundaries
+                                and cell_boundaries.get("source") == "corner_detection"
+                            ):
+                                point.append(cell_boundaries)
+                                print(
+                                    f"[AddMask] Added point with corner detection boundaries: ({x}, {y})"
+                                )
+                            elif (
+                                precise_boundaries
+                                and precise_boundaries.get("source")
+                                == "corner_detection"
+                            ):
+                                point.append(precise_boundaries)
+                                print(
+                                    f"[AddMask] Added point with precise boundaries: ({x}, {y})"
+                                )
+                            else:
+                                print(
+                                    f"[AddMask] Added pixel point {len(all_points) + 1}: ({x}, {y})"
+                                )
+
                             all_points.append(point)
-                            print(
-                                f"[AddMask] Added pixel point {len(all_points)}: ({x}, {y})"
-                            )
                         else:
                             print(f"[AddMask] Invalid pixel coordinates: ({x}, {y})")
 
