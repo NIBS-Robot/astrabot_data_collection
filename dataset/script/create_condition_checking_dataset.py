@@ -86,7 +86,7 @@ class ConditionItemExtractor:
                     
                     # Save as PNG
                     frame_image = Image.fromarray(frame_np)
-                    img_path = video_key / f"{frame_index}.png"
+                    img_path = video_dir / f"{frame_index}.png"
                     frame_image.save(img_path)
                     img_list.append(str(img_path))
             
