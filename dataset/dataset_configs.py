@@ -110,6 +110,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     datasets: List[TrainLeRobotDatasetConfig]
     select_stats_from_datasets: List[int] | None = None
     load_additional_info: bool = False
+    load_padding_mask: bool = False
     load_prompt: bool = True
     image_transforms: ImageAugmentationsConfig = field(
         default_factory=ImageAugmentationsConfig
@@ -167,6 +168,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
             datasets=datasets_instances,
+            load_padding_mask=self.load_padding_mask,
             select_stats_from_datasets=self.select_stats_from_datasets,
             uncommon_feature_handling=self.uncommon_feature_handling,
             percentile_mixing_method=self.percentile_mixing_method,
