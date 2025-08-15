@@ -12,9 +12,9 @@ Description:
 import abc
 import draccus
 from dataclasses import dataclass, field
-from typing import Optional, Callable, Dict, List, Tuple
-from robot_common.utils.torchvision_util import ImageAugmentationsConfig
+from typing import Optional, Dict, List, Tuple
 from robot_common.robot_setups import RobotSetupConfig
+from robot_common.utils.torchvision_util import ImageAugmentationsConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 
 
