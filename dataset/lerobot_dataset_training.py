@@ -175,10 +175,13 @@ class LeRobotSingleDataset(BaseDataset):
         # - Assumption: the data postprocess is the same for all datasets, operation is on the remapped keys.
         # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
         self.feature_key_remapping = feature_key_remapping
+
         self.ignore_feature_keys = (
             robot_setup_config.ignore_feature_keys
-            if self.feature_key_remapping is None
+            if self.feature_key_remapping is None and robot_setup_config.ignore_feature_keys is not None
             else [self._inverse_remap_feature_key(key) for key in robot_setup_config.ignore_feature_keys]
+            if robot_setup_config.ignore_feature_keys is not None
+            else None
         )
 
         # TODO: We are not sure about if overriding the action relativity still works.
@@ -876,7 +879,7 @@ class LeRobotSingleDataset(BaseDataset):
             #     # if key != "states":  # Exclude states field as it's not used in training
             #     filtered_item[key] = value
             # return filtered_item
-            return item
+            return self.dataset_postprocess(item)
         # 2. Get video frames
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
@@ -1377,7 +1380,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     # If we ignore the uncommon features, we will not aggregate them.
                     # logging.debug(f"[LerobotMultiDataset] Discarding uncommon feature: {key} when computing stats.")
                     continue
-                if key in self.ignore_feature_keys:
+                if self.ignore_feature_keys is not None and key in self.ignore_feature_keys:
                     # Not aggregating keys declared in the ignore_feature_keys.
                     continue
                 stats_aggregated[key].append(value)
@@ -1387,7 +1390,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 #     f"[LerobotMultiDataset] Filling {self.dataset_missing_features[dataset_index]} for dataset {dataset_index} when computing stats."
                 # )
                 for key in self.dataset_missing_features[dataset_index].keys():
-                    if key in self.ignore_feature_keys:
+                    if self.ignore_feature_keys is not None and key in self.ignore_feature_keys:
                         # Not aggregating keys declared in the ignore_feature_keys.
                         continue
                     stats_aggregated[key].append(None)
@@ -1468,7 +1471,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             case "fill":
                 if dataset_idx in self.dataset_missing_features:
                     for key, value in self.dataset_missing_features[dataset_idx].items():
-                        if key in self.ignore_feature_keys:
+                        if self.ignore_feature_keys is not None and key in self.ignore_feature_keys:
                             # Not filling keys declared in the ignore_feature_keys.
                             continue
                         item[key] = torch.zeros(
