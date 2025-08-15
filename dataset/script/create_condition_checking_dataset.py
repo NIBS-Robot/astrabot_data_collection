@@ -129,28 +129,46 @@ class ConditionItemExtractor:
                 # Save video frames and get image paths
                 try:
                     for idx in selected_indices:
-                        for i in range(2):
-                            conversation_id = idx*10+i
-                            images = self.save_video_frames(idx)
-                            print(i)
-                            if i == 0:
-                                answer = True
-                                if idx == 0 or self.dataset[idx-1]["task"] != self.dataset[idx]["task"]:
-                                    condition = self.get_initial_conditon(idx)
-                                else:
-                                    condition = self.get_terminal_conditon(idx)
-                            else:
-                                if idx == 0 or self.dataset[idx-1]["task"] != self.dataset[idx]["task"]:
-                                    condition = self.get_terminal_conditon(idx)
-                                    print("False label detected")
-                                    answer = False
-                                else:
-                                    continue
-                            
-                            conversation = self.generate_conversation_template(condition, images, answer, conversation_id)
+                        images = self.save_video_frames(idx)
+                        
+                        # Determine frame position in skill
+                        is_first_frame = (idx == 0 or self.dataset[idx-1]["task"] != self.dataset[idx]["task"])
+                        is_last_frame = (idx == len(self.dataset)-1 or self.dataset[idx+1]["task"] != self.dataset[idx]["task"])
+                        is_middle_frame = (not is_first_frame and not is_last_frame and 
+                                         self.dataset[idx-1]["task"] == self.dataset[idx]["task"] and 
+                                         self.dataset[idx+1]["task"] == self.dataset[idx]["task"])
+                        
+                        if is_first_frame:
+                            # First frame: test both initial condition (True) and terminal condition (False)
+                            # Initial condition conversation (ground truth: True)
+                            conversation_id = f"{idx}_initial"
+                            condition = self.get_initial_conditon(idx)
+                            conversation = self.generate_conversation_template(condition, images, True, conversation_id)
                             conversations.append(conversation)
+                            logging.info(f"Created first frame conversation with initial condition: '{condition}' -> True")
                             
-                            logging.info(f"Created conversation {i+1} with condition: '{condition}' -> {answer}")
+                            # Terminal condition conversation (ground truth: False)
+                            conversation_id = f"{idx}_terminal"
+                            condition = self.get_terminal_conditon(idx)
+                            conversation = self.generate_conversation_template(condition, images, False, conversation_id)
+                            conversations.append(conversation)
+                            logging.info(f"Created first frame conversation with terminal condition: '{condition}' -> False")
+                            
+                        elif is_middle_frame:
+                            # Middle frame: test terminal condition (ground truth: False)
+                            conversation_id = f"{idx}_middle"
+                            condition = self.get_terminal_conditon(idx)
+                            conversation = self.generate_conversation_template(condition, images, False, conversation_id)
+                            conversations.append(conversation)
+                            logging.info(f"Created middle frame conversation with terminal condition: '{condition}' -> False")
+                            
+                        elif is_last_frame:
+                            # Final frame: test terminal condition (ground truth: True)
+                            conversation_id = f"{idx}_final"
+                            condition = self.get_terminal_conditon(idx)
+                            conversation = self.generate_conversation_template(condition, images, True, conversation_id)
+                            conversations.append(conversation)
+                            logging.info(f"Created final frame conversation with terminal condition: '{condition}' -> True")
                         
                 except Exception as e:
                     logging.warning(f"Failed to process frame indices {selected_indices}: {e}")
@@ -188,7 +206,7 @@ def main():
                        help="Path to the LeRobot dataset")
     parser.add_argument("--output_path", type=str, required=True,
                        help="Path to save the generated conversation dataset (JSONL format)")
-    parser.add_argument("--num_samples", type=int, default=10,
+    parser.add_argument("--num_samples", type=int, default=100,
                        help="Number of conversation samples to generate")
     parser.add_argument("--item_key", type=str, default="observation.images.top",
                        help="Key for extracting images from dataset items")
