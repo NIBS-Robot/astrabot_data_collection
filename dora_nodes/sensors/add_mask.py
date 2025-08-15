@@ -99,8 +99,12 @@ def main():
                         else:
                             continue  # Skip invalid points
 
-                        # Create mask using boundaries if available, otherwise use pixel size
-                        if boundaries and "left" in boundaries:
+                        # Use precise boundaries ONLY for PLACE actions
+                        if (
+                            action_type == "place"
+                            and boundaries
+                            and "left" in boundaries
+                        ):
                             mask = create_mask_from_boundaries(mask, boundaries)
                             # Get actual cell dimensions for visualization
                             cell_left = int(boundaries["left"])
@@ -108,6 +112,7 @@ def main():
                             cell_right = int(boundaries["right"])
                             cell_bottom = int(boundaries["bottom"])
                         else:
+                            # Use fixed size for PICK actions, manual clicks, or when no boundaries
                             mask = create_mask_around_point(
                                 mask, px, py, pixel_size=pixel_size
                             )
