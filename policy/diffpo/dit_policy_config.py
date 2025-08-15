@@ -38,8 +38,8 @@ class DiffPoDiTConfig(PreTrainedConfig):
     normalization_mapping: dict[str, NormalizationMode] = field(
         default_factory=lambda: {
             FeatureType.VISUAL: NormalizationMode.MIN_MAX,
-            FeatureType.STATE: NormalizationMode.Q99,
-            ActionType.POSE_GRIPPER: NormalizationMode.Q99,
+            FeatureType.STATE: NormalizationMode.MIN_MAX,
+            ActionType.POSE_GRIPPER: NormalizationMode.MIN_MAX,
         }
     )
 
