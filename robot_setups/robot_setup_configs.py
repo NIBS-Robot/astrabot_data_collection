@@ -10,7 +10,7 @@ Description:
 """
 import logging
 import draccus
-from typing import Any, Dict, List
+from typing import Dict, List
 from dataclasses import dataclass, field
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
