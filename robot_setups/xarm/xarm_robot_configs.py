@@ -57,7 +57,8 @@ class XarmWsgConfig(RobotConfig):
                     "degrees": False,
                     "euler_in_rpy": True,
                 },
-                shape=(6,), fps=50
+                shape=(6,),
+                fps=50,
             ),
             OBS_STATE_GRIPPER: PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
@@ -183,7 +184,7 @@ class XarmDualConfig(RobotConfig):
                     "euler_in_rpy": True,
                 },
                 shape=(6,),
-                fps=50
+                fps=50,
             ),
             f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE,
@@ -193,7 +194,8 @@ class XarmDualConfig(RobotConfig):
                     "degrees": False,
                     "euler_in_rpy": True,
                 },
-                shape=(6,), fps=50
+                shape=(6,),
+                fps=50,
             ),
             f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
@@ -282,7 +284,8 @@ class XarmMobileDualConfig(RobotConfig):
                     "degrees": False,
                     "euler_in_rpy": True,
                 },
-                shape=(6,), fps=50
+                shape=(6,),
+                fps=50,
             ),
             f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE,
@@ -292,7 +295,8 @@ class XarmMobileDualConfig(RobotConfig):
                     "degrees": False,
                     "euler_in_rpy": True,
                 },
-                shape=(6,), fps=50
+                shape=(6,),
+                fps=50,
             ),
             f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
@@ -352,9 +356,9 @@ class XarmMobileDualMaskConfig(RobotConfig):
     # Observations comming out of this robot config.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
-            f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
+            # f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
+            #     dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+            # ),
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'wrist'}": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
@@ -384,7 +388,8 @@ class XarmMobileDualMaskConfig(RobotConfig):
                     "degrees": False,
                     "euler_in_rpy": True,
                 },
-                shape=(6,), fps=50
+                shape=(6,),
+                fps=50,
             ),
             f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE,
@@ -394,7 +399,8 @@ class XarmMobileDualMaskConfig(RobotConfig):
                     "degrees": False,
                     "euler_in_rpy": True,
                 },
-                shape=(6,), fps=50
+                shape=(6,),
+                fps=50,
             ),
             f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50

@@ -23,8 +23,8 @@ from collections import deque
 import cv2
 from datetime import datetime
 from robot_common.utils.dora import DoraImageCodec, RGB8
-from robot_common.robot_setups import RobotSetupConfig
-from robot_common.constants import OBS_IMAGE_PREFIX
+# from robot_common.robot_setups import RobotSetupConfig
+# from robot_common.constants import OBS_IMAGE_PREFIX
 
 numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
 sys.path.insert(0, numpy_path_in_mamba)
@@ -38,64 +38,64 @@ cv2.setNumThreads(1)
 #     """
 #     Parse NODE_ID environment variable to extract robot type and observation key,
 #     then get the corresponding configuration from robot setup.
-    
+
 #     Expected NODE_ID format: {robot_type}_{observation_key}
 #     e.g., "xarm_dual_observation_images_left_eye"
-    
+
 #     Returns:
 #         tuple: (IMAGE_WIDTH, IMAGE_HEIGHT, FPS) from robot config
 #     """
 #     node_id = os.getenv("NODE_ID", "")
-    
+
 #     # Default fallback values
 #     default_width, default_height, default_fps = 640, 480, 30
-    
+
 #     if not node_id:
 #         print("[WARN] NODE_ID not set, using default camera configuration")
 #         return default_width, default_height, default_fps
-    
+
 #     try:
 #         # Parse NODE_ID to extract robot type and observation key
 #         # Expected format: {robot_type}_{observation_key}
 #         # e.g., "xarm_dual_observation_images_left_eye"
-        
+
 #         # Find the robot type by looking for known robot types
 #         known_robot_types = ["xarm_dual", "xarm_wsg", "xarm_mobile_dual", "xarm_mobile_dual_mask", "evt1c_arm"]
 #         robot_type = None
 #         observation_key = None
-        
+
 #         for rt in known_robot_types:
 #             if node_id.startswith(rt + "_"):
 #                 robot_type = rt
 #                 observation_key = node_id[len(rt) + 1:]  # Remove robot_type + "_"
 #                 break
-        
+
 #         if not robot_type or not observation_key:
 #             print(f"[WARN] Could not parse NODE_ID '{node_id}', using default camera configuration")
 #             return default_width, default_height, default_fps
-        
+
 #         # Get robot setup configuration
 #         robot_setup_config = RobotSetupConfig.get_task_config(robot_type)
-        
+
 #         # Look for the observation key in sensor features
 #         sensor_features = robot_setup_config.sensor_features
-        
+
 #         if observation_key in sensor_features:
 #             feature_meta = sensor_features[observation_key]
 #             height, width, channels = feature_meta.shape  # Shape is (height, width, channels)
 #             fps = feature_meta.fps
-            
+
 #             print(f"[INFO] Loaded camera config from robot setup '{robot_type}':")
 #             print(f"  Observation key: {observation_key}")
 #             print(f"  Resolution: {width}x{height}")
 #             print(f"  FPS: {fps}")
-            
+
 #             return width, height, fps
 #         else:
 #             print(f"[WARN] Observation key '{observation_key}' not found in robot config '{robot_type}'")
 #             print(f"  Available keys: {list(sensor_features.keys())}")
 #             return default_width, default_height, default_fps
-            
+
 #     except Exception as e:
 #         print(f"[ERROR] Failed to parse robot config from NODE_ID '{node_id}': {e}")
 #         return default_width, default_height, default_fps
@@ -130,7 +130,9 @@ VISUALIZE_DEPTH = bool(int(os.getenv("VISUALIZE_DEPTH", "0")))
 DEPTH_FILTER = bool(int(os.getenv("DEPTH_FILTER", "1")))
 
 # A simplified map of resolution strings to ZED resolution enums
-ZED_RESOLUTION_STR = os.getenv("ZED_RESOLUTION", "HD720").upper()  # Changed to HD720 to match our config
+ZED_RESOLUTION_STR = os.getenv(
+    "ZED_RESOLUTION", "HD720"
+).upper()  # Changed to HD720 to match our config
 RESOLUTION_MAP = {
     "HD2K": sl.RESOLUTION.HD2K,
     "HD1080": sl.RESOLUTION.HD1080,
