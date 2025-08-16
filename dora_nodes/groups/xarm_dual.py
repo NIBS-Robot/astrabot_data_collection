@@ -11,7 +11,7 @@ from robot_common.dora_nodes.sensors.single_zed_node import SingleZedNode
 from robot_common.dora_nodes.sensors.webcam_node import WebCamNode
 
 
-class XArmDual(NodeGroupChild):
+class XArmDualGroup(NodeGroupChild):
     """XArm dual hardware node group.
 
     Members:
@@ -22,8 +22,9 @@ class XArmDual(NodeGroupChild):
         - left_wrist_camera
     """
 
-    def model_post_init(self, __context):
-        """Initialize variables we'll use later."""
+    id: str = "xarm_dual"
+
+    def _nodes(self):
         self.control_left = XArmDualControlNodeConfig(
             id="control_left", xarm_ip="192.168.10.241", teleop_mode=True
         )
@@ -86,9 +87,6 @@ class XArmDual(NodeGroupChild):
             },
         )
 
-        super().model_post_init(__context)
-
-    def _nodes(self):
         return [
             self.control_left,
             self.control_right,
