@@ -15,9 +15,81 @@ from robot_data_collection.node.teleop.streaming.livekit_streaming.livekit_teleo
 import pyarrow as pa
 from collections import deque
 import os
+from robot_runtime.dora import (
+    DoraNodeChild,
+    TimerOutput,
+    NodeOutput,
+    NodeInput,
+    PythonSource,
+)
 
 GRIPPER_MODE = int(os.getenv("GRIPPER_MODE", "0"))
 # PUBLISH_NULL_ACTION = os.getenv("PUBLISH_NULL_ACTION", "0") == "1"
+
+
+class TeleopLivekitNodeConfig(DoraNodeChild):
+    def _source(self):
+        return PythonSource("robot_data_collection.node.teleop.teleop_livekit_node")
+
+    def _inputs(self):
+        return [
+            NodeInput(name="tick", data_type="timer").with_source(
+                TimerOutput(interval="millis/5")
+            ),
+            NodeInput(name="stop"),
+            NodeInput(name="teleop_raw_data"),
+        ]
+
+    def _outputs(self):
+        return [
+            # Actions: pose + quat + gripper =  3 + 4 + 1
+            NodeOutput(name="Action_R"),
+            NodeOutput(name="Action_L"),
+            NodeOutput(name="Action_Head"),
+            # Buttons: Boolean
+            NodeOutput(name="Button_A"),
+            NodeOutput(name="Button_B"),
+            NodeOutput(name="Button_X"),
+            NodeOutput(name="Button_Y"),
+            NodeOutput(name="Button_RJS"),
+            NodeOutput(name="Button_LJS"),
+            # Pressed to switch the gripper pose (true, false)
+            NodeOutput(name="Button_Trigger_R"),
+            NodeOutput(name="Button_Trigger_L"),
+            # Touch Buttons: Boolean
+            NodeOutput(name="Button_Touch_A"),
+            NodeOutput(name="Button_Touch_B"),
+            NodeOutput(name="Button_Touch_X"),
+            NodeOutput(name="Button_Touch_Y"),
+            NodeOutput(name="Button_Touch_RJS"),
+            NodeOutput(name="Button_Touch_LJS"),
+            NodeOutput(name="Button_Touch_IndexTrigger_R"),
+            NodeOutput(name="Button_Touch_IndexTrigger_L"),
+            # Axes: Float
+            NodeOutput(name="Axis_IndexTrigger_R"),
+            NodeOutput(name="Axis_IndexTrigger_L"),
+            NodeOutput(name="Axis_HandTrigger_R"),
+            NodeOutput(name="Axis_HandTrigger_L"),
+            NodeOutput(name="Axis_RJS"),
+            NodeOutput(name="Axis_LJS"),
+            # Safety and Status
+            NodeOutput(name="isSafe_R"),
+            NodeOutput(name="isSafe_L"),
+            # Pose to Calibration Base
+            NodeOutput(name="Pose_to_CalibrationBase_R"),
+            NodeOutput(name="Pose_to_CalibrationBase_L"),
+            NodeOutput(name="Pose_to_CalibrationBase_Head"),
+            # Function States
+            NodeOutput(name="Function_Calibrate"),
+            NodeOutput(name="Function_CurrentMode"),
+            NodeOutput(name="Fun_status_corrected"),
+            NodeOutput(name="Fun_status_abort"),
+            NodeOutput(name="Fun_status_smooth"),
+            NodeOutput(name="Fun_status_fail"),
+            NodeOutput(name="Fun_exit"),
+        ]
+
+    # TODO: add config
 
 
 class TeleopAllInOneNode:
