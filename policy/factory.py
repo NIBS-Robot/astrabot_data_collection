@@ -237,6 +237,7 @@ def make_training_policy(
             "config": cfg,
         }
         ema_policy = policy.from_pretrained(**kwargs)
+        ema_policy = ema_policy.to(device)
         logging.info(colored(f"[make_training_policy] Loaded EMA model from {model_id}.", "green"))
     # Initialize the EMA model.
     ema = EMAAveragedModel(
