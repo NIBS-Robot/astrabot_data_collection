@@ -40,8 +40,12 @@ class EpisodeMetaSampler(torch.utils.data.Sampler):
             this_episode_meta_value = dataset.meta.episodes[ep_idx][episode_meta_key]
             if this_episode_meta_value in episode_meta_values:
                 self.valid_indices.extend(
-                    list(range(dataset.episode_data_index["from"][local_idx],
-                          dataset.episode_data_index["to"][local_idx]))
+                    list(
+                        range(
+                            dataset.episode_data_index["from"][local_idx],
+                            dataset.episode_data_index["to"][local_idx],
+                        )
+                    )
                 )
                 # self.valid_indices.extend(valid_indices)
         # print(self.valid_indices)
@@ -112,11 +116,17 @@ class EpisodeIndexSampler(torch.utils.data.Sampler):
 
 
 class FrameSamplerByRate(torch.utils.data.Sampler):
-    def __init__(self, dataset: LeRobotSingleDataset, filter_index: str, filter_value: int, rate: float = 0.1):
-        '''
+    def __init__(
+        self,
+        dataset: LeRobotSingleDataset,
+        filter_index: str,
+        filter_value: int,
+        rate: float = 0.1,
+    ):
+        """
         Sample the frame based on frame index on frame level.
         The rate is the ratio of the number of frames with refined = 0 to the total number of frames.
-        '''
+        """
         self.refined_indices = []
         self.original_indices = []
         self.rate = rate
@@ -144,7 +154,7 @@ class FrameSamplerByRate(torch.utils.data.Sampler):
         if len(self.original_indices) > 0:
             print(len(self.original_indices))
             random.shuffle(self.original_indices)
-            OI = self.original_indices[0: int(len(self.original_indices) * self.rate)]
+            OI = self.original_indices[0 : int(len(self.original_indices) * self.rate)]
         else:
             OI = []
         assert len(RI) + len(OI) > 0, "No frames to sample"
@@ -283,13 +293,16 @@ class EpisodeInterConsecutiveSampler(torch.utils.data.Sampler):
     def __len__(self) -> int:
         return self.num_indices
 
+
 class TaskLabeledSegmentSampler(torch.utils.data.Sampler):
     def __init__(
         self,
         dataset: LeRobotSingleDataset,
-        breakpoint_key: str = "breakpoints", # Key for breakpoints in episode metadata
-        status_key: str = "task_status",     # Key for task statuses in episode metadata
-        acceptable_statuses: List[str] = ["success"], # List of statuses to consider as usable
+        breakpoint_key: str = "breakpoints",  # Key for breakpoints in episode metadata
+        status_key: str = "task_status",  # Key for task statuses in episode metadata
+        acceptable_statuses: List[str] = [
+            "success"
+        ],  # List of statuses to consider as usable
         shuffle: bool = True,
     ):
         """
@@ -312,7 +325,7 @@ class TaskLabeledSegmentSampler(torch.utils.data.Sampler):
             acceptable_statuses: List of status strings considered usable.
             shuffle: Whether to shuffle the final list of frame indices.
         """
-        super().__init__(dataset) # Call to superclass constructor
+        super().__init__(dataset)  # Call to superclass constructor
         self.dataset = dataset
         self.shuffle = shuffle
         self.epoch = 0
@@ -320,40 +333,71 @@ class TaskLabeledSegmentSampler(torch.utils.data.Sampler):
         total_segments_skipped_due_to_status = 0
 
         # Ensure dataset has the necessary attributes
-        if not all(hasattr(dataset, attr) for attr in ['episodes', 'meta', 'episode_data_index']) or \
-           not hasattr(dataset.meta, 'episodes'):
-            logging.error("TaskLabeledSegmentSampler: Dataset object is missing required attributes. Cannot initialize.")
+        if not all(
+            hasattr(dataset, attr)
+            for attr in ["episodes", "meta", "episode_data_index"]
+        ) or not hasattr(dataset.meta, "episodes"):
+            logging.error(
+                "TaskLabeledSegmentSampler: Dataset object is missing required attributes. Cannot initialize."
+            )
             return
 
         loaded_episodes_original_indices = dataset.episodes
-        episode_data_index_map = dataset.episode_data_index 
+        episode_data_index_map = dataset.episode_data_index
 
-        for local_list_idx, original_ep_idx in enumerate(loaded_episodes_original_indices):
-            ep_meta = next((meta for meta in dataset.meta.episodes if meta["episode_index"] == original_ep_idx), None)
+        for local_list_idx, original_ep_idx in enumerate(
+            loaded_episodes_original_indices
+        ):
+            ep_meta = next(
+                (
+                    meta
+                    for meta in dataset.meta.episodes
+                    if meta["episode_index"] == original_ep_idx
+                ),
+                None,
+            )
 
             if ep_meta is None:
-                logging.warning(f"TaskLabeledSegmentSampler: Metadata for ep_idx {original_ep_idx} not found. Skipping.")
+                logging.warning(
+                    f"TaskLabeledSegmentSampler: Metadata for ep_idx {original_ep_idx} not found. Skipping."
+                )
                 continue
 
-            global_start_of_original_ep_block = episode_data_index_map["from"][local_list_idx].item()
+            global_start_of_original_ep_block = episode_data_index_map["from"][
+                local_list_idx
+            ].item()
             original_ep_length = ep_meta.get("length")
             if original_ep_length is None:
-                logging.warning(f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} missing 'length'. Skipping.")
+                logging.warning(
+                    f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} missing 'length'. Skipping."
+                )
                 continue
 
             breakpoints_local = ep_meta.get(breakpoint_key, [])
             statuses_local = ep_meta.get(status_key, [])
 
             if not isinstance(breakpoints_local, list):
-                logging.warning(f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} '{breakpoint_key}' is not a list. Treating as no breakpoints.")
+                logging.warning(
+                    f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} '{breakpoint_key}' is not a list. Treating as no breakpoints."
+                )
                 breakpoints_local = []
-            
-            valid_breakpoints = sorted([bp for bp in breakpoints_local if isinstance(bp, int) and 0 <= bp < original_ep_length])
+
+            valid_breakpoints = sorted(
+                [
+                    bp
+                    for bp in breakpoints_local
+                    if isinstance(bp, int) and 0 <= bp < original_ep_length
+                ]
+            )
             if len(valid_breakpoints) != len(breakpoints_local):
-                 logging.debug(f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} had invalid/unsorted breakpoints. Original: {breakpoints_local}, Used: {valid_breakpoints}")
+                logging.debug(
+                    f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} had invalid/unsorted breakpoints. Original: {breakpoints_local}, Used: {valid_breakpoints}"
+                )
 
             segment_local_starts = [0] + [bp + 1 for bp in valid_breakpoints]
-            segment_local_ends = [bp for bp in valid_breakpoints] + [original_ep_length - 1]
+            segment_local_ends = [bp for bp in valid_breakpoints] + [
+                original_ep_length - 1
+            ]
             num_segments = len(segment_local_starts)
 
             segment_statuses_aligned: List[str | None] = [None] * num_segments
@@ -362,43 +406,52 @@ class TaskLabeledSegmentSampler(torch.utils.data.Sampler):
             elif isinstance(statuses_local, str) and num_segments == 1:
                 segment_statuses_aligned = [statuses_local]
             else:
-                logging.warning(f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} has mismatched '{status_key}' (len/type: {len(statuses_local) if isinstance(statuses_local, list) else type(statuses_local)}) and {num_segments} segments. Skipping this episode for sampling.")
-                #breakpoint()
-                continue 
-            
+                logging.warning(
+                    f"TaskLabeledSegmentSampler: Ep_idx {original_ep_idx} has mismatched '{status_key}' (len/type: {len(statuses_local) if isinstance(statuses_local, list) else type(statuses_local)}) and {num_segments} segments. Skipping this episode for sampling."
+                )
+                # breakpoint()
+                continue
+
             for seg_idx in range(num_segments):
                 local_seg_start = segment_local_starts[seg_idx]
                 local_seg_end = segment_local_ends[seg_idx]
                 seg_status = segment_statuses_aligned[seg_idx]
 
-                if local_seg_end < local_seg_start: 
+                if local_seg_end < local_seg_start:
                     continue
 
                 if seg_status is not None and seg_status in acceptable_statuses:
                     # Segment is usable by status.
                     # Convert local segment frame indices to global dataset indices
                     glob_seg_start = global_start_of_original_ep_block + local_seg_start
-                    glob_seg_end = global_start_of_original_ep_block + local_seg_end # Use full segment end
-                    
+                    glob_seg_end = (
+                        global_start_of_original_ep_block + local_seg_end
+                    )  # Use full segment end
+
                     frames_to_add = list(range(glob_seg_start, glob_seg_end + 1))
                     self.sampled_indices.extend(frames_to_add)
                     # logging.debug(f"Ep {original_ep_idx}, Seg {seg_idx} (status {seg_status}): Added {len(frames_to_add)} frames. Global range: [{glob_seg_start}, {glob_seg_end}]")
                 else:
-                    total_segments_skipped_due_to_status +=1
+                    total_segments_skipped_due_to_status += 1
                     # logging.debug(f"Ep {original_ep_idx}, Seg {seg_idx}: Skipped (status '{seg_status}' not in acceptable_statuses).")
-        
-        logging.info(f"TaskLabeledSegmentSampler: Sampled {len(self.sampled_indices)} frames total.")
-        if total_segments_skipped_due_to_status > 0:
-            logging.info(f"TaskLabeledSegmentSampler: Skipped {total_segments_skipped_due_to_status} segments due to unacceptable status.")
 
+        logging.info(
+            f"TaskLabeledSegmentSampler: Sampled {len(self.sampled_indices)} frames total."
+        )
+        if total_segments_skipped_due_to_status > 0:
+            logging.info(
+                f"TaskLabeledSegmentSampler: Skipped {total_segments_skipped_due_to_status} segments due to unacceptable status."
+            )
 
     def __iter__(self):
         # Return iterator over valid indices
-        indices = self.sampled_indices[:] # Use a copy
+        indices = self.sampled_indices[:]  # Use a copy
         if self.shuffle:
             generator = torch.Generator()
             generator.manual_seed(self.epoch)
-            perm = torch.randperm(len(indices), generator=generator).tolist() # Ensure it's a list of int
+            perm = torch.randperm(
+                len(indices), generator=generator
+            ).tolist()  # Ensure it's a list of int
             indices = [indices[i] for i in perm]
             self.epoch += 1
         return iter(indices)
@@ -421,7 +474,7 @@ class SkillSegmentSampler(torch.utils.data.Sampler):
     ):
         """
         Samples frames from segments of episodes where a specific skill is executed.
-        
+
         Args:
             dataset: LeRobotSingleDataset instance
             target_skill_id: The specific skill ID to sample (e.g. "xarm_mobile_dual.scoop_food_to_bowl_d7b1471b")
@@ -440,30 +493,49 @@ class SkillSegmentSampler(torch.utils.data.Sampler):
         total_segments_skipped_due_to_status = 0
 
         loaded_episodes_original_indices = dataset.episodes
-        #print(loaded_episodes_original_indices)
-        #breakpoint()
+        # print(loaded_episodes_original_indices)
+        # breakpoint()
         episode_data_index_map = dataset.episode_data_index
-        #print(episode_data_index_map)
-        #breakpoint()
+        # print(episode_data_index_map)
+        # breakpoint()
 
-        for local_list_idx, original_ep_idx in enumerate(loaded_episodes_original_indices):
-            ep_meta = next((meta for meta in dataset.meta.episodes if meta["episode_index"] == original_ep_idx), None)
-            
+        for local_list_idx, original_ep_idx in enumerate(
+            loaded_episodes_original_indices
+        ):
+            ep_meta = next(
+                (
+                    meta
+                    for meta in dataset.meta.episodes
+                    if meta["episode_index"] == original_ep_idx
+                ),
+                None,
+            )
+
             if ep_meta is None:
-                logging.warning(f"SkillSegmentSampler: Metadata for ep_idx {original_ep_idx} not found. Skipping.")
+                logging.warning(
+                    f"SkillSegmentSampler: Metadata for ep_idx {original_ep_idx} not found. Skipping."
+                )
                 continue
 
             # Get skill sequence and find target skill index
             skill_sequence = ep_meta.get(skill_sequence_key, [])
-            if not isinstance(skill_sequence, list) or target_skill_id not in skill_sequence:
+            if (
+                not isinstance(skill_sequence, list)
+                or target_skill_id not in skill_sequence
+            ):
                 continue  # Skip if skill sequence invalid or target skill not found
-            
+
             skill_idx = skill_sequence.index(target_skill_id)
-            
+
             # Get corresponding breakpoints
             breakpoints = ep_meta.get(breakpoint_key, [])
-            if not isinstance(breakpoints, list) or len(breakpoints) != len(skill_sequence) - 1:
-                logging.warning(f"SkillSegmentSampler: Ep_idx {original_ep_idx} has mismatched breakpoints. Skipping.")
+            if (
+                not isinstance(breakpoints, list)
+                or len(breakpoints) != len(skill_sequence) - 1
+            ):
+                logging.warning(
+                    f"SkillSegmentSampler: Ep_idx {original_ep_idx} has mismatched breakpoints. Skipping."
+                )
                 continue
 
             # Get status for this skill segment
@@ -472,27 +544,39 @@ class SkillSegmentSampler(torch.utils.data.Sampler):
                 if statuses[skill_idx] not in acceptable_statuses:
                     total_segments_skipped_due_to_status += 1
                     continue
-            
+
             # Calculate segment boundaries
             global_start_of_ep = episode_data_index_map["from"][local_list_idx].item()
             segment_start = breakpoints[skill_idx - 1] if skill_idx > 0 else 0
-            segment_end = breakpoints[skill_idx]-1 if skill_idx < len(breakpoints) else ep_meta.get("length", 0) - 1
-            
+            segment_end = (
+                breakpoints[skill_idx] - 1
+                if skill_idx < len(breakpoints)
+                else ep_meta.get("length", 0) - 1
+            )
+
             if segment_end <= segment_start:
                 continue
 
             # Add frames from this segment
-            frames_to_add = list(range(
-                global_start_of_ep + segment_start,
-                global_start_of_ep + segment_end + 1
-            ))
+            frames_to_add = list(
+                range(
+                    global_start_of_ep + segment_start,
+                    global_start_of_ep + segment_end + 1,
+                )
+            )
             self.sampled_indices.extend(frames_to_add)
             total_segments_found += 1
 
-        logging.info(f"SkillSegmentSampler: Found {total_segments_found} segments with skill '{target_skill_id}'")
+        logging.info(
+            f"SkillSegmentSampler: Found {total_segments_found} segments with skill '{target_skill_id}'"
+        )
         if total_segments_skipped_due_to_status > 0:
-            logging.info(f"SkillSegmentSampler: Skipped {total_segments_skipped_due_to_status} segments due to unacceptable status")
-        logging.info(f"SkillSegmentSampler: Total frames sampled: {len(self.sampled_indices)}")
+            logging.info(
+                f"SkillSegmentSampler: Skipped {total_segments_skipped_due_to_status} segments due to unacceptable status"
+            )
+        logging.info(
+            f"SkillSegmentSampler: Total frames sampled: {len(self.sampled_indices)}"
+        )
 
     def __iter__(self):
         indices = self.sampled_indices[:]  # Use a copy
@@ -507,21 +591,22 @@ class SkillSegmentSampler(torch.utils.data.Sampler):
     def __len__(self):
         return len(self.sampled_indices)
 
+
 class SkillTransitionSampler(torch.utils.data.Sampler):
     def __init__(
         self,
         dataset: LeRobotSingleDataset,
-        skill_sequence_key: str = "skill_sequence",
-        breakpoint_key: str = "breakpoints",
-        status_key: str = "task_status",
-        acceptable_statuses: List[str] = ["success"],
+        skill_sequence_key: str = "",
+        breakpoint_key: str = "frame_labels.breakpoints",
+        status_key: str = "quality",
+        acceptable_statuses: List[str] = ["smooth"],
         shuffle: bool = True,
     ):
         """
         Samples frames at skill transition points (breakpoints) from episodes.
         For each episode, it takes the first frame of each skill segment and the last frame
         of each skill segment.
-        
+
         Args:
             dataset: LeRobotSingleDataset instance
             skill_sequence_key: Key in episode metadata for skill sequence list
@@ -530,6 +615,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
             acceptable_statuses: List of status strings considered usable
             shuffle: Whether to shuffle the final list of frame indices
         """
+        #print("DEBUG: SkillTransitionSampler.__init__ called!")
         super().__init__(dataset)
         self.dataset = dataset
         self.shuffle = shuffle
@@ -541,27 +627,47 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
         loaded_episodes_original_indices = dataset.episodes
         episode_data_index_map = dataset.episode_data_index
 
-        for local_list_idx, original_ep_idx in enumerate(loaded_episodes_original_indices):
-            ep_meta = next((meta for meta in dataset.meta.episodes if meta["episode_index"] == original_ep_idx), None)
-            
+        for local_list_idx, original_ep_idx in enumerate(
+            loaded_episodes_original_indices
+        ):
+            #print(f"DEBUG: SkillTransitionSampler processing episode {original_ep_idx} (local index {local_list_idx})")
+            ep_meta = next(
+                (
+                    meta
+                    for meta in dataset.meta.episodes
+                    if meta["episode_index"] == original_ep_idx
+                ),
+                None,
+            )
+
             if ep_meta is None:
-                logging.warning(f"SkillTransitionSampler: Metadata for ep_idx {original_ep_idx} not found. Skipping.")
+                logging.warning(
+                    f"SkillTransitionSampler: Metadata for ep_idx {original_ep_idx} not found. Skipping."
+                )
                 continue
 
             # Get skill sequence
-            skill_sequence = ep_meta.get(skill_sequence_key, [])
-            if not isinstance(skill_sequence, list) or len(skill_sequence) < 2:
-                continue  # Skip if skill sequence invalid or too short
-            
+            skill_sequence = ep_meta["frame_labels"]["skill"]["skill_sequence"]
+            # if not isinstance(skill_sequence, list) or len(skill_sequence) < 2:
+            #     continue  # Skip if skill sequence invalid or too short
+
             # Get corresponding breakpoints
-            breakpoints = ep_meta.get(breakpoint_key, [])
-            if not isinstance(breakpoints, list) or len(breakpoints) != len(skill_sequence) - 1:
-                logging.warning(f"SkillTransitionSampler: Ep_idx {original_ep_idx} has mismatched breakpoints. Skipping.")
+            breakpoints = ep_meta["frame_labels"]["skill"]["breakpoints"]
+
+            if (
+                not isinstance(breakpoints, list)
+                or len(breakpoints) != len(skill_sequence) - 1
+            ):
+                logging.warning(
+                    f"SkillTransitionSampler: Ep_idx {original_ep_idx} has mismatched breakpoints. Skipping."
+                )
                 continue
 
             # Check for duplicate breakpoints
             if len(set(breakpoints)) != len(breakpoints):
-                logging.warning(f"SkillTransitionSampler: Ep_idx {original_ep_idx} has duplicate breakpoints {breakpoints}. Skipping.")
+                logging.warning(
+                    f"SkillTransitionSampler: Ep_idx {original_ep_idx} has duplicate breakpoints {breakpoints}. Skipping."
+                )
                 continue
 
             # Get status for this episode
@@ -570,37 +676,47 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
                 if not all(status in acceptable_statuses for status in statuses):
                     total_episodes_skipped_due_to_status += 1
                     continue
-            
+
             # Calculate global start of episode
             global_start_of_ep = episode_data_index_map["from"][local_list_idx].item()
             episode_length = ep_meta.get("length", 0)
-            
+
             # Create a set to track unique indices for this episode
             episode_indices = set()
-            
+
             # Add first frame of first skill
+            #print(f"DEBUG: SkillTransitionSampler processing episode {original_ep_idx}")
+            #breakpoint()
             episode_indices.add(global_start_of_ep)
-            
+
             # Add frames at each breakpoint
             for breakpoint in breakpoints:
                 if 0 <= breakpoint < episode_length:
                     # Last frame of previous skill ## TODO: hack for breakpoint 0, should only be one 0
-                    episode_indices.add(max(global_start_of_ep + breakpoint - 1, global_start_of_ep))
+                    episode_indices.add(
+                        max(global_start_of_ep + breakpoint - 1, global_start_of_ep)
+                    )
                     # First frame of next skill
                     episode_indices.add(global_start_of_ep + breakpoint)
-            
+
             # Add last frame of last skill
             episode_indices.add(global_start_of_ep + episode_length - 1)
-            
+
             # Add the sorted unique indices to the sampled indices
             self.sampled_indices.extend(sorted(episode_indices))
-            
+
             total_episodes_found += 1
 
-        logging.info(f"SkillTransitionSampler: Found {total_episodes_found} valid episodes")
+        logging.info(
+            f"SkillTransitionSampler: Found {total_episodes_found} valid episodes"
+        )
         if total_episodes_skipped_due_to_status > 0:
-            logging.info(f"SkillTransitionSampler: Skipped {total_episodes_skipped_due_to_status} episodes due to unacceptable status")
-        logging.info(f"SkillTransitionSampler: Total frames sampled: {len(self.sampled_indices)}")
+            logging.info(
+                f"SkillTransitionSampler: Skipped {total_episodes_skipped_due_to_status} episodes due to unacceptable status"
+            )
+        logging.info(
+            f"SkillTransitionSampler: Total frames sampled: {len(self.sampled_indices)}"
+        )
 
     def __iter__(self):
         indices = self.sampled_indices[:]  # Use a copy
