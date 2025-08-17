@@ -114,12 +114,12 @@ class SmolVLAPolicy(PreTrainedPolicy):
             bsize = img.shape[0]
             device = img.device
 
-            if f"{key}_padding_mask" in batch:
+            if f"padding_mask_{key}" in batch:
                 # NOTE: In model the mask==True means the key is valid,
                 # While in dataset the mask==True means the key is padded.
                 # We need to invert the mask here.
                 # batch[f"{key}_padding_mask"] (bsize, seq_len=1)
-                mask = ~batch[f"{key}_padding_mask"][:, -1].bool()
+                mask = ~batch[f"padding_mask_{key}"][:, -1].bool()
             else:
                 mask = torch.ones(bsize, dtype=torch.bool, device=device)
 

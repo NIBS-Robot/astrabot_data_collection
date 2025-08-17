@@ -712,16 +712,33 @@ class LeRobotSingleDataset(BaseDataset):
                 continue
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
             if video_path.exists():
-                frames = get_frames_by_indices(
-                    video_path.as_posix(),
-                    query_indices,
-                    self.video_backend,
-                )
+                try:
+                    frames = get_frames_by_indices(
+                        video_path.as_posix(),
+                        query_indices,
+                        self.video_backend,
+                    )
+                except Exception as e:
+                    logging.warning(
+                        f"Error getting frames for {video_key}: {e}, filling with zeros."
+                    )
+                    if self.fill_missing_features:
+                        # print(self.meta.info)
+                        video_shape = self.meta.features[video_key]["shape"]  # (H, W, C)
+                        frames = torch.zeros(
+                            len(query_indices),
+                            video_shape[2],
+                            video_shape[0],
+                            video_shape[1],
+                            dtype=torch.float32,
+                        )  # (T, C, H, W)
+                    else:
+                        raise e
             else:
                 if self.fill_missing_features:
                     # TODO: deprecate this. we have a better way to handle this.
                     # Get original video shape from features:
-                    video_shape = self.meta.info[video_key]["shape"]  # (H, W, C)
+                    video_shape = self.meta.features[video_key]["shape"]  # (H, W, C)
                     frames = torch.zeros(
                         len(query_indices),
                         video_shape[2],
@@ -1313,7 +1330,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             # is_pad consists of higher level indicator for `observation` and `action` as a whole, if they are padded in the step dim.
             # The padding mask is used to mask out the padded missing keys. If the key is padded, the padding mask will be True.
             self.preset_padding_dict = {
-                f"{key}_padding_mask": torch.zeros(
+                f"padding_mask_{key}": torch.zeros(
                     dataset.n_obs_steps, dtype=torch.bool
                 )
                 for key in features_to_load
@@ -1568,7 +1585,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                         item[key] = torch.zeros(value["shape"], dtype=value["dtype"])
                         if self.load_padding_mask:
                             # Indicates that this key is padded with invalid values.
-                            item[f"{key}_padding_mask"] = torch.ones(
+                            item[f"padding_mask_{key}"] = torch.ones(
                                 value["shape"][0], dtype=torch.bool
                             )
             case "discard":
