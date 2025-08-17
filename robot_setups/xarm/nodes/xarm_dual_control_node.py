@@ -43,11 +43,15 @@ class XArmDualControlNodeConfig(DoraNodeChild):
         ]
 
     def _outputs(self):
+        self.joint_angle = NodeOutput(name="joint_angle")
+        self.ee_pose = NodeOutput(name="ee_pose")
+        self.gripper_position = NodeOutput(name="gripper_position")
+        self.action = NodeOutput(name="action")
         return [
-            NodeOutput(name="joint_angle"),
-            NodeOutput(name="ee_pose"),
-            NodeOutput(name="gripper_position"),
-            NodeOutput(name="action"),
+            self.joint_angle,
+            self.ee_pose,
+            self.gripper_position,
+            self.action,
         ]
 
     xarm_ip: str = Field(description="The IP address of the XArm")

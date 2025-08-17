@@ -37,9 +37,10 @@ class WebCamNode(DoraNodeChild):
         ]
 
     def _outputs(self):
-        return [
-            NodeOutput(name="image", description="output image", data_type="image"),
-        ]
+        self.output = NodeOutput(
+            name="image", description="output image", data_type="image"
+        )
+        return [self.output]
 
     # TODO: config
 

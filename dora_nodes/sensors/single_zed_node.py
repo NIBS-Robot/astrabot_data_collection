@@ -48,9 +48,11 @@ class SingleZedNode(DoraNodeChild):
         ]
 
     def _outputs(self):
+        self.left_eye = NodeOutput(data_type="image", name="left_image")
+        self.right_eye = NodeOutput(data_type="image", name="right_image")
         return [
-            NodeOutput(data_type="image", name="left_image"),
-            NodeOutput(data_type="image", name="right_image"),
+            self.left_eye,
+            self.right_eye,
             NodeOutput(data_type="image", name="raw_left_image"),
             NodeOutput(data_type="image", name="raw_right_image"),
         ]
