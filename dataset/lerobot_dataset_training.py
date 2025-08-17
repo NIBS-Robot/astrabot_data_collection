@@ -272,9 +272,7 @@ class LeRobotSingleDataset(BaseDataset):
             select_skill_ids=skill_id_filter,
             select_skill_quality=quality_filter,
         )
-        if self.frame_indices is not None and len(self.frame_indices) != len(
-            self.hf_dataset
-        ):
+        if self.frame_indices is not None:
             logging.info(
                 colored(
                     f"[LeRobotSingleDataset] Loading frames: {len(self.frame_indices)}/{len(self.hf_dataset)}, "

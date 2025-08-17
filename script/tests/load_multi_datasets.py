@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-09 22:40:35
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-15 20:14:03
+LastEditTime: 2025-08-17 01:29:36
 FilePath: /rndcode/projects/policy_learning/script/tests/load_multi_datasets.py
 Description: 
 
@@ -15,36 +15,60 @@ from robot_common.dataset.dataset_configs import (
     TrainLeRobotDatasetConfig,
     TrainLeRobotMultiDatasetConfig, 
 )
-from policy_learning.policy import PreTrainedConfig
+# from policy_learning.policy import PreTrainedConfig
 # from policy_learning.policy.factory import make_training_policy
 from robot_common.robot_setups.xarm.xarm_setup_configs import XarmDualSetupConfig
-from robot_common.robot_setups.xarm.xarm_data_configs import XarmDualPoints4DataCfg
-# from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
+# from robot_common.robot_setups.xarm.xarm_data_configs import XarmDualPoints4DataCfg
+from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
 from torch.utils.data import DataLoader
 from policy_learning.training.collate.dataset_collate_fn import PromptAsListCollator
+from tqdm import tqdm
+
+# python ./projects/ray_cluster/job_submit_cli.py \
+#     --submission-id smolvla_pt_12_chest \
+#     --num-gpus 1 \
+#     --num-cpus 20 \
+#     --runtime-env-yaml projects/ray_cluster/ray_custom_scripts/runtime_env.yaml \
+#     --output-dir outputs \
+#     --data data_backup/packing_stage1_250805 \
+#     --data data_backup/packing_stage1_250806 \
+#     --data data_backup/packing_stage2_250811 \
+#     --data data_backup/packing_stage2_250814 \
+#     --data data_backup/original_datasets/package_glasses_0702 \
+#     --data data_backup/original_datasets/pack_pink_box_to_bag \
+#     --data data_backup/original_datasets/packing_0716 \
+#     --data data_backup/original_datasets/zipping_bag \
+#     --data data_backup/xarm_mobile_dual/chess_play2 \
+#     --data data_backup/xarm_mobile_dual/scoop_both_bowls_0626 \
+#     --data data_backup/xarm_mobile_dual/scoop_pasta_0625 \
+#     --data data_backup/xarm_mobile_dual/serve_pasta_0612 \
+#     --description "'SmolVLA pretraining with chest camera included, using 12 datasets.'" \
+#     ./projects/ray_cluster/smolvla_pretrain_chest.bash
 
 def main():
     dataset_roots = [
-        "data/multi_dataset/zipping_bag",
-        "data/multi_dataset/packing_stage1_250805"
+        "/scratch/data_backup/packing_stage1_250805",
+        "/scratch/data_backup/packing_stage1_250806",
+        "/scratch/data_backup/packing_stage2_250811",
+        "/scratch/data_backup/packing_stage2_250814",
+        "/scratch/data_backup/original_datasets/package_glasses_0702",
+        "/scratch/data_backup/original_datasets/pack_pink_box_to_bag",
+        "/scratch/data_backup/original_datasets/packing_0716",
+        "/scratch/data_backup/original_datasets/zipping_bag",
+        "/scratch/data_backup/xarm_mobile_dual/chess_play2",
+        "/scratch/data_backup/xarm_mobile_dual/scoop_both_bowls_0626",
+        "/scratch/data_backup/xarm_mobile_dual/scoop_pasta_0625",
+        "/scratch/data_backup/xarm_mobile_dual/serve_pasta_0612",
     ]
-    pretrained_path = Path(
-        "/scratch/hsy/rndcode/data/069999/pretrained_model"
-    )
-    policy_config = PreTrainedConfig.from_pretrained(
-        pretrained_path, 
-        # Test cli overrides here.
-        cli_overrides=[
-            "--freeze_vision_encoder=true",
-            "--train_expert_only=true",
-            "--train_state_proj=true"
-        ],
-    )
+    # pretrained_path = Path(
+    #     "/scratch/hsy/rndcode/data/069999/pretrained_model"
+    # )
+    policy_config = SmolVLAConfig()
 
     # Make datasets
     robot_setup_config = XarmDualSetupConfig(
-        data_transform=XarmDualPoints4DataCfg(),
-        ignore_feature_keys=["observation_images_left_eye"],
+        # data_transform=XarmDualPoints4DataCfg(),
+        ignore_feature_keys=["observation_images_left_eye", "observation_images_right_eye_masks"],
     )
 
     dataset_config = TrainLeRobotMultiDatasetConfig(
@@ -52,6 +76,7 @@ def main():
         # select_stats_from_datasets=[0,1],
         load_additional_info=True,
         load_padding_mask=True,
+        select_stats_from_datasets=[0,1,2,3],
         load_prompt=True,
         uncommon_feature_handling='fill',
     )
@@ -65,19 +90,24 @@ def main():
     # Traverse the dataset.
     dataloader = DataLoader(
         training_dataset,
-        batch_size=2,
+        batch_size=64,
         shuffle=True,
-        num_workers=2,
+        num_workers=20,
         collate_fn=PromptAsListCollator(),
     )
-    for i, batch in enumerate(dataloader):
-        print(f"getting item #{i}")
-        print(batch["observation_images_chest_padding_mask"])
-        print(batch["action_is_pad"])
+    for i, batch in tqdm(enumerate(dataloader), total=len(dataloader), desc="Loading dataset"):
+        logging.info(f"--------------------------------")
+        for key in batch:
+            try:
+                logging.info(f"key: {key}, shape: {batch[key].shape}, dtype: {batch[key].dtype}")
+            except Exception as e:
+                logging.info(f"key: {key}, value: {batch[key]}")
+        
     
     return
 
 
 if __name__ == "__main__":
+    # logging.info(f"--------------------------------")
     init_logging(level=logging.INFO)
     main()
