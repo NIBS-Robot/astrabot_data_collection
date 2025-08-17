@@ -11,6 +11,7 @@ Description:
 
 import abc
 import draccus
+import logging
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Tuple
 from robot_common.robot_setups import RobotSetupConfig
@@ -160,6 +161,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         # TODO: We should support different postprocess for different datasets.
         datasets_instances = []
         for dataset_config in self.datasets:
+            logging.info(f"Building dataset: {dataset_config.root}")
             dataset_instance = dataset_config.build(
                 robot_setup_config=robot_setup_config,
                 policy_config=policy_config,

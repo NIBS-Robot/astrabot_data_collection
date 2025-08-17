@@ -896,8 +896,11 @@ class ImagePaddingResize(DataTransform):
         # # Check input dimensions
         # if img.ndim != 4:
         #     raise ValueError(f"(b,c,h,w) expected, but {img.shape}")
-
-        cur_height, cur_width = img.shape[-2:]  # (h, w)
+        try:
+            cur_height, cur_width = img.shape[-2:]  # (h, w)
+        except Exception as e:
+            print(f"img.shape: {img.shape}")
+            raise e
         # Calculate resize dimensions maintaining aspect ratio
         ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
         resized_height = int(cur_height / ratio)
