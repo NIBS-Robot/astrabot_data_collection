@@ -642,15 +642,26 @@ def filter_frame_indices(
         from_idx = episode_global_index["from"][ep_idx_loaded]
         to_idx = episode_global_index["to"][ep_idx_loaded]
 
-        skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
-            "breakpoints"
-        ]
-        skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_quality"]
-        skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
+        # Relief the error of missing skill labels.
+        # If the data is not satisfying the data format, we will omit this episode.
+        try:
+            skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
+                "breakpoints"
+            ]
+            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_quality"]
+            skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
+        except Exception as e:
+            logging.warning(f"Error loading skill labels for episode {ep_idx}: {e}. Omitting this episode.")
+            continue
 
-        assert len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1, \
-            f"Skill qualities, ids, and breakpoints must have the same length. " \
-            f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}."
+        # assert len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1, \
+        #     f"Skill qualities, ids, and breakpoints must have the same length. " \
+        #     f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}."
+        if not len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1:
+            logging.warning(f"Skill qualities, ids, and breakpoints must have the same length. "
+                f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}. "
+                f"Omitting this episode.")
+            continue
 
         skill_breakpoints = [from_idx] + [segment+from_idx for segment in skill_breakpoints] + [to_idx]
         # logging.info(f"skill_breakpoints: {skill_breakpoints}")
