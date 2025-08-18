@@ -27,13 +27,14 @@ from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 
 
 POLICY_CLASS_PATHS = {
-    "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
+    # "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
     "diffpo_dit": "policy_learning.policy.diffpo.vit_dit_policy:DiffPoDiTPolicy",
-    "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
-    "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
-    "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",
+    # "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
+    # "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
+    # "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",
     "pi0_jax": "policy_learning.policy.pi0_jax.pi0_base_policy:Pi0JaxPolicy",
     "smolvla": "policy_learning.policy.smolvla.smolvla_policy:SmolVLAPolicy",
+    "diffpo_vit_dit": "policy_learning.policy.diffpo.vithf_dit_policy:DiffPoViTDiTPolicy",
 }
 
 
@@ -88,7 +89,6 @@ def make_policy(
     """
     # if bool(ds_meta) == bool(env_cfg):
     #     raise ValueError("Either one of a dataset metadata or a sim env must be provided.")
-
     policy_cls: Type[PreTrainedPolicy] = get_policy_class(cfg.type)
 
     kwargs = {}  # Store kwargs for policy initialization.

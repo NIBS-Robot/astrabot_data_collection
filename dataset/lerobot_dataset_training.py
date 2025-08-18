@@ -409,9 +409,10 @@ class LeRobotSingleDataset(BaseDataset):
             image_stats_preset = load_image_stats_preset(self.image_stats_preset)
             # for k in self.meta.features_keys:
             inner_stats = {
-                k: v if k not in self.meta.visual_keys else image_stats_preset
+                k: v if k not in self.meta.visual_keys else {**v, **image_stats_preset}
                 for k, v in inner_stats.items()
             }
+        # print(inner_stats)
         if self.feature_key_remapping is None:
             return inner_stats
         else:
@@ -1666,6 +1667,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         select_stats_from_datasets: List[int] | None = None,
     ) -> Dict[str, torch.Tensor]:
         # Number of dimensions (assuming consistent across tasks)
+        # print(feature_stats_per_dataset)
         for i in range(len(feature_stats_per_dataset)):
             if feature_stats_per_dataset[i] is not None:
                 # This is the first non-None feature stats.

@@ -8,7 +8,7 @@ Description:
 1. Flow matching Diffusion policy with ActionDiT as action head.
 """
 
-from typing import List, Tuple
+from typing import List, Set
 from dataclasses import dataclass, field
 from robot_common.data_types import ActionType
 from robot_common.data_types import FeatureType
@@ -192,9 +192,9 @@ class DiffPoViTDiTConfig(PreTrainedConfig):
     """
     TODO: This is a experimental implementation getting rid of the timm obs encoder.
     """
-    chunk_size: int = 32
+    chunk_size: int = 50
     n_obs_steps: int = 1
-    n_action_steps: int = 32
+    n_action_steps: int = 50
     freq: float = 15.0
 
     # If using relative action or not.
@@ -218,7 +218,7 @@ class DiffPoViTDiTConfig(PreTrainedConfig):
     # If None and share_obs_encoder is True, all the observation will use the same encoder.
     # If None and share_obs_encoder is False, each observation will use a different encoder.
     share_obs_encoder: bool = True
-    obs_encoder_group: List[Tuple[str, ...]] | None = None
+    obs_encoder_group: List[Set[str]] | None = None
 
     # Noise scheduler config:
     noise_scheduler: SchedulerConfig = field(
@@ -281,10 +281,10 @@ class DiffPoViTDiTConfig(PreTrainedConfig):
                 f"The chunk size is the upper bound for the number of action steps per model invocation. Got "
                 f"{self.n_action_steps} for `n_action_steps` and {self.chunk_size} for `chunk_size`."
             )
-        if self.input_embedding_dim != self.action_head.num_attention_heads * self.action_head.attention_head_dim:
+        # The share_obs_encoder and obs_encoder_group are mutually exclusive.
+        if self.share_obs_encoder and self.obs_encoder_group is not None:
             raise ValueError(
-                f"The input embedding dimension must be equal to the product of the number of attention heads and the attention head dimension."
-                f"Got {self.input_embedding_dim} and {self.action_head.num_attention_heads} * {self.action_head.attention_head_dim}."
+                "The share_obs_encoder and obs_encoder_group are mutually exclusive."
             )
 
     def get_optimizer_preset(self) -> AdamWConfig:

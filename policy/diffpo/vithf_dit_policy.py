@@ -14,7 +14,7 @@ from torch import Tensor
 import logging
 import torch.nn as nn
 # from typing import Dict, Any, List, Set
-from dataclasses import asdict
+from einops import rearrange
 try:
     # For transformers 4.51.x
     from transformers.trainer import (
@@ -41,7 +41,7 @@ class DiffPoViTDiTModel(nn.Module):
     def __init__(self, config: DiffPoViTDiTConfig):
         super().__init__()
         self.config = config
-        self.vit_encoders: nn.ModuleDict[str, ViTHF] = self._make_encoders_groups()
+        self.visual_encoders: nn.ModuleDict[str, ViTHF] = self._make_encoders_groups()
         self.action_head: StateActionDiT = config.action_head.build()  # ACTION HEAD
         # self.encoder_groups: List[Set[str]] = self._make_encoder_groups()
 
@@ -68,7 +68,7 @@ class DiffPoViTDiTModel(nn.Module):
         return nn.ModuleDict(model_mapping)
 
     def init_weights(self):
-        for vit in self.vit_encoders.values():
+        for vit in self.visual_encoders.values():
             if hasattr(vit, "init_weights"):
                 vit.init_weights()
         if hasattr(self.action_head, "init_weights"):
@@ -76,28 +76,32 @@ class DiffPoViTDiTModel(nn.Module):
 
     def train(self, mode: bool = True):
         super().train(mode)
-        for vit in self.vit_encoders.values():
+        for vit in self.visual_encoders.values():
             vit.train(mode)
-        # TODO: Can we use self.vit_encoders.train(mode) instead?
+        # TODO: Can we use self.visual_encoders.train(mode) instead?
         self.action_head.train(mode)
 
     def encode_vision_features(self, nbatch: dict[str, Tensor]) -> tuple[Tensor, Tensor]:
         embedding_list = []  # N modalities x (B, emb, dim)
         attn_mask_list = []  # N modalities x (B, emb)
+        B, T = nbatch[next(iter(self.config.visual_features.keys()))].shape[:2]
         for feature_key in self.config.visual_features.keys():
-            feature_embs = self.vit_encoders[feature_key](nbatch[feature_key])  # (B, emb, dim)
+            aggragated_images = rearrange(nbatch[feature_key], "b t c h w -> (b t) c h w")  # (B, T, c, h, w) -> (B*T, c, h, w)
+            feature_embs = self.visual_encoders[feature_key](aggragated_images)  # (B*T, n_emb, dim)
+            n_emb = feature_embs.shape[1]
+            feature_embs = rearrange(feature_embs, "(b t) n d -> b (t n) d", b=B, t=T)  # (B, T*n_emb, dim)
             embedding_list.append(feature_embs)
             # Construct the attention mask.
             if f"padding_mask_{feature_key}" in nbatch:
-                this_attn_mask = ~nbatch[f"padding_mask_{feature_key}"].bool()  # (Bsz, )
-                this_attn_mask = this_attn_mask.unsqueeze(1).repeat(1, feature_embs.shape[1]) # (Bsz, emb)
+                this_attn_mask = ~nbatch[f"padding_mask_{feature_key}"].bool()  # (B, T)
+                this_attn_mask = this_attn_mask.repeat_interleave(n_emb, dim=1) # (B, n_emb*T)
             else:
                 this_attn_mask = torch.ones(
-                    feature_embs.shape[0], feature_embs.shape[1], dtype=torch.bool, device=feature_embs.device
+                    B, feature_embs.shape[1], dtype=torch.bool, device=feature_embs.device
                 ) # (Bsz, emb)
             attn_mask_list.append(this_attn_mask)
-        embedding_list = torch.cat(embedding_list, dim=1)  # (B, N*emb, dim)
-        attn_mask_list = torch.cat(attn_mask_list, dim=1)  # (B, N*emb)
+        embedding_list = torch.cat(embedding_list, dim=1)  # (B, n_views*T*n_emb, dim)
+        attn_mask_list = torch.cat(attn_mask_list, dim=1)  # (B, n_views*T*n_emb)
         return embedding_list, attn_mask_list
 
     def forward(
@@ -161,7 +165,7 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         #         ", ".join(config.output_features.keys())
         #     )
         # )
-        obs_encoder_params = sum(p.numel() for p in self.model.vit_encoders.parameters())
+        obs_encoder_params = sum(p.numel() for p in self.model.visual_encoders.parameters())
         dit_params = sum(p.numel() for p in self.model.action_head.parameters())
         logging.info(f"Total parameters: {obs_encoder_params + dit_params}")
         logging.info(f"Obs encoder parameters: {obs_encoder_params}")
@@ -186,7 +190,7 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         optim_no_decay_group = {
             "params": [
                 p for n, p in self.model.named_parameters()
-                if "vit_encoders" not in n
+                if "visual_encoders" not in n
                 and n not in decay_parameters
                 and p.requires_grad
             ],
@@ -195,7 +199,7 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         optim_decay_group = {
             "params": [
                 p for n, p in self.model.named_parameters()
-                if "vit_encoders" not in n
+                if "visual_encoders" not in n
                 and n in decay_parameters
                 and p.requires_grad
             ],
@@ -206,23 +210,23 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
             # Use different learning rate for pretrained part of vision tower parameters.
             vision_tower_decay_params = [
                 p for n, p in self.model.named_parameters()
-                if p.requires_grad and "vit_encoders" in n
+                if p.requires_grad and "visual_encoders" in n
                 and n in decay_parameters and "vit_vision_tower" in n
             ]
             vision_tower_no_decay_params = [
                 p for n, p in self.model.named_parameters()
-                if p.requires_grad and "vit_encoders" in n
+                if p.requires_grad and "visual_encoders" in n
                 and n not in decay_parameters and "vit_vision_tower" in n
             ]
             # Feature projection layer parameters.
             other_vision_decay_params = [
                 p for n, p in self.model.named_parameters()
-                if p.requires_grad and "vit_encoders" in n
+                if p.requires_grad and "visual_encoders" in n
                 and n in decay_parameters and "vit_vision_tower" not in n
             ]
             other_vision_no_decay_params = [
                 p for n, p in self.model.named_parameters()
-                if p.requires_grad and "vit_encoders" in n
+                if p.requires_grad and "visual_encoders" in n
                 and n not in decay_parameters and "vit_vision_tower" not in n
             ]
 
@@ -249,11 +253,11 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
             # Use uniform learning rate for all parameters.
             optim_no_decay_group["params"].extend([
                 p for n, p in self.model.named_parameters()
-                if "vit_encoders" in n and p.requires_grad and n not in decay_parameters
+                if "visual_encoders" in n and p.requires_grad and n not in decay_parameters
             ])
             optim_decay_group["params"].extend([
                 p for n, p in self.model.named_parameters()
-                if "vit_encoders" in n and p.requires_grad and n in decay_parameters
+                if "visual_encoders" in n and p.requires_grad and n in decay_parameters
             ])
             optimizer_grouped_parameters = [
                 optim_no_decay_group,
