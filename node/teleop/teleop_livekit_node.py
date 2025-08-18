@@ -29,7 +29,7 @@ GRIPPER_MODE = int(os.getenv("GRIPPER_MODE", "0"))
 
 class TeleopLivekitNodeConfig(DoraNodeChild):
     def _source(self):
-        return PythonSource("robot_data_collection.node.teleop.teleop_livekit_node")
+        return PythonSource(module="robot_data_collection.node.teleop.teleop_livekit_node")
 
     def _inputs(self):
         return [
