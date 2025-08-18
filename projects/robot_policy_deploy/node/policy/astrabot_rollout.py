@@ -28,16 +28,13 @@ from contextlib import contextmanager
 import torchvision.transforms.v2 as v2
 from typing import Dict, List, Tuple, Optional, Any, Union
 
+from robot_common.utils.transform_util import Transform
+from robot_common.constants import OBS_PREFIX, PROMPT_PREFIX, ACTION
+from robot_policy_deploy.deploy_configs import DeployPipelineConfig
+from robot_policy_deploy.common.policy.deploy_policy import DeployPolicyWrapper
 
-
-from robot_learning.common.transform_util import Transform
-from robot_learning.common.constants import OBS_PREFIX, PROMPT_PREFIX, ACTION
-from robot_learning.deployment.deploy_configs import DeployPipelineConfig
-from robot_learning.policy.factory import make_policy
-from robot_learning.utils.pytorch_util import dict_apply
-from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
-from robot_learning.robot.evt.evt_task_configs import EVT1CArmTaskConfig
-
+# from robot_learning.policy.modules.normalize.normalizer import LinearNormalizer
+# from robot_learning.robot.evt.evt_task_configs import EVT1CArmTaskConfig
 
 
 class AstrabotRollout(object):
@@ -246,125 +243,14 @@ class AstrabotVitDitRollout(object):
             n_action_steps=n_action_steps,
             device=device)
 
-
     def setup(self):
         print(f"[AstrabotVitDitRollout] loading policy from {self.ckpt_path}...")
-        self.policy = make_policy(
-            self.cfg.pretrained_policy,
-            device=self.cfg.device,
-            ds_meta=None,
-            task_cfg=None,
-            use_compile=False,
-        )
-        self.policy.eval()
-        # print(f"[AstrabotVitDitRollout] Policy: {dir(self.policy)}")
-        # normalizer = self.policy.normalizer.state_dict()
-        print(f"[AstrabotVitDitRollout] Policy Param: {sum(p.numel() for p in self.policy.parameters())}")
-        print(f"[AstrabotVitDitRollout] Policy VRAM usage: {torch.cuda.memory_allocated() / 1024 ** 3} GB")
-        start_idx = self.cfg.pretrained_policy.n_obs_steps - 1
-        end_idx = start_idx + self.cfg.n_action_steps
-        self.action_exec_slice = slice(start_idx, end_idx)
-
-        # Callable pipeline.
-        self.dataset_postprocessor = self.cfg.data_transform.dataset_postprocessor
-        print(f"[AstrabotVitDitRollout] Dataset Postprocessor: {self.dataset_postprocessor}")
-        self.model_preprocessor = self.cfg.data_transform.model_preprocessor
-        print(f"[AstrabotVitDitRollout] Model Preprocessor: {self.model_preprocessor}")
-        self.norm_images = self.cfg.norm_images
+        self.policy = DeployPolicyWrapper(self.cfg)
         print(f"[AstrabotVitDitRollout] model loaded successfully ...")
 
 
-    def update_prompt(self, prompt: str):
-        print(f"[AstrabotVitDitRollout] Updating prompt to: {prompt}")
-        self.cfg.prompt = prompt
-
-
-    @torch.no_grad()
     def process(self, batch):
-        batch = self._preprocess(batch)
-        parent_pose_tf = []
-        pose_left_tf = Transform.from_rep(
-            batch["observation_states_ee_pose_left"][0, -1, ...],
-            from_rep="rotation_6d",
-        )
-        pose_right_tf = Transform.from_rep(
-            batch["observation_states_ee_pose_right"][0, -1, ...],
-            from_rep="rotation_6d",
-        )
-        parent_pose_tf.append(pose_left_tf)
-        parent_pose_tf.append(pose_right_tf)
-
-        batch = self.dataset_postprocessor(batch, eval_mode=True)
-        batch = self.model_preprocessor(batch, eval_mode=True)
-
-        batch = dict_apply(
-            batch,
-            lambda x: (
-                x.to("cuda", non_blocking=True) if isinstance(x, torch.Tensor) else x
-            ),
-        )
-
-        action_pred = self.policy.predict_action(batch).action
-        action_exec = action_pred[0, self.action_exec_slice, ...].detach().cpu().numpy()
-        action_pred = self._postprocess(action_exec, parent_pose_tf)
-        
-        return action_pred
-
-
-    def _preprocess(self, batch):
-        for key, tensor in batch.items():
-            this_shape = self.cfg.ds_features[key]["shape"]
-            if self.cfg.ds_features[key]["dtype"] == "video" \
-                    or self.cfg.ds_features[key]["dtype"] == "image" \
-                    or self.cfg.ds_features[key]["dtype"] == "visual":
-                if this_shape[0] == 3 or this_shape[0] == 1:
-                    this_shape = (this_shape[1], this_shape[2], this_shape[0])
-                if self.norm_images:
-                    batch[key] = (
-                        torch.tensor(tensor, dtype=torch.float32)
-                        .reshape(1, self.cfg.n_obs_steps, *this_shape)
-                        .permute(0, 1, 4, 2, 3) / 255.0
-                    )
-                else:
-                    batch[key] = (
-                        torch.tensor(tensor, dtype=torch.uint8)
-                        .reshape(1, self.cfg.n_obs_steps, *this_shape)
-                        .permute(0, 1, 4, 2, 3)
-                    )
-            else:
-                batch[key] = torch.tensor(tensor).reshape(1, self.cfg.n_obs_steps, *this_shape)
-        if self.cfg.prompt is not None:
-            batch[PROMPT_PREFIX] = [self.cfg.prompt]
-        return batch
-
-
-    def _postprocess(self, action_pred, parent_pose_tf):
-        assert action_pred.shape[-1] == 20, \
-            f"Output dimension error: expected 20, actual: {action_pred.shape[-1]}"
-
-        action_pred_left = action_pred[..., :10]
-        action_pred_right = action_pred[..., 10:]
-
-        relative_pose_left = Transform.from_rep(action_pred_left[..., :9],from_rep="rotation_6d")
-        relative_pose_right = Transform.from_rep(action_pred_right[..., :9],from_rep="rotation_6d")
-
-        abs_pose_left = relative_pose_left.to_absolute(parent_pose_tf[0])
-        target_pose_left = abs_pose_left.to_rep("quat")
-        # target_pose_left = abs_pose_left.to_rep("euler", seq="ZYX", degrees=False, euler_in_rpy=True)
-
-        abs_pose_right = relative_pose_right.to_absolute(parent_pose_tf[1])
-        target_pose_right = abs_pose_right.to_rep("quat")
-        # target_pose_right = abs_pose_right.to_rep("euler", seq="ZYX", degrees=False, euler_in_rpy=True)
-
-        action_pred = np.hstack(
-            [
-                target_pose_left,
-                action_pred_left[..., -1:],
-                target_pose_right,
-                action_pred_right[..., -1:],
-            ]
-        )
-        assert action_pred.shape == (self.cfg.n_action_steps, 16)
+        action_pred = self.policy.predict_action(batch)
         return action_pred
 
 
