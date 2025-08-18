@@ -1,32 +1,4 @@
 nodes:
-  # # ==========Teleop Node==========
-  - id: teleop
-    custom:
-      source: ../node/astrabot_teleop/astrabot_teleop_node.py
-      inputs:
-        tick: dora/timer/millis/5
-        stop: keyboard/esc
-      outputs:
-      # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
-        - Action_L
-        - Action_Head
-      # Buttons: Boolean
-        - Button_A
-        - Button_B
-        - Button_X
-        - Button_LJS
-      # Axes: Float
-        - Axis_Trigger_R
-        - Axis_Trigger_L
-        - Axis_Gripper_R
-        - Axis_Gripper_L
-        - Axis_RJS
-        - Axis_LJS
-      envs:
-        SERVER_CONFIG: ../config/teleop/server_config_new.yaml
-        TELEOP_CONFIG: ../config/teleop/teleop_config.yaml
-
 
   # # ==========Control Robot Node==========
   - id: control_astrabot
@@ -35,9 +7,6 @@ nodes:
       inputs:
         action_policy_l: action_buffer/action_left_exec
         action_policy_r: action_buffer/action_right_exec
-        action_teleop_l: teleop/Action_L
-        action_teleop_r: teleop/Action_R
-        interfer_trigger: teleop/Button_X
         state_tick: dora/timer/millis/10
         step_tick: dora/timer/millis/5
         time_tick: dora/timer/millis/100
@@ -159,12 +128,9 @@ nodes:
         observation_states_gripper_left: control_astrabot/gripper_l
         observation_states_gripper_right: control_astrabot/gripper_r
         # Action from teleop.
-        action_left_filter: control_astrabot/action_left_filter
-        action_right_filter: control_astrabot/action_right_filter
         action_left: control_astrabot/action_left
         action_right: control_astrabot/action_right
         episode_status: recorder/episode_status
-        reset: teleop/Button_B
         stop: keyboard/esc
       outputs:
         - obs_dict
@@ -230,7 +196,7 @@ nodes:
       outputs:
         - episode_status
       envs:
-        DATASET_CONFIG: ../config/policy/features.yaml
+        DATASET_CONFIG: ../../config/astrabot/policy/features.yaml
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         #RESUME_PATH: /home/wyjun/workspace/develop/astrabot_deploy/astrabot_dora/graph/2025-06-03_17-25-13
