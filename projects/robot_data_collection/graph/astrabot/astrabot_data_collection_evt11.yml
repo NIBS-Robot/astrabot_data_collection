@@ -2,7 +2,7 @@
 nodes:
   - id: teleop
     custom:
-      source: ../../node/teleop/teleop_all_in_one_node_dual.py
+      source: ../node/astrabot_teleop/teleop_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
@@ -25,17 +25,17 @@ nodes:
         - Axis_RJS
         - Axis_LJS
       envs:
-        SERVER_CONFIG: ../../node/teleop/config/teleop/server_config_new.yaml
-        # TELEOP_CONFIG: ../../node/teleop/config/teleop_config.yaml
+        SERVER_CONFIG: ../config/teleop/server_config_new.yaml
+        TELEOP_CONFIG: ../config/teleop/teleop_config.yaml
 
   # ==========Control Node==========
   - id: control_astrabot
     custom:
-      source: ../../robot_common/dora_nodes/robot/astrabot_control_node.py
+      source: ../../../robot_common/dora_nodes/robot/astrabot_control_node.py
       inputs:
         action_l: teleop/Action_L
         action_r: teleop/Action_R
-        state_tick: dora/timer/millis/10
+        state_tick: dora/timer/millis/20
         pub_tick: dora/timer/millis/5
         time_tick: dora/timer/millis/100
         reset: teleop/Button_B
@@ -61,36 +61,44 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../robot_common/dora_nodes/keyboard/keyboard_node.py
+      source: ../../../robot_common/dora_nodes/keyboard/keyboard_r_node.py
       inputs:
         tick: dora/timer/millis/5
       outputs:
         - space
+        - delete
         - backspace
         - ctrl_l
-        - esc
         - shift_l
+        - esc
+
 
   # ================Sensor publishers===============
   - id: head_camera
     custom:
-      source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
+      source: ../../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/33
+        episode_status: recorder/episode_status
         stop: keyboard/esc
       outputs:
+        - left_image
         - right_image
       envs:
         SERIAL_NUMBER: 38516750  #ZED 2i
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        ZED_RESOLUTION: HD720
         FPS: 30
-        VISUALIZE: 1
+        ZED_RESOLUTION: HD720
+        VISUALIZE: 0
+        ENABLE_DEPTH: 0
+        VISUALIZE_DEPTH: 0
+        DEPTH_FILTER: 0
+        ENABLE_RECORDING_SVO2: 1
 
   - id: left_wrist_camera
     custom:
-      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
+      source: ../../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -100,12 +108,11 @@ nodes:
         CAMERA_ID: 0
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        FPS: 30
         VISUALIZE: 1
 
   - id: right_wrist_camera
     custom:
-      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
+      source: ../../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -120,7 +127,7 @@ nodes:
 
   - id: chest_camera
     custom:
-      source: ../../robot_common/dora_nodes/sensors/webcam_node_fisheye.py
+      source: ../../../robot_common/dora_nodes/sensors/webcam_node_fisheye.py
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
@@ -128,8 +135,8 @@ nodes:
         - image
       envs:
         CAMERA_ID: 4
-        IMAGE_WIDTH: 1600
-        IMAGE_HEIGHT: 1200
+        IMAGE_WIDTH: 640
+        IMAGE_HEIGHT: 480
         FPS: 30
         VISUALIZE: 1
 
@@ -137,7 +144,7 @@ nodes:
   # ================Planning Node===============
   - id: planning
     custom:
-      source: ../../robot_planning/nodes/simple_planning_node.py
+      source: ../../../robot_planning/nodes/simple_planning_node.py
       inputs:
         next_skill: teleop/Button_X  # Using Button_X as breakpoint to advance skills
         reset: teleop/Button_B
@@ -151,14 +158,14 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_pack_pink_glass.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
+        SKILL_CONFIG: ../../config/astrabot/astrabot_features.yaml
+        SKILL_LIBRARY_PATH: ../../../robot_planning/skill/skill_library/astrabot
 
 
   # ================Data recorder===============
   - id: data_buffer
     custom:
-      source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
+      source: ../../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
         tick: dora/timer/millis/33
         observation_images_head: head_camera/right_image
@@ -185,19 +192,25 @@ nodes:
         - obs_dict_remote
       envs:
         MODE: data_collection
-        ROBOT_TYPE: astrabot_evt11
-        DATA_RETRIVAL_LATENCY: "0.001"
+        ROBOT_TYPE: Astrabot
+
 
   - id: recorder
     custom:
-      source: ../node/recorders/dataset_recorder_node.py
+      source: ../../node/recorders/dataset_recorder_node.py
       inputs:
         obs_dict: data_buffer/obs_dict
         record_toggle: teleop/Button_A
-        status_abort: teleop/Fun_status_abort
-        status_smooth: teleop/Fun_status_smooth
-        status_fail: teleop/Fun_status_fail
-        status_corrected: teleop/Fun_status_corrected
+        # status_abort: teleop/Fun_status_abort
+        # status_smooth: teleop/Fun_status_smooth
+        # status_fail: teleop/Fun_status_fail
+        # status_corrected: teleop/Fun_status_corrected
+
+        status_abort: keyboard/backspace
+        status_smooth: keyboard/space
+        status_fail: keyboard/shift_l
+        status_corrected: keyboard/ctrl_l
+
         terminate: keyboard/esc
         update_skill: planning/skill_instruction
       outputs:
@@ -205,8 +218,8 @@ nodes:
         - data_collection_instruction
       envs:
         ROBOT_TYPE: astrabot_evt11
-        SKILL_CONFIG: ../config/astrabot/astrabot_features.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
+        SKILL_CONFIG: ../../config/astrabot/astrabot_features.yaml
+        SKILL_LIBRARY_PATH: ../../../robot_planning/skill/skill_library/astrabot
         COLLECTOR_NAME: yanjunwang
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
