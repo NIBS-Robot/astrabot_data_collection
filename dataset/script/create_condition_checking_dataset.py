@@ -7,11 +7,11 @@ import json
 import torch
 from PIL import Image
 from policy_learning.training.sampler.dataset_sampler import SkillTransitionSampler
-from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset
+from vlm_infra.dataset.lerobot_dataset_planning import LeRobotPlanningDataset
 
 
 class ConditionItemExtractor:
-    def __init__(self, dataset: LeRobotSingleDataset, item_key: str, data_save_path: Path):
+    def __init__(self, dataset: LeRobotPlanningDataset, item_key: str, data_save_path: Path):
         self.dataset = dataset
         self.item_key = item_key
         self.data_save_path = data_save_path
@@ -233,7 +233,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     
     # Load dataset
-    dataset = LeRobotSingleDataset(root=args.dataset_path)
+    dataset = LeRobotPlanningDataset(root=args.dataset_path)
     
     # Create extractor
     extractor = ConditionItemExtractor(
