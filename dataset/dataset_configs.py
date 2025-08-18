@@ -14,6 +14,7 @@ import draccus
 import logging
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Tuple
+from robot_common.data_types import ImageStatsPreset
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.utils.torchvision_util import ImageAugmentationsConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
@@ -70,6 +71,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     download_videos: bool = False
     use_imagenet_stats: bool = False  # TODO: Remove this.
     feature_key_remapping: Dict[str, str] | None = None
+    image_stats_preset: ImageStatsPreset | None = None
 
     def build(
         self,
@@ -128,6 +130,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     percentile_mixing_method: str | None = "min_max"
     dataset_sampling_weights: List[float] | None = None
     balance_dataset_weights: bool = False
+    image_stats_preset: ImageStatsPreset | None = None
     seed: int = 42
 
     def __post_init__(self):
@@ -147,7 +150,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             dataset_config.quality_filter = self.quality_filter
             dataset_config.skill_id_filter = self.skill_id_filter
             dataset_config.normalize_images = self.normalize_images
-        
+            dataset_config.image_stats_preset = self.image_stats_preset
 
     def build(
         self,

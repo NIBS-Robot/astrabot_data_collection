@@ -38,6 +38,15 @@ from typing import Any, Dict, List, Set
 from datasets.table import embed_table_storage
 from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
 from huggingface_hub import DatasetCard, DatasetCardData, HfApi
+from robot_common.data_types import (
+    ImageStatsPreset,
+)
+from robot_common.constants import (
+    DEFAULT_IMAGE_STATS,
+    IMAGENET_IMAGE_STATS,
+    CLIP_IMAGE_STATS,
+)
+from robot_common.utils.pytorch_util import dict_apply
 
 
 DEFAULT_CHUNK_SIZE = 1000  # Max number of episodes per chunk
@@ -408,6 +417,19 @@ def load_image_as_numpy(
     if "float" in dtype:
         img_array /= 255.0
     return img_array
+
+
+def load_image_stats_preset(preset: ImageStatsPreset) -> Dict[str, torch.Tensor]:
+    match preset:
+        case ImageStatsPreset.DEFAULT:
+            stats = DEFAULT_IMAGE_STATS
+            return dict_apply(stats, lambda x: torch.tensor(x, dtype=torch.float32))
+        case ImageStatsPreset.IMAGENET:
+            stats = IMAGENET_IMAGE_STATS
+            return dict_apply(stats, lambda x: torch.tensor(x, dtype=torch.float32))
+        case ImageStatsPreset.CLIP:
+            stats = CLIP_IMAGE_STATS
+            return dict_apply(stats, lambda x: torch.tensor(x, dtype=torch.float32))
 
 
 def hf_transform_to_torch(items_dict: Dict[str, torch.Tensor | None]):
