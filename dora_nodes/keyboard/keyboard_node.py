@@ -35,12 +35,12 @@ class KeyboardNode(DoraNodeChild):
 
     def _outputs(self):
         return [
-            NodeOutput("space"),
-            NodeOutput("backspace"),
-            NodeOutput("ctrl_l"),
-            NodeOutput("esc"),
-            NodeOutput("shift_l"),
-            NodeOutput("letter_l"),
+            NodeOutput(name="space"),
+            NodeOutput(name="backspace"),
+            NodeOutput(name="ctrl_l"),
+            NodeOutput(name="esc"),
+            NodeOutput(name="shift_l"),
+            NodeOutput(name="letter_l"),
         ]
 
 

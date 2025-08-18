@@ -15,7 +15,6 @@ import sys
 
 import os
 import time
-import pyzed.sl as sl
 from dora import Node
 
 # from statistics import mean
@@ -61,6 +60,7 @@ class SingleZedNode(DoraNodeChild):
 
 
 def main():
+    import pyzed.sl as sl
     numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
     sys.path.insert(0, numpy_path_in_mamba)
     cv2.setNumThreads(1)

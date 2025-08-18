@@ -91,8 +91,8 @@ class XArmDualGroup(NodeGroupChild):
             self.control_left,
             self.control_right,
             self.head_cam,
-            self.left_wrist,
-            self.right_wrist,
+            self.left_wrist_camera,
+            self.right_wrist_camera,
             self.chest_cam,
         ]
 

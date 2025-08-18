@@ -21,7 +21,7 @@ from robot_runtime.dora import (
     NodeOutput,
     TimerOutput,
 )
-from pydantic import Field
+from pydantic import Field, ConfigDict
 
 
 class XArmDualControlNodeConfig(DoraNodeChild):
@@ -35,7 +35,7 @@ class XArmDualControlNodeConfig(DoraNodeChild):
     def _inputs(self):
         return [
             NodeInput(name="action", description="Desired Action"),
-            NodeInput(name="state_tick", description="control rate").with_source(
+            NodeInput(name="state_tick", description="control rate", data_type="timer").with_source(
                 TimerOutput(interval="millis/20")
             ),
             NodeInput(name="reset", description="reset signal"),
