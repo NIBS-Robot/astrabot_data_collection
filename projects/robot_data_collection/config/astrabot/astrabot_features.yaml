@@ -104,12 +104,6 @@ features:
     - 1
     names: null
     hz: 100
-  observation_states_chassis_obs_vel:
-    dtype: float32
-    shape:
-    - 3
-    names: null
-    hz: 100
 
   # ===================== Actions ====================
   action_left:
@@ -176,12 +170,6 @@ features:
     - a23
     - gripper
     hz: 200
-  action_chassis_cmd_vel:
-    dtype: float32
-    shape:
-    - 3
-    names: null
-    hz: 100
   # ===================== Timestamp ====================
   timestamp:
     dtype: float32
