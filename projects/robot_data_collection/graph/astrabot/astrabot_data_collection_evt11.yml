@@ -2,7 +2,7 @@
 nodes:
   - id: teleop
     custom:
-      source: ../node/astrabot_teleop/teleop_node.py
+      source: ../../node/astrabot_teleop/teleop_all_in_one_node_dual.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
@@ -25,8 +25,8 @@ nodes:
         - Axis_RJS
         - Axis_LJS
       envs:
-        SERVER_CONFIG: ../config/teleop/server_config_new.yaml
-        TELEOP_CONFIG: ../config/teleop/teleop_config.yaml
+        SERVER_CONFIG: ../../node/teleop/config/server_config_new.yaml
+        TELEOP_CONFIG: ../../node/teleop/config/teleop_config.yaml
 
   # ==========Control Node==========
   - id: control_astrabot
