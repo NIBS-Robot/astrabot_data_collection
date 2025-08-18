@@ -265,7 +265,7 @@ class LeRobotDatasetMetadata:
         return [key for key, ft in self.features.items() if ft["dtype"] == "depth"]
 
     @property
-    def camera_keys(self) -> list[str]:
+    def visual_keys(self) -> list[str]:
         """Keys to access visual modalities (regardless of their storage method)."""
         # This is the keys to access visual modalities (regardless of their storage method)
         return [

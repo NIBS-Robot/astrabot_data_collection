@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-14 12:12:38
+LastEditTime: 2025-08-18 12:36:50
 FilePath: /rndcode/projects/robot_common/data_types.py
 Description:
 
@@ -50,6 +50,14 @@ class DatasetEpisodeQuality(str, Enum):
     UNLABELLED = "N/A"
     ABORT = "abort"
 
+class ImageStatsPreset(str, Enum):
+    """
+    Image stats preset enum.
+    """
+    DEFAULT = "default"
+    IMAGENET = "imagenet"
+    CLIP = "clip"
+    
 
 # ================================ Action Types =================================
 # Rotation representation enum.
