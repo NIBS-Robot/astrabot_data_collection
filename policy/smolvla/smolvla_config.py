@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:13
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-16 01:03:37
+LastEditTime: 2025-08-18 15:20:33
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_config.py
 Description: Configuration for SmolVLA policy.
 
@@ -169,7 +169,3 @@ class SmolVLAConfig(PreTrainedConfig):
     @property
     def action_delta_indices(self) -> list:
         return list(range(self.chunk_size))
-
-    @property
-    def reward_delta_indices(self) -> None:
-        return None

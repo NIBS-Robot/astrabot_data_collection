@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-18 12:03:30
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-18 14:08:46
+LastEditTime: 2025-08-18 15:35:18
 FilePath: /rndcode/projects/policy_learning/policy/modules/observation_encoders/vit_hf.py
 Description:
 
@@ -12,10 +12,12 @@ pip install -U transformers@git+https://github.com/huggingface/transformers.git 
 
 import torch
 import torch.nn as nn
+from typing import List
+from dataclasses import dataclass, field
 from transformers import AutoConfig, AutoModel
-from dataclasses import dataclass
 from policy_learning.policy.modules.module_config import ModuleConfig
 # from transformers.models.dinov3_vit.modeling_dinov3_vit import DINOv3ViTModel
+
 
 OUTPUT_DIM_MAPPING = {
     "google/vit-base-patch16-224": 768,
@@ -30,7 +32,7 @@ class ViTHFConfig(ModuleConfig):
     tune_vision_encoder: bool = True
     tune_projection_layer: bool = True
     select_layer: int = -1
-    select_token: str = "all" # "all" or "cls"
+    select_token: List[int] | None = None
     model_dtype: str | None = None
 
     def __post_init__(self):
@@ -82,11 +84,10 @@ class ViTHF(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         embeddings = self.vit(x)
-        # print(embeddings)
-        # print(embeddings.keys())
         # select layer and tokens
-        embeddings = embeddings.last_hidden_state
-        # print(embeddings.shape)
+        if self.config.select_token is not None:
+            # We may select cls token, registry token, by explicitly specifying the token indices.
+            embeddings = embeddings.last_hidden_state[:, self.config.select_token, :]
         if self.feature_projection_layer is not None:
             embeddings = self.feature_projection_layer(embeddings)
         return embeddings

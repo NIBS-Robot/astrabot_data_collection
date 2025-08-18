@@ -200,7 +200,7 @@ class VLAEncoderDecoderPolicy(PreTrainedPolicy):
         self.model.init_weights()
 
     def get_optim_params(self) -> dict:
-        return self.model.parameters()
+        # return self.model.parameters()
         # TODO
         decay_parameters = get_parameter_names(self.model, ALL_LAYERNORM_LAYERS)
         decay_parameters = [name for name in decay_parameters if "bias" not in name]
