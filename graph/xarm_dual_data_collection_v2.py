@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import time
 from robot_common.dora_nodes.groups import XArmDualGroup
 from robot_common.dora_nodes.keyboard.keyboard_node import KeyboardNode
 from robot_runtime.dora_nodes.livekit_bridge import LivekitBridge
@@ -18,6 +19,7 @@ from robot_planning.nodes.simple_planning_node import SimplePlanningNodeConfig
 
 
 def main():
+    start_time = time.time()
     robot = XArmDualGroup()
     keyboard = KeyboardNode(id="keyboard")
     teleop = TeleopLivekitNodeConfig(id="teleop")
@@ -87,7 +89,7 @@ def main():
         envs={
             "MODE": "data_collection",
             "ROBOT_TYPE": "xarm_dual",
-            "DATA_RETRIVAL_LATENCY": 0.001,
+            "DATA_RETRIVAL_LATENCY": "0.001",
         },
     )
 
@@ -196,6 +198,10 @@ def main():
         },
     )
 
+    # robot
+    robot.input_ports.action_left.with_source(teleop.outputs["Action_L"])
+    robot.input_ports.action_right.with_source(teleop.outputs["Action_R"])
+
     # teleop
     teleop.inputs["teleop_raw_data"].with_source(bridge.outputs[f"teleop_{robot_name}"])
 
@@ -223,8 +229,13 @@ def main():
         key="reset",
     )
 
-    # recorder -> data_buffer
-    data_buffer.inputs["episode_status"].with_source(recorder.outputs["episode_status"])
+    # episode status
+    recorder.outputs["episode_status"].with_sinks(
+        nodes=[data_buffer, robot, planning], key="episode_status"
+    )
+
+    # planning
+    planning.inputs["next_skill"].with_source(teleop.outputs["Button_X"])
 
     graph = DoraGraph(
         name="xarm_dual_data_collection_v2",
@@ -239,6 +250,10 @@ def main():
         ],
     )
     graph.build()
+    build_time = time.time()
+    duration = build_time - start_time
+    print(f"Time from start to graph.build(): {duration:.4f} seconds")
+    graph.run()
 
 
 if __name__ == "__main__":
