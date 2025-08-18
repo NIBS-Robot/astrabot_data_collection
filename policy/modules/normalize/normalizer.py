@@ -197,18 +197,22 @@ class SingleFieldLinearNormalizer(DictOfTensorMixin):
             x = x.flatten()
             return x
 
+        scale = to_tensor(scale)
+        offset = to_tensor(offset)
+        input_stats_dict = dict_apply(input_stats_dict, to_tensor)
+
         # check
         for x in [offset] + list(input_stats_dict.values()):
             assert x.shape == scale.shape, f"{x.shape} != {scale.shape}"
-            assert x.dtype == scale.dtype, f"{x.dtype} != {scale.dtype}"
+            if x.dtype != scale.dtype:
+                logging.warning(f"Scale dtype mismatch: {x.dtype} != {scale.dtype}, converting scale to {x.dtype}")
+                scale = scale.to(x.dtype)
 
         params_dict = nn.ParameterDict(
             {
-                "scale": to_tensor(scale),
-                "offset": to_tensor(offset),
-                "input_stats": nn.ParameterDict(
-                    dict_apply(input_stats_dict, to_tensor)
-                ),
+                "scale": scale,
+                "offset": offset,
+                "input_stats": nn.ParameterDict(input_stats_dict),
             }
         )
         return cls(params_dict)

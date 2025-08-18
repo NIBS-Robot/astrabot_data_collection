@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
-LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-08-10 01:16:22
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-15 19:22:10
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -90,35 +90,42 @@ class SmolVLAPolicy(PreTrainedPolicy):
     def get_optim_params(self) -> Dict[str, Any]:
         return self.parameters()
 
-    def prepare_images(self, batch: Dict[str, torch.Tensor]):
-        images = []
-        img_masks = []
+    def prepare_images(
+        self,
+        batch: Dict[str, torch.Tensor],
+        # observation_is_padded: Dict[str, bool] | None = None
+    ):
+        """
+        NOTE: We have an strong assumption here that the obs step is 1.
+        Prepare the normalized images and masks for the model.
+
+        Args:
+            batch: The batch of data.
+                {"image_key": [bsize, seq_len, C, H, W]}
+        """
+        images = []  # List of [bsize, C, H, W]
+        img_masks = []  # List of [bsize, ]
 
         num_valid_images = 0
         for key in self.config.visual_features:
-            if key in batch:
-                img = batch[key][:, -1, :, :, :] if batch[key].ndim == 5 else batch[key]
-                # # The nromalization and padding is done in the dataset class.
-                # if self.config.resize_imgs_with_padding is not None:
-                #     img = resize_with_pad(img, *self.config.resize_imgs_with_padding, pad_value=0)
+            # if key in batch:
+            img = batch[key][:, -1, :, :, :] if batch[key].ndim == 5 else batch[key]
 
-                # Normalize from range [0,1] to [-1,1] as expacted by siglip
-                # img = img * 2.0 - 1.0
+            bsize = img.shape[0]
+            device = img.device
 
-                bsize = img.shape[0]
-                device = img.device
-                if f"{key}_padding_mask" in batch:
-                    mask = batch[f"{key}_padding_mask"].bool()
-                else:
-                    mask = torch.ones(bsize, dtype=torch.bool, device=device)
-                images.append(img)
-                img_masks.append(mask)
-                num_valid_images += 1
+            if f"padding_mask_{key}" in batch:
+                # NOTE: In model the mask==True means the key is valid,
+                # While in dataset the mask==True means the key is padded.
+                # We need to invert the mask here.
+                # batch[f"{key}_padding_mask"] (bsize, seq_len=1)
+                mask = ~batch[f"padding_mask_{key}"][:, -1].bool()
             else:
-                img = torch.ones_like(img) * -1
-                mask = torch.zeros_like(mask)
-                images.append(img)
-                img_masks.append(mask)
+                mask = torch.ones(bsize, dtype=torch.bool, device=device)
+
+            images.append(img)
+            img_masks.append(mask)
+            num_valid_images += 1
         assert num_valid_images > 0, "No valid images found in the batch"
 
         # Create image features not present in the batch

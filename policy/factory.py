@@ -20,7 +20,7 @@ from typing import Optional, Type, Dict, Any
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.constants import PRETRAINED_MODEL_EMA_DIR
 from policy_learning.training.train_configs import EMAConfig
-from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
+# from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
@@ -237,6 +237,7 @@ def make_training_policy(
             "config": cfg,
         }
         ema_policy = policy.from_pretrained(**kwargs)
+        ema_policy.to(device)
         logging.info(colored(f"[make_training_policy] Loaded EMA model from {model_id}.", "green"))
     # Initialize the EMA model.
     ema = EMAAveragedModel(
