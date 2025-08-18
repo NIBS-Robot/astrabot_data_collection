@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-15 19:22:10
+LastEditTime: 2025-08-18 17:07:51
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -36,6 +36,16 @@ from typing import Dict, Any, List
 # from robot_common.data_types import ActionType
 from robot_common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 from transformers import AutoProcessor
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 from policy_learning.policy.smolvla.utils import (
     pad_vector,
     pad_tensor,
@@ -67,28 +77,39 @@ class SmolVLAPolicy(PreTrainedPolicy):
         self.model = SmolVLAModel(config)
         self.language_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
 
-    # # HACK(aliberts, danaaubakirova): we overwrite this classmethod here to fix smolVLA-specific issues
-    # @classmethod
-    # def _load_as_safetensor(
-    #     cls,
-    #     model: "SmolVLAPolicy",
-    #     model_file: str,
-    #     map_location: str,
-    #     strict: bool,
-    # ):
-    #     safetensors.torch.load_model(model, model_file, strict=strict, device=map_location)
-    #     return load_smolvla(
-    #         model,
-    #         model_file,
-    #         device=map_location,
-    #         checkpoint_keys_mapping="model._orig_mod.//model.",
-    #     )
-
     def init_weights(self):
         self.model.init_weights()
 
     def get_optim_params(self) -> Dict[str, Any]:
-        return self.parameters()
+        decay_parameters = get_parameter_names(
+            model=self.model,
+            forbidden_layer_types=ALL_LAYERNORM_LAYERS
+        )
+        decay_parameters = [
+            name for name in decay_parameters
+            if "bias" not in name
+        ]
+        params = [
+            # Non-decay parameters.
+            {
+                "params": [
+                    p for n, p in self.model.named_parameters()
+                    if n not in decay_parameters
+                    and p.requires_grad
+                ],
+                "weight_decay": 0.0,
+            },
+            # Decay parameters.
+            {
+                "params": [
+                    p for n, p in self.model.named_parameters()
+                    if n in decay_parameters
+                    and p.requires_grad
+                ],
+                "weight_decay": self.config.optimizer_weight_decay,
+            },
+        ]
+        return params
 
     def prepare_images(
         self,

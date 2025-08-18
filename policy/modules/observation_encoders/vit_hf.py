@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-18 12:03:30
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-18 15:35:18
+LastEditTime: 2025-08-18 17:05:57
 FilePath: /rndcode/projects/policy_learning/policy/modules/observation_encoders/vit_hf.py
 Description:
 
@@ -13,7 +13,7 @@ pip install -U transformers@git+https://github.com/huggingface/transformers.git 
 import torch
 import torch.nn as nn
 from typing import List
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from transformers import AutoConfig, AutoModel
 from policy_learning.policy.modules.module_config import ModuleConfig
 # from transformers.models.dinov3_vit.modeling_dinov3_vit import DINOv3ViTModel
@@ -48,8 +48,8 @@ class ViTHF(nn.Module):
     def __init__(self, config: ViTHFConfig):
         super().__init__()
         self.config = config
-        self.vit_config = AutoConfig.from_pretrained(config.model_type)
-        self.vit = AutoModel.from_config(self.vit_config)
+        vision_tower_config = AutoConfig.from_pretrained(config.model_type)
+        self.vit_vision_tower = AutoModel.from_config(vision_tower_config)
         if self.config.output_projection_dim is not None:
             self.feature_projection_layer = nn.Linear(
                 self.config.output_dim,
@@ -68,14 +68,14 @@ class ViTHF(nn.Module):
     def train(self, mode: bool = True):
         super().train(mode)
         if not self.config.tune_vision_encoder:
-            self.vit.eval()
+            self.vit_vision_tower.eval()
         if self.feature_projection_layer is not None:
             if not self.config.tune_projection_layer:
                 self.feature_projection_layer.eval()
         return self
 
     def set_trainable_parameters(self):
-        for param in self.vit.parameters():
+        for param in self.vit_vision_tower.parameters():
             param.requires_grad = self.config.tune_vision_encoder
 
         if self.feature_projection_layer is not None:
@@ -83,7 +83,7 @@ class ViTHF(nn.Module):
                 param.requires_grad = self.config.tune_projection_layer
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        embeddings = self.vit(x)
+        embeddings = self.vit_vision_tower(x)
         # select layer and tokens
         if self.config.select_token is not None:
             # We may select cls token, registry token, by explicitly specifying the token indices.
