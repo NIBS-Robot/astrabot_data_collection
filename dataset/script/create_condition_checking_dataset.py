@@ -33,7 +33,23 @@ class ConditionItemExtractor:
         # Assert and create the correct number of image placeholders
         num_images = len(images)
         image_placeholders = ", ".join(["<image>"] * num_images)
-        human_question = f"True and False only, if this condition: {condition_terms} satisfy from this list of images {image_placeholders}"
+        
+        # Create structured prompt similar to MolmoAct inference but only asking for True/False
+        human_question = f"""Here are the observations of cameras on a robot at the same time. True and False only, if this condition: {condition_terms} satisfy from this list of images {image_placeholders}
+
+IMPORTANT: Answer with ONLY "True" or "False".
+
+Rules:
+- If ALL parts of the condition are satisfied, answer "True"
+- If ANY part of the condition is NOT satisfied, answer "False"
+- For AND conditions: ALL parts must be true
+- For OR conditions: AT LEAST ONE part must be true
+- For NOT conditions: the opposite must be true
+
+Examples:
+- If condition is "(glasses is not visible)" and glasses ARE visible → Answer: False
+- If condition is "(box is on table) AND (box is red)" and box is on table but blue → Answer: False
+- If condition is "(item A is present) OR (item B is present)" and only item A is present → Answer: True"""
         
         # Create the GPT response with True/False
         gpt_response = "True" if answer else "False"
