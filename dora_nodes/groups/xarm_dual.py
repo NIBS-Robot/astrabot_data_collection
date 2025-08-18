@@ -9,6 +9,7 @@ from robot_common.robot_setups.xarm.nodes.xarm_dual_control_node import (
 )
 from robot_common.dora_nodes.sensors.single_zed_node import SingleZedNode
 from robot_common.dora_nodes.sensors.webcam_node import WebCamNode
+from dataclasses import dataclass
 
 
 class XArmDualGroup(NodeGroupChild):
@@ -97,8 +98,11 @@ class XArmDualGroup(NodeGroupChild):
         ]
 
     def _inputs(self):
-        return [
-            GroupInput(name="stop", description="stop signal").with_sink(
+        @dataclass
+        class InputPorts:
+            stop: GroupInput = GroupInput(
+                name="stop", description="stop signal"
+            ).with_sink(
                 [
                     self.control_left.inputs["stop"],
                     self.control_right.inputs["stop"],
@@ -108,26 +112,28 @@ class XArmDualGroup(NodeGroupChild):
                     self.chest_cam.inputs["stop"],
                     self.fisheye_cam.inputs["stop"],
                 ]
-            ),
-            GroupInput(name="reset", description="reset signal").with_sink(
+            )
+            reset: GroupInput = GroupInput(
+                name="reset", description="reset signal"
+            ).with_sink(
                 [
                     self.control_left.inputs["reset"],
                     self.control_right.inputs["reset"],
                 ]
-            ),
-            GroupInput(
+            )
+            action_left: GroupInput = GroupInput(
                 name="action_left", description="action signal for left arm"
             ).with_sink(
                 self.control_left.inputs["action"],
-            ),
-            GroupInput(
+            )
+            action_right: GroupInput = GroupInput(
                 name="action_right", description="action signal for right arm"
             ).with_sink(
                 self.control_right.inputs["action"],
-            ),
-            GroupInput(
-                name="episode_status", description="episode status signal"
-            ).with_sink(
+            )
+            episode_status: GroupInput = GroupInput(name="episode_status").with_sink(
                 self.head_cam.inputs["episode_status"],
-            ),
-        ]
+            )
+
+        self.input_ports: InputPorts = InputPorts()
+        return list(self.input_ports.__dict__.values())
