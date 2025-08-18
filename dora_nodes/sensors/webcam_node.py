@@ -14,8 +14,36 @@ import os
 import numpy as np
 import cv2
 from robot_common.utils.dora import DoraImageCodec, RGB8
-
+from robot_runtime.dora import (
+    DoraNodeChild,
+    PythonSource,
+    NodeInput,
+    NodeOutput,
+    TimerOutput,
+)
 from dora import Node
+
+
+class WebCamNode(DoraNodeChild):
+    def _source(self):
+        return PythonSource(module="robot_common.dora_nodes.sensors.webcam_node")
+
+    def _inputs(self):
+        return [
+            NodeInput(name="tick", data_type="timer").with_source(
+                TimerOutput(interval="millis/33")
+            ),
+            NodeInput(name="stop"),
+        ]
+
+    def _outputs(self):
+        self.output = NodeOutput(
+            name="image", description="output image", data_type="image"
+        )
+        return [self.output]
+
+    # TODO: config
+
 
 if __name__ == "__main__":
     # =============Initialize Camera=============
