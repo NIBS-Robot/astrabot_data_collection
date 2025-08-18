@@ -41,7 +41,7 @@ class RecordLeRobotDatasetConfig:
     debug_sampling: bool = True
     # As per lerobot's suggestion to use 4 threads per camera.
     image_writer_threads_per_camera: int = 4
-
+    
 
 @BaseDatasetConfig.register_subclass("lerobot")
 @dataclass
@@ -67,6 +67,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     download_videos: bool = False
     use_imagenet_stats: bool = False  # TODO: Remove this.
     feature_key_remapping: Dict[str, str] | None = None
+    positive_example_dis = 0.1
 
     def build(
         self,
@@ -107,6 +108,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             long_horizon_training=long_horizon_training,
             ignore_feature_keys=ignore_feature_keys,
             feature_key_remapping=self.feature_key_remapping,
+            positive_example_dis=self.positive_example_dis,
         )
 
 
