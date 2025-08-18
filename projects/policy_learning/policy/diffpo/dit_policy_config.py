@@ -123,6 +123,9 @@ class DiffPoDiTConfig(PreTrainedConfig):
     # Scheduler config:
     scheduler_name: str = "cosine"
     scheduler_warmup_steps: int = 500
+    
+    # task state progress loss add threshold
+    task_state_loss_threshold: float = 0.075
 
     def __post_init__(self):
         super().__post_init__()
