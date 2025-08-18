@@ -179,9 +179,7 @@ class TrainPipelineConfig(HubMixin):
     max_saved_checkpoints: int = 10
     # Checkpoint is saved every `save_freq` training iterations and after the last training step.
     save_freq: int = 10_000
-    use_policy_training_preset: bool = (
-        True  # Use the optimizer and scheduler preset from the policy.
-    )
+    use_policy_training_preset: bool = True
     optimizer: OptimizerConfig | None = None
     scheduler: LRSchedulerConfig | None = None
     evaluation: EvalConfig = field(default_factory=EvalConfig)

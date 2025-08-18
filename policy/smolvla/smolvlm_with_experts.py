@@ -3,10 +3,10 @@ import logging
 import torch
 from torch import nn
 from transformers import (
-    AutoConfig,
     AutoModel,
+    AutoConfig,
+    AutoProcessor,
     AutoModelForImageTextToText,
-    # AutoProcessor,
     SmolVLMForConditionalGeneration,
 )
 
@@ -61,7 +61,7 @@ class SmolVLMWithExpertModel(nn.Module):
         self.model_id = model_id
         config = AutoConfig.from_pretrained(model_id)
         self.vlm = SmolVLMForConditionalGeneration(config=config)
-        # self.processor = AutoProcessor.from_pretrained(model_id)
+        self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
             logging.info(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
             self.get_vlm_model().text_model.layers = self.get_vlm_model().text_model.layers[:num_vlm_layers]
