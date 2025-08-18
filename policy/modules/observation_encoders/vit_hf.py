@@ -1,0 +1,92 @@
+'''
+Author: Si-Yuan Huang siyuan.huang@astrabot.com
+Date: 2025-08-18 12:03:30
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-18 14:08:46
+FilePath: /rndcode/projects/policy_learning/policy/modules/observation_encoders/vit_hf.py
+Description:
+
+This requires the latest transformers >= 4.56.0.dev0
+pip install -U transformers@git+https://github.com/huggingface/transformers.git protobuf
+'''
+
+import torch
+import torch.nn as nn
+from transformers import AutoConfig, AutoModel
+from dataclasses import dataclass
+from policy_learning.policy.modules.module_config import ModuleConfig
+# from transformers.models.dinov3_vit.modeling_dinov3_vit import DINOv3ViTModel
+
+OUTPUT_DIM_MAPPING = {
+    "google/vit-base-patch16-224": 768,
+    "facebook/dinov3-vitb16-pretrain-lvd1689m": 768,
+}
+
+
+@dataclass
+class ViTHFConfig(ModuleConfig):
+    model_type: str = "google/vit-base-patch16-224"
+    output_projection_dim: int | None = None
+    tune_vision_encoder: bool = True
+    tune_projection_layer: bool = True
+    select_layer: int = -1
+    select_token: str = "all" # "all" or "cls"
+    model_dtype: str | None = None
+
+    def __post_init__(self):
+        self.output_dim = OUTPUT_DIM_MAPPING[self.model_type]
+
+    def build(self, **kwargs) -> "ViTHF":
+        if kwargs:
+            self._update_config(**kwargs)
+        return ViTHF(self)
+
+
+class ViTHF(nn.Module):
+    def __init__(self, config: ViTHFConfig):
+        super().__init__()
+        self.config = config
+        self.vit_config = AutoConfig.from_pretrained(config.model_type)
+        self.vit = AutoModel.from_config(self.vit_config)
+        if self.config.output_projection_dim is not None:
+            self.feature_projection_layer = nn.Linear(
+                self.config.output_dim,
+                self.config.output_projection_dim,
+            )
+        else:
+            self.feature_projection_layer = None
+        self.set_trainable_parameters()
+
+    def init_weights(self):
+        # Initialize the feature projection layer, not the vit model.
+        if self.feature_projection_layer is not None:
+            nn.init.xavier_uniform_(self.feature_projection_layer.weight)
+            nn.init.zeros_(self.feature_projection_layer.bias)
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        if not self.config.tune_vision_encoder:
+            self.vit.eval()
+        if self.feature_projection_layer is not None:
+            if not self.config.tune_projection_layer:
+                self.feature_projection_layer.eval()
+        return self
+
+    def set_trainable_parameters(self):
+        for param in self.vit.parameters():
+            param.requires_grad = self.config.tune_vision_encoder
+
+        if self.feature_projection_layer is not None:
+            for param in self.feature_projection_layer.parameters():
+                param.requires_grad = self.config.tune_projection_layer
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        embeddings = self.vit(x)
+        # print(embeddings)
+        # print(embeddings.keys())
+        # select layer and tokens
+        embeddings = embeddings.last_hidden_state
+        # print(embeddings.shape)
+        if self.feature_projection_layer is not None:
+            embeddings = self.feature_projection_layer(embeddings)
+        return embeddings
