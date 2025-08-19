@@ -178,5 +178,4 @@ features:
     names: null
 task_id: xarm_dual:packing
 skill_ids:
-- xarm_dual.open_travel_bag_60ba9950
 - xarm_dual.put_item_into_travel_bag_d3f3d04d

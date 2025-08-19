@@ -79,7 +79,7 @@ def main():
             elif dora_id == "update_skill":
                 skill_meta = event["value"][0].as_py()
                 recorder.set_current_skill(
-                    skill_id=skill_meta["skill_id"],
+                    skill_id=skill_meta["skill_id"]+"_recovered",
                     skill_instruction=skill_meta["skill_instruction"]
                 )
                 if recorder.send_instruction:

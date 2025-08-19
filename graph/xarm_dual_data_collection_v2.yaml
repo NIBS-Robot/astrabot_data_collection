@@ -204,7 +204,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 5
+        CAMERA_ID: 4
         VISUALIZE: 1
 
   - id: right_wrist_camera
@@ -240,7 +240,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_insert_flower.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
 
   # ================Data recorder===============
@@ -306,7 +306,7 @@ nodes:
       envs:
         # RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/packing_stage2_250814
         ROBOT_TYPE: xarm_dual
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_insert_flower.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
