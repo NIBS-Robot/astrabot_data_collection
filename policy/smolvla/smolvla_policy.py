@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-18 17:07:51
+LastEditTime: 2025-08-19 14:47:58
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -142,6 +142,7 @@ class SmolVLAPolicy(PreTrainedPolicy):
                 # batch[f"{key}_padding_mask"] (bsize, seq_len=1)
                 mask = ~batch[f"padding_mask_{key}"][:, -1].bool()
             else:
+                # All the images are valid.
                 mask = torch.ones(bsize, dtype=torch.bool, device=device)
 
             images.append(img)

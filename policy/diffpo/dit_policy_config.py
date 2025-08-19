@@ -200,11 +200,6 @@ class DiffPoViTDiTConfig(PreTrainedConfig):
     # If using relative action or not.
     use_relative_action: bool = True
 
-    # Empty dicts for input and output features, need to be set in the factory.
-    # {FeatureType: {key: shape, ...}, ...}
-    input_features: dict = field(default_factory=dict)
-    output_features: dict = field(default_factory=dict)
-
     # Normalization mapping: TODO: Not detailed enough.
     normalization_mapping: dict[str, NormalizationMode] = field(
         default_factory=lambda: {
@@ -228,7 +223,7 @@ class DiffPoViTDiTConfig(PreTrainedConfig):
     # The siglip variant of the obs encoder.
     obs_encoder: ViTHFConfig = field(
         default_factory=lambda: ViTHFConfig(
-            model_type="facebook/dinov3-vitb16-pretrain-lvd1689m",
+            model_type="facebook/dinov3-vitl16-pretrain-lvd1689m",
             tune_vision_encoder=True,
             tune_projection_layer=True,
             output_projection_dim=None,  # No projection.

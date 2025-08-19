@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-18 12:03:30
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-19 10:54:24
+LastEditTime: 2025-08-19 13:13:04
 FilePath: /rndcode/projects/policy_learning/policy/modules/observation_encoders/vit_hf.py
 Description:
 
@@ -22,6 +22,7 @@ from policy_learning.policy.modules.module_config import ModuleConfig
 OUTPUT_DIM_MAPPING = {
     "google/vit-base-patch16-224": 768,
     "facebook/dinov3-vitb16-pretrain-lvd1689m": 768,
+    "facebook/dinov3-vitl16-pretrain-lvd1689m": 1024,
 }
 
 
@@ -51,7 +52,8 @@ class ViTHF(nn.Module):
         self.config = config
         vision_tower_config = AutoConfig.from_pretrained(config.model_type)
         self.vit_vision_tower = AutoModel.from_config(vision_tower_config)
-        self.vit_vision_tower.embeddings.mask_token = None  # TODO: Temp for fixing distributed training.
+        if "dinov3" in config.model_type:
+            self.vit_vision_tower.embeddings.mask_token = None  # TODO: Temp for fixing distributed training.
         if self.config.output_projection_dim is not None:
             self.feature_projection_layer = nn.Linear(
                 self.config.output_dim,
