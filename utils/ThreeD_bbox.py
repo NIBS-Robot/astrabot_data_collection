@@ -239,6 +239,34 @@ class Object3DDetector:
         return detections_3d
 
 
+def _get_cube_edges_from_corners(corners):
+    """
+    Get proper cube edges from 8 corners regardless of their ordering.
+    Returns 12 edge pairs that form a proper rectangular box.
+    """
+    # For each corner, find the 3 nearest neighbors (which should be the connected edges)
+    edges = []
+
+    for i in range(8):
+        # Calculate distances to all other corners
+        distances = []
+        for j in range(8):
+            if i != j:
+                dist = np.linalg.norm(corners[i] - corners[j])
+                distances.append((j, dist))
+
+        # Sort by distance and take the 3 closest (cube edges)
+        distances.sort(key=lambda x: x[1])
+
+        # Add edges to the 3 nearest neighbors
+        for neighbor_idx, _ in distances[:3]:
+            edge = tuple(sorted([i, neighbor_idx]))  # Sort to avoid duplicates
+            if edge not in edges:
+                edges.append(edge)
+
+    return edges
+
+
 def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
     image_with_3d = image.copy()
 
@@ -289,19 +317,8 @@ def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
         if len(corners_2d) == 8:
             corners_2d = np.array(corners_2d)
 
-            # Use the same distance-based edge detection as in 3D wireframe
-            edges_to_test = []
-            for i in range(8):
-                for j in range(i + 1, 8):
-                    # Calculate distance in 3D world coordinates
-                    world_dist = np.linalg.norm(
-                        corners_3d_world[i] - corners_3d_world[j]
-                    )
-                    edges_to_test.append((i, j, world_dist))
-
-            # Sort by distance and take the 12 shortest edges (the cube edges)
-            edges_to_test.sort(key=lambda x: x[2])
-            edges = [(e[0], e[1]) for e in edges_to_test[:12]]
+            # Proper cube edge detection based on geometric structure
+            edges = _get_cube_edges_from_corners(corners_3d_world)
 
             # Draw all edges with same color scheme
             for i, (start, end) in enumerate(edges):
