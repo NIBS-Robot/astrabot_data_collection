@@ -188,7 +188,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
-        VISUALIZE: 1
+        VISUALIZE: 0
 
   # - id: left_wrist_camera
   #   custom:
@@ -214,11 +214,11 @@ nodes:
       outputs:
         - image
       envs:
-        SERIAL_NUMBER: 218622274762 # serial number
+        SERIAL_NUMBER: 218622270938 # serial number
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30 # Hardware update rate.
-        VISUALIZE: 1
+        VISUALIZE: 0
 
   # # # ================Planning Node===============
   - id: planning
@@ -238,7 +238,7 @@ nodes:
         - exit
       envs:
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_mobile_dual
 
   - id: play_chess_interface
     custom:
@@ -322,10 +322,10 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/play_chess_new_setup
+        # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/play_chess_new_setup
         ROBOT_TYPE: xarm_mobile_dual_mask
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_mobile_dual
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_mobile_dual
         # TODO: change this to the name of the collector.
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
