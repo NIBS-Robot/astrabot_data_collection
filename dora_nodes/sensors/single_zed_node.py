@@ -362,7 +362,7 @@ for event in node:
         if SEND_DEPTH:
             zed.retrieve_measure(depth_mat, sl.MEASURE.DEPTH)
             depth_np = depth_mat.get_data()
-            print(f"depth_np shape: {depth_np.shape}")
+            # print(f"depth_np shape: {depth_np.shape}")
             node.send_output(
                 "depth", pa.array(depth_np.ravel()), metadata={"shape": depth_np.shape}
             )

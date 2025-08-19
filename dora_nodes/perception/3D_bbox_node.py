@@ -16,6 +16,7 @@ from dora import Node
 import numpy as np
 import pyarrow as pa
 import cv2
+# cv2.namedWindow("annotated_image", cv2.WINDOW_NORMAL)
 import os
 import json
 from robot_common.utils.ThreeD_bbox import Object3DDetector, draw_3d_bbox_on_image
@@ -28,7 +29,6 @@ def main():
     current_image = None
     current_depth = None
     current_intrinsics = None
-
     visualize = bool(int(os.getenv("VISUALIZE", "0")))
 
     for event in node:
@@ -47,11 +47,10 @@ def main():
                 pil_image = Image.fromarray(current_image)
 
                 # Use prompt-based detection
-                prompt = "flower pot."  # Can be made configurable
+                prompt = "flower pot. pink bowl."  # Can be made configurable
                 detections_3d = detector.detect_3d_objects(
                     pil_image, current_depth, current_intrinsics, prompt
                 )
-                print(f"detections_3d: {detections_3d}")
 
                 if detections_3d:
                     # Send 3D detection results
