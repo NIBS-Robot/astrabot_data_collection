@@ -32,8 +32,65 @@ def main():
     visualize = bool(int(os.getenv("VISUALIZE", "0")))
 
     for event in node:
-        if event["id"] == "stop":
-            break
+        if event["id"] == "tick":
+            # Process when we have all required data
+            if (
+                current_image is not None
+                and current_depth is not None
+                and current_intrinsics is not None
+            ):
+                # Convert image format for detection
+                from PIL import Image
+
+                if current_image.dtype != np.uint8:
+                    current_image = (current_image * 255).astype(np.uint8)
+                pil_image = Image.fromarray(current_image)
+
+                # Use prompt-based detection
+                prompt = "flower pot."  # Can be made configurable
+                detections_3d = detector.detect_3d_objects(
+                    pil_image, current_depth, current_intrinsics, prompt
+                )
+                print(f"detections_3d: {detections_3d}")
+
+                if detections_3d:
+                    # Send 3D detection results
+                    detection_data = []
+                    for detection in detections_3d:
+                        detection_data.extend(
+                            [
+                                detection["score"],
+                                *detection["bbox_3d"]["center"],
+                                *detection["bbox_3d"]["dimensions"],
+                            ]
+                        )
+
+                    node.send_output("detections_3d", pa.array(detection_data))
+
+                    # Send annotated image
+                    annotated_image = draw_3d_bbox_on_image(
+                        current_image, detections_3d, current_intrinsics
+                    )
+                    if visualize:
+                        cv2.imshow("annotated_image", annotated_image)
+                        if cv2.waitKey(1) & 0xFF == ord("q"):
+                            break
+
+                    node.send_output(
+                        "annotated_image",
+                        pa.array(annotated_image.flatten()),
+                        {"shape": annotated_image.shape},
+                    )
+
+                    # Print detection info
+                    print(f"Found {len(detections_3d)} objects:")
+                    for detection in detections_3d:
+                        center = detection["bbox_3d"]["center"]
+                        dims = detection["bbox_3d"]["dimensions"]
+                        print(
+                            f"  {detection['label']}: pos=({center[0]:.2f},{center[1]:.2f},{center[2]:.2f}) "
+                            f"size=({dims[0]:.2f},{dims[1]:.2f},{dims[2]:.2f}) conf={detection['score']:.3f}"
+                        )
         elif event["id"] == "left_image" or event["id"] == "right_image":
             current_image = event["value"].to_numpy(zero_copy_only=False)
             current_image = current_image.reshape(event["metadata"]["shape"])
@@ -45,65 +102,6 @@ def main():
             current_intrinsics = json.loads(intrinsics_data[0])
         elif event["id"] == "stop":
             break
-
-        # Process when we have all required data
-        if (
-            current_image is not None
-            and current_depth is not None
-            and current_intrinsics is not None
-        ):
-            # Convert image format for detection
-            from PIL import Image
-
-            if current_image.dtype != np.uint8:
-                current_image = (current_image * 255).astype(np.uint8)
-            pil_image = Image.fromarray(current_image)
-
-            # Use prompt-based detection
-            prompt = "flower pot."  # Can be made configurable
-            detections_3d = detector.detect_3d_objects(
-                pil_image, current_depth, current_intrinsics, prompt
-            )
-            print(f"detections_3d: {detections_3d}")
-
-            if detections_3d:
-                # Send 3D detection results
-                detection_data = []
-                for detection in detections_3d:
-                    detection_data.extend(
-                        [
-                            detection["score"],
-                            *detection["bbox_3d"]["center"],
-                            *detection["bbox_3d"]["dimensions"],
-                        ]
-                    )
-
-                node.send_output("detections_3d", pa.array(detection_data))
-
-                # Send annotated image
-                annotated_image = draw_3d_bbox_on_image(
-                    current_image, detections_3d, current_intrinsics
-                )
-                if visualize:
-                    cv2.imshow("annotated_image", annotated_image)
-                    if cv2.waitKey(1) & 0xFF == ord("q"):
-                        break
-
-                node.send_output(
-                    "annotated_image",
-                    pa.array(annotated_image.flatten()),
-                    {"shape": annotated_image.shape},
-                )
-
-                # Print detection info
-                print(f"Found {len(detections_3d)} objects:")
-                for detection in detections_3d:
-                    center = detection["bbox_3d"]["center"]
-                    dims = detection["bbox_3d"]["dimensions"]
-                    print(
-                        f"  {detection['label']}: pos=({center[0]:.2f},{center[1]:.2f},{center[2]:.2f}) "
-                        f"size=({dims[0]:.2f},{dims[1]:.2f},{dims[2]:.2f}) conf={detection['score']:.3f}"
-                    )
 
 
 if __name__ == "__main__":

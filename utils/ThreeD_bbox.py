@@ -81,7 +81,7 @@ class Object3DDetector:
     def __init__(self, config_path: str = None):
         # Path to the YAML file
         if config_path is None:
-            config_path = "../../../model_runtime/cloud_intelligence/cloud_intelligence/config/grounded_sam.yaml"
+            config_path = "../../../../model_runtime/cloud_intelligence/cloud_intelligence/config/grounded_sam.yaml"
 
         # Read the YAML file
         with open(config_path, "r") as file:

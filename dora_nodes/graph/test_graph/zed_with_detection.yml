@@ -42,10 +42,10 @@ nodes:
     custom:
       source: ../../perception/3D_bbox_node.py
       inputs:
+        tick: dora/timer/millis/67
         left_image: zed/raw_left_image
         depth: zed/depth
         intrinsics: zed/intrinsics
-        tick: dora/timer/millis/67
         stop: keyboard/esc
       outputs:
         - annotated_image

@@ -23,8 +23,11 @@ from collections import deque
 import cv2
 from datetime import datetime
 from robot_common.utils.dora import DoraImageCodec, RGB8
+
 # from robot_common.robot_setups import RobotSetupConfig
 # from robot_common.constants import OBS_IMAGE_PREFIX
+import pyarrow as pa
+import json
 
 numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
 sys.path.insert(0, numpy_path_in_mamba)
@@ -150,6 +153,10 @@ DEPTH_MODE_MAP = {
     "ULTRA": sl.DEPTH_MODE.ULTRA,
 }
 ZED_DEPTH_MODE = DEPTH_MODE_MAP.get(ZED_DEPTH_MODE_STR, sl.DEPTH_MODE.PERFORMANCE)
+# Add variable to disable intrinsics
+ENABLE_INTRINSICS = bool(int(os.getenv("ENABLE_INTRINSICS", "0")))
+# Add variable to disable depth
+SEND_DEPTH = bool(int(os.getenv("SEND_DEPTH", "0")))
 
 # -------------------------------------------------------------------------
 # Initialize the ZED Camera
@@ -177,6 +184,22 @@ if CAMERA_ID is not None:
 err = zed.open(init_params)
 if err != sl.ERROR_CODE.SUCCESS:
     raise RuntimeError(f"Failed to open ZED camera: {err}")
+
+# -------------------------------------------------------------------------
+# Get camera intrinsics
+# -------------------------------------------------------------------------
+if ENABLE_INTRINSICS:
+    # Get camera intrinsics
+    intrinsics = zed.get_camera_information().camera_configuration.calibration_parameters.left_cam
+    intrinsics_dict = {
+        "fx": float(intrinsics.fx),  # Explicitly convert to Python float
+        "fy": float(intrinsics.fy),
+        "ppx": float(intrinsics.cx),
+        "ppy": float(intrinsics.cy),
+        "coeffs": [
+            float(c) for c in intrinsics.disto
+        ],  # Convert coeffs to list of floats
+    }
 
 # -------------------------------------------------------------------------
 # Configure Exposure
@@ -217,6 +240,7 @@ print(f"  Resolution: {ZED_RESOLUTION_STR}")
 print(f"  FPS:        {FPS}")
 print(f"  DepthMode:  {ZED_DEPTH_MODE_STR} (ENABLE_DEPTH={enable_recording_svo2})")
 print(f"  AutoExp:    {ENABLE_AUTO_EXPOSURE}")
+print(f"  Intrinsics: {ENABLE_INTRINSICS}")
 if not ENABLE_AUTO_EXPOSURE:
     print(f"  Exposure:   {COLOR_EXPOSURE}")
 print(f"  Visualization: {VISUALIZE}")
@@ -333,6 +357,15 @@ for event in node:
         node.send_output("raw_left_image", raw_left_data, metadata=raw_left_meta)
         time.sleep(1e-4)
         node.send_output("raw_right_image", raw_right_data, metadata=raw_right_meta)
+        if ENABLE_INTRINSICS:
+            node.send_output("intrinsics", pa.array([json.dumps(intrinsics_dict)]))
+        if SEND_DEPTH:
+            zed.retrieve_measure(depth_mat, sl.MEASURE.DEPTH)
+            depth_np = depth_mat.get_data()
+            print(f"depth_np shape: {depth_np.shape}")
+            node.send_output(
+                "depth", pa.array(depth_np.ravel()), metadata={"shape": depth_np.shape}
+            )
 
 # -------------------------------------------------------------------------
 # Cleanup
