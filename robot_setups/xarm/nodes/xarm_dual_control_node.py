@@ -9,6 +9,7 @@ Description: Dora-based xarm-gripper Teleoperation control.
 
 import os
 import time
+import dora
 import pyarrow as pa
 from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import (
     XarmGripperRobotControl,
@@ -61,17 +62,18 @@ class XArmDualControlNodeConfig(DoraNodeChild):
 
 def main():
     # ================Initialize robot.==============
-    node = RuntimeNode(XArmDualControlNodeConfig)
-    try:
-        xarm_ip = node.config.xarm_ip
-        teleop_mode = node.config.teleop_mode
-        is_gripper_enabled = node.config.is_gripper_enabled
-    except Exception:
-        xarm_ip = str(os.getenv("XARM_IP"))
-        teleop_mode = bool(int(os.getenv("TELEOP_MODE", 1)))
-        is_gripper_enabled = bool(
-            int(os.getenv("IS_GRIPPER_ENABLED", 1))
-        )  # TODO: remove this
+    # node = RuntimeNode(XArmDualControlNodeConfig)
+    # try:
+    #     xarm_ip = node.config.xarm_ip
+    #     teleop_mode = node.config.teleop_mode
+    #     is_gripper_enabled = node.config.is_gripper_enabled
+    # except Exception:
+    node = dora.Node()
+    xarm_ip = str(os.getenv("XARM_IP"))
+    teleop_mode = bool(int(os.getenv("TELEOP_MODE", 1)))
+    is_gripper_enabled = bool(
+        int(os.getenv("IS_GRIPPER_ENABLED", 1))
+    )  # TODO: remove this
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
     print("[xarm_wsg_control] Gripper enabled: ", is_gripper_enabled)

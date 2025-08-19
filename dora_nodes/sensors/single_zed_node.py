@@ -61,8 +61,8 @@ class SingleZedNode(DoraNodeChild):
 
 def main():
     import pyzed.sl as sl
-    numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
-    sys.path.insert(0, numpy_path_in_mamba)
+    # numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
+    # sys.path.insert(0, numpy_path_in_mamba)
     cv2.setNumThreads(1)
 
     # -------------------------------------------------------------------------
