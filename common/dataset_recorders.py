@@ -19,6 +19,7 @@ from robot_common.utils.utils_fn import log_say
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
+from robot_common.data_transform_utils import convert_feature_meta_to_lerobot_features
 from enum import Enum
 
 
@@ -228,7 +229,9 @@ class LeRobotDatasetRecorder:
             self.root = Path(
                 DEFAULT_DATASET_ROOT.format(time.strftime("%Y-%m-%d_%H-%M-%S"))
             )
-            dataset_features = self.task_setup_config.dataset_features
+            dataset_features = convert_feature_meta_to_lerobot_features(
+                self.task_setup_config.dataset_features
+            )
             self.log(f"[dataset_recorder] dataset_features: {dataset_features}")
             self.dataset = LeRobotDatasetManager.create(
                 repo_id=repo_id,
