@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-09 22:40:35
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-17 01:29:36
+LastEditTime: 2025-08-18 23:00:15
 FilePath: /rndcode/projects/policy_learning/script/tests/load_multi_datasets.py
 Description: 
 
@@ -15,11 +15,13 @@ from robot_common.dataset.dataset_configs import (
     TrainLeRobotDatasetConfig,
     TrainLeRobotMultiDatasetConfig, 
 )
+from policy_learning.policy.factory import make_training_policy
 # from policy_learning.policy import PreTrainedConfig
 # from policy_learning.policy.factory import make_training_policy
 from robot_common.robot_setups.xarm.xarm_setup_configs import XarmDualSetupConfig
 # from robot_common.robot_setups.xarm.xarm_data_configs import XarmDualPoints4DataCfg
-from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
+# from policy_learning.policy.smolvla.smolvla_config import SmolVLAConfig
+from policy_learning.policy.diffpo.dit_policy_config import DiffPoViTDiTConfig
 from torch.utils.data import DataLoader
 from policy_learning.training.collate.dataset_collate_fn import PromptAsListCollator
 from tqdm import tqdm
@@ -47,23 +49,25 @@ from tqdm import tqdm
 
 def main():
     dataset_roots = [
-        "/scratch/data_backup/packing_stage1_250805",
-        "/scratch/data_backup/packing_stage1_250806",
-        "/scratch/data_backup/packing_stage2_250811",
-        "/scratch/data_backup/packing_stage2_250814",
         "/scratch/data_backup/original_datasets/package_glasses_0702",
-        "/scratch/data_backup/original_datasets/pack_pink_box_to_bag",
-        "/scratch/data_backup/original_datasets/packing_0716",
-        "/scratch/data_backup/original_datasets/zipping_bag",
-        "/scratch/data_backup/xarm_mobile_dual/chess_play2",
-        "/scratch/data_backup/xarm_mobile_dual/scoop_both_bowls_0626",
-        "/scratch/data_backup/xarm_mobile_dual/scoop_pasta_0625",
-        "/scratch/data_backup/xarm_mobile_dual/serve_pasta_0612",
+        # "/scratch/data_backup/packing_stage1_250805",
+        # "/scratch/data_backup/packing_stage1_250806",
+        # "/scratch/data_backup/packing_stage2_250811",
+        "/scratch/data_backup/packing_stage2_250814",
+        # "/scratch/data_backup/original_datasets/pack_pink_box_to_bag",
+        # "/scratch/data_backup/original_datasets/packing_0716",
+        # "/scratch/data_backup/original_datasets/zipping_bag",
+        # "/scratch/data_backup/xarm_mobile_dual/chess_play2",
+        # "/scratch/data_backup/xarm_mobile_dual/scoop_both_bowls_0626",
+        # "/scratch/data_backup/xarm_mobile_dual/scoop_pasta_0625",
+        # "/scratch/data_backup/xarm_mobile_dual/serve_pasta_0612",
     ]
     # pretrained_path = Path(
     #     "/scratch/hsy/rndcode/data/069999/pretrained_model"
     # )
-    policy_config = SmolVLAConfig()
+    policy_config = DiffPoViTDiTConfig(
+        
+    )
 
     # Make datasets
     robot_setup_config = XarmDualSetupConfig(
@@ -76,9 +80,10 @@ def main():
         # select_stats_from_datasets=[0,1],
         load_additional_info=True,
         load_padding_mask=True,
-        select_stats_from_datasets=[0,1,2,3],
+        # select_stats_from_datasets=[0,1,2,3],
         load_prompt=True,
         uncommon_feature_handling='fill',
+        image_stats_preset="imagenet",
     )
 
     training_dataset = dataset_config.build(
@@ -86,24 +91,42 @@ def main():
         policy_config=policy_config,
         long_horizon_training=True,
     )
-    print("training_dataset.num_frames", training_dataset.num_frames)
-    # Traverse the dataset.
+    print(training_dataset.stats)
+
+    policy, _ = make_training_policy(
+        cfg=policy_config,
+        device="cuda:7",
+        dataset_stats=training_dataset.stats,
+        robot_setup=robot_setup_config,
+        use_compile=True,
+    )
+    print("policy", policy)
+    for name, param in policy.named_parameters():
+        print(name, param.shape, param.dtype, param.requires_grad)
+    # Print number of parameters.
+    num_params = sum(p.numel() for p in policy.parameters())
+    print(f"Number of parameters: {num_params}")
+    # Number of trainable parameters.
+    num_trainable_params = sum(p.numel() for p in policy.parameters() if p.requires_grad)
+    print(f"Number of trainable parameters: {num_trainable_params}")
+    
+    print(policy.model.visual_encoders.keys())
+
+
+
+    # # Traverse the dataset.
     dataloader = DataLoader(
         training_dataset,
-        batch_size=64,
-        shuffle=True,
-        num_workers=20,
+        batch_size=4,
+        shuffle=False,
+        num_workers=4,
         collate_fn=PromptAsListCollator(),
     )
     for i, batch in tqdm(enumerate(dataloader), total=len(dataloader), desc="Loading dataset"):
         logging.info(f"--------------------------------")
         for key in batch:
-            try:
-                logging.info(f"key: {key}, shape: {batch[key].shape}, dtype: {batch[key].dtype}")
-            except Exception as e:
-                logging.info(f"key: {key}, value: {batch[key]}")
-        
-    
+            if key.startswith("padding_mask"):
+                print(key, ~batch[key][:, -1].bool())
     return
 
 

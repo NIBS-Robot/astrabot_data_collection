@@ -26,6 +26,9 @@ from robot_common.constants import (
     PROMPT_PREFIX,
     OBS_IMAGE_PREFIX,
 )
+from robot_common.data_types import (
+    ImageStatsPreset,
+)
 from functools import cached_property
 from robot_common.utils.pytorch_util import dict_apply
 from robot_common.dataset.dataset_utils.utils import (
@@ -46,6 +49,7 @@ from robot_common.dataset.dataset_utils.utils import (
     check_stats_compatibility,
     check_version_compatibility,
     get_hf_features_from_features,
+    load_image_stats_preset,
 )
 from robot_common.data_structs import PoseGripperAction
 from robot_common.utils.transform_util import Transform
@@ -95,6 +99,7 @@ class LeRobotSingleDataset(BaseDataset):
         long_horizon_training: bool = True,  # Using the skill metadata for training.
         fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
         feature_key_remapping: Dict[str, str] | None = None,
+        image_stats_preset: ImageStatsPreset | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -139,6 +144,7 @@ class LeRobotSingleDataset(BaseDataset):
         self.load_additional_info = load_additional_info
         self.use_relative_action = policy_config.use_relative_action
         self.normalize_images = normalize_images
+        self.image_stats_preset = image_stats_preset
 
         assert video_backend in [
             "decord",
@@ -394,10 +400,23 @@ class LeRobotSingleDataset(BaseDataset):
             }, ...
         }
         """
+        inner_stats = self.meta.stats
+        if self.image_stats_preset is not None:
+            # TODO(Siyuan): Test this.
+            logging.info(
+                colored(f"Using image stats preset: {self.image_stats_preset}.", "red", attrs=["bold"])
+            )
+            image_stats_preset = load_image_stats_preset(self.image_stats_preset)
+            # for k in self.meta.features_keys:
+            inner_stats = {
+                k: v if k not in self.meta.visual_keys else {**v, **image_stats_preset}
+                for k, v in inner_stats.items()
+            }
+        # print(inner_stats)
         if self.feature_key_remapping is None:
-            return self.meta.stats
+            return inner_stats
         else:
-            return {self._remap_feature_key(k): v for k, v in self.meta.stats.items()}
+            return {self._remap_feature_key(k): v for k, v in inner_stats.items()}
 
     # @property
     # def info(self) -> Dict[str, Any]:
@@ -852,7 +871,7 @@ class LeRobotSingleDataset(BaseDataset):
             #     )
             # if self.image_transforms:
             #     # Transform the images
-            #     for cam in self.meta.camera_keys:
+            #     for cam in self.meta.visual_keys:
             #         item[cam] = self.image_transforms(item[cam])
 
         return item
@@ -927,7 +946,7 @@ class LeRobotSingleDataset(BaseDataset):
             item = {**item, **video_frames}
             if self.image_transforms:
                 # Image augmentation is done here.
-                for cam in self.meta.camera_keys:
+                for cam in self.meta.visual_keys:
                     if cam in self.ignore_video_keys:
                         continue
                     item[cam] = self.image_transforms(item[cam])
@@ -1648,6 +1667,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         select_stats_from_datasets: List[int] | None = None,
     ) -> Dict[str, torch.Tensor]:
         # Number of dimensions (assuming consistent across tasks)
+        # print(feature_stats_per_dataset)
         for i in range(len(feature_stats_per_dataset)):
             if feature_stats_per_dataset[i] is not None:
                 # This is the first non-None feature stats.

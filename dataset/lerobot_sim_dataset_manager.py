@@ -1,9 +1,9 @@
 '''
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-22 10:46:53
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-22 10:46:53
-FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_sim_dataset_manager.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-18 12:49:35
+FilePath: /rndcode/projects/policy_learning/dataset/lerobot_sim_dataset_manager.py
 Description: 
 1. A data management version for lerobot dataset - used for data collection and data management.
 2. This class is not intended for training - training methods are removed.
@@ -592,7 +592,7 @@ class LeRobotDatasetManager(BaseDataset):
             return
         episode_index = self.episode_buffer["episode_index"]
         if self.image_writer is not None:
-            for cam_key in self.meta.camera_keys:
+            for cam_key in self.meta.visual_keys:
                 img_dir = self._get_image_file_path(
                     episode_index=episode_index, image_key=cam_key, frame_index=0
                 ).parent
