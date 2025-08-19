@@ -241,60 +241,71 @@ class Object3DDetector:
 
 def _get_cube_edges_from_corners(corners):
     """
-    Get proper cube edges from 8 corners regardless of their ordering.
+    Get proper cube edges from 8 corners using standard bounding box edge topology.
 
-    A rectangular box has exactly 3 distinct edge lengths (width, height, depth),
-    with 4 edges of each length, totaling 12 edges. This function identifies
-    these edge lengths and selects the correct 12 edges, avoiding face diagonals
-    and space diagonals that would appear in a naive closest-distance approach.
+    Uses the standard OpenGL approach: A cube has exactly 12 edges that connect
+    8 vertices in a specific pattern:
+    - 4 edges forming the bottom face
+    - 4 edges forming the top face
+    - 4 vertical edges connecting bottom to top
+
+    This approach works regardless of the corner ordering from Open3D by
+    first determining which corners belong to which face, then connecting
+    them according to the proper cube topology.
 
     Returns 12 edge pairs that form a proper rectangular box.
     """
-    # Calculate all pairwise distances
-    all_distances = []
-    for i in range(8):
-        for j in range(i + 1, 8):
-            dist = np.linalg.norm(corners[i] - corners[j])
-            all_distances.append((i, j, dist))
+    # First, we need to determine the structure of the bounding box
+    # by finding which corners are on the same face
 
-    # Sort all distances
-    all_distances.sort(key=lambda x: x[2])
+    # Find the center of all corners
+    center = np.mean(corners, axis=0)
 
-    # Find the 3 distinct edge lengths of the box
-    # A rectangular box has 3 distinct edge lengths: width, height, depth
-    # Each appears 4 times (4 edges of each length)
-    edge_distances = [d[2] for d in all_distances[:12]]
+    # Classify corners by their position relative to center
+    corners_classified = []
+    for i, corner in enumerate(corners):
+        rel_pos = corner - center
+        # Determine which octant this corner is in
+        x_side = 1 if rel_pos[0] > 0 else 0  # 1 = positive X, 0 = negative X
+        y_side = 1 if rel_pos[1] > 0 else 0  # 1 = positive Y, 0 = negative Y
+        z_side = 1 if rel_pos[2] > 0 else 0  # 1 = positive Z, 0 = negative Z
+        corners_classified.append((i, x_side, y_side, z_side))
 
-    # Group distances by tolerance to handle floating point precision
-    tolerance = max(edge_distances) * 0.01  # 1% tolerance
-    unique_lengths = []
+    # Group corners by Z coordinate (top and bottom faces)
+    bottom_face = [c[0] for c in corners_classified if c[3] == 0]  # Z = 0 (bottom)
+    top_face = [c[0] for c in corners_classified if c[3] == 1]  # Z = 1 (top)
 
-    for dist in edge_distances:
-        found = False
-        for existing_length in unique_lengths:
-            if abs(dist - existing_length) < tolerance:
-                found = True
-                break
-        if not found:
-            unique_lengths.append(dist)
+    # Sort each face in consistent order (by X then Y coordinates)
+    def sort_face_corners(face_indices):
+        face_corners = [
+            (i, corners_classified[next(c[0] for c in corners_classified if c[0] == i)])
+            for i in face_indices
+        ]
+        face_corners.sort(key=lambda x: (x[1][1], x[1][2]))  # Sort by X, then Y
+        return [c[0] for c in face_corners]
 
-    # Select the 12 shortest edges that correspond to the box structure
+    bottom_face = sort_face_corners(bottom_face)
+    top_face = sort_face_corners(top_face)
+
+    # Define the 12 edges of a cube
     edges = []
-    for i, j, dist in all_distances:
-        if len(edges) >= 12:
-            break
 
-        # Check if this distance matches one of our 3 edge types
-        is_valid_edge = False
-        for target_length in unique_lengths[:3]:  # Only use first 3 unique lengths
-            if abs(dist - target_length) < tolerance:
-                is_valid_edge = True
-                break
+    # Bottom face edges (4 edges in a square)
+    for i in range(4):
+        edge = (bottom_face[i], bottom_face[(i + 1) % 4])
+        edges.append(edge)
 
-        if is_valid_edge:
-            edges.append((i, j))
+    # Top face edges (4 edges in a square)
+    for i in range(4):
+        edge = (top_face[i], top_face[(i + 1) % 4])
+        edges.append(edge)
 
-    return edges[:12]  # Ensure we return exactly 12 edges
+    # Vertical edges (4 edges connecting bottom to top)
+    for i in range(4):
+        edge = (bottom_face[i], top_face[i])
+        edges.append(edge)
+
+    return edges
 
 
 def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
