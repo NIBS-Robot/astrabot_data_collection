@@ -72,7 +72,11 @@ def main():
                         current_image, detections_3d, current_intrinsics
                     )
                     if visualize:
-                        cv2.imshow("annotated_image", annotated_image)
+                        # Convert RGB to BGR for OpenCV display (cv2.imshow expects BGR)
+                        annotated_image_bgr = cv2.cvtColor(
+                            annotated_image, cv2.COLOR_RGB2BGR
+                        )
+                        cv2.imshow("annotated_image", annotated_image_bgr)
                         if cv2.waitKey(1) & 0xFF == ord("q"):
                             break
 

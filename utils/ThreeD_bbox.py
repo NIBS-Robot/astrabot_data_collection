@@ -241,69 +241,42 @@ class Object3DDetector:
 
 def _get_cube_edges_from_corners(corners):
     """
-    Get proper cube edges from 8 corners using standard bounding box edge topology.
+    Get proper cube edges from 8 corners using Open3D's GetBoxPoints() ordering.
 
-    Uses the standard OpenGL approach: A cube has exactly 12 edges that connect
-    8 vertices in a specific pattern:
-    - 4 edges forming the bottom face
-    - 4 edges forming the top face
-    - 4 vertical edges connecting bottom to top
+    Open3D GetBoxPoints() returns corners in this specific order:
+    points[0] = center_ - x_axis - y_axis - z_axis;  // (-, -, -)
+    points[1] = center_ + x_axis - y_axis - z_axis;  // (+, -, -)
+    points[2] = center_ - x_axis + y_axis - z_axis;  // (-, +, -)
+    points[3] = center_ - x_axis - y_axis + z_axis;  // (-, -, +)
+    points[4] = center_ + x_axis + y_axis + z_axis;  // (+, +, +)
+    points[5] = center_ - x_axis + y_axis + z_axis;  // (-, +, +)
+    points[6] = center_ + x_axis - y_axis + z_axis;  // (+, -, +)
+    points[7] = center_ + x_axis + y_axis - z_axis;  // (+, +, -)
 
-    This approach works regardless of the corner ordering from Open3D by
-    first determining which corners belong to which face, then connecting
-    them according to the proper cube topology.
+    This creates two faces with specific connectivity:
+    Bottom face (z-): 0,1,7,2 (in cycle order)
+    Top face (z+): 3,6,4,5 (in cycle order)
+    Vertical edges: 0-3, 1-6, 7-4, 2-5
 
-    Returns 12 edge pairs that form a proper rectangular box.
+    Returns exactly 12 edges that form a proper bounding box wireframe.
     """
-    # First, we need to determine the structure of the bounding box
-    # by finding which corners are on the same face
-
-    # Find the center of all corners
-    center = np.mean(corners, axis=0)
-
-    # Classify corners by their position relative to center
-    corners_classified = []
-    for i, corner in enumerate(corners):
-        rel_pos = corner - center
-        # Determine which octant this corner is in
-        x_side = 1 if rel_pos[0] > 0 else 0  # 1 = positive X, 0 = negative X
-        y_side = 1 if rel_pos[1] > 0 else 0  # 1 = positive Y, 0 = negative Y
-        z_side = 1 if rel_pos[2] > 0 else 0  # 1 = positive Z, 0 = negative Z
-        corners_classified.append((i, x_side, y_side, z_side))
-
-    # Group corners by Z coordinate (top and bottom faces)
-    bottom_face = [c[0] for c in corners_classified if c[3] == 0]  # Z = 0 (bottom)
-    top_face = [c[0] for c in corners_classified if c[3] == 1]  # Z = 1 (top)
-
-    # Sort each face in consistent order (by X then Y coordinates)
-    def sort_face_corners(face_indices):
-        face_corners = [
-            (i, corners_classified[next(c[0] for c in corners_classified if c[0] == i)])
-            for i in face_indices
-        ]
-        face_corners.sort(key=lambda x: (x[1][1], x[1][2]))  # Sort by X, then Y
-        return [c[0] for c in face_corners]
-
-    bottom_face = sort_face_corners(bottom_face)
-    top_face = sort_face_corners(top_face)
-
-    # Define the 12 edges of a cube
-    edges = []
-
-    # Bottom face edges (4 edges in a square)
-    for i in range(4):
-        edge = (bottom_face[i], bottom_face[(i + 1) % 4])
-        edges.append(edge)
-
-    # Top face edges (4 edges in a square)
-    for i in range(4):
-        edge = (top_face[i], top_face[(i + 1) % 4])
-        edges.append(edge)
-
-    # Vertical edges (4 edges connecting bottom to top)
-    for i in range(4):
-        edge = (bottom_face[i], top_face[i])
-        edges.append(edge)
+    edges = [
+        # Bottom face (z- face): 0,1,7,2 in cycle
+        (0, 1),
+        (1, 7),
+        (7, 2),
+        (2, 0),
+        # Top face (z+ face): 3,6,4,5 in cycle
+        (3, 6),
+        (6, 4),
+        (4, 5),
+        (5, 3),
+        # Vertical edges connecting bottom to top
+        (0, 3),
+        (1, 6),
+        (7, 4),
+        (2, 5),
+    ]
 
     return edges
 
