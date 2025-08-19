@@ -10,8 +10,8 @@ Description:
 # uncomment this if you need to use numpy in your mamba environment
 # numpy version should be 1.26.4, version that higher than this will cause issues in zed sdk
 
-import sysconfig
-import sys
+# import sysconfig
+# import sys
 
 import os
 import time
@@ -24,6 +24,9 @@ from robot_common.utils.dora import DoraImageCodec, RGB8
 
 # from robot_common.robot_setups import RobotSetupConfig
 # from robot_common.constants import OBS_IMAGE_PREFIX
+import pyarrow as pa
+import json
+
 from robot_runtime.dora import (
     DoraNodeChild,
     PythonSource,
@@ -61,6 +64,7 @@ class SingleZedNode(DoraNodeChild):
 
 def main():
     import pyzed.sl as sl
+
     # numpy_path_in_mamba = sysconfig.get_paths()["purelib"]
     # sys.path.insert(0, numpy_path_in_mamba)
     cv2.setNumThreads(1)
@@ -184,6 +188,10 @@ def main():
         "ULTRA": sl.DEPTH_MODE.ULTRA,
     }
     ZED_DEPTH_MODE = DEPTH_MODE_MAP.get(ZED_DEPTH_MODE_STR, sl.DEPTH_MODE.PERFORMANCE)
+    # Add variable to disable intrinsics
+    ENABLE_INTRINSICS = bool(int(os.getenv("ENABLE_INTRINSICS", "0")))
+    # Add variable to disable depth
+    SEND_DEPTH = bool(int(os.getenv("SEND_DEPTH", "0")))
 
     # -------------------------------------------------------------------------
     # Initialize the ZED Camera
@@ -213,6 +221,22 @@ def main():
         raise RuntimeError(f"Failed to open ZED camera: {err}")
 
     # -------------------------------------------------------------------------
+    # Get camera intrinsics
+    # -------------------------------------------------------------------------
+    if ENABLE_INTRINSICS:
+        # Get camera intrinsics
+        intrinsics = zed.get_camera_information().camera_configuration.calibration_parameters.left_cam
+        intrinsics_dict = {
+            "fx": float(intrinsics.fx),  # Explicitly convert to Python float
+            "fy": float(intrinsics.fy),
+            "ppx": float(intrinsics.cx),
+            "ppy": float(intrinsics.cy),
+            "coeffs": [
+                float(c) for c in intrinsics.disto
+            ],  # Convert coeffs to list of floats
+        }
+
+    # -------------------------------------------------------------------------
     # Configure Exposure
     # -------------------------------------------------------------------------
     if ENABLE_AUTO_EXPOSURE:
@@ -237,7 +261,7 @@ def main():
     # Create Mats for left, right, and depth
     left_mat = sl.Mat()
     right_mat = sl.Mat()
-    # depth_mat = sl.Mat()
+    depth_mat = sl.Mat()
 
     # -------------------------------------------------------------------------
     # Print out some camera info
@@ -369,7 +393,17 @@ def main():
             node.send_output("raw_left_image", raw_left_data, metadata=raw_left_meta)
             time.sleep(1e-4)
             node.send_output("raw_right_image", raw_right_data, metadata=raw_right_meta)
-
+            if ENABLE_INTRINSICS:
+                node.send_output("intrinsics", pa.array([json.dumps(intrinsics_dict)]))
+            if SEND_DEPTH:
+                zed.retrieve_measure(depth_mat, sl.MEASURE.DEPTH)
+                depth_np = depth_mat.get_data()
+                # print(f"depth_np shape: {depth_np.shape}")
+                node.send_output(
+                    "depth",
+                    pa.array(depth_np.ravel()),
+                    metadata={"shape": depth_np.shape},
+                )
     # -------------------------------------------------------------------------
     # Cleanup
     # -------------------------------------------------------------------------
