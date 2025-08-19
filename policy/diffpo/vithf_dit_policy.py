@@ -42,7 +42,7 @@ class DiffPoViTDiTModel(nn.Module):
         super().__init__()
         self.config = config
         self.visual_encoders: nn.ModuleDict[str, ViTHF] = self._make_encoders_groups()
-        self.action_head: StateActionDiT = config.action_head.build()  # ACTION HEAD
+        self.action_head: StateActionDiT = self.config.action_head.build()  # ACTION HEAD
         # self.encoder_groups: List[Set[str]] = self._make_encoder_groups()
 
     def _make_encoders_groups(self):
@@ -74,13 +74,6 @@ class DiffPoViTDiTModel(nn.Module):
         if hasattr(self.action_head, "init_weights"):
             self.action_head.init_weights()
 
-    def train(self, mode: bool = True):
-        super().train(mode)
-        for vit in self.visual_encoders.values():
-            vit.train(mode)
-        # TODO: Can we use self.visual_encoders.train(mode) instead?
-        self.action_head.train(mode)
-
     def encode_vision_features(self, nbatch: dict[str, Tensor]) -> tuple[Tensor, Tensor]:
         embedding_list = []  # N modalities x (B, emb, dim)
         attn_mask_list = []  # N modalities x (B, emb)
@@ -109,12 +102,12 @@ class DiffPoViTDiTModel(nn.Module):
     ) -> tuple[Tensor, dict[str, Tensor] | None]:
         # Get the image observations from the batch.
         visual_embeddings, visual_attn_mask = self.encode_vision_features(nbatch)
-        loss, meta_dict = self.action_head(
+        loss, _ = self.action_head(
             nbatch,  # Pass in the low dim states.
             encoder_hidden_states=visual_embeddings,
             encoder_attention_mask=visual_attn_mask,
         )
-        return loss, meta_dict
+        return loss
 
     def predict_action(
         self,
@@ -133,10 +126,8 @@ class DiffPoViTDiTModel(nn.Module):
 
 class DiffPoViTDiTPolicy(PreTrainedPolicy):
     """
-    Diffusion Policy using a U-Net model and flow matching modeling.
-    Observation encoders created with timm.
+    Diffusion Policy with a ViT loading from HuggingFace and a DiT action head.
     """
-
     config_class = DiffPoViTDiTConfig
     name = "diffpo_vit_dit"
 
@@ -155,16 +146,6 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         # Initialize the normalizer.
         self.normalizer = LinearNormalizer()
 
-        # logging.info(
-        #     "Input features to policy: {}".format(
-        #         ", ".join(config.input_features.keys())
-        #     )
-        # )
-        # logging.info(
-        #     "Output features from policy: {}".format(
-        #         ", ".join(config.output_features.keys())
-        #     )
-        # )
         obs_encoder_params = sum(p.numel() for p in self.model.visual_encoders.parameters())
         dit_params = sum(p.numel() for p in self.model.action_head.parameters())
         logging.info(f"Total parameters: {obs_encoder_params + dit_params}")
@@ -176,7 +157,6 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         This long code is just for excluding the bias and layernorm parameters.
         and also for optionally using different learning rate for pretrained vision encoder.
         """
-        # Get the names for all the parameters, excluding the layernorm parameters and bias parameters.
         decay_parameters = get_parameter_names(
             model=self.model,
             forbidden_layer_types=ALL_LAYERNORM_LAYERS
@@ -275,9 +255,6 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         # no output_dict so returning None
         return loss, None
 
-    # We have different design from lerobot's implementation.
-    # Here select action is only responsible for poping action from buffer and triggers
-    # prediction if queue is emptied.
     @torch.no_grad
     def predict_action(self, batch: dict[str, torch.Tensor]) -> ActionPredictionOutput:
         """
@@ -288,6 +265,4 @@ class DiffPoViTDiTPolicy(PreTrainedPolicy):
         # print(f"Predict action batch after normalization: {batch[ACTION]}")
         naction = self.model.predict_action(batch)
         action = self.normalizer[ACTION].unnormalize(naction)
-        return ActionPredictionOutput(
-            action=action,
-        )
+        return ActionPredictionOutput(action=action)

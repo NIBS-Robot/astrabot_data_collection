@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-18 12:03:30
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-18 17:05:57
+LastEditTime: 2025-08-19 10:54:24
 FilePath: /rndcode/projects/policy_learning/policy/modules/observation_encoders/vit_hf.py
 Description:
 
@@ -25,6 +25,7 @@ OUTPUT_DIM_MAPPING = {
 }
 
 
+@ModuleConfig.register_subclass("vit_hf")
 @dataclass
 class ViTHFConfig(ModuleConfig):
     model_type: str = "google/vit-base-patch16-224"
@@ -50,6 +51,7 @@ class ViTHF(nn.Module):
         self.config = config
         vision_tower_config = AutoConfig.from_pretrained(config.model_type)
         self.vit_vision_tower = AutoModel.from_config(vision_tower_config)
+        self.vit_vision_tower.embeddings.mask_token = None  # TODO: Temp for fixing distributed training.
         if self.config.output_projection_dim is not None:
             self.feature_projection_layer = nn.Linear(
                 self.config.output_dim,
@@ -69,9 +71,11 @@ class ViTHF(nn.Module):
         super().train(mode)
         if not self.config.tune_vision_encoder:
             self.vit_vision_tower.eval()
-        if self.feature_projection_layer is not None:
-            if not self.config.tune_projection_layer:
-                self.feature_projection_layer.eval()
+        if (
+            self.feature_projection_layer is not None
+            and not self.config.tune_projection_layer
+        ):
+            self.feature_projection_layer.eval()
         return self
 
     def set_trainable_parameters(self):
@@ -83,7 +87,7 @@ class ViTHF(nn.Module):
                 param.requires_grad = self.config.tune_projection_layer
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        embeddings = self.vit_vision_tower(x)
+        embeddings = self.vit_vision_tower(x).last_hidden_state  
         # select layer and tokens
         if self.config.select_token is not None:
             # We may select cls token, registry token, by explicitly specifying the token indices.
