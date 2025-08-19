@@ -60,7 +60,7 @@ def main():
             pil_image = Image.fromarray(current_image)
 
             # Use prompt-based detection
-            prompt = "box."  # Can be made configurable
+            prompt = "flower pot."  # Can be made configurable
             detections_3d = detector.detect_3d_objects(
                 pil_image, current_depth, current_intrinsics, prompt
             )

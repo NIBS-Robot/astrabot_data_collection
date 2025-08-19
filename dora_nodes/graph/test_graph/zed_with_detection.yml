@@ -40,7 +40,7 @@ nodes:
   # ZED Object Detection Node - performs 3D object detection
   - id: zed_object_detection
     custom:
-      source: ../../perception/3D_bbox.py
+      source: ../../perception/3D_bbox_node.py
       inputs:
         left_image: zed/raw_left_image
         depth: zed/depth
