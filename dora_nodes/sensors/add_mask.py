@@ -139,13 +139,13 @@ def main():
                             elif action_type == "place":
                                 # Red circle for place action
                                 cv2.circle(
-                                    vis_image, (cell_left, cell_top), 4, (0, 0, 255), -1
+                                    vis_image, (cell_left, cell_top), 4, (255, 0, 0), -1
                                 )
                                 cv2.circle(
                                     vis_image,
                                     (cell_right, cell_bottom),
                                     4,
-                                    (0, 0, 255),
+                                    (255, 0, 0),
                                     -1,
                                 )
                         else:
