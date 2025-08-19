@@ -242,29 +242,59 @@ class Object3DDetector:
 def _get_cube_edges_from_corners(corners):
     """
     Get proper cube edges from 8 corners regardless of their ordering.
+
+    A rectangular box has exactly 3 distinct edge lengths (width, height, depth),
+    with 4 edges of each length, totaling 12 edges. This function identifies
+    these edge lengths and selects the correct 12 edges, avoiding face diagonals
+    and space diagonals that would appear in a naive closest-distance approach.
+
     Returns 12 edge pairs that form a proper rectangular box.
     """
-    # For each corner, find the 3 nearest neighbors (which should be the connected edges)
-    edges = []
-
+    # Calculate all pairwise distances
+    all_distances = []
     for i in range(8):
-        # Calculate distances to all other corners
-        distances = []
-        for j in range(8):
-            if i != j:
-                dist = np.linalg.norm(corners[i] - corners[j])
-                distances.append((j, dist))
+        for j in range(i + 1, 8):
+            dist = np.linalg.norm(corners[i] - corners[j])
+            all_distances.append((i, j, dist))
 
-        # Sort by distance and take the 3 closest (cube edges)
-        distances.sort(key=lambda x: x[1])
+    # Sort all distances
+    all_distances.sort(key=lambda x: x[2])
 
-        # Add edges to the 3 nearest neighbors
-        for neighbor_idx, _ in distances[:3]:
-            edge = tuple(sorted([i, neighbor_idx]))  # Sort to avoid duplicates
-            if edge not in edges:
-                edges.append(edge)
+    # Find the 3 distinct edge lengths of the box
+    # A rectangular box has 3 distinct edge lengths: width, height, depth
+    # Each appears 4 times (4 edges of each length)
+    edge_distances = [d[2] for d in all_distances[:12]]
 
-    return edges
+    # Group distances by tolerance to handle floating point precision
+    tolerance = max(edge_distances) * 0.01  # 1% tolerance
+    unique_lengths = []
+
+    for dist in edge_distances:
+        found = False
+        for existing_length in unique_lengths:
+            if abs(dist - existing_length) < tolerance:
+                found = True
+                break
+        if not found:
+            unique_lengths.append(dist)
+
+    # Select the 12 shortest edges that correspond to the box structure
+    edges = []
+    for i, j, dist in all_distances:
+        if len(edges) >= 12:
+            break
+
+        # Check if this distance matches one of our 3 edge types
+        is_valid_edge = False
+        for target_length in unique_lengths[:3]:  # Only use first 3 unique lengths
+            if abs(dist - target_length) < tolerance:
+                is_valid_edge = True
+                break
+
+        if is_valid_edge:
+            edges.append((i, j))
+
+    return edges[:12]  # Ensure we return exactly 12 edges
 
 
 def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
@@ -320,19 +350,11 @@ def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
             # Proper cube edge detection based on geometric structure
             edges = _get_cube_edges_from_corners(corners_3d_world)
 
-            # Draw all edges with same color scheme
-            for i, (start, end) in enumerate(edges):
+            # Draw all edges with the same color
+            color = (0, 255, 0)  # Green for all edges
+            for start, end in edges:
                 pt1 = tuple(corners_2d[start])
                 pt2 = tuple(corners_2d[end])
-
-                # Color coding: bottom face (green), top face (blue), vertical (red)
-                if i < 4:  # Bottom face
-                    color = (0, 255, 0)  # Green
-                elif i < 8:  # Top face
-                    color = (255, 0, 0)  # Blue
-                else:  # Vertical edges
-                    color = (0, 0, 255)  # Red
-
                 cv2.line(image_with_3d, pt1, pt2, color, 2)
 
             # Draw center point
