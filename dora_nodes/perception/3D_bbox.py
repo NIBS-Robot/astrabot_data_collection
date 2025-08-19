@@ -21,7 +21,7 @@ import yaml
 
 
 class Object3DDetector:
-    def __init__(self, model_id="IDEA-Research/grounding-dino-tiny", device="cuda"):
+    def __init__(self, model_id="IDEA-Research/grounding-dino-base", device="cuda"):
         self.model_id = model_id
         self.device = device
         self.processor = AutoProcessor.from_pretrained(model_id)
@@ -32,7 +32,7 @@ class Object3DDetector:
         self.camera_intrinsics = None
 
         # Path to the YAML file
-        yaml_file = "projects/model_runtime/cloud_intelligence/cloud_intelligence/config/grounded_sam.yaml"
+        yaml_file = "../../../../projects/model_runtime/cloud_intelligence/cloud_intelligence/config/grounded_sam.yaml"
         # Read the YAML file
         with open(yaml_file, "r") as file:
             config = yaml.safe_load(file)
@@ -162,7 +162,21 @@ class Object3DDetector:
         # detections_2d = self.detect_objects(
         #     image, text_labels, threshold, text_threshold
         # )
-        inputs = {"image": image, "prompt": text_labels}
+        # Handle different input formats for text_labels
+        if (
+            isinstance(text_labels, list)
+            and len(text_labels) == 1
+            and isinstance(text_labels[0], list)
+        ):
+            prompt = " ".join(
+                text_labels[0]
+            )  # Handle nested list format like [["box"]]
+        elif isinstance(text_labels, list):
+            prompt = " ".join(text_labels)  # Handle simple list format
+        else:
+            prompt = str(text_labels)  # Handle string format
+
+        inputs = {"image": image, "prompt": prompt}
         detections_2d = self.segmenter.infer(inputs)
         print(f"detections_2d: {detections_2d}")
 
@@ -172,7 +186,7 @@ class Object3DDetector:
             zip(
                 detections_2d["boxes"],
                 detections_2d["scores"],
-                detections_2d["text_labels"],
+                detections_2d["labels"],
             )
         ):
             bbox_3d = self.estimate_3d_bbox(box.tolist(), depth_map)
