@@ -278,6 +278,84 @@ class XarmDualDataCfg(DataTransformConfig):
     )
 
 
+@DataTransformConfig.register_subclass("xarm_dual_points4")
+@dataclass
+class XarmDualPoints4DataCfg(XarmDualDataCfg):
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                    f"{OBS_IMAGE_PREFIX}_left_eye",
+                    f"{OBS_IMAGE_PREFIX}_chest",
+                ): [
+                    ImageRandomCrop(
+                        output_shape=(224, 224), crop_ratio=0.9, crop_square=True
+                    )
+                ],
+                (
+                    f"{ACTION}_{LEFT_SUFFIX}",
+                    f"{ACTION}_{RIGHT_SUFFIX}"
+                ): [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.ROTATION_6D,
+                        to_repr=PoseControlRepr.POINTS_4,
+                        to_kwargs={
+                            "tcp_offset": 150,
+                            "gripper_width": 100,
+                            "gripper_width_offset_scale": 0.0,
+                        },
+                    )
+                ]
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_JOINT}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_JOINT}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+                ACTION: ("action_left", "action_right", -1),
+            }
+        )
+    )
+    output_processor: DataTransform = field(
+        default_factory=lambda: EEFActionOutputTransform(
+            split_pattern={
+                ACTION: {
+                    f"{ACTION}_{LEFT_SUFFIX}": (0, 12),
+                    f"{ACTION}_{RIGHT_SUFFIX}": (12, 24),
+                }
+            },
+            from_repr=PoseControlRepr.POINTS_4,
+            from_kwargs={
+                "tcp_offset": 150,
+                "gripper_width": 100,
+                "gripper_width_offset_scale": 0.0,
+            },
+            to_repr=PoseControlRepr.EULER,
+            to_kwargs={
+                "seq": "ZYX",
+                "degrees": False,
+                "euler_in_rpy": True,
+            },
+        )
+    )
+
+
 # @DataTransformConfig.register_subclass("xarm_dual_gr00t")
 # @dataclass
 # class XarmDualGR00TDataCfg(DataTransformConfig):
