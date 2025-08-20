@@ -7,6 +7,7 @@ FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/xarm_data_conf
 Description:
 
 """
+
 import numpy as np
 from robot_common.constants import (
     ACTION,
@@ -51,14 +52,22 @@ class XarmDataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 ACTION: [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -214,14 +223,22 @@ class XarmDualDataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -273,7 +290,7 @@ class XarmDualDataCfg(DataTransformConfig):
                     f"{ACTION}_{LEFT_SUFFIX}": (0, 10),
                     f"{ACTION}_{RIGHT_SUFFIX}": (10, 20),
                 }
-            }
+            },
         )
     )
 
@@ -281,7 +298,6 @@ class XarmDualDataCfg(DataTransformConfig):
 @DataTransformConfig.register_subclass("xarm_dual_points4")
 @dataclass
 class XarmDualPoints4DataCfg(XarmDualDataCfg):
-
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
             transform_fn={
@@ -298,10 +314,7 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     )
                 ],
-                (
-                    f"{ACTION}_{LEFT_SUFFIX}",
-                    f"{ACTION}_{RIGHT_SUFFIX}"
-                ): [
+                (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.ROTATION_6D,
                         to_repr=PoseControlRepr.POINTS_4,
@@ -311,7 +324,7 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
                             "gripper_width_offset_scale": 0.0,
                         },
                     )
-                ]
+                ],
             },
             tolerant_missing_keys=True,
         )
@@ -467,14 +480,22 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -571,14 +592,22 @@ class XarmMobileDualDataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -659,14 +688,22 @@ class XarmMobileDualMaskDataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -748,14 +785,22 @@ class XarmMobileDualPI0DataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -935,14 +980,22 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                     PoseConversionTransform(
                         from_repr=RotationRepr.EULER,
                         to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
                 (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
                     )
                 ],
             }
@@ -959,7 +1012,7 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                         # Image padding and resizing.
                         # Use Padding to resize the image to the target shape.
                         (
-                            f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                            # f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
                             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
                             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}",
                             f"{OBS_IMAGE_PREFIX}_{'chest'}",
@@ -1000,9 +1053,9 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
             pattern={
                 "image": {
                     "base_0_rgb": f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}",
-                    "left_wrist_0_rgb": f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    "left_wrist_0_rgb": f"{OBS_IMAGE_PREFIX}_{'chest'}",
                     "right_wrist_0_rgb": f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
-                    "chest_0_rgb": f"{OBS_IMAGE_PREFIX}_{'chest'}",
+                    # "chest_0_rgb": f"{OBS_IMAGE_PREFIX}_{'chest'}",
                 },
                 "image_mask": "image_mask",
                 "state": (
