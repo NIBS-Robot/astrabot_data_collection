@@ -430,7 +430,7 @@ class EEFActionOutputTransform(DataTransform):
             )
             if action_pose_mapping is not None:
                 pose_tf = action_pose_mapping.get(action_key, None)
-                print("pose_tf", pose_tf)
+                # print("pose_tf", pose_tf)
                 if pose_tf is not None:
                     # Indicates that the action is relative to pose.
                     action_instance.to_absolute(parent_transform=pose_tf)
