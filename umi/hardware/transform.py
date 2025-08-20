@@ -13,10 +13,10 @@ import numpy as np
 
 
 @dataclass(frozen=True)
-class BaseFixedTransform:
+class BaseFixedTransform(draccus.ChoiceRegistry):
     T_left_finger_to_tag: np.ndarray  # 4x4
     T_right_finger_to_tag: np.ndarray  # 4x4
-    T_ee_to_middle_tag: np.ndarray  # 4x4
+    T_ee_to_middle_gripper_tag: np.ndarray  # 4x4
 
 
 @BaseFixedTransform.register_subclass("quest_umi_left_transform")
@@ -24,15 +24,15 @@ class BaseFixedTransform:
 class QuestUmiLeftTransform(BaseFixedTransform):
     T_left_finger_to_tag: np.ndarray = field(
         default_factory=lambda: np.array(
-            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [22.0, 114.0, -15.0, 1]]
         )
     )
     T_right_finger_to_tag: np.ndarray = field(
         default_factory=lambda: np.array(
-            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [-22.0, 114.0, -15.0, 1]]
         )
     )
-    T_ee_to_middle_tag: np.ndarray = field(
+    T_ee_to_middle_gripper_tag: np.ndarray = field(
         default_factory=lambda: np.array(
             [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
         )
@@ -44,15 +44,15 @@ class QuestUmiLeftTransform(BaseFixedTransform):
 class QuestUmiRightTransform(BaseFixedTransform):
     T_left_finger_to_tag: np.ndarray = field(
         default_factory=lambda: np.array(
-            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [22.0, 114.0, -15.0, 1]]
         )
     )
     T_right_finger_to_tag: np.ndarray = field(
         default_factory=lambda: np.array(
-            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+            [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [-22.0, 114.0, -15.0, 1]]
         )
     )
-    T_ee_to_middle_tag: np.ndarray = field(
+    T_ee_to_middle_gripper_tag: np.ndarray = field(
         default_factory=lambda: np.array(
             [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
         )
