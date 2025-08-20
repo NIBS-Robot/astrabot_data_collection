@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-20 15:26:34
+LastEditTime: 2025-08-20 16:25:11
 FilePath: /rndcode/projects/robot_data_collection/umi/scripts/gripper_detection.py
 Description: Optimized real-time gripper detection with hardware integration
 """
@@ -15,7 +15,7 @@ from collections import deque
 import threading
 from typing import Optional, Tuple
 from dataclasses import dataclass
-from robot_data_collection.umi.hardware.gripper import UmiGripper
+from robot_data_collection.umi.hardware.gripper import UmiGripper, BaseGripper
 from robot_data_collection.umi.hardware.camera import (
     BaseCamera,
 )
@@ -234,6 +234,7 @@ class GripperDetector:
         camera: BaseCamera,
         left_tag: Optional["BaseArucoTag"] = None,
         right_tag: Optional["BaseArucoTag"] = None,
+        gripper: Optional["BaseGripper"] = None,
     ):
         """
         Initialize gripper detector.
@@ -285,7 +286,12 @@ class GripperDetector:
             config = GripperDetectionConfig()
 
         # Use tag size from QuestUmi
-        config.tag_size = quest_umi.tag_left.tag_size
+        if isinstance(quest_umi, QuestUmiLeft):
+            config.tag_size = quest_umi.tag_left.tag_size
+        elif isinstance(quest_umi, QuestUmiRight):
+            config.tag_size = quest_umi.tag_right.tag_size
+        else:
+            raise ValueError(f"Invalid QuestUmi instance: {type(quest_umi)}")
 
         return cls(
             config=config,
@@ -367,7 +373,10 @@ class GripperDetector:
 
             # Distance calculation
             try:
-                real_distance = np.linalg.norm(tvec1 - tvec2)
+                real_distance = (
+                    np.linalg.norm(tvec1 - tvec2)
+                    - self.interpolator.gripper_hardware.gripper_tag_offset
+                )
 
                 # Calculate gripper state using hardware configuration
                 gripper_state = self.interpolator.gripper_hardware.get_gripper_action(
@@ -536,11 +545,13 @@ if __name__ == "__main__":
     # Example usage
     config = GripperDetectionConfig(debug_mode=True)
     detector = GripperDetector.from_quest_umi(QuestUmiLeft(), config)
-    cap = cv2.VideoCapture(0)
+    cap = cv2.VideoCapture(1)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
     print("Press 'q' to quit, 'd' to toggle debug mode")
     debug_mode = True
-
+    # Check if camera is opened successfully
     while True:
         ret, frame = cap.read()
         if not ret:
@@ -560,4 +571,3 @@ if __name__ == "__main__":
 
     cap.release()
     detector.close_debug_windows()
-    cv2.destroyAllWindows()

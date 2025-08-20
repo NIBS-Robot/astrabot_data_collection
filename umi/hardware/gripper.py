@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-14 10:00:00
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-20 14:57:21
+LastEditTime: 2025-08-20 16:20:06
 FilePath: /rndcode/projects/robot_data_collection/umi/hardware/gripper.py
 Description:
 """
@@ -35,9 +35,10 @@ class BaseGripper(draccus.ChoiceRegistry):
 class UmiGripper(BaseGripper):
     gripper_action_max: float = field(default=1.0)  #
     gripper_action_min: float = field(default=0.0)  #
-    gripper_width_max: float = field(default=80.0)  # mm
+    gripper_width_max: float = field(default=85.0)  # mm
     gripper_width_min: float = field(default=0.0)  # mm
-    gripper_tag_width_factor: float = field(default=80 / 126)
+    gripper_tag_offset: float = field(default=40.0)  # mm
+    gripper_tag_width_factor: float = field(default=126 / 80)
 
 
 @BaseGripper.register_subclass("wsg_gripper")
