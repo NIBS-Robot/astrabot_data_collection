@@ -20,20 +20,21 @@ from typing import Optional, Type, Dict, Any
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.constants import PRETRAINED_MODEL_EMA_DIR
 from policy_learning.training.train_configs import EMAConfig
-from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
+# from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 
 
 POLICY_CLASS_PATHS = {
-    "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
+    # "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
     "diffpo_dit": "policy_learning.policy.diffpo.vit_dit_policy:DiffPoDiTPolicy",
-    "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
-    "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
-    "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",
+    # "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
+    # "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
+    # "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",
     "pi0_jax": "policy_learning.policy.pi0_jax.pi0_base_policy:Pi0JaxPolicy",
     "smolvla": "policy_learning.policy.smolvla.smolvla_policy:SmolVLAPolicy",
+    "diffpo_vit_dit": "policy_learning.policy.diffpo.vithf_dit_policy:DiffPoViTDiTPolicy",
 }
 
 
@@ -64,6 +65,7 @@ def make_policy(
     robot_setup: Optional[RobotSetupConfig] = None,
     # env_cfg: Optional[EnvRunnerConfig] = None,
     use_compile: bool = False,
+    reset_normalizer: bool = False,
 ) -> PreTrainedPolicy:
     """
     Create the policy instance, given the dataset metadata and the task config
@@ -87,7 +89,6 @@ def make_policy(
     """
     # if bool(ds_meta) == bool(env_cfg):
     #     raise ValueError("Either one of a dataset metadata or a sim env must be provided.")
-
     policy_cls: Type[PreTrainedPolicy] = get_policy_class(cfg.type)
 
     kwargs = {}  # Store kwargs for policy initialization.
@@ -121,13 +122,13 @@ def make_policy(
                 "green",
             )
         )
-        if not policy.normalizer or not policy.normalizer.params_dict:
+        if not policy.normalizer or not policy.normalizer.params_dict or reset_normalizer:
             # If there is no parameter in the normalizer or the normalizer is None
             # This is for the case that the policy is loaded from a pretrained model from other sources,
             # and the normalizer is not included in the pretrained model.
             logging.warning(
                 colored(
-                    "[make_policy] Re-initializing missing linear normalizer from dataset stats.",
+                    "[make_policy] Re-initializing linear normalizer from dataset stats.",
                     "red",
                 )
             )
@@ -136,6 +137,7 @@ def make_policy(
             policy.set_normalizer(policy.get_normalizer(dataset_stats))
     else:
         # Make a fresh policy.
+        assert dataset_stats is not None, "dataset_stats must be provided to make a fresh policy."
         policy = policy_cls(**kwargs)
         # Init specific weights, if defined. Usually this load weights to the part of the model
         # that uses some pretrained weights, for example, the pretrained VLM in VLA models.
@@ -179,6 +181,7 @@ def make_training_policy(
     use_ema: bool = False,
     resume: bool = False,
     ema_config: EMAConfig | None = None,
+    reset_normalizer: bool = False,
 ) -> tuple[PreTrainedPolicy, EMAAveragedModel | None]:
     """
     Create the policy instance, given the dataset metadata and the task config.
@@ -206,7 +209,14 @@ def make_training_policy(
     Returns:
         PreTrainedPolicy: The policy instance.
     """
-    policy = make_policy(cfg, device, dataset_stats, robot_setup, use_compile)
+    policy = make_policy(
+        cfg=cfg,
+        device=device,
+        dataset_stats=dataset_stats,
+        robot_setup=robot_setup,
+        use_compile=use_compile,
+        reset_normalizer=reset_normalizer,
+    )
 
     if not use_ema:
         # not using EMA
@@ -227,6 +237,7 @@ def make_training_policy(
             "config": cfg,
         }
         ema_policy = policy.from_pretrained(**kwargs)
+        ema_policy.to(device)
         logging.info(colored(f"[make_training_policy] Loaded EMA model from {model_id}.", "green"))
     # Initialize the EMA model.
     ema = EMAAveragedModel(

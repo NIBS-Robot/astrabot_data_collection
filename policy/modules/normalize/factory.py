@@ -8,19 +8,8 @@ Description:
 
 """
 
+import torch
 import logging
-# from typing import Any
-from robot_common.dataset.dataset_utils.normalize_util import (
-    get_image_range_normalizer,
-    get_range_normalizer_from_stat,
-    pose_normalizer_from_stat,
-    action_normalizer_from_stat,
-    action3pts_normalizer_from_stat,
-)
-from policy_learning.policy.modules.normalize.normalizer import (
-    SingleFieldLinearNormalizer,
-    LinearNormalizer,
-)
 import numpy as np
 from robot_common.constants import (
     OBS_NORMALIZER_KEY_PREFIX,
@@ -36,16 +25,31 @@ from robot_common.utils.pytorch_util import (
     dict_apply,
     dict_apply_reduce,
 )
-import torch
-# from robot_common.constants import ACTION_REL_KEY_IN_STATS
 from robot_common.data_types import NormalizationMode
+from robot_common.dataset.dataset_utils.normalize_util import (
+    get_image_normalizer,
+    get_linear_normalizer_from_stat,
+    pose_normalizer_from_stat,
+    action_normalizer_from_stat,
+    action_range_normalizer_from_stat,
+)
+from policy_learning.policy.modules.normalize.normalizer import (
+    SingleFieldLinearNormalizer,
+    LinearNormalizer,
+)
 
 
 NORMALIZER_MAP = {
     # Image features
-    OBS_NORMALIZER_KEY_PREFIX.format(FeatureType.VISUAL): get_image_range_normalizer,
-    OBS_NORMALIZER_KEY_PREFIX.format(FeatureType.IMAGE): get_image_range_normalizer,
-    OBS_NORMALIZER_KEY_PREFIX.format(FeatureType.VIDEO): get_image_range_normalizer,
+    OBS_NORMALIZER_KEY_PREFIX.format(
+        FeatureType.VISUAL
+    ): get_image_normalizer,
+    OBS_NORMALIZER_KEY_PREFIX.format(
+        FeatureType.IMAGE
+    ): get_image_normalizer,
+    OBS_NORMALIZER_KEY_PREFIX.format(
+        FeatureType.VIDEO
+    ): get_image_normalizer,
     # Pose-related features
     OBS_NORMALIZER_KEY_PREFIX.format(
         RotationRepr.ROTATION_6D
@@ -58,17 +62,13 @@ NORMALIZER_MAP = {
         PoseControlRepr.ROTATION_6D
     ): action_normalizer_from_stat,
     ACTION_NORMALIZER_KEY_PREFIX.format(
-        PoseControlRepr.THREE_POINTS
-    ): action3pts_normalizer_from_stat,
-    # TODO(depth): add depth and pointcloud support.
-    # OBS_NORMALIZER_KEY_PREFIX.format(
-    #     FeatureType.DEPTH
-    # ): get_image_range_normalizer,
-    # OBS_NORMALIZER_KEY_PREFIX.format(
-    #     FeatureType.POINT_CLOUD
-    # ): get_image_range_normalizer,
+        PoseControlRepr.POINTS_3
+    ): action_range_normalizer_from_stat,
+    ACTION_NORMALIZER_KEY_PREFIX.format(
+        PoseControlRepr.POINTS_4
+    ): action_range_normalizer_from_stat,
 }
-_DEFAULT_NORMALIZER = get_range_normalizer_from_stat
+_DEFAULT_NORMALIZER = get_linear_normalizer_from_stat
 
 
 def make_normalizer(
@@ -89,10 +89,16 @@ def make_normalizer(
     # Query the stats for the input features.
     for key, meta in input_features.items():
         this_normalizer = make_feature_normalizer(
-            key, meta, dataset_stats, normalization_mapping, OBS_NORMALIZER_KEY_PREFIX
+            key,
+            meta,
+            dataset_stats,
+            normalization_mapping,
+            OBS_NORMALIZER_KEY_PREFIX
         )
         if this_normalizer is None:
-            logging.warning(f"No normalizer created for key {key}, assuming no normalization is needed.")
+            logging.warning(
+                f"No normalizer created for key {key}, assuming no normalization is needed."
+            )
             continue
         normalizer[key] = this_normalizer
     # Query the stats for the output features.
@@ -132,36 +138,56 @@ def make_feature_normalizer(
             stats = dataset_stats.get(sub_key, None)
             if stats is None:
                 raise ValueError(f"Stats for key {sub_key} not found.")
-            rep = sub_meta.get("rep", None)  # Determine if the feature is pose-related
-            if rep:
-                normalizer_type = normalizer_key_prefix.format(rep)
-            else:
-                normalizer_type = normalizer_key_prefix.format(sub_meta["dtype"])
-            mode = normalization_mapping.get(sub_meta.dtype, NormalizationMode.MIN_MAX)
-            logging.info(
-                f"{sub_key} of {sub_meta.dtype} norm type: {normalizer_type}, mode: {mode}"
-            )
-            this_normalizers.append(
-                make_single_key_normalizer(normalizer_type, stats, mode=mode, **kwargs)
-            )
+            try:
+                rep = sub_meta.get("rep", None)  # Determine if the feature is pose-related
+                if rep:
+                    normalizer_type = normalizer_key_prefix.format(rep)
+                else:
+                    normalizer_type = normalizer_key_prefix.format(sub_meta["dtype"])
+                mode = normalization_mapping.get(
+                    sub_meta.dtype, NormalizationMode.MIN_MAX
+                )
+                logging.info(
+                    f"{key}: {sub_key} of {sub_meta.dtype} mode: {mode}, normalizer_type: {normalizer_type}"
+                )
+                this_normalizers.append(
+                    make_single_key_normalizer(
+                        normalizer_type,
+                        stats,
+                        mode=mode,
+                        **kwargs
+                    )
+                )
+            except Exception as e:
+                logging.error(
+                    f"Error creating normalizer for key {key}: {sub_key}, meta: {sub_meta}, stats: {stats}."
+                )
+                raise e
         return compose_normalizers(this_normalizers)
     else:
-        # If this feature is not composed of multiple features,
-        # we can directly query the stats for it.
         stats = dataset_stats.get(key, None)
         if stats is None:
             # raise ValueError(f"Stats for key {key} not found.")
+            logging.warning(f"Stats for key {key} not found.")
             return None
-        rep = meta.get("rep", None)  # Determine if the feature is pose-related
-        if rep:
-            normalizer_type = normalizer_key_prefix.format(rep)
-        else:
-            normalizer_type = normalizer_key_prefix.format(meta["dtype"])
-        mode = normalization_mapping.get(meta.dtype, NormalizationMode.MIN_MAX)
+        try:
+            # If this feature is not composed of multiple features,
+            # we can directly query the stats for it.
+            rep = meta.get("rep", None)  # Determine if the feature is pose-related
+            if rep:
+                normalizer_type = normalizer_key_prefix.format(rep)
+            else:
+                normalizer_type = normalizer_key_prefix.format(meta["dtype"])
+            mode = normalization_mapping.get(meta.dtype, NormalizationMode.MIN_MAX)
 
-        logging.info(
-            f"{key} of {meta.dtype} Using Normalizer type: {normalizer_type}, mode: {mode}"
-        )
+            logging.info(
+                f"{key} of {meta.dtype} mode: {mode}, normalizer_type: {normalizer_type}"
+            )
+        except Exception as e:
+            logging.error(
+                f"Error creating normalizer for key {key}, meta: {meta}, stats: {stats}."
+            )
+            raise e
         return make_single_key_normalizer(normalizer_type, stats, mode=mode, **kwargs)
 
 

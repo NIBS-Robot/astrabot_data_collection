@@ -609,7 +609,7 @@ def visualize_dataset_html(
     output_dir: Path | None = None,
     serve: bool = True,
     host: str = "127.0.0.1",
-    port: int = 9090,
+    port: int = 9091,
     force_override: bool = False,
 ) -> Path | None:
     init_logging()
@@ -715,7 +715,7 @@ def main():
     parser.add_argument(
         "--port",
         type=int,
-        default=9090,
+        default=9091,
         help="Web port used by the http server.",
     )
     parser.add_argument(

@@ -49,7 +49,11 @@ def prepare_images(
             img = img[:, 0, ...]
         bsize = img.shape[0]
         device = img.device
-        mask = torch.ones(bsize, dtype=torch.bool, device=device)
+        # TODO: update to the latest padding mask format.
+        if f"padding_mask_{key}" in batch:
+            mask = ~batch[f"padding_mask_{key}"].bool()
+        else:
+            mask = torch.ones(bsize, dtype=torch.bool, device=device)
         images.append(img)
         img_masks.append(mask)
     return {"pixel_values": images, "pixel_mask": img_masks}
@@ -196,6 +200,7 @@ class VLAEncoderDecoderPolicy(PreTrainedPolicy):
         self.model.init_weights()
 
     def get_optim_params(self) -> dict:
+        # return self.model.parameters()
         # TODO
         decay_parameters = get_parameter_names(self.model, ALL_LAYERNORM_LAYERS)
         decay_parameters = [name for name in decay_parameters if "bias" not in name]
@@ -285,7 +290,7 @@ class VLAEncoderDecoderPolicy(PreTrainedPolicy):
         nactions = self.model.predict_action(nbatch)
         # nactions = nactions[:, :, :self.config.action_dim]  # exclude the padding dims
         actions = self.normalizer[ACTION].unnormalize(nactions)
-        return ActionPredictionOutput(action=actions, action_meta=None)
+        return ActionPredictionOutput(action=actions)
 
     def forward(
         self,

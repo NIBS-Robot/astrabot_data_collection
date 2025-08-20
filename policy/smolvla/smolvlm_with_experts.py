@@ -3,10 +3,10 @@ import logging
 import torch
 from torch import nn
 from transformers import (
-    AutoConfig,
     AutoModel,
-    AutoModelForImageTextToText,
+    AutoConfig,
     AutoProcessor,
+    AutoModelForImageTextToText,
     SmolVLMForConditionalGeneration,
 )
 
@@ -116,7 +116,7 @@ class SmolVLMWithExpertModel(nn.Module):
         self.vlm = AutoModelForImageTextToText.from_pretrained(
             self.model_id,
             # device_map="auto",  # Have problem with multi-gpu training
-            torch_dtype="bfloat16",
+            torch_dtype=torch.bfloat16,
             low_cpu_mem_usage=True,
         )
         if self.set_num_vlm_layers > 0:
@@ -131,10 +131,12 @@ class SmolVLMWithExpertModel(nn.Module):
 
     def set_trainable_parameters(self):
         if self.freeze_vision_encoder:
+            logging.info("Freezing the vision encoder.")
             self.get_vlm_model().vision_model.eval()
             for params in self.get_vlm_model().vision_model.parameters():
                 params.requires_grad = False
         if self.train_expert_only:
+            logging.info("Freezing the entire VLM.")
             self.vlm.eval()
             for params in self.vlm.parameters():
                 params.requires_grad = False

@@ -12,7 +12,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Type
+from typing import Any, Dict, Type
 
 import draccus
 from huggingface_hub import hf_hub_download
@@ -100,6 +100,39 @@ class EMAConfig:
     dtype: str | None = None
 
 
+@dataclass(frozen=True)
+class MongoConfig:
+    host: str = "localhost"
+    port: int = 27017
+    db: str = "ray_jobs_db"
+    collection: str = "jobs"
+
+
+@dataclass(frozen=True)
+class RayJobConfig:
+    username: str | None = None
+    email: str | None = None
+    submission_id: str | None = None
+    description: str | None = None
+    num_gpus: int | None = None
+    num_cpus: int | None = None
+    synced_files: list[str] | None = None
+    num_workers: int | None = None
+    num_gpus_per_worker: int | None = None
+    num_cpus_per_worker: int | None = None
+    accelerator_type: str | None = None
+
+
+@dataclass(frozen=True)
+class DataSyncConfig:
+    local_dir: str | None = None
+    nfs_dir: str | None = None
+    obj_storage_ssh: str | None = None
+    obj_storage_data: str | None = None
+    sync_interval: int | None = None
+
+
+
 @dataclass
 class TrainPipelineConfig(HubMixin):
     # Training dataset config.
@@ -146,13 +179,18 @@ class TrainPipelineConfig(HubMixin):
     max_saved_checkpoints: int = 10
     # Checkpoint is saved every `save_freq` training iterations and after the last training step.
     save_freq: int = 10_000
-    use_policy_training_preset: bool = (
-        True  # Use the optimizer and scheduler preset from the policy.
-    )
+    use_policy_training_preset: bool = True
     optimizer: OptimizerConfig | None = None
     scheduler: LRSchedulerConfig | None = None
     evaluation: EvalConfig = field(default_factory=EvalConfig)
     wandb: WandBConfig = field(default_factory=WandBConfig)
+
+    mongo: MongoConfig = field(default_factory=MongoConfig)
+
+    # Ray Job Submission
+    ray_job: RayJobConfig = field(default_factory=RayJobConfig)
+
+    data_sync: DataSyncConfig = field(default_factory=DataSyncConfig)
 
     def __post_init__(self):
         self.checkpoint_path = None
@@ -194,11 +232,12 @@ class TrainPipelineConfig(HubMixin):
 
         if policy_path:
             # Only load the policy config
-            cli_overrides = parser.get_cli_overrides("policy")
-            self.policy = PreTrainedConfig.from_pretrained(
-                policy_path, cli_overrides=cli_overrides
-            )
+            cli_overrides: Dict[str, Any] = parser.get_cli_overrides("policy")
+            # policy_config_cls = PreTrainedConfig.get_choice_class()
+            self.policy = PreTrainedConfig.from_pretrained(policy_path, cli_overrides=cli_overrides)
             self.policy.pretrained_path = policy_path
+            # for k, v in cli_overrides.items():
+            #     setattr(self.policy, k, v)
         elif self.resume:
             # The entire train config is already loaded, we just need to get the checkpoint dir
             config_path = parser.parse_arg("config_path")
@@ -213,7 +252,9 @@ class TrainPipelineConfig(HubMixin):
         # data transform config override, if exists in policy config
         if self.policy.data_transform_override is not None:
             self.robot_setup.data_transform.update(self.policy.data_transform_override)
-            logging.info(f"data transform overriden by policy: {self.policy.data_transform_override}")
+            logging.info(
+                f"data transform overriden by policy: {self.policy.data_transform_override}"
+            )
 
         if (
             not self.resume

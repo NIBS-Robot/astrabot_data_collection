@@ -1,13 +1,8 @@
 """
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-26 20:18:26
-<<<<<<< HEAD
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-30 17:17:27
-=======
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-28 14:51:37
->>>>>>> feat/umi
+LastEditTime: 2025-08-07 11:09:28
 FilePath: /rndcode/projects/policy_learning/dataset/script/consolidate_dataset.py
 Description: Consolidate the dataset after data collection.
 - Convert the images to video.

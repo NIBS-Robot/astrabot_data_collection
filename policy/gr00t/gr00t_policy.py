@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang
 Date: 2025-03-31 09:39:29
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-16 17:27:38
-FilePath: /code_new/projects/policy_learning/policy/gr00t/gr00t_policy.py
+LastEditTime: 2025-08-05 14:38:59
+FilePath: /rndcode/projects/policy_learning/policy/gr00t/gr00t_policy.py
 Description: Bridging Isaac-GR00T model to our policy structure.
 '''
 
@@ -390,8 +390,7 @@ class GR00TN1Policy(PreTrainedPolicy):
             naction[..., :self.config.action_dim]  # Take only the valid dimensions.
         )
         return ActionPredictionOutput(
-            action=action, 
-            action_meta=None
+            action=action
         )
 
     @property

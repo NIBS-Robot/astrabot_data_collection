@@ -1,9 +1,9 @@
 '''
 Author: Tianyou Wang
 Date: 2025-03-31 09:39:29
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-05-01 10:31:45
-FilePath: /robot_learning/robot_learning/policy/diffpo/archive/diffpo_gemma_policy.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-05 14:38:46
+FilePath: /rndcode/projects/policy_learning/policy/diffpo/archive/diffpo_gemma_policy.py
 Description: 
 
 '''
@@ -69,4 +69,4 @@ class DiffPoGemmaPolicy(PreTrainedPolicy):
         batch = self.normalizer.normalize(batch)
         naction = self.diffpo_model.predict_action(batch)
         action = self.normalizer[ACTION].unnormalize(naction)
-        return ActionPredictionOutput(action=action, action_meta=None)
+        return ActionPredictionOutput(action=action)
