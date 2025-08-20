@@ -509,9 +509,11 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                 DictSharedTransform(
                     transform_fn={
                         (
+                            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}",
                             f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
                             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
-                            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}",
+                            f"{OBS_IMAGE_PREFIX}_{'chest'}",
+                            f"{OBS_IMAGE_PREFIX}_left_eye",
                         ): [
                             ImageRandomCrop(
                                 output_shape=(224, 224),
@@ -525,9 +527,11 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                 AddFieldsTransform(
                     fields={
                         "image_mask": {
+                            "base_0_rgb": np.True_,
                             "left_wrist_0_rgb": np.True_,
                             "right_wrist_0_rgb": np.True_,
-                            "base_0_rgb": np.True_,
+                            "chest_0_rgb": np.True_,
+                            "left_eye_0_rgb": np.True_,
                         },
                         "tokenized_prompt": np.zeros(
                             (48,), dtype=np.int32
@@ -546,9 +550,11 @@ class XarmDualPI0DataCfg(DataTransformConfig):
         default_factory=lambda: MapDictTransform(
             pattern={
                 "image": {
+                    "base_0_rgb": f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}",
                     "left_wrist_0_rgb": f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
                     "right_wrist_0_rgb": f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
-                    "base_0_rgb": f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_{'eye'}",
+                    "chest_0_rgb": f"{OBS_IMAGE_PREFIX}_{'chest'}",
+                    "left_eye_0_rgb": f"{OBS_IMAGE_PREFIX}_left_eye",
                 },
                 "image_mask": "image_mask",
                 "state": (
@@ -1032,7 +1038,7 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                             "base_0_rgb": np.True_,
                             "left_wrist_0_rgb": np.True_,
                             "right_wrist_0_rgb": np.True_,
-                            "chest_0_rgb": np.True_,
+                            # "chest_0_rgb": np.True_,
                         },
                         "tokenized_prompt": np.zeros(
                             (48,), dtype=np.int32
