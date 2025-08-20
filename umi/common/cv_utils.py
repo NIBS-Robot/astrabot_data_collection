@@ -1,8 +1,6 @@
-import yaml
 import numpy as np
 import cv2
 import time
-from typing import Union
 from functools import wraps
 from dataclasses import dataclass, field
 import logging
@@ -51,7 +49,19 @@ def image_check(shape: tuple[int, ...]):
 
     def decorator(func):
         @wraps(func)
-        def wrapper(image: Union[np.ndarray, pa.Array], *args, **kwargs):
+        def wrapper(*args, **kwargs):
+            # Handle both instance methods (self, image, ...) and functions (image, ...)
+            if len(args) >= 2 and hasattr(args[0], "__dict__"):
+                # Instance method: args[0] is self, args[1] is image
+                self, image = args[0], args[1]
+                remaining_args = args[2:]
+            elif len(args) >= 1:
+                # Function: args[0] is image
+                image = args[0]
+                remaining_args = args[1:]
+            else:
+                raise ValueError("No image argument provided")
+
             # Convert pyarrow.Array to numpy
             if isinstance(image, pa.Array):
                 image = image.to_numpy()
@@ -72,7 +82,13 @@ def image_check(shape: tuple[int, ...]):
                     f"Image must end with shape[-1]={shape[-1]}, got {image.shape}"
                 )
 
-            return func(image, *args, **kwargs)
+            # Call the original function with the validated image
+            if len(args) >= 2 and hasattr(args[0], "__dict__"):
+                # Instance method
+                return func(self, image, *remaining_args, **kwargs)
+            else:
+                # Function
+                return func(image, *remaining_args, **kwargs)
 
         return wrapper
 

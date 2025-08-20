@@ -2,20 +2,15 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-13 15:34:35
-FilePath: /rndcode/projects/robot_data_collection/scripts/umi_gripper_detection.py
+LastEditTime: 2025-08-20 15:26:34
+FilePath: /rndcode/projects/robot_data_collection/umi/scripts/gripper_detection.py
 Description: Optimized real-time gripper detection with hardware integration
 """
 
 import numpy as np
-import pyarrow as pa
-from functools import wraps
 import cv2
 import time
-import yaml
 from termcolor import colored
-import matplotlib.pyplot as plt
-import timeit
 from collections import deque
 import threading
 from typing import Optional, Tuple
@@ -23,8 +18,6 @@ from dataclasses import dataclass
 from robot_data_collection.umi.hardware.gripper import UmiGripper
 from robot_data_collection.umi.hardware.camera import (
     BaseCamera,
-    LeftCamera,
-    RightCamera,
 )
 from robot_data_collection.umi.hardware.tag import BaseArucoTag
 from robot_data_collection.umi.hardware.quest_umi import QuestUmiLeft, QuestUmiRight
@@ -292,7 +285,7 @@ class GripperDetector:
             config = GripperDetectionConfig()
 
         # Use tag size from QuestUmi
-        config.tag_size = quest_umi.get_tag_size()
+        config.tag_size = quest_umi.tag_left.tag_size
 
         return cls(
             config=config,
@@ -545,12 +538,34 @@ if __name__ == "__main__":
     detector = GripperDetector.from_quest_umi(QuestUmiLeft(), config)
     cap = cv2.VideoCapture(0)
 
+    # Check if camera is opened successfully
+    if not cap.isOpened():
+        print(
+            colored(
+                "Error: Could not open camera. Please check if a camera is connected.",
+                "red",
+            )
+        )
+        exit(1)
+
     print("Press 'q' to quit, 'd' to toggle debug mode")
     debug_mode = True
 
     while True:
         ret, frame = cap.read()
-        if not ret:
+        if not ret or frame is None:
+            print("Failed to read frame from camera. Exiting...")
+            break
+
+        # Debug: Check frame properties
+        if debug_mode:
+            print(
+                f"Frame type: {type(frame)}, shape: {getattr(frame, 'shape', 'N/A')}, dtype: {getattr(frame, 'dtype', 'N/A')}"
+            )
+
+        # Additional safety check
+        if not isinstance(frame, np.ndarray):
+            print(f"Error: Frame is not a NumPy array. Type: {type(frame)}")
             break
 
         gripper_state, confidence = detector.detect_gripper(frame, debug=debug_mode)

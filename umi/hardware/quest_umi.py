@@ -28,12 +28,12 @@ from robot_data_collection.umi.hardware.transform import (
 
 
 @dataclass
-class QuestUmi:
-    gripper: BaseGripper
-    camera: BaseCamera
-    tag_left: BaseArucoTag
-    tag_right: BaseArucoTag
-    fixed_transform: BaseFixedTransform
+class QuestUmi(draccus.ChoiceRegistry):
+    gripper: BaseGripper = field(default=None)
+    camera: BaseCamera = field(default=None)
+    tag_left: BaseArucoTag = field(default=None)
+    tag_right: BaseArucoTag = field(default=None)
+    fixed_transform: BaseFixedTransform = field(default=None)
 
     def __post_init__(self):
         self.T_tag_to_camera = None
@@ -66,7 +66,7 @@ class QuestUmiLeft(QuestUmi):
     camera: BaseCamera = field(default_factory=lambda: LeftCamera())
     tag_left: BaseArucoTag = field(default_factory=lambda: LeftArucoTag(tag_id=0))
     tag_right: BaseArucoTag = field(default_factory=lambda: RightArucoTag(tag_id=1))
-    transform: BaseFixedTransform = field(
+    fixed_transform: BaseFixedTransform = field(
         default_factory=lambda: QuestUmiLeftTransform()
     )
 
@@ -78,6 +78,6 @@ class QuestUmiRight(QuestUmi):
     camera: BaseCamera = field(default_factory=lambda: RightCamera())
     tag_left: BaseArucoTag = field(default_factory=lambda: LeftArucoTag(tag_id=6))
     tag_right: BaseArucoTag = field(default_factory=lambda: RightArucoTag(tag_id=7))
-    transform: BaseFixedTransform = field(
+    fixed_transform: BaseFixedTransform = field(
         default_factory=lambda: QuestUmiRightTransform()
     )
