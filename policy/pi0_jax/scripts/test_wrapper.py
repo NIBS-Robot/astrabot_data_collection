@@ -31,9 +31,9 @@ def make_xarm_example() -> dict:
         "observation_images_chest": np.random.randint(
             256, size=(3, 480, 640), dtype=np.uint8
         ),
-        "observation_images_left_wrist": np.random.randint(
-            256, size=(3, 480, 640), dtype=np.uint8
-        ),
+        # "observation_images_left_wrist": np.random.randint(
+        #     256, size=(3, 480, 640), dtype=np.uint8
+        # ),
         "observation_images_right_wrist": np.random.randint(
             256, size=(3, 480, 640), dtype=np.uint8
         ),
