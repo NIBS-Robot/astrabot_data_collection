@@ -101,7 +101,7 @@ class LeRobotSingleDataset(BaseDataset):
         # TODO(policy): experimental design of remapping the feature key
         # and stats key when training with multiple setups.
         feature_key_remapping: Dict[str, str] | None = None,
-        positive_example_dis: float = 1e-1,
+        positive_example_dis: float = -1.0,  # if you want to use positive example, set this to a positive value, like 0.1.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -955,10 +955,11 @@ class LeRobotSingleDataset(BaseDataset):
         if self.feature_key_remapping is not None:
             # Remap the feature keys to the remapped keys.
             item = self._remap_feature_dict(item)
-            
-        positive_example = self._add_progress_label(idx, ep_index_loaded)
-        item['progress_label'] = torch.tensor([1.0], dtype=torch.float32) if positive_example else torch.tensor([0.0], dtype=torch.float32)
-            
+        
+        if self.positive_example_dis > 0.0:    
+            positive_example = self._add_progress_label(idx, ep_index_loaded)
+            item['progress_label'] = torch.tensor([1.0], dtype=torch.float32) if positive_example else torch.tensor([0.0], dtype=torch.float32)
+                
         return item
 
     def _get_relative_action(
