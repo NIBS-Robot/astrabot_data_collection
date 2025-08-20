@@ -79,3 +79,41 @@ skill_dict:
         variable_names:
         - ?bag
         - ?table
+    xarm_dual.hang_mug:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?mug> is on <?table>)
+        instruction: Hang <?mug> on <?hang_hook>
+        mapping: {}
+        metadata:
+            author: Siyuan Huang
+            tags:
+            - hang
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Hang mug on hang hook
+        skill_id: xarm_dual.hang_mug
+        terminal_conditions_set: (<?mug> is in <?hang_hook>)
+        variable_names:
+        - ?mug
+        - ?hang_hook
+        - ?table
+    xarm_dual.insert_flower_into_vase:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?flower> is on <?table>)
+        instruction: Insert <?flower> into <?vase>
+        mapping: {}
+        metadata:
+            author: Siyuan Huang
+            tags:
+            - insert
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Insert flower into vase
+        skill_id: xarm_dual.insert_flower_into_vase
+        terminal_conditions_set: (<?flower> is in <?vase>)
+        variable_names:
+        - ?flower
+        - ?vase
+        - ?table

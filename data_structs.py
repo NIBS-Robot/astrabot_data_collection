@@ -209,6 +209,7 @@ class PoseGripperAction(BaseAction):
         """
         # Do not support matrix representation for now.
         assert from_rep != "matrix", "Do not support matrix representation for now."
+        # print("creating the action instance from rep: ", from_rep)
         match from_rep:
             case PoseControlRepr.POINTS_3:
                 # TODO: Experimental repr for xarm.
@@ -249,6 +250,7 @@ class PoseGripperAction(BaseAction):
                     0,
                     1,
                 )
+                # print("gripper_position: ", gripper_position)
                 eef_action = GripperAction(
                     position=gripper_position,
                     # TODO: Are these kwargs needed to be stored in the action itself?

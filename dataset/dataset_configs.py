@@ -103,6 +103,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
             feature_key_remapping=self.feature_key_remapping,
+            image_stats_preset=self.image_stats_preset,
         )
 
 
