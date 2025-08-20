@@ -323,6 +323,25 @@ def detect_gripper_from_image(
             gripper_state = _gripper_interpolator.update(gripper_state)
 
     if if_debug:
+        # Calculate the transformation matrix from tag to camera
+        rvec1, rvec2 = rvecs[0][0], rvecs[1][0]
+        R_tag_to_camera1, _ = cv2.Rodrigues(rvec1)
+        T_tag_to_camera1 = np.eye(4)
+        T_tag_to_camera1[:3, :3] = R_tag_to_camera1
+        T_tag_to_camera1[:3, 3] = tvec1.flatten()
+        print(f"T_tag_to_camera1: {T_tag_to_camera1}")
+        R_tag_to_camera2, _ = cv2.Rodrigues(rvec2)
+        T_tag_to_camera2 = np.eye(4)
+        T_tag_to_camera2[:3, :3] = R_tag_to_camera2
+        T_tag_to_camera2[:3, 3] = tvec2.flatten()
+        print(f"T_tag_to_camera2: {T_tag_to_camera2}")
+
+        # Calculate distance from each tag to camera
+        distance_tag1_to_camera = np.linalg.norm(tvec1)
+        distance_tag2_to_camera = np.linalg.norm(tvec2)
+        print(f"Distance tag1 to camera: {distance_tag1_to_camera:.2f} mm")
+        print(f"Distance tag2 to camera: {distance_tag2_to_camera:.2f} mm")
+
         vis = image.copy()
         cv2.aruco.drawDetectedMarkers(vis, corners, ids)
 
