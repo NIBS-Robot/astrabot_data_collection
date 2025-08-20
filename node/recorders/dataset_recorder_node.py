@@ -2,7 +2,7 @@
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-15 23:29:30
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 19:42:39
+LastEditTime: 2025-08-11 16:40:56
 FilePath: /rndcode/projects/robot_data_collection/node/recorders/dataset_recorder_node.py
 Description:
 - Lerobot dataset recorder node. Added support for draccus configs. v.07/14/2025
@@ -57,6 +57,9 @@ def main():
             dora_id = event["id"]
             # Handle observation data
             if dora_id == "obs_dict":
+                print(
+                    f"[{recorder.robot_type}_recorder] obs_dict: {recorder.episode_start}"
+                )
                 if not recorder.episode_start:
                     continue
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
@@ -106,6 +109,11 @@ def main():
                         pa.array([recorder.data_collection_instruction]),
                     )
                 break
+
+            # print the episode_frame_count at recorder.episode_frame_count
+            print(
+                f"[{recorder.robot_type}_recorder] episode_frame_count: {recorder.episode_frame_count}"
+            )
 
 
 if __name__ == "__main__":

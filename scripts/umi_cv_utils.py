@@ -1,354 +1,233 @@
-"""
-Author: junhao.tu junhao.tu@astrabot.com
-Date: 2025-07-23 18:26:35
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-29 17:10:57
-FilePath: /rndcode/projects/robot_data_collection/scripts/umi_cv_utils.py
-Description:
-"""
-
+import yaml
 import numpy as np
-import pyarrow as pa
-from functools import wraps
 import cv2
 import click
 import time
-import yaml
-from termcolor import colored
-import matplotlib.pyplot as plt
-import timeit
-from collections import deque
-import threading
+# from dataclasses import dataclass
+
+# 1. calibrate intrinsic matrix of the camera {K_right_camera} / {D_right_camera}
+# 2. detect the tag at right finger and get {T_tag_to_camera_frame}
+# 3. measured the coodinates of the right finger tip at the tag frame {T_right_finger_tip_to_tag_frame}
+# 4. output the transformation matrix {T_right_finger_tag_to_camera_frame}
+# 5. plot finger tip at camera image
 
 
-class RealTimeGripperInterpolator:
+def detect_tags_and_estimate_poses(
+    image: np.ndarray, K: np.ndarray, D: np.ndarray, marker_length: float = 16.0
+):
     """
-    Real-time interpolator for gripper state to smooth transitions and prevent sudden changes.
+    Detect all ArUco Tags in the image and estimate their poses.
     """
-
-    def __init__(
-        self,
-        buffer_size: int = 10,
-        max_change_rate: float = 0.1,
-        default_gripper_state: float = 0.0,
-        interpolation_window: float = 0.5,
-        enable_performance_monitoring: bool = False,
-    ):
-        """
-        Initialize the gripper interpolator.
-
-        Args:
-            buffer_size: Number of recent gripper states to keep in buffer
-            max_change_rate: Maximum allowed change per second
-            default_gripper_state: Default state when no valid detection
-            interpolation_window: Time window for interpolation in seconds
-        """
-        self.buffer_size = buffer_size
-        self.max_change_rate = max_change_rate
-        self.default_gripper_state = default_gripper_state
-        self.interpolation_window = interpolation_window
-
-        # State buffers
-        self.gripper_buffer = deque(maxlen=buffer_size)
-        self.timestamp_buffer = deque(maxlen=buffer_size)
-
-        # Current state
-        self.current_gripper_state = default_gripper_state
-        self.last_update_time = time.time()
-
-        # Thread safety
-        self.lock = threading.Lock()
-
-        # Performance monitoring for 60Hz
-        self.enable_performance_monitoring = enable_performance_monitoring
-        self.update_count = 0
-        self.last_performance_log = time.time()
-
-    def update(self, new_gripper_state: float, timestamp: float = None) -> float:
-        """
-        Update the interpolator with a new gripper state.
-        Optimized for 60Hz frame rate.
-
-        Args:
-            new_gripper_state: New detected gripper state
-            timestamp: Current timestamp (uses time.time() if None)
-
-        Returns:
-            float: Interpolated gripper state
-        """
-        if timestamp is None:
-            timestamp = time.time()
-
-        with self.lock:
-            # Add to buffer
-            self.gripper_buffer.append(new_gripper_state)
-            self.timestamp_buffer.append(timestamp)
-
-            # Check if we have enough data for interpolation
-            if len(self.gripper_buffer) < 2:
-                self.current_gripper_state = new_gripper_state
-                self.last_update_time = timestamp
-                return self.current_gripper_state
-
-            # Calculate time since last update (should be ~16.67ms for 60Hz)
-            dt = timestamp - self.last_update_time
-            if dt <= 0:
-                return self.current_gripper_state
-
-            # Rate limiting for 60Hz (allow faster changes)
-            max_change = self.max_change_rate * dt
-            state_change = new_gripper_state - self.current_gripper_state
-
-            if abs(state_change) > max_change:
-                # Apply rate limiting
-                if state_change > 0:
-                    new_gripper_state = self.current_gripper_state + max_change
-                else:
-                    new_gripper_state = self.current_gripper_state - max_change
-
-            # Enhanced interpolation for 60Hz
-            if len(self.gripper_buffer) >= 6:  # At least 100ms of data at 60Hz
-                # Use exponential weighted average with more recent bias
-                weights = np.exp(
-                    -np.arange(len(self.gripper_buffer)) * 0.3
-                )  # Faster decay for 60Hz
-                weights = weights / np.sum(weights)
-                interpolated_state = np.average(
-                    list(self.gripper_buffer), weights=weights
-                )
-
-                # Adaptive smoothing based on detection confidence
-                # If recent values are stable, use more smoothing
-                recent_values = list(self.gripper_buffer)[-6:]  # Last 100ms
-                variance = np.var(recent_values)
-
-                if variance < 0.01:  # Low variance, high confidence
-                    alpha = min(0.3, dt / self.interpolation_window)  # More smoothing
-                else:  # High variance, low confidence
-                    alpha = min(0.8, dt / self.interpolation_window)  # Less smoothing
-
-                self.current_gripper_state = (
-                    1 - alpha
-                ) * self.current_gripper_state + alpha * interpolated_state
-            else:
-                # Simple smoothing for initial frames
-                alpha = min(0.5, dt / self.interpolation_window)
-                self.current_gripper_state = (
-                    1 - alpha
-                ) * self.current_gripper_state + alpha * new_gripper_state
-
-            self.last_update_time = timestamp
-
-            # Performance monitoring for 60Hz
-            if self.enable_performance_monitoring:
-                self.update_count += 1
-                current_time = time.time()
-                if (
-                    current_time - self.last_performance_log >= 5.0
-                ):  # Log every 5 seconds
-                    fps = self.update_count / (current_time - self.last_performance_log)
-                    print(
-                        f"[GripperInterpolator] Performance: {fps:.1f} FPS, Buffer: {len(self.gripper_buffer)}"
-                    )
-                    self.update_count = 0
-                    self.last_performance_log = current_time
-
-            return self.current_gripper_state
-
-    def get_smoothed_state(self) -> float:
-        """
-        Get the current smoothed gripper state.
-
-        Returns:
-            float: Current interpolated gripper state
-        """
-        with self.lock:
-            return self.current_gripper_state
-
-    def reset(self, gripper_state: float = None):
-        """
-        Reset the interpolator to a specific state.
-
-        Args:
-            gripper_state: State to reset to (uses default if None)
-        """
-        with self.lock:
-            if gripper_state is None:
-                gripper_state = self.default_gripper_state
-
-            self.gripper_buffer.clear()
-            self.timestamp_buffer.clear()
-            self.current_gripper_state = gripper_state
-            self.last_update_time = time.time()
-
-
-# Global interpolator instance optimized for 60Hz frame rate
-_gripper_interpolator = RealTimeGripperInterpolator(
-    buffer_size=30,  # Keep more samples for 60Hz (0.5 seconds of data)
-    max_change_rate=2.0,  # Allow faster changes for 60Hz
-    default_gripper_state=0.0,
-    interpolation_window=0.1,  # Shorter window for faster response at 60Hz
-    enable_performance_monitoring=True,  # Monitor performance at 60Hz
-)
-
-
-def image_check(shape: tuple):
-    def decorator(func):
-        @wraps(func)
-        def wrapper(image: np.ndarray | pa.Array, *args, **kwargs):
-            # Convert pyarrow.Array to numpy
-            if isinstance(image, pa.Array):
-                image = image.to_numpy()
-
-            # Ensure it's a numpy array
-            if not isinstance(image, np.ndarray):
-                raise TypeError("Image must be a NumPy array or PyArrow Array.")
-
-            # Attempt reshape if flat with known channel count
-            if image.ndim == 1 and shape[-1] == 3:
-                if image.size % 3 != 0:
-                    raise ValueError("Flat image array size is not divisible by 3.")
-                image = image.reshape((-1, 3))
-
-            # Validate shape ends with desired channel dimension
-            if image.shape[-1] != shape[-1]:
-                raise ValueError(
-                    f"Image must end with shape[-1]={shape[-1]}, got {image.shape}"
-                )
-
-            return func(image, *args, **kwargs)
-
-        return wrapper
-
-    return decorator
-
-
-@image_check(shape=(..., 3))
-def detect_gripper_from_image(
-    image: np.ndarray,
-    camera_info: dict,
-    marker_length: float = 16.0,
-    umi_min_width: float = 45.0,
-    umi_max_width: float = 130.0,
-    # wsg_min_width: float = 45.0,
-    # wsg_max_width: float = 145.0,
-    if_debug: bool = False,
-    use_interpolation: bool = True,
-) -> float:
-    """
-    Detect the gripper from the image using ArUco markers with real-time interpolation.
-
-    Args:
-        image (np.ndarray): The input image.
-        camera_info (dict): Camera intrinsics with 'camera_matrix' and 'distortion_coefficients'.
-        marker_length (float): Physical size of ArUco marker (in mm).
-        umi_max_width (float): Maximum width of UMI gripper (in mm).
-        wsg_max_width (float): Maximum width of WSG gripper (in mm).
-        if_debug (bool): Whether to visualize marker detection and distance.
-        use_interpolation (bool): Whether to use real-time interpolation for smooth transitions.
-
-    Returns:
-        float: Gripper state in [0, 1] based on real-world distance between two markers.
-    """
-
-    # Intrinsics
-    K = np.array(camera_info["camera_matrix"]).reshape(3, 3)
-    D = np.array(camera_info["distortion_coefficients"])
-
-    # Undistort image
-    h, w = image.shape[:2]
-    new_K, _ = cv2.getOptimalNewCameraMatrix(K, D, (w, h), 1, (w, h))
-    # undistorted = cv2.undistort(image, K, D, None, new_K)
-
-    # ArUco detection
     aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
     aruco_params = cv2.aruco.DetectorParameters()
     detector = cv2.aruco.ArucoDetector(aruco_dict, aruco_params)
     corners, ids, _ = detector.detectMarkers(image)
 
-    if ids is None or len(ids) < 2:
-        print(colored("Less than two ArUco markers detected.", "red"))
-        if use_interpolation:
-            # Use interpolated state when detection fails
-            return _gripper_interpolator.get_smoothed_state()
-        return 0.0
+    if ids is None:
+        return None, None, None, None
 
-    # Pose estimation
+    rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(corners, marker_length, K, D)
+    return corners, ids, rvecs, tvecs
+
+
+def run_realtime_detection(camera_info_path: str, camera_index: int = 0):
+    # 1. Load camera parameters
     try:
-        rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
-            corners, marker_length, K, D
-        )
-        if len(tvecs) < 2:
-            print(colored("Failed to estimate pose for at least 2 markers.", "red"))
-            if use_interpolation:
-                return _gripper_interpolator.get_smoothed_state()
-            return 0.0
-        tvec1, tvec2 = tvecs[0][0], tvecs[1][0]
-    except Exception as e:
-        print(colored(f"Error in pose estimation: {e}", "red"))
-        if use_interpolation:
-            return _gripper_interpolator.get_smoothed_state()
-        return 0.0
+        with open(camera_info_path) as f:
+            camera_info = yaml.safe_load(f)
+    except FileNotFoundError:
+        print(f"Error: Camera configuration file not found at {camera_info_path}")
+        return
 
-    # Distance calculation
-    try:
-        real_distance = np.linalg.norm(tvec1 - tvec2)
-        gripper_state = np.clip(
-            (umi_max_width - real_distance) / (umi_max_width - umi_min_width), 0.0, 1.0
-        )
-    except Exception as e:
-        print(colored(f"Error in distance calculation: {e}", "red"))
-        if use_interpolation:
-            return _gripper_interpolator.get_smoothed_state()
-        return 0.0
+    K = np.array(camera_info["camera_matrix"]).reshape(3, 3)
+    D = np.array(camera_info["distortion_coefficients"])
+    marker_length = 16.0  # mm
 
-    # Apply real-time interpolation if enabled
-    if use_interpolation:
-        gripper_state = _gripper_interpolator.update(gripper_state)
+    # --- Configuration section ---
+    # Define which ID corresponds to which gripper. Please modify according to your physical Tags.
+    TAG_TO_GRIPPER_ID = {
+        0: "left",  # Assume ID 0 is left gripper
+        1: "right",  # Assume ID 1 is right gripper
+    }
 
-    if if_debug:
-        vis = image.copy()
-        cv2.aruco.drawDetectedMarkers(vis, corners, ids)
+    # Define 3D offset of each gripper tip relative to its corresponding Tag (x, y, z)
+    TIP_OFFSETS_IN_TAG_FRAME = {
+        "left": np.array([22.0, 114.0, -15.0], dtype=np.float32),
+        "right": np.array([-22.0, 114.0, -15.0], dtype=np.float32),
+    }
 
-        for i in range(min(2, len(corners))):
-            cv2.drawFrameAxes(vis, K, D, rvecs[i], tvecs[i], marker_length * 0.5)
+    # Define different display colors for different grippers (B, G, R)
+    GRIPPER_COLORS = {
+        "left": (0, 255, 0),  # Green
+        "right": (255, 0, 0),  # Blue
+    }
+    # --- Configuration end ---
 
-        center1 = tuple(np.mean(corners[0][0], axis=0).astype(int))
-        center2 = tuple(np.mean(corners[1][0], axis=0).astype(int))
-        cv2.line(vis, center1, center2, (0, 255, 0), 2)
-        cv2.putText(
-            vis,
-            f"{real_distance:.1f} mm",
-            (center1[0] + 200, center1[1]),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.6,
-            (255, 0, 0),
-            2,
+    # 2. Initialize camera
+    cap = cv2.VideoCapture(camera_index)
+    if not cap.isOpened():
+        print(f"Error: Unable to open camera {camera_index}")
+        return
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            print("Unable to receive frame, exiting...")
+            break
+
+        # 3. Detect all Tags and estimate poses
+        corners, ids, rvecs, tvecs = detect_tags_and_estimate_poses(
+            frame, K, D, marker_length
         )
 
-        print(colored(f"Detected gripper distance: {real_distance:.1f} mm", "green"))
-        print(colored(f"Normalized gripper state: {gripper_state:.2f}", "cyan"))
+        vis = frame.copy()
+        tip_poses_in_camera = {}  # Store calculated tip pose matrices
 
-        # Show using matplotlib (non-blocking)
-        vis_rgb = cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)
-        plt.imshow(vis_rgb)
-        plt.title(f"Gripper State: {gripper_state:.2f}")
-        plt.axis("off")
-        plt.tight_layout()
-        plt.show()
+        # 4. Process each detected Tag
+        if ids is not None:
+            for i in range(len(ids)):
+                tag_id = ids[i][0]
 
-    return float(gripper_state)
+                # Check if this Tag ID is one of our defined gripper Tags
+                if tag_id in TAG_TO_GRIPPER_ID:
+                    gripper_name = TAG_TO_GRIPPER_ID[tag_id]
+                    p_tip_in_tag_frame = TIP_OFFSETS_IN_TAG_FRAME[gripper_name]
+                    color = GRIPPER_COLORS[gripper_name]
+
+                    rvec_tag = rvecs[i]
+                    tvec_tag = tvecs[i]
+
+                    # Visualize the Tag itself
+                    cv2.aruco.drawDetectedMarkers(vis, corners[i : i + 1])
+                    cv2.drawFrameAxes(
+                        vis, K, D, rvec_tag, tvec_tag, marker_length * 0.75, 2
+                    )
+
+                    # --- Calculate and visualize corresponding gripper tip coordinate system ---
+                    # a. Calculate 4x4 matrix from Tag to camera
+                    R_tag_to_camera, _ = cv2.Rodrigues(rvec_tag)
+                    T_tag_to_camera = np.eye(4)
+                    T_tag_to_camera[:3, :3] = R_tag_to_camera
+                    T_tag_to_camera[:3, 3] = tvec_tag.flatten()
+
+                    # b. Calculate 4x4 matrix from gripper tip to Tag (pure translation)
+                    T_tip_to_tag = np.eye(4)
+                    T_tip_to_tag[:3, 3] = p_tip_in_tag_frame
+
+                    # c. Calculate final gripper tip to camera 4x4 matrix
+                    T_tip_to_camera = T_tag_to_camera @ T_tip_to_tag
+                    tip_poses_in_camera[gripper_name] = T_tip_to_camera
+
+                    # d. Extract rvec and tvec for drawing
+                    R_tip = T_tip_to_camera[:3, :3]
+                    tvec_tip = T_tip_to_camera[:3, 3]
+                    rvec_tip, _ = cv2.Rodrigues(R_tip)
+
+                    # e. Draw gripper tip coordinate system
+                    cv2.drawFrameAxes(vis, K, D, rvec_tip, tvec_tip, 10.0, 3)
+
+                    # f. Add text label
+                    label_pos_2d, _ = cv2.projectPoints(
+                        tvec_tip, np.zeros(3), np.zeros(3), K, D
+                    )
+                    label_pos_2d = tuple(label_pos_2d[0][0].astype(int))
+                    cv2.putText(
+                        vis,
+                        f"{gripper_name.capitalize()} Tip",
+                        (label_pos_2d[0] + 10, label_pos_2d[1]),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.6,
+                        color,
+                        2,
+                    )
+
+        # 5. Output calculated pose matrices to terminal
+        print("\033[H\033[J", end="")
+        print("--- Gripper Tip Poses in Camera Frame ---")
+        if "left" in tip_poses_in_camera:
+            print("\nLeft Tip Pose (T_left_tip_to_camera):")
+            print(np.round(tip_poses_in_camera["left"], 2))
+        else:
+            print("\nLeft Tip Pose: Not Detected")
+
+        if "right" in tip_poses_in_camera:
+            print("\nRight Tip Pose (T_right_tip_to_camera):")
+            print(np.round(tip_poses_in_camera["right"], 2))
+        else:
+            print("\nRight Tip Pose: Not Detected")
+        print("\nPress 'q' in the camera window to quit.")
+
+        # 6. Display result image
+        cv2.imshow("Dual Gripper Tip Tracking", vis)
+
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+
+    # Release resources
+    cap.release()
+    cv2.destroyAllWindows()
 
 
-def reset_gripper_interpolator(gripper_state: float = None):
-    """
-    Reset the global gripper interpolator.
+def visual_tag_frame():
+    K = np.array([[800, 0, 320], [0, 800, 240], [0, 0, 1]], dtype=np.float32)
+    D = np.zeros(5, dtype=np.float32)  # Assuming no distortion for this example
 
-    Args:
-        gripper_state: State to reset to (uses default if None)
-    """
-    global _gripper_interpolator
-    _gripper_interpolator.reset(gripper_state)
+    # The physical size of the ArUco marker's side in meters
+    # Measure your printed tag and update this value
+    marker_length = 0.016  # 5 cm
+
+    # --- 2. SCRIPT SETUP ---
+
+    # Initialize ArUco dictionary and detector
+    aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+    aruco_params = cv2.aruco.DetectorParameters()
+    detector = cv2.aruco.ArucoDetector(aruco_dict, aruco_params)
+
+    # Initialize webcam
+    cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        print("Error: Could not open webcam.")
+        exit()
+
+    print("Starting camera feed. Point the camera at an ArUco tag.")
+    print("Press 'q' to quit.")
+
+    # --- 3. REAL-TIME DETECTION LOOP ---
+
+    while True:
+        # Read a frame from the camera
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        # Detect ArUco markers
+        corners, ids, _ = detector.detectMarkers(frame)
+
+        # If markers are detected, draw their axes
+        if ids is not None:
+            # Draw a box around the detected markers
+            cv2.aruco.drawDetectedMarkers(frame, corners, ids)
+
+            # Estimate pose for each marker
+            rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
+                corners, marker_length, K, D
+            )
+
+            # Draw the coordinate axes for each marker
+            for i in range(len(ids)):
+                cv2.drawFrameAxes(frame, K, D, rvecs[i], tvecs[i], marker_length * 0.75)
+
+        # Display the resulting frame
+        cv2.imshow("ArUco Frame Visualization", frame)
+
+        # Exit loop if 'q' is pressed
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+
+    # --- 4. CLEANUP ---
+    cap.release()
+    cv2.destroyAllWindows()
+    print("Script finished.")
 
 
 @click.command()
@@ -364,7 +243,7 @@ def reset_gripper_interpolator(gripper_state: float = None):
 @click.option(
     "--square-size",
     type=float,
-    default=23,
+    default=22,
     show_default=True,
     help="Chessboard square size in mm",
 )
@@ -404,6 +283,14 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
     if not cap.isOpened():
         print("Error: Could not open camera.")
         return
+
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
+    # Optional: Check if the resolution was set correctly
+    width = cap.get(cv2.CAP_PROP_FRAME_WIDTH)
+    height = cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
+    print(f"Attempting to use resolution: {width}x{height}")
 
     print("Camera opened. Ready to capture frames.")
     while len(images) < max_images and retries < max_retries:
@@ -514,37 +401,8 @@ def calibrate_camera(chessboard_size, square_size, show_corners, max_images):
         )
 
 
-def test_detect_gripper_from_image():
-    image = cv2.imread(
-        "/home/house1/junhao/rndcode/projects/robot_data_collection/scripts/test2.png"
-    )
-    camera_info = yaml.load(
-        open(
-            "/home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml"
-        ),
-        Loader=yaml.SafeLoader,
-    )
-    image = np.array(image)
-    detect_gripper_from_image(image, camera_info, if_debug=True)
-
-
-def test_detect_gripper_from_image_with_interpolation():
-    image = cv2.imread(
-        "/home/house1/junhao/rndcode/projects/robot_data_collection/scripts/test2.png"
-    )
-    camera_info = yaml.load(
-        open(
-            "/home/house1/junhao/rndcode/projects/robot_data_collection/config/umi/camera_info.yaml"
-        ),
-        Loader=yaml.SafeLoader,
-    )
-    image = np.array(image)
-    detect_gripper_from_image(image, camera_info, if_debug=True, use_interpolation=True)
-
-
 if __name__ == "__main__":
-    # 60fps takes 0.047 seconds at house1
-    duration = timeit.timeit(
-        test_detect_gripper_from_image_with_interpolation, number=10
-    )
-    print(f"Average time per call: {duration / 10:.6f} seconds")
+    camera_info_path = "camera_info.yaml"
+    run_realtime_detection(camera_info_path=camera_info_path, camera_index=0)
+    # visual_tag_frame()
+    # calibrate_camera()
