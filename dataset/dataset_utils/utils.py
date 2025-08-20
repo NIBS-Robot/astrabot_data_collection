@@ -11,41 +11,42 @@ Description:
 
 import os
 import re
-import importlib.resources
+import yaml
 import json
+import torch
 import shutil
 import hashlib
 import logging
 import textwrap
-from collections.abc import Iterator
-from itertools import accumulate
-from pathlib import Path
-from pprint import pformat
-from types import SimpleNamespace
-from typing import Any, Dict, List, Set
 import datasets
 import jsonlines
 import numpy as np
-import yaml
+from pathlib import Path
+from pprint import pformat
+import importlib.resources
 from datetime import datetime
-
-# import pyarrow.compute as pc
-import torch
-from datasets.table import embed_table_storage
-from huggingface_hub import DatasetCard, DatasetCardData, HfApi
+from itertools import accumulate
+from types import SimpleNamespace
 from PIL import Image as PILImage
 from torchvision import transforms
-from robot_common.constants import OBS_PREFIX, ACTION
-from robot_common.data_types import FeatureType, ActionType
-from robot_common.data_structs import PolicyFeatureMeta
-from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
-
-# from robot_common.robot_setups import RobotSetupConfig
-from robot_common.data_transform_fn import (
-    DataTransform,
+from robot_common.constants import (
+    ACTION,
+    OBS_PREFIX,
 )
-from robot_common.utils.pytorch_util import dict_getattr_nested
-from collections import OrderedDict
+from collections.abc import Iterator
+from typing import Any, Dict, List, Set
+from datasets.table import embed_table_storage
+from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
+from huggingface_hub import DatasetCard, DatasetCardData, HfApi
+from robot_common.data_types import (
+    ImageStatsPreset,
+)
+from robot_common.constants import (
+    DEFAULT_IMAGE_STATS,
+    IMAGENET_IMAGE_STATS,
+    CLIP_IMAGE_STATS,
+)
+from robot_common.utils.pytorch_util import dict_apply
 
 
 DEFAULT_CHUNK_SIZE = 1000  # Max number of episodes per chunk
@@ -92,12 +93,6 @@ DEFAULT_FEATURES = {
     # Unique string identifier for tasks and skills.
     "task_id": {"dtype": "string", "shape": (1,), "names": None},
     "skill_id": {"dtype": "string", "shape": (1,), "names": None},
-}
-
-MAPPING_DTYPE = {
-    FeatureType.VISUAL: "video",
-    FeatureType.STATE: "float32",
-    FeatureType.ACTION: "float32",
 }
 
 DATASET_TORCH_DTYPE_MAPPING = {
@@ -231,7 +226,7 @@ def load_stats(local_dir: Path) -> Dict[str, torch.Tensor] | None:
     return unflatten_dict(stats)
 
 
-def load_action_stats(local_dir: Path) -> Dict | None:
+def load_action_stats(local_dir: Path) -> Dict[str, List[Dict]] | None:
     """
     Load action stats from action_stats.json file, if any.
     """
@@ -424,6 +419,19 @@ def load_image_as_numpy(
     return img_array
 
 
+def load_image_stats_preset(preset: ImageStatsPreset) -> Dict[str, torch.Tensor]:
+    match preset:
+        case ImageStatsPreset.DEFAULT:
+            stats = DEFAULT_IMAGE_STATS
+            return dict_apply(stats, lambda x: torch.tensor(x, dtype=torch.float32))
+        case ImageStatsPreset.IMAGENET:
+            stats = IMAGENET_IMAGE_STATS
+            return dict_apply(stats, lambda x: torch.tensor(x, dtype=torch.float32))
+        case ImageStatsPreset.CLIP:
+            stats = CLIP_IMAGE_STATS
+            return dict_apply(stats, lambda x: torch.tensor(x, dtype=torch.float32))
+
+
 def hf_transform_to_torch(items_dict: Dict[str, torch.Tensor | None]):
     """Get a transform function that convert items from Hugging Face dataset (pyarrow)
     to torch tensors. Importantly, images are converted from PIL, which corresponds to
@@ -589,297 +597,6 @@ def safe_hash(input_tuple):
     return seed & 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
 
 
-def init_dummy_features(
-    features: Dict[str, PolicyFeatureMeta | Dict],
-    is_tensor: bool = False,
-    batch_size: int | None = None,
-    steps: int | None = None,
-):
-    dummy_obs_dict = {}
-    for key, feature_meta in features.items():
-        if key in DEFAULT_FEATURES:
-            continue
-        shape = feature_meta["shape"]
-
-        if steps is not None:
-            shape = (steps, *shape)
-        if batch_size is not None:
-            shape = (batch_size, *shape)
-
-        if (
-            feature_meta["dtype"] == "video"
-            or feature_meta["dtype"] == "image"
-            or feature_meta["dtype"] == "visual"
-        ):
-            if is_tensor:
-                if len(shape) == 3 and (shape[-1] == 3 or shape[-1] == 1):
-                    shape = (shape[-1], shape[0], shape[1])
-                elif len(shape) == 4 and (shape[-1] == 3 or shape[-1] == 1):
-                    shape = (shape[0], shape[-1], shape[1], shape[2])
-                elif len(shape) not in [3, 4]:
-                    raise NotImplementedError(f"Unsupported video shape: {shape}")
-                # else:
-                #     raise NotImplementedError(f"Unsupported video shape: {shape}")
-            elif not is_tensor and feature_meta.get("names", None):
-                if len(shape) == 3 and (shape[0] == 3 or shape[0] == 1):
-                    shape = (shape[1], shape[2], shape[0])
-                elif len(shape) == 4 and (shape[0] == 3 or shape[0] == 1):
-                    shape = (shape[1], shape[2], shape[0], shape[3])
-                elif len(shape) not in [3, 4]:
-                    raise NotImplementedError(f"Unsupported video shape: {shape}")
-                # else:
-                #     raise NotImplementedError(f"Unsupported video shape: {shape}")
-        if is_tensor:
-            dummy_obs_dict[key] = torch.zeros(shape) + 1
-        else:
-            dummy_obs_dict[key] = np.zeros(shape) + 1
-    return dummy_obs_dict
-
-
-def update_feature_meta_after_transform(
-    features: Dict[str, PolicyFeatureMeta | Dict],
-    data_transform: DataTransform | List[DataTransform],
-    is_tensor: bool = False,
-    batch_size: int | None = None,
-    steps: int | None = None,
-) -> Dict[str, PolicyFeatureMeta]:
-    """
-    Update the feature meta after the data transform.
-    """
-    # logging.info(f"Dataset postprocessor: {features}")
-    dummy_obs_dict = init_dummy_features(features, is_tensor, batch_size, steps)
-    if isinstance(data_transform, list):
-        for transform in data_transform:
-            dummy_obs_dict = transform(dummy_obs_dict)
-        processed_obs_dict = dummy_obs_dict
-    else:
-        processed_obs_dict = data_transform(dummy_obs_dict)
-
-    shape_start_index = 0
-    if steps is not None:
-        shape_start_index += 1
-    if batch_size is not None:
-        shape_start_index += 1
-
-    def _get_dict_of_shape(
-        data: Dict[str, Any],
-        keys: List[str] = [],
-        feature_meta: Dict[str, PolicyFeatureMeta] = {},
-    ) -> Dict[str, tuple]:
-        if isinstance(data, np.ndarray | torch.Tensor):
-            # HACK(refact): This is a temporary solution.
-            try:
-                this_original_meta = dict_getattr_nested(feature_meta, keys)
-                if this_original_meta is None:
-                    this_original_meta = {}
-
-                return PolicyFeatureMeta(
-                    dtype=this_original_meta.get("dtype", None),
-                    shape=tuple(data.shape[shape_start_index:]),
-                    rep=this_original_meta.get("rep", None),
-                    compose=this_original_meta.get("compose", None),
-                )
-            except Exception:
-                # logging.warning(f"The sha {keys}: {str(e)}")
-                return PolicyFeatureMeta(
-                    shape=tuple(data.shape[shape_start_index:]),
-                )
-        elif isinstance(data, Dict):
-            return {
-                k: _get_dict_of_shape(v, keys + [k], feature_meta)
-                for k, v in data.items()
-            }
-        else:
-            logging.warning(f"Unsupported data type: {type(data)}")
-            return PolicyFeatureMeta(shape=())
-
-    shape_meta = _get_dict_of_shape(processed_obs_dict, keys=[], feature_meta=features)
-    # # TODO: This is a temp solution to handle repacked features.
-    # repack_tf = None
-    # if isinstance(data_transform, RepackDictTransform):
-    #     repack_tf = data_transform
-    # elif isinstance(data_transform, list) and isinstance(data_transform[-1], RepackDictTransform):
-    #     repack_tf = data_transform[-1]
-    # if repack_tf:
-    #     pattern = repack_tf.pattern
-    #     for key, repack_pattern in pattern.items():
-    #         shape_meta[key] = ()
-    return shape_meta
-
-
-def sensor_to_dataset_features(
-    cfg_features: Dict[str, PolicyFeatureMeta],
-    sensor_preprocessor: DataTransform | List[DataTransform],
-    convert_to_dataset_meta: bool = True,
-):
-    """
-    Added: convert our config features to lerobot feature meta.
-
-    Note: What we get from task_config.feature is the raw feature from the robot and task env,
-    which might be different from the feature we want to save in the dataset because of the
-    pre-dataset data transform.
-
-    Hence, we will need to figure out the feature meta after the data transform.
-    """
-    features = {}
-    action_keys = []
-    pose_keys = []
-
-    # This is the raw feature meta.
-    # logging.info(f"cfg features: {cfg_features}")
-    for key, feature_meta in cfg_features.items():
-        match feature_meta.dtype:
-            # TODO(refactor): Can use PolicyFeatureMeta to replace this.
-            case FeatureType.VISUAL:
-                if convert_to_dataset_meta:
-                    features[key] = {
-                        "dtype": "video",  # We don't use image dtype.
-                        "shape": feature_meta.shape,
-                        "names": ["height", "width", "channel"],
-                    }
-                else:
-                    features[key] = PolicyFeatureMeta(
-                        dtype=feature_meta.dtype,
-                        shape=feature_meta.shape,
-                        rep=None,
-                        compose=None,
-                    )
-            case FeatureType.STATE:
-                if feature_meta.rep is None:
-                    if "pose" in key:
-                        raise ValueError(
-                            f"Pose feature {key} has no representation specified."
-                        )
-                    if convert_to_dataset_meta:
-                        features[key] = {
-                            "dtype": "float32",
-                            "shape": feature_meta.shape,
-                            "names": None,  # TODO: add default naming.
-                        }
-                    else:
-                        features[key] = PolicyFeatureMeta(
-                            dtype=feature_meta.dtype,
-                            shape=feature_meta.shape,
-                        )
-
-                else:
-                    if convert_to_dataset_meta:
-                        features[key] = {
-                            "dtype": "float32",
-                            "rep": feature_meta.rep.value,
-                            "shape": feature_meta.shape,
-                            "names": None,
-                        }
-                    else:
-                        features[key] = PolicyFeatureMeta(
-                            dtype=feature_meta.dtype,
-                            shape=feature_meta.shape,
-                            rep=feature_meta.rep,
-                        )
-                    pose_keys.append(key)
-            case ActionType.POSE_GRIPPER | ActionType.POSE:
-                if convert_to_dataset_meta:
-                    features[key] = {
-                        "dtype": "float32",
-                        "shape": feature_meta.shape,
-                        "rep": feature_meta.rep.value,
-                        "names": None,
-                    }
-                else:
-                    features[key] = PolicyFeatureMeta(
-                        dtype=feature_meta.dtype,
-                        shape=feature_meta.shape,
-                        rep=feature_meta.rep,
-                    )
-                action_keys.append(key)
-            # TODO: add more action / observation types.
-            case _:
-                if convert_to_dataset_meta:
-                    features[key] = {
-                        "dtype": "float32",
-                        "shape": feature_meta.shape,
-                        "names": None,
-                    }
-                else:
-                    features[key] = PolicyFeatureMeta(
-                        dtype=feature_meta.dtype,
-                        shape=feature_meta.shape,
-                    )
-    # logging.info(f"pose_keys: {pose_keys}, action_keys: {action_keys}")
-    # logging.info(f"Raw features: {features}")
-    # Update the shapes using the data transform.
-    # sensor_preprocessor = cfg.data_transform.sensor_preprocessor
-    processed_obs_dict = update_feature_meta_after_transform(
-        features, sensor_preprocessor, is_tensor=False
-    )
-    # logging.info(f"Processed features: {processed_obs_dict}")
-    for key, meta in processed_obs_dict.items():
-        if tuple(features[key]["shape"]) != meta.shape:
-            features[key]["shape"] = meta.shape
-    from robot_common.data_transform_fn import resolve_output_repr
-
-    last_pose_repr, last_action_repr = resolve_output_repr(
-        sensor_preprocessor, features
-    )
-    # Here we have an assumption that the all poses or all action share the same repr.
-    if last_pose_repr is not None:
-        for key in pose_keys:
-            features[key]["rep"] = last_pose_repr.value
-    if last_action_repr is not None:
-        for key in action_keys:
-            features[key]["rep"] = last_action_repr.value
-    # logging.info(f"Resolved dataset features: {features}")
-    return features
-
-
-def dataset_to_policy_features(
-    ds_features: Dict[str, Dict],
-    dataset_postprocessor: DataTransform | List[DataTransform],
-    model_preprocessor: DataTransform | List[DataTransform],
-):
-    """
-    convert dataset features to policy inputs and outputs.
-
-    Returns:
-        input_features: Dict[str, PolicyFeatureMeta]
-        output_features: Dict[str, PolicyFeatureMeta]
-    """
-    # logging.info(f"Dataset features: {ds_features}")
-    feature_shapes = update_feature_meta_after_transform(
-        ds_features,
-        [dataset_postprocessor, model_preprocessor],
-        is_tensor=True,
-        steps=1,
-    )
-
-    from robot_common.data_transform_fn import resolve_output_repr
-    from robot_common.data_transform_fn import resolve_composed_keys
-
-    # Update the repr:
-    pose_repr, action_repr = resolve_output_repr(
-        [dataset_postprocessor, model_preprocessor], ds_features
-    )
-    # Update the composed keys:
-    composed_keys = resolve_composed_keys(model_preprocessor)
-
-    for composed_key, component_keys in composed_keys.items():
-        component_meta = OrderedDict()
-        if isinstance(component_keys, str):
-            dtype = ds_features[component_keys]["dtype"]
-        else:
-            for i in range(len(component_keys) - 1):
-                component_meta[component_keys[i]] = ds_features[component_keys[i]]
-            feature_shapes[composed_key].compose = component_meta
-            # HACK: We need more careful handling of the dtype, but it's not a big deal for now.
-            dtype = next(iter(component_meta.values()))["dtype"]
-        feature_shapes[composed_key].dtype = dtype
-    action_meta = feature_shapes.pop(ACTION)
-    action_meta["rep"] = action_repr
-    # logging.info(f"Resolved dataset features: {feature_shapes}")
-    # logging.info(f"Resolved action features: {action_meta}")
-    return feature_shapes, {ACTION: action_meta}
-
-
 def create_empty_dataset_info(
     codebase_version: str,
     fps: int,
@@ -929,6 +646,55 @@ def get_episode_global_index(
         "from": torch.LongTensor([0] + cumulative_lenghts[:-1]),
         "to": torch.LongTensor(cumulative_lenghts),
     }
+
+
+def filter_frame_indices(
+    episode_global_index: Dict[str, torch.Tensor],
+    episodes: List[int],
+    episode_dicts: List[Dict],
+    select_skill_ids: List[str] | None = None,
+    select_skill_quality: List[str] = ["smooth", "corrected"],
+) -> List[int]:
+    """
+    Filter the frame indices based on the select_episodes, select_skill_ids, and select_skill_quality.
+    """
+    frame_indices = []
+    for ep_idx_loaded, ep_idx in enumerate(episodes):
+        # logging.info(f"ep_idx_loaded: {ep_idx_loaded}, ep_idx: {ep_idx}")
+        from_idx = episode_global_index["from"][ep_idx_loaded]
+        to_idx = episode_global_index["to"][ep_idx_loaded]
+
+        # Relief the error of missing skill labels.
+        # If the data is not satisfying the data format, we will omit this episode.
+        try:
+            skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
+                "breakpoints"
+            ]
+            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_quality"]
+            skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
+        except Exception as e:
+            logging.warning(f"Error loading skill labels for episode {ep_idx}: {e}. Omitting this episode.")
+            continue
+
+        # assert len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1, \
+        #     f"Skill qualities, ids, and breakpoints must have the same length. " \
+        #     f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}."
+        if not len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1:
+            logging.warning(f"Skill qualities, ids, and breakpoints must have the same length. "
+                f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}. "
+                f"Omitting this episode.")
+            continue
+
+        skill_breakpoints = [from_idx] + [segment+from_idx for segment in skill_breakpoints] + [to_idx]
+        # logging.info(f"skill_breakpoints: {skill_breakpoints}")
+        for i, (skill_id, skill_quality) in enumerate(zip(skill_ids, skill_qualities)):
+            is_selected_quality = (select_skill_quality is None) or (skill_quality in select_skill_quality)
+            is_selected_skill_id = (select_skill_ids is None) or (skill_id in select_skill_ids)
+            if is_selected_quality and is_selected_skill_id:
+                frame_indices.extend(list(range(skill_breakpoints[i], skill_breakpoints[i + 1])))
+                # logging.info(f"Adding range from {skill_breakpoints[i]} to {skill_breakpoints[i + 1]}")
+
+    return frame_indices
 
 
 def get_episode_global_index_long_horizon(

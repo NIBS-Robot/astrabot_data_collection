@@ -10,15 +10,15 @@ Description:
 """
 import logging
 import draccus
-from typing import Any, Dict, List
+from typing import Dict, List
 from dataclasses import dataclass, field
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
 from robot_common.data_transform_fn import DataTransformConfig
-from robot_common.dataset.dataset_utils.utils import (
-    sensor_to_dataset_features,
+from robot_common.data_transform_utils import (
+    transform_feature_meta,
     dataset_to_policy_features,
-)  # TODO(code): dataset - where to put this?
+)
 # from robot_planning.task.task_manager import TaskManager
 # from robot_planning.task.task_metadata import TaskMetadata
 from functools import cached_property
@@ -58,6 +58,9 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
                     # raise ValueError(f"Feature {key} not found in the robot features.")
                     logging.warning(f"Feature {key} not found in the robot features.")
 
+    def set_ignore_feature_keys(self, ignore_feature_keys: List[str]):
+        self.ignore_feature_keys = ignore_feature_keys
+
     @classmethod
     def get_task_config(cls, robot_type: str, **kwargs) -> "RobotSetupConfig":
         """
@@ -86,17 +89,31 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
                     logging.warning(f"Feature {key} not found in the robot features.")
         return feature
 
-    @cached_property
-    def dataset_features(self) -> Dict[str, Any]:
+    @cached_property  # Important to cache this
+    def dataset_features(self) -> Dict[str, PolicyFeatureMeta]:
         """
         The all features including the `observation` and `action` features.
         This can be used to create the dataset feature meta for lerobot dataset.
         """
-        return sensor_to_dataset_features(
-            self.sensor_features,  # Will not include the ignored features.
+        return transform_feature_meta(
+            self.sensor_features,
             self.data_transform.sensor_preprocessor,
-            convert_to_dataset_meta=True,
+            is_tensor=False,
         )
+
+    @cached_property
+    def post_dataset_features(self) -> Dict[str, PolicyFeatureMeta]:
+        """
+        The all features including the `observation` and `action` features after the transform.
+        This can be used to create the dataset feature meta for lerobot dataset.
+        """
+        return transform_feature_meta(
+            self.dataset_features,  # Will not include the ignored features.
+            self.data_transform.dataset_postprocessor,
+            is_tensor=True,
+            steps=1,
+        )
+
 
     @cached_property
     def policy_features(self) -> Dict[str, PolicyFeatureMeta]:
@@ -104,12 +121,7 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         The features of the task that can be used to create the policy.
         """
         return dataset_to_policy_features(
-            sensor_to_dataset_features(
-                self.sensor_features,
-                self.data_transform.sensor_preprocessor,
-                convert_to_dataset_meta=False,
-            ),
-            self.data_transform.dataset_postprocessor,
+            self.post_dataset_features,
             self.data_transform.model_preprocessor,
         )
 
@@ -120,12 +132,15 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         """
         return self.robot.actions
 
-    # @property
-    # def obs_features(self) -> dict[str, PolicyFeatureMeta]:
-    #     """
-    #     The observation features of the task.
-    #     """
-    #     return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+    @cached_property
+    def obs_features(self) -> dict[str, PolicyFeatureMeta]:
+        """
+        The observation features of the task.
+        """
+        if self.ext_sensor is not None:
+            return {**self.ext_sensor.obs_features, **self.robot.obs_features}
+        else:
+            return self.robot.obs_features
 
 
 # if __name__ == "__main__":

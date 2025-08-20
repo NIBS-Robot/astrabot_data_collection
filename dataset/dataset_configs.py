@@ -9,11 +9,15 @@ Description:
 - Record dataset config for data collection - TODO.
 """
 
-from typing import Optional, Callable, Dict, List
-from dataclasses import dataclass, field
-from robot_common.utils.torchvision_util import ImageAugmentationsConfig
-import draccus
 import abc
+import draccus
+import logging
+from dataclasses import dataclass, field
+from typing import Optional, Dict, List, Tuple
+from robot_common.data_types import ImageStatsPreset
+from robot_common.robot_setups import RobotSetupConfig
+from robot_common.utils.torchvision_util import ImageAugmentationsConfig
+from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 
 
 @dataclass
@@ -48,17 +52,16 @@ class RecordLeRobotDatasetConfig:
 class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     repo_id: str = "lerobot_dataset"
     root: Optional[str] = None
-    episodes: Optional[list[int] | str] = None
-    load_labels: list[str] = field(default_factory=lambda: ["smooth", "corrected"])
+    episodes: Optional[List[int] | str] = None
+    quality_filter: List[str] = field(default_factory=lambda: ["smooth", "corrected"])
+    skill_id_filter: List[str] | None = None
     # Image augmentation config.
     image_transforms: ImageAugmentationsConfig = field(
         default_factory=ImageAugmentationsConfig
     )
-    # === Set in the factory using the training config. ===
-    tolerance_s: float = 1e-4
     # === Caching video frames to speed up sampling. ===
     video_backend: str = "decord"  # [decord, cache_all, cache_zarr]
-    cache_frame_size: Optional[tuple[int, int]] = None  # TODO: Make it a ratio.
+    cache_frame_size: Optional[Tuple[int, int]] = None  # TODO: Make it a ratio.
     cache_video_workers: int = 16
     normalize_images: bool = True
     # === Do not change. ===
@@ -68,17 +71,14 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     download_videos: bool = False
     use_imagenet_stats: bool = False  # TODO: Remove this.
     feature_key_remapping: Dict[str, str] | None = None
+    image_stats_preset: ImageStatsPreset | None = None
 
     def build(
         self,
-        dataset_postprocess: Callable | None = None,
-        n_obs_steps: int | None = None,
-        action_horizon: int | None = None,
-        sample_fps: float | None = None,
-        use_relative_action: bool | None = None,
-        action_relative_to_pose: Dict[str, str] | None = None,
+        # dataset_postprocess: Callable | None = None,
+        robot_setup_config: RobotSetupConfig,
+        policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
-        ignore_feature_keys: List[str] | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
@@ -89,25 +89,21 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         return LeRobotSingleDataset(
             repo_id=self.repo_id,
             root=self.root,
+            robot_setup_config=robot_setup_config,
+            policy_config=policy_config,
             episodes=self.episodes,
             image_augmentation=image_augmentation,
-            dataset_postprocess=dataset_postprocess,
-            n_obs_steps=n_obs_steps,
-            action_horizon=action_horizon,
-            sample_fps=sample_fps,
-            tolerance_s=self.tolerance_s,
-            use_relative_action=use_relative_action,
-            action_relative_to_pose=action_relative_to_pose,
             load_additional_info=self.load_additional_info,
             load_prompt=self.load_prompt,
             video_backend=self.video_backend,
             cache_frame_size=self.cache_frame_size,
             cache_video_workers=self.cache_video_workers,
-            validity_labels_filter=self.load_labels,
+            quality_filter=self.quality_filter,
+            skill_id_filter=self.skill_id_filter,
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
-            ignore_feature_keys=ignore_feature_keys,
             feature_key_remapping=self.feature_key_remapping,
+            image_stats_preset=self.image_stats_preset,
         )
 
 
@@ -118,8 +114,9 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     datasets: List[TrainLeRobotDatasetConfig]
     select_stats_from_datasets: List[int] | None = None
     load_additional_info: bool = False
+    load_padding_mask: bool = False
     load_prompt: bool = True
-    image_transforms: ImageAugmentationsConfig= field(
+    image_transforms: ImageAugmentationsConfig = field(
         default_factory=ImageAugmentationsConfig
     )
     # load_action_keys: List[str] | None = None,  # TODO: Remove this.
@@ -127,12 +124,14 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     cache_frame_size: tuple[int, int] | None = None
     cache_video_workers: int | None = None
     quality_filter: List[str] = field(default_factory=lambda: ["smooth", "corrected"])
+    skill_id_filter: List[str] | None = None
     normalize_images: bool = True  # Whether to normalize the images from 0-255 to 0-1.
 
     uncommon_feature_handling: str | None = "fill"
     percentile_mixing_method: str | None = "min_max"
     dataset_sampling_weights: List[float] | None = None
     balance_dataset_weights: bool = False
+    image_stats_preset: ImageStatsPreset | None = None
     seed: int = 42
 
     def __post_init__(self):
@@ -149,20 +148,16 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             dataset_config.video_backend = self.video_backend
             dataset_config.cache_frame_size = self.cache_frame_size
             dataset_config.cache_video_workers = self.cache_video_workers
-            dataset_config.load_labels = self.quality_filter
+            dataset_config.quality_filter = self.quality_filter
+            dataset_config.skill_id_filter = self.skill_id_filter
             dataset_config.normalize_images = self.normalize_images
-        
+            dataset_config.image_stats_preset = self.image_stats_preset
 
     def build(
         self,
-        dataset_postprocess: Callable | None = None,
-        n_obs_steps: int | None = None,
-        action_horizon: int | None = None,
-        sample_fps: float | None = None,
-        use_relative_action: bool | None = None,
-        action_relative_to_pose: Dict[str, str] | None = None,
+        robot_setup_config: RobotSetupConfig,
+        policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
-        ignore_feature_keys: List[str] | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
         # TODO: We have a strong assumption here that the dataset postprocess is the same for all datasets,
@@ -170,25 +165,22 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         # TODO: We should support different postprocess for different datasets.
         datasets_instances = []
         for dataset_config in self.datasets:
+            logging.info(f"Building dataset: {dataset_config.root}")
             dataset_instance = dataset_config.build(
-                dataset_postprocess=dataset_postprocess,
-                n_obs_steps=n_obs_steps,
-                action_horizon=action_horizon,
-                sample_fps=sample_fps,
-                use_relative_action=use_relative_action,
-                action_relative_to_pose=action_relative_to_pose,
+                robot_setup_config=robot_setup_config,
+                policy_config=policy_config,
                 long_horizon_training=long_horizon_training,
-                ignore_feature_keys=ignore_feature_keys,
             )
             datasets_instances.append(dataset_instance)
         return LeRobotMultiDataset(
             datasets=datasets_instances,
+            load_padding_mask=self.load_padding_mask,
             select_stats_from_datasets=self.select_stats_from_datasets,
             uncommon_feature_handling=self.uncommon_feature_handling,
             percentile_mixing_method=self.percentile_mixing_method,
             dataset_sampling_weights=self.dataset_sampling_weights,
             balance_dataset_weights=self.balance_dataset_weights,
-            ignore_feature_keys=ignore_feature_keys,
+            ignore_feature_keys=robot_setup_config.ignore_feature_keys,
             seed=self.seed,
         )
         

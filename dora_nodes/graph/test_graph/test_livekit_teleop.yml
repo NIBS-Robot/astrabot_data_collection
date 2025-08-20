@@ -1,49 +1,30 @@
 nodes:
-  - id: robot_livekit_publisher
+  - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../target/release/livekit-bridge-publisher
-      inputs:
-        # tick: dora/timer/millis/33 
-        video_images_left_wrist: camera/image
-        # data_teleop_status: control_left/teleop_mode
-      envs:
-        # RUST_LOG: info
-        FPS: 30
-        TOKIO_WORKER_THREADS: 4
-        LIVEKIT_SERVER_IP: 192.168.10.13
-        LIVEKIT_SERVER_PORT: 7880
-        LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: data-room
-        LIVEKIT_IDENTITY: TEST_XARM
-
-  - id: robot_livekit_subscriber
-    custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../target/release/livekit-bridge-subscriber
-      inputs:
-        # tick: dora/timer/millis/33 
-        stop: teleop/Fun_exit
+      source: /home/house1/livekit-bridge_v0_0_1
       outputs:
-        - teleop_TEST_XARM # output_name: teleop_{LIVEKIT_IDENTITY}
+        - teleop_TABLE_XARM
       envs:
+        RUST_LOG: info
         FPS: 30
-        LIVEKIT_SERVER_IP: 192.168.10.13
+        TOKIO_WORKER_THREADS: 5
+        LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: data-room  
-        LIVEKIT_IDENTITY: TEST_XARM_RECEIVER
-        
+        LIVEKIT_ROOM_NAME: hong-room
+        LIVEKIT_IDENTITY: TABLE_XARM
+
   - id: teleop
     custom:
-      source: ../../../data_collection_dora/node/teleop/teleop_livekit_node.py
+      source: ../../../../robot_data_collection/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: teleop/Fun_exit
-        teleop_raw_data: robot_livekit_subscriber/teleop_TEST_XARM
+        teleop_raw_data: robot_livekit/teleop_TABLE_XARM
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -92,19 +73,19 @@ nodes:
         GRIPPER_MODE: 0
 
 
-  - id: camera
-    custom:
-      source: ../../../dora_node/sensors/webcam_node.py
-      inputs:
-        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
-      outputs:
-        - image
-      envs:
-        CAMERA_ID: 2
-        IMAGE_WIDTH: 640
-        IMAGE_HEIGHT: 480
-        FPS: 30
-        VISUALIZE: 0
+  # - id: camera
+  #   custom:
+  #     source: ../../../dora_node/sensors/webcam_node.py
+  #     inputs:
+  #       tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
+  #     outputs:
+  #       - image
+  #     envs:
+  #       CAMERA_ID: 2
+  #       IMAGE_WIDTH: 640
+  #       IMAGE_HEIGHT: 480
+  #       FPS: 30
+  #       VISUALIZE: 0
 
   # - id: camera
   #   custom:
@@ -125,17 +106,17 @@ nodes:
   #   custom:
   #     source: ../../../data_collection_dora/node/teleop/streaming/livekit_streaming/livekit_video_publisher_node.py
   #     inputs:
-  #       image: camera/image # This determines the frequency of the sensor data sent! 
+  #       image: camera/image # This determines the frequency of the sensor data sent!
   #       stop: keyboard/esc
   #     envs:
   #       LIVEKIT_URL: ws://192.168.10.13:7880
   #       LIVEKIT_ROOM_NAME: my-room
-  
+
   # - id: control_left
   #   custom:
-  #     source: ../../../robot/xarm/nodes/xarm_dual_control_node.py
+  #     source: ../../../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
   #     inputs:
-  #       action: teleop/Action_L
+  #       action: teleop/Action_R
   #       state_tick: dora/timer/millis/20 # Publish state at 50Hz.
   #       reset: teleop/Button_Y
   #       stop: teleop/Fun_exit
@@ -145,9 +126,9 @@ nodes:
   #       - gripper_position
   #       - action
   #     envs:
-  #       XARM_IP: 192.168.10.241 # TODO: specify the ip address.
+  #       XARM_IP: 192.168.10.245 # TODO: specify the ip address.
   #       TELEOP_MODE: 1
-        
+
   # - id: control_right
   #   custom:
   #     source: ../../../robot/xarm/nodes/xarm_dual_control_node.py
@@ -165,13 +146,39 @@ nodes:
   #       XARM_IP: 192.168.10.245 # TODO: specify the ip address.
   #       TELEOP_MODE: 1
 
-  
+  - id: rerun_launcher
+    custom:
+      source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_launch_node.py
+      inputs:
+        tick: dora/timer/millis/50
+      outputs:
+        - stop
+      envs:
+        DASHBOARD_NAME: dora_vis
+        RECORDING_ID: dora_vis_id
+
+  - id: rerun_tf_vis
+    custom:
+      source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
+      inputs:
+        # data: rerun_fakedata_pub/fake_tf
+        data: teleop/Action_R
+        # data: control_left/ee_pose
+        # data: teleop/Action_Head
+      envs:
+        IS_MM: 0
+        IS_BASE: 0
+        DASHBOARD_NAME: dora_vis
+        RECORDING_ID: dora_vis_id
+        TF_NAME: fake_tf
+        WITH_GRIPPER: 1
+        PLOT_TRANSFORM: 1
 
   # - id: livekit_video_subscriber
   #   custom:
   #     source: ../../data_collection_dora/node/teleop/streaming/livekit_streaming/livekit_subscriber_node.py
   #     inputs:
-  #       tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 
+  #       tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent!
   #       stop: keyboard/esc
   #     outputs:
   #       - image
