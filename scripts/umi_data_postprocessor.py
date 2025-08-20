@@ -12,6 +12,7 @@ import logging
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
+import json
 from robot_common.constants import (
     RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
@@ -20,20 +21,35 @@ from robot_common.constants import (
 
 class UmiDataProcessor:
     def __init__(self):
+        self.if_data_was_processed = False
         self.parquet_files = []
 
     def load_data(self, data_path: str):
         data_path = Path(data_path)
+        self.info_file = data_path / "meta" / "info.json"
+        self._validate_if_data_was_processed()
         self.parquet_files = sorted(list(data_path.rglob("*.parquet")))
         logging.info(f"Found {len(self.parquet_files)} parquet files")
         logging.info(f"File names: {[f.name for f in self.parquet_files]}")
         return self.parquet_files
 
+    def _validate_if_data_was_processed(self):
+        if not self.info_file.exists():
+            raise AssertionError(f"No info.json found")
+        with open(self.info_file, "r") as f:
+            info = json.load(f)
+
+        if info.get("post_process", True):
+            self.if_data_was_processed = True
+            raise AssertionError(f"Data was already processed")
+        else:
+            self.if_data_was_processed = False
+
     def offset_gripper_width_from_action(
         self,
         num_offset_frame: int = 3,
         width_idx: int = -1,
-        out_column: str = "gripper_prev",
+        out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
     ):
         """
         Extract the width dimension from the action_right vector and offset it backward by k frames as state.
@@ -88,7 +104,49 @@ class UmiDataProcessor:
             except Exception as e:
                 logging.error(f"Error processing {parquet_file.name}: {e}")
 
+        logging.info(f"Adding post_process key to info.json")
+
+        # Add feature information to info.json
+        self._add_feature_to_info(out_column)
+
+        # Update post_process flag
+        self._update_post_process_flag()
+
         logging.info("Conversion completed!")
+
+    def _add_feature_to_info(
+        self, feature_name: str, dtype: str = "float32", shape: list = [1], names=None
+    ):
+        """
+        Add feature information to info.json
+        """
+        with open(self.info_file, "r") as f:
+            info = json.load(f)
+
+        info["features"][feature_name] = {
+            "dtype": dtype,
+            "shape": shape,
+            "names": names,
+        }
+
+        with open(self.info_file, "w") as f:
+            json.dump(info, f, indent=4)
+
+        logging.info(f"Added feature '{feature_name}' to info.json")
+
+    def _update_post_process_flag(self):
+        """
+        Update the post_process flag in info.json to True.
+        """
+        with open(self.info_file, "r") as f:
+            info = json.load(f)
+
+        info["post_process"] = True
+
+        with open(self.info_file, "w") as f:
+            json.dump(info, f, indent=4)
+
+        logging.info("Updated post_process flag to True in info.json")
 
 
 if __name__ == "__main__":
