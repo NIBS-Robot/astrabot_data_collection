@@ -15,7 +15,6 @@ from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import (
     XarmGripperRobotControl,
 )
 from robot_runtime.dora import (
-    RuntimeNode,
     DoraNodeChild,
     PythonSource,
     NodeInput,
