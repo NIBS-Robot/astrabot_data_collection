@@ -105,7 +105,11 @@ def main():
             # print(f"[obs_buffer_node] dora_id: {dora_id}")
             if dora_id in buffer_features.keys():
                 # Receive observation / action data.
-                value = event["value"].to_numpy()
+                try:
+                    value = event["value"].to_numpy()
+                except Exception as e:
+                    print(f"[obs_buffer_node] Received value: {event['value']} from id {dora_id}")
+                    raise ValueError(f"{e} Invalid value type: {event['value']}") from e
                 # print(f"[obs_buffer_node] Received value: {value}")
                 data_buffer.put(key=dora_id, value=value)
 

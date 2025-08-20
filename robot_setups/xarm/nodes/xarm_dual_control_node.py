@@ -120,6 +120,7 @@ def main():
                 # TODO(siyuan): Maybe use a new thread for this? We shuold avoid blocking the main thread.
                 # start_ts = time.time()
                 states = robot.get_state()
+                # print(f"[xarm_wsg_control] States: {states}")
                 for key, value in states.items():
                     node.send_output(key, pa.array(value))
                 # end_ts = time.time()
