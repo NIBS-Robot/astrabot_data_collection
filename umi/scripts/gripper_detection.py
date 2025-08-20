@@ -507,6 +507,7 @@ class GripperDetector:
         cv2.destroyAllWindows()
 
 
+# Convenience functions for backward compatibility
 def detect_gripper_with_quest_umi(
     image: np.ndarray,
     quest_umi: QuestUmiLeft | QuestUmiRight,
