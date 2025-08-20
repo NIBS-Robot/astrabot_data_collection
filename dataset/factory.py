@@ -11,10 +11,15 @@ Description:
 from robot_common.dataset.dataset_configs import TrainLeRobotDatasetConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset, LeRobotMultiDataset
+from typing import Any, Dict, List
+from fsspec.spec import AbstractFileSystem
 
 
 def make_training_dataset(
-    cfg: TrainPipelineConfig
+    cfg: TrainPipelineConfig, 
+    meta_dict: Dict[str, Any] | None = None,
+    filesystem: AbstractFileSystem | None = None,
+    episodes: List[int] | None = None,
 ) -> LeRobotSingleDataset | LeRobotMultiDataset:
     """
     Generate  a dataset for training.
@@ -22,6 +27,8 @@ def make_training_dataset(
 
     Args:
         cfg (TrainPipelineConfig): A TrainPipelineConfig config which contains a DatasetConfig and a PreTrainedConfig.
+        meta_dict (Dict[str, Any] | None, optional): Optionally provide a meta dictionary for loading the metadata. Defaults to None.
+        filesystem (FileSystem | None, optional): The pyarrow filesystem to use for loading the dataset. Defaults to None.
 
     Raises:
         NotImplementedError: The MultiLeRobotDataset is currently deactivated.
@@ -41,6 +48,10 @@ def make_training_dataset(
         action_relative_to_pose=cfg.robot_setup.robot.action_relative_to_pose,
         long_horizon_training=cfg.long_horizon_training,
         ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
+        meta_dict=meta_dict,
+        filesystem=filesystem,
+        episodes=episodes,
+        bucket_name=cfg.data_sync.obj_storage_data,
     )
 
     return dataset

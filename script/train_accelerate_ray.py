@@ -29,6 +29,7 @@ from robot_common.utils.utils_fn import init_logging
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.factory import make_training_dataset
 from robot_common.utils.mongo_util import JobStatus, RayJobsMongoClient
+from robot_common.dataset.dataset_utils.utils import load_ray_data_from_s3
 from ray.train.torch import TorchTrainer
 from ray.train import ScalingConfig, RunConfig
 import signal
@@ -56,31 +57,42 @@ def train_func(config):
     from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
     from policy_learning.script.eval import eval_policy_trajectory_plot
     from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
-    from robot_common.utils.data_sync import sync_from_cloud, start_continuous_sync, perform_final_sync
+    from robot_common.utils.data_sync import start_continuous_sync, perform_final_sync
+    from robot_common.dataset.dataset_utils.utils import get_s3_filesystem
     import accelerate
     from accelerate import Accelerator
     import ray
     import ray.train
+    import pyarrow.fs as pfs
     
     cfg = config["cfg"]
+    meta_dict = config["meta"]
+    episodes = ray.train.get_dataset_shard("train")
 
-    # Sync data from cloud to local
-    if cfg.ray_job.synced_files and len(cfg.ray_job.synced_files) > 0:
-        print("\n🔄 Syncing data on head node...")
-        try:
-            sync_from_cloud(cfg.data_sync, cfg.ray_job.synced_files)
-            print("✅ Data syncing completed on head node")
-        except Exception as e:
-            print(f"❌ Data syncing failed on head node: {e}")
-            raise RuntimeError(f"Data sync failed on head node: {e}")
-    else:
-        print("\n⏭️  Skipping data sync")
+    episode_list = []
+    for row in episodes.iter_rows():
+        episode_list.append(row["episode_index"])
 
-    dataset = make_training_dataset(cfg)
+    print(f"Number of episodes: {len(episode_list)}")
+    print(f"Episodes: {episode_list}")
+
+    # meta_dict["episodes"] = episode_list
+
+    # Load videos from s3 locally (necessary for encoding videos)
+    s3_filesystem, s3_fsspec = get_s3_filesystem(cfg.data_sync.profile_name)
+    pfs.copy_files(
+        f"{cfg.data_sync.obj_storage_data}/{cfg.dataset.root}/videos", 
+        f"file:///{cfg.data_sync.local_dir}/{cfg.dataset.root}/videos",
+        source_filesystem=s3_filesystem
+    )
+    
+    # Update the root to the local directory
+    cfg.dataset.root = f"/{cfg.data_sync.local_dir}/{cfg.dataset.root}"
+
+    dataset = make_training_dataset(cfg, meta_dict=meta_dict, filesystem=s3_fsspec, episodes=episode_list)
 
     sync_thread = None
     shared_output_dir = None
-
 
     # Start continuous sync if output directory is specified
     if cfg.output_dir:
@@ -164,8 +176,8 @@ def train_func(config):
     device = accelerator.device
     logging.info(f"Training process using device: {device}")
 
-    # torch.backends.cudnn.benchmark = True
-    # torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.benchmark = True
+    torch.backends.cuda.matmul.allow_tf32 = True
 
     # Create policy
     policy = make_policy(
@@ -416,6 +428,10 @@ def train_func(config):
     # Make sure all processes have completed
     accelerator.wait_for_everyone()
 
+    # End wandb run
+    # if accelerator.is_main_process:
+    accelerator.end_training()
+
     # Perform final sync if continuous sync was started
     if sync_thread and cfg.output_dir and shutdown_event:
         print(f"\n🔄 Performing final sync...")
@@ -427,9 +443,6 @@ def train_func(config):
             wait_timeout=30
         )
 
-    # End wandb run
-    # if accelerator.is_main_process:
-    accelerator.end_training()
 
 
 @parser.wrap()
@@ -467,13 +480,24 @@ def main(cfg: TrainPipelineConfig):
             accelerator_type=cfg.ray_job.accelerator_type,
         )
         
+        # Read metadata from cloud storage
+        s3_root = f"{cfg.data_sync.obj_storage_data}/{cfg.dataset.root}"
+        print(f"Creating Ray dataset from cloud storage: {s3_root}")
+        episodes, meta = load_ray_data_from_s3(s3_root, cfg.data_sync.profile_name)
+        
+        # Add Draccus config to metadata
         config = {
             "cfg": cfg,
+            "meta": meta
         }
+
 
         trainer = TorchTrainer(
             train_func,
             train_loop_config=config,
+            datasets={
+                "train": episodes,
+            },
             scaling_config=scaling_config,
             run_config=RunConfig(
                 name=cfg.ray_job.submission_id,
