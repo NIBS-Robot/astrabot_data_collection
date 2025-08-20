@@ -116,6 +116,21 @@ class LeRobotDatasetMetadata:
         self.action_stats = load_action_stats(self.root)
         self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
 
+    def __init__(self, meta_dict: Dict[str, Any], load_skill_metadata: bool = False):
+        """ Load metadata from a dictionary. """
+        self.info = meta_dict["info"]
+        self.stats = meta_dict["stats"]
+        self.tasks = meta_dict["tasks"]
+        self.episodes = meta_dict["episodes"]
+        self.prompt_augmentations = meta_dict["prompt_augmentations"]
+        self.action_stats = meta_dict["action_stats"]
+        self.env_meta = meta_dict["env_meta"]
+        self.skills = {}
+
+        if load_skill_metadata:
+            for skill in meta_dict["skills"]:
+                self.skills[skill["skill_id"]] = SkillMetadata.from_dict(skill)
+
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
         Update the skill ids and grounded skill files in the dataset if there is any change.

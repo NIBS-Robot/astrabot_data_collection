@@ -31,7 +31,7 @@ from PIL import Image as PILImage
 from torchvision import transforms
 from collections import OrderedDict
 from collections.abc import Iterator
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Set, Tuple, Union
 from datasets.table import embed_table_storage
 from robot_common.constants import OBS_PREFIX, ACTION
 from robot_common.data_structs import PolicyFeatureMeta
@@ -40,6 +40,10 @@ from robot_common.data_types import FeatureType, ActionType
 from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
 from huggingface_hub import DatasetCard, DatasetCardData, HfApi
 from robot_common.utils.pytorch_util import dict_getattr_nested
+import ray.data
+import pyarrow.fs as pfs
+import boto3
+from fsspec.implementations.arrow import ArrowFSWrapper
 
 
 DEFAULT_CHUNK_SIZE = 1000  # Max number of episodes per chunk
@@ -907,7 +911,7 @@ def get_episode_global_index(
         Dictionary contains the start and end index of each loaded episode.
     """
     episode_lengths = {
-        ep_idx: ep_dict["length"] for ep_idx, ep_dict in enumerate(episode_dicts)
+        ep_dict["episode_index"]: ep_dict["length"] for ep_dict in episode_dicts
     }
     if episodes is not None:
         episode_lengths = {ep_idx: episode_lengths[ep_idx] for ep_idx in episodes}
@@ -978,7 +982,7 @@ def get_episode_global_index_long_horizon(
     """
     # This implementation will be identical to get_episode_global_index
     episode_lengths = {
-        ep_idx: ep_dict["length"] for ep_idx, ep_dict in enumerate(episode_dicts)
+        ep_dict["episode_index"]: ep_dict["length"] for ep_dict in episode_dicts
     }
 
     if episodes is not None:
@@ -1289,3 +1293,103 @@ def init_logging(
         file_handler.setFormatter(formatter)
         file_handler.setLevel(file_level.upper())
         logger.addHandler(file_handler)
+
+def get_s3_filesystem(profile_name: str | None = None):
+    """Get a PyArrow S3 filesystem for DigitalOcean Spaces"""
+    if profile_name is None:
+        # Use default profile
+        session = boto3.session.Session()
+    else:
+        session = boto3.session.Session(profile_name=profile_name)
+    
+    credentials = session.get_credentials()
+    endpoint_url = f"{session.region_name}.digitaloceanspaces.com"
+    fs = pfs.S3FileSystem(
+        access_key=credentials.access_key,
+        secret_key=credentials.secret_key,
+        region=session.region_name,
+        endpoint_override=endpoint_url
+    )
+
+    # Wrap S3 filesystem with Fsspec
+    s3_fsspec = ArrowFSWrapper(fs, 
+        storage_options={
+            "key": credentials.access_key,
+            "secret": credentials.secret_key,
+            "endpoint_url": f"https://{endpoint_url}"
+        }
+    )
+    return fs, s3_fsspec
+
+def read_metadata_from_s3fs(path: str, fs: pfs.S3FileSystem,) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
+    """Read a metadata files from S3 (json, jsonl, yaml)"""
+    if path.endswith(".json"):
+        file_type = "json"
+    elif path.endswith(".jsonl"):
+        file_type = "jsonl"
+    elif path.endswith(".yaml"):
+        file_type = "yaml"
+    else:
+        raise ValueError(f"Unsupported metadata file type: {path}")
+
+    try:
+        with fs.open_input_stream(path) as f:
+            content = f.read().decode("utf-8")
+            if file_type == "json":
+                return json.loads(content)
+            elif file_type == "jsonl":
+                lines = content.splitlines()
+                return [json.loads(line) for line in lines if line.strip()]
+            elif file_type == "yaml":
+                return yaml.safe_load(content)
+    except FileNotFoundError:
+        print(f"File not found: {path}")
+        return None
+    except Exception as e:
+        print(f"Error reading file: {path}: {e}")
+        return None
+
+
+def load_ray_data_from_s3(root: str, profile_name: str) -> Tuple[Dict[str,ray.data.Dataset], Dict[str, Union[Dict, List]]]:
+    """Load data from DigitalOcean to Ray dataset"""
+
+    # Connect to DigitalOcean Spaces using credentials saved on Ray Cluster
+    fs, _ = get_s3_filesystem(profile_name)
+    episodes = ray.data.read_json(f"{root}/{EPISODES_PATH}", filesystem=fs)
+    meta = {
+        "episodes": episodes.take_all(),
+        "info": read_metadata_from_s3fs(f"{root}/{INFO_PATH}", fs),
+        "stats": read_metadata_from_s3fs(f"{root}/{STATS_PATH}", fs),
+        "tasks": read_metadata_from_s3fs(f"{root}/{TASKS_PATH}", fs),
+        "action_stats": read_metadata_from_s3fs(f"{root}/{ACTION_STATS_PATH}", fs),
+        "env_meta": read_metadata_from_s3fs(f"{root}/{ENV_METADATA_PATH}", fs),
+        "prompt_augmentations": read_metadata_from_s3fs(f"{root}/{PROMPT_AUGMENTATIONS_PATH}", fs),
+    }
+
+    # Ensure that the stats are in the correct format
+    if meta["stats"] is not None:
+        meta["stats"] = unflatten_dict({key: torch.tensor(value) for key, value in flatten_dict(meta["stats"]).items()})
+
+    if meta["info"] is not None:
+        for ft in meta["info"]["features"].values():
+            ft["shape"] = tuple(ft["shape"])
+
+    if meta["tasks"] is not None:
+        meta["tasks"] = {
+            item["task_index"]: item["task"]
+            for item in sorted(meta["tasks"], key=lambda x: x["task_index"])
+        }
+
+    if meta["env_meta"] is not None:
+        meta["env_meta"] = {
+            item["env_index"]: item["env_args"]
+            for item in sorted(meta["env_meta"], key=lambda x: x["env_index"])
+        }
+
+    # Get feature names to load skill json files
+    skill_selector = pfs.FileSelector(f"{root}/{SKILLS_PATH}", allow_not_found=True)
+    filepaths = [file_info.path for file_info in fs.get_file_info(skill_selector)]
+    print(f"Found {len(filepaths)} skill files: {filepaths}")
+    meta["skills"] = [read_metadata_from_s3fs(filepath, fs) for filepath in filepaths]
+
+    return episodes, meta

@@ -12,9 +12,9 @@ Description:
 import abc
 import draccus
 from dataclasses import dataclass, field
-from typing import Optional, Callable, Dict, List, Tuple
+from typing import Optional, Callable, Dict, List, Tuple, Any
 from robot_common.utils.torchvision_util import ImageAugmentationsConfig
-
+from fsspec.spec import AbstractFileSystem
 
 @dataclass
 class BaseDatasetConfig(draccus.ChoiceRegistry, abc.ABC):
@@ -78,6 +78,10 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         action_relative_to_pose: Dict[str, str] | None = None,
         long_horizon_training: bool = False,
         ignore_feature_keys: List[str] | None = None,
+        meta_dict: Dict[str, Any] | None = None,
+        filesystem: AbstractFileSystem | None = None,
+        bucket_name: str | None = None,
+        episodes: List[int] | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
@@ -88,7 +92,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         return LeRobotSingleDataset(
             repo_id=self.repo_id,
             root=self.root,
-            episodes=self.episodes,
+            episodes=self.episodes if self.episodes is not None else episodes,
             image_augmentation=image_augmentation,
             dataset_postprocess=dataset_postprocess,
             n_obs_steps=n_obs_steps,
@@ -107,6 +111,9 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             long_horizon_training=long_horizon_training,
             ignore_feature_keys=ignore_feature_keys,
             feature_key_remapping=self.feature_key_remapping,
+            meta_dict=meta_dict,
+            filesystem=filesystem,
+            bucket_name=bucket_name,
         )
 
 
