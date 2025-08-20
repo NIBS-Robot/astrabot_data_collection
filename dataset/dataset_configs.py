@@ -67,7 +67,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     download_videos: bool = False
     use_imagenet_stats: bool = False  # TODO: Remove this.
     feature_key_remapping: Dict[str, str] | None = None
-    positive_example_dis = 0.1
+    positive_example_dis = -1.0  # if you want to use positive example, set this to a positive value, like 0.1.
 
     def build(
         self,
