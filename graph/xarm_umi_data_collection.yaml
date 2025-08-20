@@ -26,7 +26,7 @@ nodes:
         - exit
       envs:
         SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi
 
 # ================Quest publishers===============
   - id: robot_livekit
@@ -137,23 +137,6 @@ nodes:
         VISUALIZE: 1
 
 # ================Action processor===============
-  - id: umi_left_action_processor
-    custom:
-      source: ../../robot_data_collection/node/umi/umi_action_node.py
-      inputs:
-        action: teleop/Action_L # 3 + 4 + 1 (pose + quat + gripper)
-        observation_images_left_wrist_camera: left_wrist_camera/image
-        tick: dora/timer/millis/20 # Publish state at 50Hz.
-        # stop: keyboard/esc
-        stop: teleop/Fun_exit
-      outputs:
-        - left_umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - left_robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
-      envs:
-        IF_DETECT_GRIPPER: 1
-        # set absolute path to the camera info file.
-        CAMERA_INFO_PATH: ../config/xarm_umi/camera_info.yaml
-
   - id: umi_right_action_processor
     custom:
       source: ../../robot_data_collection/node/umi/umi_action_node.py
@@ -164,8 +147,8 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_exit
       outputs:
-        - right_umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - right_robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
+        - robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         # set absolute path to the camera info file.
@@ -177,10 +160,8 @@ nodes:
       source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
         tick: dora/timer/millis/33
-        observation_images_left_wrist_camera: left_wrist_camera/image
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_left: umi_left_action_processor/left_robot_action
-        action_right: umi_right_action_processor/right_robot_action
+        action_right: umi_right_action_processor/robot_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
@@ -217,7 +198,7 @@ nodes:
       envs:
         ROBOT_TYPE: xarm_umi
         SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_umi
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi
         # TODO: change this to the name of the collector.
         COLLECTOR_NAME: jinhong
         # RESUME_PATH: /home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/dataset_2025-07-30_15-46-39
