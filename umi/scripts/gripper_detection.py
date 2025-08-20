@@ -538,34 +538,13 @@ if __name__ == "__main__":
     detector = GripperDetector.from_quest_umi(QuestUmiLeft(), config)
     cap = cv2.VideoCapture(0)
 
-    # Check if camera is opened successfully
-    if not cap.isOpened():
-        print(
-            colored(
-                "Error: Could not open camera. Please check if a camera is connected.",
-                "red",
-            )
-        )
-        exit(1)
-
     print("Press 'q' to quit, 'd' to toggle debug mode")
     debug_mode = True
 
     while True:
         ret, frame = cap.read()
-        if not ret or frame is None:
+        if not ret:
             print("Failed to read frame from camera. Exiting...")
-            break
-
-        # Debug: Check frame properties
-        if debug_mode:
-            print(
-                f"Frame type: {type(frame)}, shape: {getattr(frame, 'shape', 'N/A')}, dtype: {getattr(frame, 'dtype', 'N/A')}"
-            )
-
-        # Additional safety check
-        if not isinstance(frame, np.ndarray):
-            print(f"Error: Frame is not a NumPy array. Type: {type(frame)}")
             break
 
         gripper_state, confidence = detector.detect_gripper(frame, debug=debug_mode)
