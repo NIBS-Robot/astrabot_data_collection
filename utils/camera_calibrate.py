@@ -88,6 +88,7 @@ class HandEyeCalibrator:
         Args:
             image: Current camera image
             robot_pose: 4x4 transformation matrix from robot base to end-effector
+            tag_size: Size of the tag in meters
 
         Returns:
             bool: True if pose pair was successfully added
@@ -118,7 +119,6 @@ class HandEyeCalibrator:
         print(f"calibration_type: {calibration_type}")
         if calibration_type == EYE_IN_HAND or calibration_type == "EYE_IN_HAND":
             print("Eye-in-hand calibration")
-            # Eye-in-hand calibration uses OpenCV's calibrateHandEye
             # Convert poses to rotation and translation components
             R_robot = []
             t_robot = []
@@ -131,9 +131,9 @@ class HandEyeCalibrator:
                 R_tag.append(tag_pose[:3, :3])
                 t_tag.append(tag_pose[:3, 3])
 
-            # Use cv2's calibration function with the specified method
+            # Use cv2's calibration function with method suitable for eye-in-hand
             R_result, t_result = cv2.calibrateHandEye(
-                R_robot, t_robot, R_tag, t_tag, method=0
+                R_robot, t_robot, R_tag, t_tag, cv2.CALIB_HAND_EYE_TSAI
             )
 
             # Create final transformation matrix
@@ -143,124 +143,38 @@ class HandEyeCalibrator:
 
             return X
 
-        else:
-            return self._compute_eye_to_hand_p3p()
+        elif calibration_type == EYE_TO_HAND or calibration_type == "EYE_TO_HAND":
+            print("Eye-to-hand calibration")
+            # For eye-to-hand, we need to prepare the data differently
+            # The relationship is: X * B_i = A_i * X where X is camera-to-base transform
+            # We need to compute relative motions between poses
 
-    def _compute_eye_to_hand_p3p(self):
-        """Eye-to-hand calibration using P3P approach.
+            R_robot = []
+            t_robot = []
+            R_tag = []
+            t_tag = []
 
-        This method directly correlates:
-        - Tag poses in camera frame (from P3P/PnP detection)
-        - End-effector poses in robot base frame (from kinematics)
+            for robot_pose, tag_pose in zip(self.robot_poses, self.tag_poses):
+                R_robot.append(robot_pose[:3, :3])
+                t_robot.append(robot_pose[:3, 3])
+                R_tag.append(tag_pose[:3, :3])
+                t_tag.append(tag_pose[:3, 3])
 
-        The key insight: tag moves with robot, so we can establish
-        the relationship between camera and robot base coordinates
-        without knowing the exact tag-to-end-effector transformation.
-        """
-        print("Eye-to-hand calibration using P3P approach")
+            R_robot_inv = [R.T for R in R_robot]
+            # For translation vectors:
+            t_robot_inv = [-R.T @ t for R, t in zip(R_robot, t_robot)]
 
-        if len(self.robot_poses) < 3:
-            raise ValueError("Need at least 3 pose pairs for P3P calibration")
-
-        # Use relative motion approach similar to MATLAB's estimateWorldCameraPose
-        # We'll solve for camera-to-base transformation using motion correlation
-
-        # Method: Use relative motions between pose pairs
-        # If tag moves from pose A to B, and robot moves from pose A to B,
-        # these motions should be consistent through the camera-to-base transform
-
-        relative_motions = []
-
-        for i in range(len(self.robot_poses) - 1):
-            for j in range(i + 1, len(self.robot_poses)):
-                # Relative robot motion (in base frame)
-                robot_rel = np.linalg.inv(self.robot_poses[i]) @ self.robot_poses[j]
-
-                # Relative tag motion (in camera frame)
-                tag_rel = np.linalg.inv(self.tag_poses[i]) @ self.tag_poses[j]
-
-                # Store these relative motions for solving
-                relative_motions.append((robot_rel, tag_rel))
-
-        # Now solve for X such that: X @ tag_rel @ inv(X) ≈ robot_rel
-        # This is the classic AX = XB formulation but using relative motions
-
-        A_matrices = []  # robot relative motions
-        B_matrices = []  # tag relative motions
-
-        for robot_rel, tag_rel in relative_motions:
-            A_matrices.append(robot_rel)
-            B_matrices.append(tag_rel)
-
-        # Convert to rotation and translation components for solving
-        R_A = [A[:3, :3] for A in A_matrices]
-        t_A = [A[:3, 3] for A in A_matrices]
-        R_B = [B[:3, :3] for B in B_matrices]
-        t_B = [B[:3, 3] for B in B_matrices]
-
-        # Solve using least squares approach for AX = XB
-        X = self._solve_axb_eye_to_hand(R_A, t_A, R_B, t_B)
-
-        print(f"P3P-based eye-to-hand calibration completed")
-        print(f"Camera-to-base translation: {X[:3, 3]}")
-
-        return X
-
-    def _solve_axb_eye_to_hand(self, R_A, t_A, R_B, t_B):
-        """Solve AX = XB for eye-to-hand configuration using relative motions."""
-
-        # For eye-to-hand, we solve for X (camera-to-base transform)
-        # Using the constraint that relative motions should be consistent
-
-        n = len(R_A)
-        if n < 2:
-            raise ValueError("Need at least 2 relative motions")
-
-        # Step 1: Solve for rotation using Kronecker product method
-        # The rotation constraint is: R_A @ R_X = R_X @ R_B
-        # Which can be written as: (R_A ⊗ I - I ⊗ R_B^T) vec(R_X) = 0
-
-        # Build the constraint matrix
-        K = np.zeros((9 * n, 9))
-        for i in range(n):
-            row_start = i * 9
-            K[row_start : row_start + 9, :] = np.kron(R_A[i], np.eye(3)) - np.kron(
-                np.eye(3), R_B[i].T
+            # Use cv2's calibration function with method suitable for eye-to-hand
+            R_result, t_result = cv2.calibrateHandEye(
+                R_robot_inv, t_robot_inv, R_tag, t_tag, cv2.CALIB_HAND_EYE_TSAI
             )
 
-        # Solve using SVD - the solution is the last column of V
-        U, S, Vt = np.linalg.svd(K)
-        R_X_vec = Vt[-1, :]
-        R_X = R_X_vec.reshape(3, 3)
+            # Create final transformation matrix
+            X = np.eye(4)
+            X[:3, :3] = R_result
+            X[:3, 3] = t_result.flatten()
 
-        # Ensure R_X is a proper rotation matrix
-        U_r, S_r, Vt_r = np.linalg.svd(R_X)
-        R_X = U_r @ Vt_r
-        if np.linalg.det(R_X) < 0:
-            R_X = U_r @ np.diag([1, 1, -1]) @ Vt_r
-
-        # Step 2: Solve for translation using the rotation
-        # The translation constraint is: t_A + R_A @ t_X = t_X + R_X @ t_B
-        # Rearranging: (R_A - I) @ t_X = t_X - R_X @ t_B
-        # Which gives: (R_A - I) @ t_X = t_X - R_X @ t_B
-
-        A_t = np.zeros((3 * n, 3))
-        b_t = np.zeros(3 * n)
-
-        for i in range(n):
-            row_start = i * 3
-            A_t[row_start : row_start + 3, :] = R_A[i] - np.eye(3)
-            b_t[row_start : row_start + 3] = t_A[i] - R_X @ t_B[i]
-
-        # Solve for translation using least squares
-        t_X, residuals, rank, s = np.linalg.lstsq(A_t, b_t, rcond=None)
-
-        # Construct final transformation matrix
-        X = np.eye(4)
-        X[:3, :3] = R_X
-        X[:3, 3] = t_X
-
-        return X
+            return X
 
     def save_calibration(self, filename, transformation, calibration_type=EYE_TO_HAND):
         """Save calibration results to a file.
@@ -282,30 +196,82 @@ class HandEyeCalibrator:
 
 
 def main():
-    pass
+    # Camera calibration parameters
+    camera_matrix = np.array(
+        [
+            [731.6680297851562, 0.0, 627.3653564453125],
+            [0.0, 731.6680297851562, 369.9858703613281],
+            [0.0, 0.0, 1.0],
+        ],
+        dtype=np.float32,
+    )
+    dist_coeffs = np.zeros((4, 1), dtype=np.float32)
 
-    # In practice, you would:
-    # 1. Move robot to different poses
-    # 2. Capture images at each pose
-    # 3. Get robot pose from robot controller
-    # 4. Add pose pairs using calibrator.add_pose_pair()
-    # 5. Compute and save calibration
+    # Initialize calibrator
+    calibrator = HandEyeCalibrator(camera_matrix, dist_coeffs)
 
-    # Example with dummy data:
-    """
-    for i in range(5):
-        image = cv2.imread(f'pose_{i}.jpg')
-        robot_pose = np.load(f'robot_pose_{i}.npy')  # 4x4 transformation matrix
-        calibrator.add_pose_pair(image, robot_pose)
+    # Calibration data paths
+    base_path = "/home/qtus/calibration_data"
+    tag_size = 0.06  # Tag size in meters
 
-    # For eye-to-hand (camera fixed in world)
-    X_eye_to_hand = calibrator.compute_eye_to_hand_calibration()
-    calibrator.save_calibration('eye_to_hand_calibration.json', X_eye_to_hand, EYE_TO_HAND)
+    # Load all images and poses from directories
+    import os
+    import glob
 
-    # For eye-in-hand (camera mounted on robot)
-    X_eye_in_hand = calibrator.compute_eye_in_hand_calibration()
-    calibrator.save_calibration('eye_in_hand_calibration.json', X_eye_in_hand, EYE_IN_HAND)
-    """
+    images_path = f"{base_path}/images"
+    poses_path = f"{base_path}/poses"
+
+    # Get all PNG files in images directory
+    image_files = glob.glob(os.path.join(images_path, "*.png"))
+    image_files.sort()  # Sort to ensure consistent ordering
+
+    # Get all NPY files in poses directory
+    pose_files = glob.glob(os.path.join(poses_path, "*.npy"))
+    pose_files.sort()  # Sort to ensure consistent ordering
+
+    # Check if we have matching number of files
+    if len(image_files) != len(pose_files):
+        print(f"Warning: Found {len(image_files)} images but {len(pose_files)} poses")
+        min_files = min(len(image_files), len(pose_files))
+    else:
+        min_files = len(image_files)
+
+    print(f"Loading {min_files} pose pairs...")
+
+    # Load all available pose pairs
+    for i in range(min_files):
+        image_path = image_files[i]
+        pose_path = pose_files[i]
+
+        # Load image and pose
+        image = cv2.imread(image_path)
+        robot_pose = np.load(pose_path)
+
+        if image is not None and robot_pose is not None:
+            success = calibrator.add_pose_pair(image, robot_pose, tag_size)
+            if success:
+                print(
+                    f"Added pose pair {i + 1}/{min_files}: {os.path.basename(image_path)}"
+                )
+            else:
+                print(
+                    f"Failed to add pose pair {i + 1}: tag not detected in {os.path.basename(image_path)}"
+                )
+        else:
+            print(
+                f"Failed to load data for pose {i + 1}: {os.path.basename(image_path)} or {os.path.basename(pose_path)}"
+            )
+
+    # Compute eye-to-hand calibration
+    if len(calibrator.robot_poses) >= 3:
+        X_eye_to_hand = calibrator.compute_calibration(EYE_TO_HAND)
+        print(f"X_eye_to_hand: {X_eye_to_hand}")
+        calibrator.save_calibration(
+            "eye_to_hand_calibration.json", X_eye_to_hand, EYE_TO_HAND
+        )
+        print("Eye-to-hand calibration completed and saved")
+    else:
+        print("Not enough pose pairs for calibration")
 
 
 if __name__ == "__main__":
