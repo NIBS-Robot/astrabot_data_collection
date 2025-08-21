@@ -29,6 +29,7 @@ from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 POLICY_CLASS_PATHS = {
     "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
     "diffpo_dit": "policy_learning.policy.diffpo.vit_dit_policy:DiffPoDiTPolicy",
+    "diffpo_dit_flag": "policy_learning.policy.diffpo.vit_dit_flag_policy:DiffPoDiTFlagPolicy",
     "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
     "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
     "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",

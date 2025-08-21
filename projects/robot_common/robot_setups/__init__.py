@@ -45,6 +45,18 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiGripperObsSetupConfig,
 )
 
+from robot_common.robot_setups.astrabot.astrabot_task_configs import (
+    AstrabotTaskConfig,
+)
+
+from robot_common.robot_setups.astrabot.astrabot_robot_configs import (
+    AstrabotArmConfig,
+)
+
+from robot_common.robot_setups.astrabot.astrabot_data_configs import (
+    AstrabotDataCfg,
+)
+
 __all__ = [
     "SensorFeaturesConfig",
     "RobotConfig",
@@ -56,4 +68,7 @@ __all__ = [
     "RobotSetupConfig",
     "XarmUmiSetupConfig",
     "XarmUmiGripperObsSetupConfig",
+    "AstrabotTaskConfig",
+    "AstrabotArmConfig",
+    "AstrabotDataCfg",
 ]

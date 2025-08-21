@@ -55,7 +55,6 @@ class DiffPoDiTModel(nn.Module):
         self.action_horizon = config.chunk_size
         self.num_timestep_buckets = config.num_timestep_buckets
         self.action_dim = config.action_dim
-        self.task_state_loss_threshold = config.task_state_loss_threshold
 
         self.use_state_encoder = len(config.state_features) > 0
         if config.max_state_dim is not None:
@@ -104,27 +103,7 @@ class DiffPoDiTModel(nn.Module):
         if config.add_pos_embed:
             self.position_embedding = nn.Embedding(config.max_seq_len, self.input_embedding_dim)
             nn.init.normal_(self.position_embedding.weight, mean=0.0, std=0.02)    
-            
-        # task state progress judge
-        image_state_encoder_dim = int(self.hidden_size/4)
-        self.progress_image_encoder_mlp = ImageFeatureEncoderMlp(
-            input_dim=self.input_embedding_dim,
-            hidden_dim1=self.hidden_size,
-            hidden_dim2=int(image_state_encoder_dim*2),
-            output_dim=image_state_encoder_dim
-        )
-        self.progress_state_encoder_mlp = StateEncoderMlp(
-            input_dim=self.max_state_dim,
-            hidden_dim=int(image_state_encoder_dim/2),
-            output_dim=image_state_encoder_dim
-        )
-        self.progress_concat_encoder_mlp = ImageFeatureEncoderMlp(
-            input_dim=int(image_state_encoder_dim*3),
-            hidden_dim1=self.hidden_size,
-            hidden_dim2=image_state_encoder_dim,
-            output_dim=1
-        )
-            
+   
         self.set_trainable_parameters(
             tune_projector=config.tune_projector,
             tune_diffusion_model=config.tune_diffusion_model,
@@ -278,55 +257,8 @@ class DiffPoDiTModel(nn.Module):
         else:
             loss = F.mse_loss(u_t, v_t)
             
-        # compute task state progress loss
-        if 'progress_label' in nbatch:
-            progress_label = nbatch['progress_label']
-            v_patch = vision_embeds.shape[1] 
-            chest_start_index, chest_end_index = int(v_patch/8), int(v_patch/4)
-            chest_image_features = vision_embeds[:, chest_start_index:chest_end_index, :]
-            chest_image_features = chest_image_features.mean(dim=1)
-            chest_image_features = self.progress_image_encoder_mlp(chest_image_features)
-            head_start_index, head_end_index = int(v_patch/4+v_patch/8), int(v_patch/2)
-            head_image_features = vision_embeds[:, head_start_index:head_end_index, :]
-            head_image_features = head_image_features.mean(dim=1)
-            head_image_features = self.progress_image_encoder_mlp(head_image_features)
-            image_features = torch.cat([chest_image_features, head_image_features], dim=-1)
-            
-            obs_robot_state = nobs[OBS_STATE_PREFIX][:, -1, :]
-            obs_robot_features = self.progress_state_encoder_mlp(obs_robot_state)
-            concat_features = torch.cat([image_features, obs_robot_features], dim=-1)
-            task_progress = self.progress_concat_encoder_mlp(concat_features)
-            
-            criterion = nn.BCEWithLogitsLoss()
-            progress_flag_loss = criterion(task_progress, progress_label)
-            loss += progress_flag_loss * self.task_state_loss_threshold
-     
         return loss
 
-    @torch.no_grad()
-    def predict_task_success_flag(
-        self,
-        nobs: dict[str, torch.Tensor]  # TODO: Use BatchFeature
-    ) -> torch.Tensor:
-        vision_embeds = self._prepare_vision_embeds(nobs)
-        v_patch = vision_embeds.shape[1] 
-        chest_start_index, chest_end_index = int(v_patch/8), int(v_patch/4)
-        chest_image_features = vision_embeds[:, chest_start_index:chest_end_index, :]
-        chest_image_features = chest_image_features.mean(dim=1)
-        chest_image_features = self.progress_image_encoder_mlp(chest_image_features)
-        head_start_index, head_end_index = int(v_patch/4+v_patch/8), int(v_patch/2)
-        head_image_features = vision_embeds[:, head_start_index:head_end_index, :]
-        head_image_features = head_image_features.mean(dim=1)
-        head_image_features = self.progress_image_encoder_mlp(head_image_features)
-        image_features = torch.cat([chest_image_features, head_image_features], dim=-1)
-        
-        obs_robot_state = nobs[OBS_STATE_PREFIX][:, -1, :]
-        obs_robot_features = self.progress_state_encoder_mlp(obs_robot_state)
-        concat_features = torch.cat([image_features, obs_robot_features], dim=-1)
-        task_progress = self.progress_concat_encoder_mlp(concat_features)
-        probability = torch.sigmoid(task_progress)
-        
-        return probability
 
     @torch.no_grad()
     def predict_action(

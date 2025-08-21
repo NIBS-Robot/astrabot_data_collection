@@ -28,7 +28,7 @@ from robot_common.utils.wandb_utils import WandBLogger
 from robot_common.utils.random_utils import set_seed
 from policy_learning.policy.factory import make_policy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
-from robot_learning.config import parser
+from policy_learning.config import parser
 from robot_common.utils.utils_fn import (
     format_big_number,
     get_safe_torch_device,
@@ -43,7 +43,7 @@ from robot_common.utils.train_utils import (
 )
 from robot_common.dataset.dataset_utils.utils import cycle
 from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
-from robot_learning.script.eval import eval_policy_trajectory_plot
+from policy_learning.script.eval import eval_policy_trajectory_plot
 
 # from policy_learning.policy.modules.ema.ema_model import EMAModel
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
@@ -161,8 +161,8 @@ def main(cfg: TrainPipelineConfig):
     policy = make_policy(
         cfg=cfg.policy,
         device=device,
-        ds_meta=dataset.meta,
-        task_cfg=cfg.robot_setup,
+        dataset_stats=dataset.meta.stats,
+        robot_setup=cfg.robot_setup,
         # env_cfg=None,
         use_compile=cfg.torch_compile,
     )
