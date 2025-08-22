@@ -76,10 +76,13 @@ class TeleopFrame:
                 "Pose_to_CalibrationBase_Head": list(
                     map(float, data_parts[28].split(","))
                 ),
-                "Function_Calibrate": True if data_parts[29] == "1" else False,
-                "Function_CurrentMode": int(data_parts[30]),
-                "Function_EpisodeMarking": int(data_parts[31]),
-                "Function_Exit": True if data_parts[32] == "1" else False,
+                # "Function_Calibrate": True if data_parts[29] == "1" else False,
+                # "Function_CurrentMode": int(data_parts[30]),
+                # "Function_EpisodeMarking": int(data_parts[31]),
+                # "Function_Exit": True if data_parts[32] == "1" else False,
+                "Function_JS_DPad_left": int(data_parts[29]),
+                "Function_JS_DPad_right": int(data_parts[30]),
+                "Signal_Mode": int(data_parts[31]),          
             }
             data_dict = cls.update_gripper(data_dict, gripper_mode, previous_status)
             return cls(

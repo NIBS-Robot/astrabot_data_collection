@@ -165,7 +165,7 @@ class TeleopAllInOneNode:
 
         self.prev_key_state = {
             "Function_EpisodeMarking": "0",
-            "Function_Exit": False,
+            # "Function_Exit": False,
         }
 
         self.is_valid = {
@@ -173,6 +173,8 @@ class TeleopAllInOneNode:
             "Action_L": False,
             "Action_Head": False,
         }
+        
+        self.signal_mode = 0
 
     def run(self):
         print("[Teleop] Teleop node spinning.")
@@ -185,16 +187,19 @@ class TeleopAllInOneNode:
                         continue
                     for data_name in self.data_name_list:
                         if data_name in data and data[data_name] is not None:
-                            if data_name.startswith("Button"):
+                            if data_name.startswith("Signal_Mode"):
+                                self.signal_mode = data[data_name]
+                                print(f"[Teleop] Signal mode: {self.signal_mode}")
+                            elif data_name.startswith("Button"):
                                 if (
                                     data[data_name]
                                     is not self.prev_button_state[data_name]
                                 ):
-                                    # print(
-                                    #     f"[Teleop] {data_name} changed to {data[data_name]}"
-                                    # )
+                                    print(
+                                        f"[Teleop] {self.parse_topic(data_name)} changed to {data[data_name]}"
+                                    )
                                     self.node.send_output(
-                                        data_name, pa.array([data[data_name]])
+                                        self.parse_topic(data_name), pa.array([data[data_name]])
                                     )
                                     self.prev_button_state[data_name] = data[data_name]
                             elif data_name.startswith("Action_R"):
@@ -211,9 +216,10 @@ class TeleopAllInOneNode:
                                 #     continue
                                 # else:
                                 self.node.send_output(
-                                    data_name,
+                                    self.parse_topic(data_name),
                                     pa.array(data[data_name]),
-                                    metadata={"is_valid": self.is_valid["Action_R"]},
+                                    metadata={"is_valid": self.is_valid["Action_R"]
+                                              "is_relative": True},
                                 )
                             elif data_name.startswith("Action_L"):
                                 self.is_valid["Action_L"] = (
@@ -227,44 +233,45 @@ class TeleopAllInOneNode:
                                 #     continue
                                 # else:
                                 self.node.send_output(
-                                    data_name,
+                                    self.parse_topic(data_name),
                                     pa.array(data[data_name]),
-                                    metadata={"is_valid": self.is_valid["Action_L"]},
+                                    metadata={"is_valid": self.is_valid["Action_L"]
+                                              "is_relative": True},
                                 )
                             elif data_name.startswith("isActive_Head"):
                                 self.is_valid["Action_Head"] = data["isActive_Head"]
                             elif data_name.startswith("Action_Head"):
                                 self.node.send_output(
-                                    data_name,
+                                    self.parse_topic(data_name),
                                     pa.array(data[data_name]),
                                     metadata={"is_valid": self.is_valid["Action_Head"]},
                                 )
                             elif data_name.startswith("Pose_to_CalibrationBase"):
                                 self.node.send_output(
-                                    data_name, pa.array(data[data_name])
+                                    self.parse_topic(data_name), pa.array(data[data_name])
                                 )
-                            elif data_name.startswith("Function_EpisodeMarking"):
-                                self.send_episode_marking(data, data_name)
-                            elif data_name.startswith("Function_Exit"):
-                                current_data = data[data_name]
-                                if current_data and (
-                                    current_data != self.prev_key_state[data_name]
-                                ):
-                                    print("fun_exit")
-                                    self.node.send_output("Fun_exit", pa.array([0]))
+                            elif data_name.startswith("Function_JS_DPad"):
+                                self.send_js_dpad(data, data_name)
+                            # elif data_name.startswith("Function_Exit"):
+                            #     current_data = data[data_name]
+                            #     if current_data and (
+                            #         current_data != self.prev_key_state[data_name]
+                            #     ):
+                            #         print("fun_exit")
+                            #         self.node.send_output("Fun_exit", pa.array([0]))
 
-                                self.prev_key_state[data_name] = current_data
+                            #     self.prev_key_state[data_name] = current_data
                             else:
                                 self.node.send_output(
-                                    data_name, pa.array([data[data_name]])
+                                    self.parse_topic(data_name), pa.array([data[data_name]])
                                 )
                 elif event["id"] == "teleop_raw_data":
                     raw_data = str(event["value"][0].as_py())
                     self.process_raw_data(raw_data)
-                elif event["id"] == "canvas_pointing":
-                    print("canvas_pointing received")
-                    pointing_data = event["value"][0].as_py()
-                    print(f"[Teleop] Pointing data: {pointing_data}")
+                # elif event["id"] == "canvas_pointing":
+                #     print("canvas_pointing received")
+                #     pointing_data = event["value"][0].as_py()
+                #     print(f"[Teleop] Pointing data: {pointing_data}")
                     # self.process_pointing_data(pointing_data)
                 # elif event["id"] == "send_text":
                 #     text_received = str(event["value"][0].as_py())
@@ -280,6 +287,12 @@ class TeleopAllInOneNode:
                 if event["id"] == "stop":
                     self.stop()
                     break
+    
+    def parse_topic(self, topic: str):
+        if self.signal_mode == 0:
+            return topic
+        else:
+            return f"Fun_{topic}"
 
     def stop(self):
         print("[Teleop] Teleop node stopped.")
@@ -292,21 +305,23 @@ class TeleopAllInOneNode:
         else:
             return self.last_frame_data
 
-    def send_episode_marking(self, data, data_name):
+    def send_js_dpad(self, data, data_name):
         current_data = data[data_name]
-        # print(f"[udp node]marking data: {current_data}")
-        if self.prev_key_state[data_name] != current_data:
+        side = data_name.split("_")[-1]
+        # TODO: check if this is correct
+        # TODO: check we should use raw data name or processed data name
+        if self.prev_key_state[data_name] != current_data: 
             if current_data == 1:  # RJS push left
-                self.node.send_output("Fun_status_corrected", pa.array([0]))
+                self.node.send_output(self.parse_topic(f"JS_{side}_push_up"), pa.array([0]))
                 print("fun_status_corrected")
             elif current_data == 2:  # RJS push up
-                self.node.send_output("Fun_status_abort", pa.array([0]))
+                self.node.send_output(self.parse_topic(f"JS_{side}_push_down"), pa.array([0]))
                 print("fun_status_abort")
             elif current_data == 3:  # RJS push right
-                self.node.send_output("Fun_status_smooth", pa.array([0]))
+                self.node.send_output(self.parse_topic(f"JS_{side}_push_right"), pa.array([0]))
                 print("fun_status_smooth")
             elif current_data == 4:  # RJS push down
-                self.node.send_output("Fun_status_fail", pa.array([0]))
+                self.node.send_output(self.parse_topic(f"JS_{side}_push_left"), pa.array([0]))
                 print("fun_status_fail")
         self.prev_key_state[data_name] = current_data
 
