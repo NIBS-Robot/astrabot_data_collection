@@ -125,29 +125,25 @@ def main():
                         # Draw visualization based on action type
                         if action_type is not None:
                             if action_type == "pick":
-                                # Green circle for pick action
-                                cv2.circle(
-                                    vis_image, (cell_left, cell_top), 4, (0, 255, 0), -1
-                                )
-                                cv2.circle(
-                                    vis_image,
-                                    (cell_right, cell_bottom),
-                                    4,
-                                    (0, 255, 0),
-                                    -1,
-                                )
+                                # Green circles for all four corners of pick action
+                                corners = [
+                                    (cell_left, cell_top),  # Top-left
+                                    (cell_right, cell_top),  # Top-right
+                                    (cell_left, cell_bottom),  # Bottom-left
+                                    (cell_right, cell_bottom),  # Bottom-right
+                                ]
+                                for corner in corners:
+                                    cv2.circle(vis_image, corner, 4, (0, 255, 0), -1)
                             elif action_type == "place":
-                                # Red circle for place action
-                                cv2.circle(
-                                    vis_image, (cell_left, cell_top), 4, (255, 0, 0), -1
-                                )
-                                cv2.circle(
-                                    vis_image,
-                                    (cell_right, cell_bottom),
-                                    4,
-                                    (255, 0, 0),
-                                    -1,
-                                )
+                                # Red circles for all four corners of place action
+                                corners = [
+                                    (cell_left, cell_top),  # Top-left
+                                    (cell_right, cell_top),  # Top-right
+                                    (cell_left, cell_bottom),  # Bottom-left
+                                    (cell_right, cell_bottom),  # Bottom-right
+                                ]
+                                for corner in corners:
+                                    cv2.circle(vis_image, corner, 4, (255, 0, 0), -1)
                         else:
                             # For points without action type, just draw the mask
                             cv2.circle(vis_image, (px, py), 4, (0, 0, 255), -1)

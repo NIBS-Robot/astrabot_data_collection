@@ -19,8 +19,9 @@ class XArmDualGroup(NodeGroupChild):
         - control_left
         - control_right
         - head_camera
-        - fisheye_camera
+        - chest_camera
         - left_wrist_camera
+        - right_wrist_camera
     """
 
     id: str = "xarm_dual"

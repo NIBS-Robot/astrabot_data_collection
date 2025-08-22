@@ -117,3 +117,22 @@ skill_dict:
         - ?flower
         - ?vase
         - ?table
+    xarm_dual.pour_rice:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?rice> is in <?cup>) AND (<?cup> is not empty) AND (<?measuring_cup> is empty)
+        instruction: Pour <?rice> from <?cup> into <?measuring_cup>
+        mapping: {}
+        metadata:
+            author: Siyuan Huang
+            tags:
+            - pour
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Pour rice from cup into measuring cup
+        skill_id: xarm_dual.pour_rice
+        terminal_conditions_set: (<?rice> is in <?measuring_cup>) AND (<?cup> is empty) AND (<?measuring_cup> is not empty)
+        variable_names:
+        - ?rice
+        - ?cup
+        - ?measuring_cup
