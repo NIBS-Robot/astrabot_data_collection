@@ -82,7 +82,7 @@ class TeleopFrame:
                 # "Function_Exit": True if data_parts[32] == "1" else False,
                 "Function_JS_DPad_left": int(data_parts[29]),
                 "Function_JS_DPad_right": int(data_parts[30]),
-                "Signal_Mode": int(data_parts[31]),          
+                "Signal_Mode": int(data_parts[31]),
             }
             data_dict = cls.update_gripper(data_dict, gripper_mode, previous_status)
             return cls(
@@ -222,10 +222,13 @@ class TeleopFrame:
                     1.0,
                     0.0,
                 ],
-                "Function_Calibrate": False,
-                "Function_CurrentMode": "0",
-                "Function_EpisodeMarking": "0",
-                "Function_Exit": False,
+                # "Function_Calibrate": False,
+                # "Function_CurrentMode": "0",
+                # "Function_EpisodeMarking": "0",
+                # "Function_Exit": False,
+                "Function_JS_DPad_left": 0,
+                "Function_JS_DPad_right": 0,
+                "Signal_Mode": 0,
             },
         )
 
