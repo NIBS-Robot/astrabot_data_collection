@@ -321,7 +321,7 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
                         to_kwargs={
                             "tcp_offset": 150,
                             "gripper_width": 100,
-                            "gripper_width_offset_scale": 0.0,
+                            "gripper_width_offset_scale": 0.3,
                         },
                     )
                 ],
@@ -329,22 +329,7 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
             tolerant_missing_keys=True,
         )
     )
-    model_preprocessor: DataTransform = field(
-        default_factory=lambda: RepackDictTransform(
-            pattern={
-                OBS_STATE_PREFIX: (
-                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
-                    f"{OBS_STATE_JOINT}_{LEFT_SUFFIX}",
-                    f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}",
-                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
-                    f"{OBS_STATE_JOINT}_{RIGHT_SUFFIX}",
-                    f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
-                    -1,
-                ),
-                ACTION: ("action_left", "action_right", -1),
-            }
-        )
-    )
+
     output_processor: DataTransform = field(
         default_factory=lambda: EEFActionOutputTransform(
             split_pattern={
@@ -357,7 +342,70 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
             from_kwargs={
                 "tcp_offset": 150,
                 "gripper_width": 100,
-                "gripper_width_offset_scale": 0.0,
+                "gripper_width_offset_scale": 0.3,
+            },
+            to_repr=PoseControlRepr.EULER,
+            to_kwargs={
+                "seq": "ZYX",
+                "degrees": False,
+                "euler_in_rpy": True,
+            },
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_dual_points5")
+@dataclass
+class XarmDualPoints5DataCfg(XarmDualDataCfg):
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                    f"{OBS_IMAGE_PREFIX}_left_eye",
+                    f"{OBS_IMAGE_PREFIX}_chest",
+                ): [
+                    ImageRandomCrop(
+                        output_shape=(224, 224), crop_ratio=0.9, crop_square=True
+                    )
+                ],
+                (
+                    f"{ACTION}_{LEFT_SUFFIX}",
+                    f"{ACTION}_{RIGHT_SUFFIX}"
+                ): [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.ROTATION_6D,
+                        to_repr=PoseControlRepr.POINTS_5,
+                        to_kwargs={
+                            "tcp_offset": 150,
+                            "gripper_width": 100,
+                            "gripper_width_offset_scale": 0.3,
+                        },
+                    )
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+
+    output_processor: DataTransform = field(
+        default_factory=lambda: EEFActionOutputTransform(
+            split_pattern={
+                ACTION: {
+                    f"{ACTION}_{LEFT_SUFFIX}": (0, 15),
+                    f"{ACTION}_{RIGHT_SUFFIX}": (15, 30),
+                }
+            },
+            from_repr=PoseControlRepr.POINTS_5,
+            from_kwargs={
+                "tcp_offset": 150,
+                "gripper_width": 100,
+                "gripper_width_offset_scale": 0.3,
             },
             to_repr=PoseControlRepr.EULER,
             to_kwargs={
