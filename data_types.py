@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-18 12:36:50
+LastEditTime: 2025-08-20 00:53:03
 FilePath: /rndcode/projects/robot_common/data_types.py
 Description:
 
@@ -80,8 +80,9 @@ class PoseControlRepr(str, Enum):
     MATRIX = "matrix"
     ROTATION_6D = "rotation_6d"
     ROT_VEC = "rot_vec"
-    POINTS_3 = "points3"
+    POINTS_3 = "points3"  # Experimental
     POINTS_4 = "points4"
+    POINTS_5 = "points5"
 
 
 # Action relative or absolute.
