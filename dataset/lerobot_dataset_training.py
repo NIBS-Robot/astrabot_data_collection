@@ -100,6 +100,7 @@ class LeRobotSingleDataset(BaseDataset):
         fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
         feature_key_remapping: Dict[str, str] | None = None,
         image_stats_preset: ImageStatsPreset | None = None,
+        action_relative_to_pose: Dict[str, str] | None = None,  # Override the action relative to pose.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -129,17 +130,17 @@ class LeRobotSingleDataset(BaseDataset):
         """
         super().__init__()
         self.repo_id = repo_id if repo_id is not None else "lerobot_dataset"
-        if isinstance(root, str):
-            self.root = Path(root)
-        else:
-            self.root = root
+        self.root = Path(root) if root is not None else None
+
+        assert self.root is not None or self.repo_id is not None, \
+            "Either root or repo_id must be provided."
+
         self.image_transforms = image_augmentation
         self.dataset_postprocess = (
             robot_setup_config.data_transform.dataset_postprocessor
             if robot_setup_config is not None
             else lambda x: x
         )
-        self.run_dataset_postprocess = True
         if policy_config is not None:
             self.n_obs_steps = policy_config.n_obs_steps
             self.action_horizon = policy_config.chunk_size
@@ -174,13 +175,34 @@ class LeRobotSingleDataset(BaseDataset):
             load_skill_metadata=self.long_horizon_training,
         )
 
-        if robot_setup_config is not None and self.use_relative_action:
-            self.post_dataset_action_rep_mapping = {
-                key: feature_meta.rep
-                for key, feature_meta in robot_setup_config.post_dataset_features.items()
-                if key.startswith(ACTION_PREFIX)
-            }
+        if self.use_relative_action:
+            # Get the post-dataset action rep mapping for recording the action repr in action stats.
+            if robot_setup_config is not None:
+                self.post_dataset_action_rep_mapping = {
+                    key: feature_meta.rep
+                    for key, feature_meta in robot_setup_config.post_dataset_features.items()
+                    if key.startswith(ACTION_PREFIX)
+                }
+                self.action_relative_to_pose = (
+                    robot_setup_config.robot.action_relative_to_pose
+                    if action_relative_to_pose is None
+                    else action_relative_to_pose
+                )
+            else:
+                self.post_dataset_action_rep_mapping = {
+                    key: feature_meta["rep"]
+                    for key, feature_meta in self.meta.features.items()
+                    if key.startswith(ACTION_PREFIX)
+                }
+                assert action_relative_to_pose is not None, \
+                    (
+                        "action_relative_to_pose must be provided"
+                        "if robot_setup_config is not provided"
+                        "and use_relative_action is True."
+                    )
+                self.action_relative_to_pose = action_relative_to_pose
 
+        self.run_dataset_postprocess = True  # Controlled by MultiDataset.
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
 
@@ -189,25 +211,13 @@ class LeRobotSingleDataset(BaseDataset):
         # - Assumption: the data postprocess is the same for all datasets, operation is on the remapped keys.
         # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
         self.feature_key_remapping = feature_key_remapping
-
+        # Ignore feature key need to take into account the feature key remapping.
+        # The ignore feature keys are the remapped keys.
         self.set_ignore_feature_keys(
             robot_setup_config.ignore_feature_keys
             if robot_setup_config is not None
             else None
         )
-
-        # TODO: We are not sure about if overriding the action relativity still works.
-        self.action_relative_to_pose = (
-            robot_setup_config.robot.action_relative_to_pose
-            if robot_setup_config is not None and self.use_relative_action
-            else None
-        )
-        if self.feature_key_remapping is not None and self.action_relative_to_pose is not None:
-            # update the key-value in action_relative_to_pose to the remapped keys.
-            self.action_relative_to_pose = {
-                self._remap_feature_key(k): self._remap_feature_key(v)
-                for k, v in self.action_relative_to_pose.items()
-            }
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -364,27 +374,31 @@ class LeRobotSingleDataset(BaseDataset):
         self.dataset_postprocess = dataset_postprocess
 
     def set_ignore_feature_keys(self, ignore_feature_keys: List[str] | None):
+        """
+        Set the ignore feature keys.
+        If the feature key remapping is not None, the ignore feature keys are the remapped keys.
+        so we need to inverse the remapping to get the original keys and ignore them.
+        """
         self.ignore_feature_keys = (
-            ignore_feature_keys
+            set(ignore_feature_keys)
             if self.feature_key_remapping is None
             else (
-                [
+                set([
                     self._inverse_remap_feature_key(key)
                     for key in ignore_feature_keys
-                ]
+                ])
                 if ignore_feature_keys is not None
-                else None
+                else set()
             )
         )
         # Separate to ignore video_keys
-        self.ignore_video_keys = []  # Skip video query to save time
-        self.ignore_state_keys = []
-        if ignore_feature_keys is not None:
-            for key in ignore_feature_keys:
-                if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
-                    self.ignore_video_keys.append(key)
-                else:
-                    self.ignore_state_keys.append(key)
+        self.ignore_video_keys = set()  # Skip video query to save time
+        self.ignore_state_keys = set()
+        for key in ignore_feature_keys:
+            if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
+                self.ignore_video_keys.add(key)
+            else:
+                self.ignore_state_keys.add(key)
             # logging.info(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
             # logging.info(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
 
@@ -944,7 +958,7 @@ class LeRobotSingleDataset(BaseDataset):
             #     # if key != "states":  # Exclude states field as it's not used in training
             #     filtered_item[key] = value
             # return filtered_item
-            return self.dataset_postprocess(item)
+            return self.dataset_postprocess(item) if self.run_dataset_postprocess else item
         # 2. Get video frames
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
@@ -994,7 +1008,7 @@ class LeRobotSingleDataset(BaseDataset):
                 if key in item:
                     del item[key]
 
-        if self.dataset_postprocess and self.run_dataset_postprocess:
+        if self.run_dataset_postprocess:
             # - As a part of the data processing pipeline in the robot setup config.
             # - This can be overriden by policy config.
             # - run_dataset_postprocess is controlled by multi-dataset config.
