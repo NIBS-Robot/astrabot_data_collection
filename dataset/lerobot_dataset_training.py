@@ -136,13 +136,20 @@ class LeRobotSingleDataset(BaseDataset):
         self.image_transforms = image_augmentation
         self.dataset_postprocess = (
             robot_setup_config.data_transform.dataset_postprocessor
+            if robot_setup_config is not None
+            else lambda x: x
         )
         self.run_dataset_postprocess = True
-        self.n_obs_steps = policy_config.n_obs_steps
-        self.action_horizon = policy_config.chunk_size
+        if policy_config is not None:
+            self.n_obs_steps = policy_config.n_obs_steps
+            self.action_horizon = policy_config.chunk_size
+            self.use_relative_action = policy_config.use_relative_action
+        else:
+            self.n_obs_steps = 1
+            self.action_horizon = 1
+            self.use_relative_action = False
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
-        self.use_relative_action = policy_config.use_relative_action
         self.normalize_images = normalize_images
         self.image_stats_preset = image_stats_preset
 
@@ -167,11 +174,12 @@ class LeRobotSingleDataset(BaseDataset):
             load_skill_metadata=self.long_horizon_training,
         )
 
-        self.post_dataset_action_rep_mapping = {
-            key: feature_meta.rep
-            for key, feature_meta in robot_setup_config.post_dataset_features.items()
-            if key.startswith(ACTION_PREFIX)
-        }
+        if robot_setup_config is not None and self.use_relative_action:
+            self.post_dataset_action_rep_mapping = {
+                key: feature_meta.rep
+                for key, feature_meta in robot_setup_config.post_dataset_features.items()
+                if key.startswith(ACTION_PREFIX)
+            }
 
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
@@ -182,41 +190,24 @@ class LeRobotSingleDataset(BaseDataset):
         # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
         self.feature_key_remapping = feature_key_remapping
 
-        self.ignore_feature_keys = (
+        self.set_ignore_feature_keys(
             robot_setup_config.ignore_feature_keys
-            if self.feature_key_remapping is None
-            and robot_setup_config.ignore_feature_keys is not None
-            else (
-                [
-                    self._inverse_remap_feature_key(key)
-                    for key in robot_setup_config.ignore_feature_keys
-                ]
-                if robot_setup_config.ignore_feature_keys is not None
-                else None
-            )
+            if robot_setup_config is not None
+            else None
         )
 
         # TODO: We are not sure about if overriding the action relativity still works.
-        action_relative_to_pose = robot_setup_config.robot.action_relative_to_pose
-        if self.feature_key_remapping is not None:
+        self.action_relative_to_pose = (
+            robot_setup_config.robot.action_relative_to_pose
+            if robot_setup_config is not None and self.use_relative_action
+            else None
+        )
+        if self.feature_key_remapping is not None and self.action_relative_to_pose is not None:
             # update the key-value in action_relative_to_pose to the remapped keys.
-            action_relative_to_pose = {
+            self.action_relative_to_pose = {
                 self._remap_feature_key(k): self._remap_feature_key(v)
-                for k, v in action_relative_to_pose.items()
+                for k, v in self.action_relative_to_pose.items()
             }
-        self.action_relative_to_pose = action_relative_to_pose
-
-        # Separate to ignore video_keys
-        self.ignore_video_keys = []  # Skip video query to save time
-        self.ignore_state_keys = []
-        if robot_setup_config.ignore_feature_keys is not None:
-            for key in robot_setup_config.ignore_feature_keys:
-                if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
-                    self.ignore_video_keys.append(key)
-                else:
-                    self.ignore_state_keys.append(key)
-            # logging.info(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
-            # logging.info(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -256,15 +247,15 @@ class LeRobotSingleDataset(BaseDataset):
             )
         )
 
-        self.delta_indices = None
-        if policy_config.freq is not None:
-            self.delta_timestamps = prepare_timestamps(
-                policy_config.freq, policy_config.chunk_size, policy_config.n_obs_steps
-            )
+        self.delta_timestamps = prepare_timestamps(
+            policy_config.freq if policy_config is not None else self.fps,
+            self.action_horizon,
+            self.n_obs_steps,
+        )
 
-            check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
-            self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
-            # logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
+        check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
+        self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
+        # logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
@@ -281,7 +272,7 @@ class LeRobotSingleDataset(BaseDataset):
         if self.frame_indices is not None:
             logging.info(
                 colored(
-                    f"[LeRobotSingleDataset] Loading frames: {len(self.frame_indices)}/{len(self.hf_dataset)}, "
+                    f"[LeRobotSingleDataset] Loading frames: {len(self.frame_indices)}/{self.meta.total_frames}, "
                     f"based on `{skill_id_filter=}` and `{quality_filter=}`.",
                     "green",
                     attrs=["bold"],
@@ -298,10 +289,10 @@ class LeRobotSingleDataset(BaseDataset):
 
         # Action stats is related to the policy setup so should be computed here.
         self._prepare_action_stats(
-            sample_fps=policy_config.freq,
-            action_horizon=policy_config.chunk_size,
-            n_obs_steps=policy_config.n_obs_steps,
-            use_relative_action=policy_config.use_relative_action,
+            sample_fps=policy_config.freq if policy_config is not None else self.fps,
+            action_horizon=self.action_horizon,
+            n_obs_steps=self.n_obs_steps,
+            use_relative_action=self.use_relative_action,
         )
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
@@ -371,6 +362,31 @@ class LeRobotSingleDataset(BaseDataset):
         Set the dataset postprocess.
         """
         self.dataset_postprocess = dataset_postprocess
+
+    def set_ignore_feature_keys(self, ignore_feature_keys: List[str] | None):
+        self.ignore_feature_keys = (
+            ignore_feature_keys
+            if self.feature_key_remapping is None
+            else (
+                [
+                    self._inverse_remap_feature_key(key)
+                    for key in ignore_feature_keys
+                ]
+                if ignore_feature_keys is not None
+                else None
+            )
+        )
+        # Separate to ignore video_keys
+        self.ignore_video_keys = []  # Skip video query to save time
+        self.ignore_state_keys = []
+        if ignore_feature_keys is not None:
+            for key in ignore_feature_keys:
+                if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
+                    self.ignore_video_keys.append(key)
+                else:
+                    self.ignore_state_keys.append(key)
+            # logging.info(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
+            # logging.info(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
 
     def set_epoch(self, epoch: int):
         """
