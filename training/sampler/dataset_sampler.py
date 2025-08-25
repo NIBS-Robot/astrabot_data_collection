@@ -692,6 +692,9 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
             # Add frames at each breakpoint
             for breakpoint in breakpoints:
                 if 0 <= breakpoint < episode_length:
+                    episode_indices.add(global_start_of_ep + breakpoint//4-1)
+                    episode_indices.add(global_start_of_ep + breakpoint//2 -1)
+                    episode_indices.add(global_start_of_ep + 3*breakpoint//4 -1)
                     # Last frame of previous skill ## TODO: hack for breakpoint 0, should only be one 0
                     episode_indices.add(
                         max(global_start_of_ep + breakpoint - 1, global_start_of_ep)
