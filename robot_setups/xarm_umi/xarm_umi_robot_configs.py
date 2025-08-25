@@ -71,7 +71,7 @@ class XarmUmiGripperObsConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
-            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
+            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
             ),
         }

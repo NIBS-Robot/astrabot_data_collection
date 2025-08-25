@@ -106,7 +106,7 @@ class XarmUmiGripperObsDataCfg(DataTransformConfig):
                     -1,
                 ),
                 OBS_STATE_PREFIX: (
-                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
                     -1,
                 ),
             }
