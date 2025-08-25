@@ -204,7 +204,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 0
+        CAMERA_ID: 4
         VISUALIZE: 1
 
   - id: right_wrist_camera
@@ -220,7 +220,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 4
+        CAMERA_ID: 0
         VISUALIZE: 1
 
   # ================Planning Node===============
@@ -240,7 +240,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_pour_rice.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
 
   # ================Data recorder===============
@@ -304,16 +304,16 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/packing_v2
+        RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-08-20_11-12-39
         ROBOT_TYPE: xarm_dual
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_pour_rice.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 1
-        TASK_ID: xarm_dual:packing
+        TASK_ID: xarm_dual:pour_rice
         FPS: 30
 
   - id: keyboard
