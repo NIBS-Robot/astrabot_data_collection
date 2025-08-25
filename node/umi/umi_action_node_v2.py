@@ -15,7 +15,7 @@ from robot_data_collection.umi.scripts.gripper_detection import (
     GripperDetectionConfig,
 )
 from robot_data_collection.umi.hardware.quest_umi import QuestUmiLeft, QuestUmiRight
-from robot_data_collection.scripts.umi_data_utils import (
+from robot_data_collection.umi.common.action_utils import (
     quest_action_to_umi_action,
     umi_action_to_robot_action,
 )
@@ -94,7 +94,7 @@ def main():
                                 debug=gripper_config.debug_mode,
                             )
                             action[-1] = float(gripper_value)
-                            # print(f"[umi_action_processor_node detect gripper] Confidence: {confidence:.2f}, Sending action: {action}")
+                            # print(f"[umi_action_processor_node detect gripper] Confidence: ss{confidence:.2f}, Sending action: {action}")
                             node.send_output("umi_action", pa.array(action))
                         else:
                             # if detect gripper but no image, use interpolated state from detector
