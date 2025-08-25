@@ -311,6 +311,7 @@ class LeRobotSingleDataset(BaseDataset):
             action_horizon=self.action_horizon,
             n_obs_steps=self.n_obs_steps,
             use_relative_action=self.use_relative_action,
+            use_relative_pose=self.use_relative_pose,
         )
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
