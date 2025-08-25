@@ -387,18 +387,15 @@ class LeRobotSingleDataset(BaseDataset):
         If the feature key remapping is not None, the ignore feature keys are the remapped keys.
         so we need to inverse the remapping to get the original keys and ignore them.
         """
-        self.ignore_feature_keys = (
-            set(ignore_feature_keys)
-            if self.feature_key_remapping is None
-            else (
-                set([
+        if ignore_feature_keys is not None:
+            if self.feature_key_remapping is None:
+                self.ignore_feature_keys = set(ignore_feature_keys)
+            else:
+                self.ignore_feature_keys = set([
                     self._inverse_remap_feature_key(key)
-                    for key in ignore_feature_keys
-                ])
-                if ignore_feature_keys is not None
-                else set()
-            )
-        )
+                    for key in ignore_feature_keys])
+        else:
+            self.ignore_feature_keys = set()
         # Separate to ignore video_keys
         self.ignore_video_keys = set()  # Skip video query to save time
         self.ignore_state_keys = set()
