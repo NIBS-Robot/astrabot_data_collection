@@ -399,7 +399,7 @@ class LeRobotSingleDataset(BaseDataset):
         # Separate to ignore video_keys
         self.ignore_video_keys = set()  # Skip video query to save time
         self.ignore_state_keys = set()
-        for key in ignore_feature_keys:
+        for key in self.ignore_feature_keys:
             if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
                 self.ignore_video_keys.add(key)
             else:
