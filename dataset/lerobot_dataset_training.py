@@ -21,7 +21,6 @@ from datasets import load_dataset
 from collections import defaultdict
 from robot_common.constants import (
     ACTION,
-    ACTION_PREFIX,
     OBS_PREFIX,
     PROMPT_PREFIX,
     OBS_IMAGE_PREFIX,
@@ -83,7 +82,6 @@ class LeRobotSingleDataset(BaseDataset):
         repo_id: str | None = None,
         *,
         root: str | Path | None = None,
-        # TODO:
         robot_setup_config: RobotSetupConfig | None = None,
         policy_config: PreTrainedConfig | None = None,
         episodes: List[int] | str | None = None,
@@ -145,10 +143,17 @@ class LeRobotSingleDataset(BaseDataset):
             self.n_obs_steps = policy_config.n_obs_steps
             self.action_horizon = policy_config.chunk_size
             self.use_relative_action = policy_config.use_relative_action
+            self.use_relative_pose = policy_config.use_relative_pose
+            if self.n_obs_steps == 1 and self.use_relative_pose:
+                raise ValueError(
+                    "Using relative pose for n_obs_steps == 1 is not possible."
+                    "Please set n_obs_steps > 1 or use relative action."
+                )
         else:
             self.n_obs_steps = 1
             self.action_horizon = 1
             self.use_relative_action = False
+            self.use_relative_pose = False
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
         self.normalize_images = normalize_images
@@ -175,32 +180,35 @@ class LeRobotSingleDataset(BaseDataset):
             load_skill_metadata=self.long_horizon_training,
         )
 
-        if self.use_relative_action:
-            # Get the post-dataset action rep mapping for recording the action repr in action stats.
+        if self.use_relative_action or self.use_relative_pose:
             if robot_setup_config is not None:
-                self.post_dataset_action_rep_mapping = {
+                # Get the repr information for all the repr related features.
+                self.post_dataset_repr_mapping = {
                     key: feature_meta.rep
                     for key, feature_meta in robot_setup_config.post_dataset_features.items()
-                    if key.startswith(ACTION_PREFIX)
+                    if feature_meta.rep is not None
                 }
-                self.action_relative_to_pose = (
-                    robot_setup_config.robot.action_relative_to_pose
-                    if action_relative_to_pose is None
-                    else action_relative_to_pose
-                )
-            else:
-                self.post_dataset_action_rep_mapping = {
-                    key: feature_meta["rep"]
-                    for key, feature_meta in self.meta.features.items()
-                    if key.startswith(ACTION_PREFIX)
-                }
-                assert action_relative_to_pose is not None, \
-                    (
-                        "action_relative_to_pose must be provided"
-                        "if robot_setup_config is not provided"
-                        "and use_relative_action is True."
+                if self.use_relative_action:
+                    # Get action relativity information if we are using relative action.
+                    self.action_relative_to_pose = (
+                        robot_setup_config.robot.action_relative_to_pose
+                        if action_relative_to_pose is None
+                        else action_relative_to_pose
                     )
-                self.action_relative_to_pose = action_relative_to_pose
+            else:
+                self.post_dataset_repr_mapping = {
+                    key: feature_meta.get("rep", None)
+                    for key, feature_meta in self.meta.features.items()
+                    if feature_meta.get("rep", None) is not None
+                }
+                if self.use_relative_action:
+                    assert action_relative_to_pose is not None, \
+                        (
+                            "action_relative_to_pose must be provided"
+                            "if robot_setup_config is not provided"
+                            "and use_relative_action is True."
+                        )
+                    self.action_relative_to_pose = action_relative_to_pose
 
         self.run_dataset_postprocess = True  # Controlled by MultiDataset.
         self.query_parquet_only = False  # load only low-dim features.
@@ -298,7 +306,7 @@ class LeRobotSingleDataset(BaseDataset):
             self.consolidate()
 
         # Action stats is related to the policy setup so should be computed here.
-        self._prepare_action_stats(
+        self._prepare_action_pose_stats(
             sample_fps=policy_config.freq if policy_config is not None else self.fps,
             action_horizon=self.action_horizon,
             n_obs_steps=self.n_obs_steps,
@@ -933,17 +941,25 @@ class LeRobotSingleDataset(BaseDataset):
             )
 
             if self.use_relative_action:
-                for action_key, pose_key in self.action_relative_to_pose.items():
+                for action_key, parent_pose_key in self.action_relative_to_pose.items():
                     # TODO: added for umi action relative to itself. test if this is correct.
-                    parent_pose_is_action = pose_key.startswith(ACTION)
+                    parent_pose_is_action = parent_pose_key.startswith(ACTION)
                     query_result[action_key] = self._get_relative_action(
-                        parent_pose=query_result[pose_key][
+                        parent_pose=query_result[parent_pose_key][
                             self.n_obs_steps - 1
                         ],  # The last observation step.
                         action=query_result[action_key],
                         action_rep=self.meta.features[action_key]["rep"],
-                        pose_rep=self.meta.features[pose_key]["rep"],
+                        pose_rep=self.meta.features[parent_pose_key]["rep"],
                         parent_pose_is_action=parent_pose_is_action,
+                    )
+            if self.use_relative_pose:
+                # This must be done after the action is converted to relative ones.
+                for pose_key in self.meta.pose_keys:
+                    query_result[pose_key] = self._get_relative_pose(
+                        parent_pose=query_result[pose_key][self.n_obs_steps - 1],
+                        pose=query_result[pose_key],
+                        pose_rep=self.meta.features[pose_key]["rep"],
                     )
 
             if self.load_additional_info:
@@ -1031,7 +1047,7 @@ class LeRobotSingleDataset(BaseDataset):
         """
         Convert pose gripper action to relative action.
 
-        TODO: Use the conversion class.
+        TODO: Now not supporting actions with kwargs - a big problem here.
         TODO: We have a strong assumption here that the last dimension of
             the parent pose is the gripper pose if it is an action.
         """
@@ -1043,6 +1059,20 @@ class LeRobotSingleDataset(BaseDataset):
         action_cls.to_relative(pose_tf)
         return action_cls.to_rep(action_rep).astype(np.float32)
 
+    def _get_relative_pose(
+        self,
+        parent_pose: torch.Tensor,
+        pose: torch.Tensor,
+        pose_rep: str,
+    ) -> torch.Tensor:
+        """
+        Convert pose to relative representation.
+
+        TODO: This is for UMI stuff. deprecate this if not needed.
+        """
+        pose_tf = Transform.from_rep(pose, from_rep=pose_rep)
+        return pose_tf.to_relative(parent_pose).to_rep(pose_rep).astype(np.float32)
+
     def _get_self_dataloader(
         self, batch_size: int = 64, shuffle: bool = False, num_workers: int = 8
     ):
@@ -1050,12 +1080,13 @@ class LeRobotSingleDataset(BaseDataset):
             self, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers
         )
 
-    def _prepare_action_stats(
+    def _prepare_action_pose_stats(
         self,
         sample_fps: float,
         action_horizon: int,
         n_obs_steps: int,
         use_relative_action: bool,
+        use_relative_pose: bool,
     ):
         """
         Prepare stats for action.
@@ -1067,7 +1098,7 @@ class LeRobotSingleDataset(BaseDataset):
             n_obs_steps: The number of observation steps of the dataset.
         """
 
-        if use_relative_action:
+        if use_relative_action or use_relative_pose:
             logging.info(
                 colored(
                     "[LeRobotSingleDataset] Using relative action.",
@@ -1075,11 +1106,15 @@ class LeRobotSingleDataset(BaseDataset):
                     attrs=["bold"],
                 )
             )
-            relative_action_stats = self._get_rel_action_stats(
-                sample_fps, action_horizon, n_obs_steps
+            relative_stats = self._get_rel_action_pose_stats(
+                sample_fps,
+                action_horizon,
+                n_obs_steps,
+                use_relative_action,
+                use_relative_pose,
             )
-            for action_key in relative_action_stats:
-                self.meta.stats[action_key] = relative_action_stats[action_key]
+            for key in relative_stats:
+                self.meta.stats[key] = relative_stats[key]
         else:
             logging.info(
                 colored(
@@ -1090,8 +1125,13 @@ class LeRobotSingleDataset(BaseDataset):
             )
 
     @torch.no_grad()
-    def _get_rel_action_stats(
-        self, sample_fps: float, action_horizon: int, n_obs_steps: int
+    def _get_rel_action_pose_stats(
+        self,
+        sample_fps: float,
+        action_horizon: int,
+        n_obs_steps: int,
+        use_relative_action: bool,
+        use_relative_pose: bool,
     ) -> Dict[str, torch.Tensor]:
         """
         Prepare relative action stats, and substitute the existing stats if exists.
@@ -1100,81 +1140,120 @@ class LeRobotSingleDataset(BaseDataset):
             self.delta_timestamps is not None
         ), "Delta indices must be set to prepare relative action stats."
 
-        relative_action_stats = {}
-        # Get the existing action stats from meta.
-        for action_key, pose_key in self.action_relative_to_pose.items():
-            if (
-                self.meta.action_stats is not None
-                and action_key in self.meta.action_stats
-            ):
-                # There is an cached action stat for this action key.
-                # Check if it is compatible with the current action stats.
-                action_rep = self.post_dataset_action_rep_mapping[action_key]
-                for action_stat_dict in self.meta.action_stats[action_key]:
-                    if (
-                        action_stat_dict["rep"] == action_rep
-                        and action_stat_dict["relative_to"] == pose_key
-                        and action_stat_dict["sample_fps"] == sample_fps
-                        and action_stat_dict["action_horizon"] == action_horizon
-                        and action_stat_dict["n_obs_steps"] == n_obs_steps
-                    ):
-                        relative_action_stats[action_key] = dict_apply(
-                            action_stat_dict["stats"], lambda x: torch.tensor(x)
-                        )
-                        break
+        relative_stats = {}
 
-        # Get the missing action stats keys.
-        missing_action_stats_keys = [
-            action_key
-            for action_key in self.meta.action_keys
-            if action_key not in relative_action_stats
-        ]
-        if len(missing_action_stats_keys) == 0:
-            return relative_action_stats
+        missing_action_stats_keys = []
+        missing_pose_stats_keys = []
+        if use_relative_action:
+            # Get the existing action stats from meta.
+            for action_key, parent_pose_key in self.action_relative_to_pose.items():
+                if (
+                    self.meta.action_stats is not None
+                    and action_key in self.meta.action_stats
+                ):
+                    # There is an cached action stat for this action key.
+                    # Check if it is compatible with the current action stats.
+                    action_rep = self.post_dataset_repr_mapping[action_key]
+                    for action_stat_dict in self.meta.action_stats[action_key]:
+                        if (
+                            action_stat_dict["rep"] == action_rep
+                            and action_stat_dict["relative_to"] == parent_pose_key
+                            and action_stat_dict["sample_fps"] == sample_fps
+                            and action_stat_dict["action_horizon"] == action_horizon
+                            and action_stat_dict["n_obs_steps"] == n_obs_steps
+                        ):
+                            relative_stats[action_key] = dict_apply(
+                                action_stat_dict["stats"], lambda x: torch.tensor(x)
+                            )
+                            break
+
+            # Get the missing action stats keys.
+            missing_action_stats_keys = [
+                action_key
+                for action_key in self.meta.action_keys
+                if action_key not in relative_stats
+            ]
+
+        if use_relative_pose:
+            # Get the existing pose stats from meta.
+            # HACK: we store pose rel stats in action stats.
+            for pose_key in self.meta.pose_keys:
+                if (
+                    self.meta.action_stats is not None
+                    and pose_key in self.meta.action_stats
+                ):
+                    pose_rep = self.post_dataset_repr_mapping[pose_key]
+                    for action_stat_dict in self.meta.action_stats[pose_key]:
+                        if (
+                            action_stat_dict["rep"] == pose_rep
+                            and action_stat_dict["sample_fps"] == sample_fps
+                            and action_stat_dict["n_obs_steps"] == n_obs_steps
+                        ):
+                            relative_stats[pose_key] = dict_apply(
+                                action_stat_dict["stats"], lambda x: torch.tensor(x)
+                            )
+                            break
+            missing_pose_stats_keys = [
+                pose_key
+                for pose_key in self.meta.pose_keys
+                if pose_key not in relative_stats
+            ]
+        if len(missing_action_stats_keys) == 0 and len(missing_pose_stats_keys) == 0:
+            return relative_stats
         logging.info(
             colored(
-                f"[LeRobotSingleDataset] Preparing relative action stats for {missing_action_stats_keys}.",
-                "green",
+                f"[LeRobotSingleDataset] Preparing rel stats"
+                f"for action: {missing_action_stats_keys}"
+                f"and pose: {missing_pose_stats_keys}.",
+                "yellow",
                 attrs=["bold"],
             )
         )
         this_dataloader = self._get_self_dataloader(
-            batch_size=128, shuffle=False, num_workers=32
+            batch_size=128, shuffle=False, num_workers=16
         )
-        relative_action_dict = dict([(key, []) for key in missing_action_stats_keys])
+        relative_data_aggregared_dict = defaultdict(list)
+
         # Disable video frame loading.
         self.query_parquet_only = True
-
         for batch in tqdm(this_dataloader, desc="Computing relative action stats"):
             # (B*T, action_dim)
-            for action_key in missing_action_stats_keys:
-                batch_action = batch[action_key].flatten(start_dim=0, end_dim=-2)
-                relative_action_dict[action_key].append(batch_action)
+            for key in missing_action_stats_keys + missing_pose_stats_keys:
+                unbatched_data = batch[key].flatten(start_dim=0, end_dim=-2)
+                relative_data_aggregared_dict[key].append(unbatched_data)
         self.query_parquet_only = False
 
-        for action_key in missing_action_stats_keys:
+        for key in missing_action_stats_keys + missing_pose_stats_keys:
             # (n_frame*T, action_dim) in relative frame.
-            all_rel_actions = torch.cat(relative_action_dict[action_key], dim=0)
+            rel_data_concat = torch.cat(relative_data_aggregared_dict[key], dim=0)
             # Generate stats.
-            stats = array_to_stats(all_rel_actions)
+            stats = array_to_stats(rel_data_concat)
             # logging.debug(f"stats for {action_key}: {stats}")
-            relative_action_stats[action_key] = stats
-            action_rep = self.post_dataset_action_rep_mapping[action_key]
-            this_stats_meta = {
-                "rep": action_rep,
-                "relative_to": self.action_relative_to_pose[action_key],
-                "sample_fps": int(sample_fps),
-                "action_horizon": int(action_horizon),
-                "n_obs_steps": int(n_obs_steps),
-                "stats": serialize_dict(stats),
-            }
+            relative_stats[key] = stats
+            this_repr = self.post_dataset_repr_mapping[key]
+            if key in missing_action_stats_keys:
+                this_stats_meta = {
+                    "rep": this_repr,
+                    "relative_to": self.action_relative_to_pose[key],
+                    "sample_fps": int(sample_fps),
+                    "action_horizon": int(action_horizon),
+                    "n_obs_steps": int(n_obs_steps),
+                    "stats": serialize_dict(stats),
+                }
+            else:
+                this_stats_meta = {
+                    "rep": this_repr,
+                    "sample_fps": int(sample_fps),
+                    "n_obs_steps": int(n_obs_steps),
+                    "stats": serialize_dict(stats),
+                }
             if self.meta.action_stats is None:
                 self.meta.action_stats = {}
-            if action_key not in self.meta.action_stats:
-                self.meta.action_stats[action_key] = []
-            self.meta.action_stats[action_key].append(this_stats_meta)
+            if key not in self.meta.action_stats:
+                self.meta.action_stats[key] = []
+            self.meta.action_stats[key].append(this_stats_meta)
         write_json(self.meta.action_stats, self.root / ACTION_STATS_PATH)
-        return relative_action_stats
+        return relative_stats
 
     def __len__(self):
         return self.num_frames
