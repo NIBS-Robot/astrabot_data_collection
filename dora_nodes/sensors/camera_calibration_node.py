@@ -20,7 +20,7 @@ import pyarrow as pa
 # Create and show window
 VISUALIZE = int(os.getenv("VISUALIZE", "1"))
 # Default calibration type - can be overridden
-CALIBRATION_TYPE = os.getenv("CALIBRATION_TYPE", EYE_IN_HAND)
+CALIBRATION_TYPE = str(os.getenv("CALIBRATION_TYPE", EYE_IN_HAND))
 print(f"CALIBRATION_TYPE: {CALIBRATION_TYPE}")
 # Tag size in millimeters (If using apriltag for calibration)
 TAG_SIZE = float(os.getenv("TAG_SIZE", "50"))

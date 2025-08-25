@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-02-13 20:18:11
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-05 15:14:56
+LastEditTime: 2025-08-20 00:53:03
 FilePath: /rndcode/projects/robot_common/data_types.py
 Description:
 
@@ -50,6 +50,14 @@ class DatasetEpisodeQuality(str, Enum):
     UNLABELLED = "N/A"
     ABORT = "abort"
 
+class ImageStatsPreset(str, Enum):
+    """
+    Image stats preset enum.
+    """
+    DEFAULT = "default"
+    IMAGENET = "imagenet"
+    CLIP = "clip"
+    
 
 # ================================ Action Types =================================
 # Rotation representation enum.
@@ -72,8 +80,9 @@ class PoseControlRepr(str, Enum):
     MATRIX = "matrix"
     ROTATION_6D = "rotation_6d"
     ROT_VEC = "rot_vec"
-    THREE_POINTS = "3_pts"      # TODO: Experimental repr for two-finger gripper.
-    FOUR_POINTS = "4_pts"       # TODO: Experimental repr for two-finger gripper.
+    POINTS_3 = "points3"  # Experimental
+    POINTS_4 = "points4"
+    POINTS_5 = "points5"
 
 
 # Action relative or absolute.

@@ -56,8 +56,8 @@ ACTION_DIM_MAPPING = {
     PoseControlRepr.QUAT: 8,
     PoseControlRepr.ROTATION_6D: 10,
     PoseControlRepr.ROT_VEC: 7,
-    PoseControlRepr.THREE_POINTS: 9,
-    PoseControlRepr.FOUR_POINTS: 12,
+    PoseControlRepr.POINTS_3: 9,
+    PoseControlRepr.POINTS_4: 12,
 }
 
 # Dimension mapping for pose and pose-only actions.
@@ -108,7 +108,18 @@ OUTPUT_DIR = "outputs"
 # ============================== Image related constants ==============================
 IMAGE_DEFAULT_RAW_SHAPE = (480, 640)
 IMAGE_DEFAULT_SHAPE = (224, 224)
-IMAGENET_STATS = {
+
+DEFAULT_IMAGE_STATS = {
+    "mean": [[[0.5]], [[0.5]], [[0.5]]],  # (c,1,1)
+    "std": [[[0.5]], [[0.5]], [[0.5]]],  # (c,1,1)
+}
+
+IMAGENET_IMAGE_STATS = {
     "mean": [[[0.485]], [[0.456]], [[0.406]]],  # (c,1,1)
     "std": [[[0.229]], [[0.224]], [[0.225]]],  # (c,1,1)
+}
+
+CLIP_IMAGE_STATS = {
+    "mean": [[[0.48145466]], [[0.4578275]], [[0.40821073]]],  # (c,1,1)
+    "std": [[[0.26862954]], [[0.26130258]], [[0.2757771]]],  # (c,1,1)
 }

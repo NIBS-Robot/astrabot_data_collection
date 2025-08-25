@@ -219,13 +219,13 @@ class LeRobotDatasetMetadata:
         # This is the keys to access pose modalities
         return [key for key in self.features.keys() if key.startswith(OBS_STATE_POSE)]
 
-    @property
-    def pose_repr(self) -> str:
-        """Representation of pose modalities."""
-        # This is the representation of pose modalities
-        if len(self.pose_keys) == 0:
-            return None
-        return self.features[self.pose_keys[0]]["rep"]
+    # @property
+    # def pose_repr(self) -> str:
+    #     """Representation of pose modalities."""
+    #     # This is the representation of pose modalities
+    #     if len(self.pose_keys) == 0:
+    #         return None
+    #     return self.features[self.pose_keys[0]]["rep"]
 
     @property
     def action_keys(self) -> list[str]:
@@ -235,16 +235,16 @@ class LeRobotDatasetMetadata:
             key for key in self.features.keys() if key.startswith(ACTION_PREFIX)
         ]  # TODO: This is hardcoded for now.
 
-    @property
-    def action_repr(self) -> str | None:
-        """Representation of action modalities."""
-        # This is the representation of action modalities
-        for action_key in self.action_keys:
-            rep = self.features[action_key].get("rep", None)
-            if rep:
-                return rep
-        logging.warning("No action representation found in the dataset.")
-        return None
+    # @property
+    # def action_repr(self) -> str | None:
+    #     """Representation of action modalities."""
+    #     # This is the representation of action modalities
+    #     for action_key in self.action_keys:
+    #         rep = self.features[action_key].get("rep", None)
+    #         if rep:
+    #             return rep
+    #     logging.warning("No action representation found in the dataset.")
+    #     return None
 
     @property
     def image_keys(self) -> list[str]:
@@ -265,7 +265,7 @@ class LeRobotDatasetMetadata:
         return [key for key, ft in self.features.items() if ft["dtype"] == "depth"]
 
     @property
-    def camera_keys(self) -> list[str]:
+    def visual_keys(self) -> list[str]:
         """Keys to access visual modalities (regardless of their storage method)."""
         # This is the keys to access visual modalities (regardless of their storage method)
         return [
