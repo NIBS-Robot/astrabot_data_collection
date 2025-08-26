@@ -107,6 +107,7 @@ class XarmUmiGripperObsDataCfg(DataTransformConfig):
                 ),
                 OBS_STATE_PREFIX: (
                     f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
                     -1,
                 ),
             }

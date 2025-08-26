@@ -72,7 +72,10 @@ class XarmUmiGripperObsConfig(RobotConfig):
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
             f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(1,), fps=50
+                dtype=FeatureType.STATE, shape=(10,), fps=50
+            ),
+            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(9,), fps=50
             ),
         }
     )
