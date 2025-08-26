@@ -52,6 +52,7 @@ def make_training_dataset(
         filesystem=filesystem,
         episodes=episodes,
         bucket_name=cfg.data_sync.obj_storage_data,
+        nfs_dir=cfg.data_sync.nfs_dir,
     )
 
     return dataset

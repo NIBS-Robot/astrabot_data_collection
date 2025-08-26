@@ -104,6 +104,7 @@ class LeRobotSingleDataset(BaseDataset):
         meta_dict: Dict[str, Any] | None = None,
         filesystem: AbstractFileSystem | None = None,
         bucket_name: str | None = None,
+        nfs_dir: str | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -136,10 +137,20 @@ class LeRobotSingleDataset(BaseDataset):
         """
         super().__init__()
         self.repo_id = repo_id if repo_id is not None else "lerobot_dataset"
-        if isinstance(root, str):
-            self.root = Path(root)
+
+        self.nfs_dir = nfs_dir
+        # Set root to NFS directory if provided
+        if nfs_dir is not None:
+            if isinstance(root, str):
+                self.root = Path(f"{nfs_dir}/{root}")
+            else:
+                self.root = Path(nfs_dir) / root
         else:
-            self.root = root
+            if isinstance(root, str):
+                self.root = Path(root)
+            else:
+                self.root = root
+        
         self.image_transforms = image_augmentation
         self.dataset_postprocess = dataset_postprocess
         self.run_dataset_postprocess = True
@@ -166,15 +177,13 @@ class LeRobotSingleDataset(BaseDataset):
 
         self.long_horizon_training = long_horizon_training
         # Define keys to load from the dataset.
-        if meta_dict is not None:
-            self.meta = LeRobotDatasetMetadata(meta_dict, load_skill_metadata=self.long_horizon_training)
-        else:
-            self.meta = LeRobotDatasetMetadata(
-                self.repo_id,
-                self.root,
-                local_files_only=True,
-                load_skill_metadata=self.long_horizon_training,
-            )
+        self.meta = LeRobotDatasetMetadata(
+            self.repo_id,
+            self.root,
+            local_files_only=True,
+            load_skill_metadata=self.long_horizon_training,
+            meta_dict=meta_dict,
+        )
 
         self.filesystem = filesystem
         self.bucket_name = bucket_name
@@ -512,24 +521,28 @@ class LeRobotSingleDataset(BaseDataset):
 
         this can filter only the episode level labels.
         """
-        root_path = str(self.root)
         if self.filesystem is not None and self.bucket_name is not None:
-            parts = [p for p in root_path.split("/") if p]
-            root_path = f"s3://{self.bucket_name}/{'/'.join(parts[1:])}"
-            
+            if self.nfs_dir is not None:
+                rel_path = self.root.relative_to(Path(self.nfs_dir))
+            else:
+                rel_path = self.root
+            root_path = Path(f"s3://{self.bucket_name}") / rel_path
+        else:
+            root_path = self.root
+        
         if self.episodes is None:
             # Load the entire dataset.
-            path = f"{root_path}/data"
-            storage_options = self.filesystem.storage_options if self.filesystem is not None else None
-            hf_dataset = load_dataset("parquet", data_dir=path, split="train", storage_options=storage_options["storage_options"])
+            path = root_path / "data"
+            storage_options = self.filesystem.storage_options["storage_options"] if self.filesystem is not None else None
+            hf_dataset = load_dataset("parquet", data_dir=path, split="train", storage_options=storage_options)
         else:
             # Load the selected episodes - used to exclude discarded episodes.
             files = [
-                f"{root_path}/{self.meta.get_data_file_path(ep_idx)}"
+                root_path / self.meta.get_data_file_path(ep_idx)
                 for ep_idx in self.episodes
             ]
-            storage_options = self.filesystem.storage_options if self.filesystem is not None else None
-            hf_dataset = load_dataset("parquet", data_files=files, split="train", storage_options=storage_options["storage_options"])
+            storage_options = self.filesystem.storage_options["storage_options"] if self.filesystem is not None else None
+            hf_dataset = load_dataset("parquet", data_files=files, split="train", storage_options=storage_options)
         hf_dataset.set_transform(hf_transform_to_torch)
         return hf_dataset
 
