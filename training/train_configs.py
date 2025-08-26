@@ -132,6 +132,58 @@ class DataSyncConfig:
     sync_interval: int | None = None
 
 
+@dataclass(frozen=True)
+class FSDPConfig:
+    """Configuration for PyTorch FSDP via Accelerate.
+    
+    - sharding_strategy: How model states are partitioned across ranks.
+        - FULL_SHARD: shard params, grads, optimizer states (ZeRO-3). Lowest VRAM; highest comms.
+        - SHARD_GRAD_OP: shard grads+opt states only (ZeRO-2). Good balance.
+        - NO_SHARD: replicate everything (like DDP). Easiest; most VRAM.
+        - HYBRID_SHARD: shard within node, replicate across nodes. Good for multi-node.
+        - HYBRID_SHARD_ZERO2: hybrid ZeRO-2 variant; may appear as private enum in some torch versions. Prefer HYBRID_SHARD if your torch doesn’t expose it.
+        - Example:
+            - Single-node, huge model, tight VRAM: FULL_SHARD
+            - Multi-node, limited interconnect: HYBRID_SHARD
+            - Debugging or simplest baseline: NO_SHARD
+    - backward_prefetch: Overlap communication with backward compute.
+        - BACKWARD_PRE: prefetch next layer’s params before its backward. More overlap, slightly higher memory.
+        - BACKWARD_POST: prefetch after a layer’s backward. Lower memory, slightly less overlap.
+        - NONE: disable prefetch. Simplest; can increase stalls.
+        - Example:
+            - Tall transformer blocks with stable memory: BACKWARD_PRE
+            - Memory-constrained runs: BACKWARD_POST
+    - cpu_offload (bool): Offload params/grads to CPU when not used.
+        - Saves GPU memory; adds PCIe/NVLink traffic and can slow steps.
+        - Example: 24 GB GPUs with a 13B-param model → set true to fit, expect lower throughput.
+    - use_orig_params (bool): Keep and operate on original parameter objects.
+        - Helps with standard optimizer flows and name-based param groups; generally recommended true.
+        - Example: if you group parameters by name (e.g., different weight decay), keep true so groups still match your model structure.
+    - sync_module_states (bool): Broadcast parameters from rank 0 at FSDP construction.
+        - Ensures identical model init across ranks when you initialize separately on each process.
+        - Example: random init on all ranks → set true to avoid desync.
+    - limit_all_gathers (bool): Throttle all-gather usage to reduce peak memory.
+        - Can mitigate OOM spikes at the cost of some slowdown.
+        - Example: intermittent OOMs during attention blocks → set true.
+    - auto_wrap_policy: Function that decides which submodules to wrap with FSDP.
+        - In your code, "size" uses size_based_auto_wrap_policy(min_num_params=cfg.fsdp.min_params).
+        - Larger min_params wraps only big blocks (e.g., transformer blocks). Too small can over-fragment and slow down.
+        - Example:
+            - Transformer model: auto_wrap_policy="size" and min_params=20_000_000 to wrap each block cleanly.
+            - Small models: leave None (wrap top-level only).
+    """
+    enable: bool = False
+    sharding_strategy: str = "FULL_SHARD"
+    state_dict_type: str = "FULL"
+    backward_prefetch: str | None = "BACKWARD_POST"
+    cpu_offload: bool = False
+    use_orig_params: bool = True
+    sync_module_states: bool = True
+    limit_all_gathers: bool = False
+    auto_wrap_policy: str | None = "size"
+    min_params: int = 10_000_000
+    activation_checkpointing: bool = False
+
 
 @dataclass
 class TrainPipelineConfig(HubMixin):
@@ -191,6 +243,8 @@ class TrainPipelineConfig(HubMixin):
     ray_job: RayJobConfig = field(default_factory=RayJobConfig)
 
     data_sync: DataSyncConfig = field(default_factory=DataSyncConfig)
+    # FSDP configuration
+    fsdp: FSDPConfig = field(default_factory=FSDPConfig)
 
     def __post_init__(self):
         self.checkpoint_path = None
