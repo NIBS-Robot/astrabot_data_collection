@@ -18,7 +18,7 @@ from termcolor import colored
 from importlib import import_module
 from typing import Optional, Type, Dict, Any
 from robot_common.robot_setups import RobotSetupConfig
-from robot_common.constants import PRETRAINED_MODEL_EMA_DIR
+from robot_common.constants import TRAINING_STATE_DIR
 from policy_learning.training.train_configs import EMAConfig
 # from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
@@ -209,7 +209,7 @@ def make_training_policy(
     Returns:
         PreTrainedPolicy: The policy instance.
     """
-    policy = make_policy(
+    pretrained_policy = make_policy(
         cfg=cfg,
         device=device,
         dataset_stats=dataset_stats,
@@ -220,15 +220,15 @@ def make_training_policy(
 
     if not use_ema:
         # not using EMA
-        return policy, None
+        return pretrained_policy, None
 
     # Using EMA
-    ema_policy = policy
+    ema_policy = pretrained_policy
     if cfg.pretrained_path and resume:
         # If pretrained model is used for resuming training,
         # we need to load the EMA model from the checkpoint.
-        pretrained_path = Path(cfg.pretrained_path)  # ./pretrained_model/model.safetensors
-        model_id = pretrained_path.parent / PRETRAINED_MODEL_EMA_DIR
+        pretrained_path = Path(cfg.pretrained_path)  # ./workspace/pretrained_model
+        model_id = pretrained_path.parent / TRAINING_STATE_DIR
         # Load the EMA model from the checkpoint.
         # We assume that the EMA model is saved in `pretrained_model_ema/model.safetensors`,
         # under the same parent directory as the `pretrained_model` folder.
@@ -236,9 +236,16 @@ def make_training_policy(
             "pretrained_name_or_path": model_id,
             "config": cfg,
         }
-        ema_policy = policy.from_pretrained(**kwargs)
-        ema_policy.to(device)
-        logging.info(colored(f"[make_training_policy] Loaded EMA model from {model_id}.", "green"))
+        policy = pretrained_policy.__class__.from_pretrained(**kwargs)
+        policy.to(device)
+        logging.info(
+            colored(
+                f"[make_training_policy] Loaded EMA model from {model_id}.",
+                "green",
+            )
+        )
+    else:
+        policy = pretrained_policy
     # Initialize the EMA model.
     ema = EMAAveragedModel(
         ema_policy,
@@ -250,8 +257,3 @@ def make_training_policy(
         dtype=ema_config.dtype,
     )
     return policy, ema
-
-
-if __name__ == "__main__":
-    policy_cls = get_policy_class("smolvla")
-    print(policy_cls)

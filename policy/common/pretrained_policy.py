@@ -60,9 +60,10 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
 
     def _save_pretrained(self, save_directory: Path) -> None:
         self.config._save_pretrained(save_directory)
-        model_to_save = self.module if hasattr(self, "module") else self
+        # model_to_save = self.module if hasattr(self, "module") else self
         save_model_as_safetensor(
-            model_to_save, str(save_directory / SAFETENSORS_SINGLE_FILE)
+            self,
+            str(save_directory / SAFETENSORS_SINGLE_FILE)
         )
 
     def init_weights(self):

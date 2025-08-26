@@ -22,7 +22,7 @@ from robot_common.utils.utils_fn import (
     init_logging,
 )
 from robot_common.dataset.dataset_utils.utils import cycle
-from robot_learning.script.eval import eval_policy_trajectory_plot
+from robot_learning.script.eval import eval_on_sampled_trajectory
 
 
 @parser.wrap()
@@ -90,7 +90,7 @@ def main(cfg: TrainPipelineConfig):
                 else nullcontext()
             ),
         ):
-            eval_policy_trajectory_plot(
+            eval_on_sampled_trajectory(
                 step=step,
                 policy=policy,
                 sampled_batch=eval_batch,
