@@ -3,6 +3,8 @@ nodes:
     custom:
       build: cargo build -p livekit-dora-bridge -r
       source: /home/house1/livekit-bridge_v0_0_1
+      inputs:
+        stop: teleop/Fun_JS_right_push_up
       outputs:
         - teleop_TABLE_XARM
       envs:
@@ -19,8 +21,8 @@ nodes:
     custom:
       source: ../../../../robot_data_collection/node/teleop/teleop_livekit_node.py
       inputs:
-        tick: dora/timer/millis/5
-        stop: teleop/Fun_Button_Y
+        tick: dora/timer/millis/50
+        stop: teleop/Fun_JS_right_push_up
         teleop_raw_data: robot_livekit/teleop_TABLE_XARM
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
@@ -61,14 +63,7 @@ nodes:
         - Pose_to_CalibrationBase_L
         - Pose_to_CalibrationBase_Head
       # Function States
-        # - Function_Calibrate
-        # - Function_CurrentMode
 
-        # - Fun_status_corrected
-        # - Fun_status_abort
-        # - Fun_status_smooth
-        # - Fun_status_fail
-        # - Fun_exit
         - Fun_Button_A
         - Fun_Button_B
         - Fun_Button_X
@@ -78,6 +73,16 @@ nodes:
         - Fun_Button_IndexTrigger_R
         - Fun_Button_IndexTrigger_L
 
+        - Fun_Button_Trigger_R
+
+        - JS_right_push_up
+        - JS_right_push_down
+        - JS_right_push_right
+        - JS_right_push_left
+        - JS_left_push_up
+        - JS_left_push_down
+        - JS_left_push_right
+        - JS_left_push_left
         - Fun_JS_right_push_up
         - Fun_JS_right_push_down
         - Fun_JS_right_push_right
@@ -88,7 +93,6 @@ nodes:
         - Fun_JS_left_push_left
       envs:
         GRIPPER_MODE: 0
-
 
   # - id: camera
   #   custom:
