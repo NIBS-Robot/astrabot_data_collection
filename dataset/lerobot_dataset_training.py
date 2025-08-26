@@ -98,7 +98,8 @@ class LeRobotSingleDataset(BaseDataset):
         fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
         feature_key_remapping: Dict[str, str] | None = None,
         image_stats_preset: ImageStatsPreset | None = None,
-        action_relative_to_pose: Dict[str, str] | None = None,  # Override the action relative to pose.
+        action_relative_to_pose: Dict[str, str]
+        | None = None,  # Override the action relative to pose.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -130,8 +131,9 @@ class LeRobotSingleDataset(BaseDataset):
         self.repo_id = repo_id if repo_id is not None else "lerobot_dataset"
         self.root = Path(root) if root is not None else None
 
-        assert self.root is not None or self.repo_id is not None, \
+        assert self.root is not None or self.repo_id is not None, (
             "Either root or repo_id must be provided."
+        )
 
         self.image_transforms = image_augmentation
         self.dataset_postprocess = (
@@ -164,7 +166,9 @@ class LeRobotSingleDataset(BaseDataset):
             "cache_all",
             "cache_zarr",
             "opencv",
-        ], f"Invalid video backend: {video_backend}, should be one of ['decord', 'pyav', 'cache_all', 'cache_zarr', 'opencv']"
+        ], (
+            f"Invalid video backend: {video_backend}, should be one of ['decord', 'pyav', 'cache_all', 'cache_zarr', 'opencv']"
+        )
         self.video_backend = video_backend
         self.cache_video_frames = video_backend in ["cache_all", "cache_zarr"]
         if self.cache_video_frames:
@@ -202,12 +206,11 @@ class LeRobotSingleDataset(BaseDataset):
                     if feature_meta.get("rep", None) is not None
                 }
                 if self.use_relative_action:
-                    assert action_relative_to_pose is not None, \
-                        (
-                            "action_relative_to_pose must be provided"
-                            "if robot_setup_config is not provided"
-                            "and use_relative_action is True."
-                        )
+                    assert action_relative_to_pose is not None, (
+                        "action_relative_to_pose must be provided"
+                        "if robot_setup_config is not provided"
+                        "and use_relative_action is True."
+                    )
                     self.action_relative_to_pose = action_relative_to_pose
 
         self.run_dataset_postprocess = True  # Controlled by MultiDataset.
@@ -311,6 +314,7 @@ class LeRobotSingleDataset(BaseDataset):
             action_horizon=self.action_horizon,
             n_obs_steps=self.n_obs_steps,
             use_relative_action=self.use_relative_action,
+            use_relative_pose=self.use_relative_pose,
         )
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
@@ -391,9 +395,12 @@ class LeRobotSingleDataset(BaseDataset):
             if self.feature_key_remapping is None:
                 self.ignore_feature_keys = set(ignore_feature_keys)
             else:
-                self.ignore_feature_keys = set([
-                    self._inverse_remap_feature_key(key)
-                    for key in ignore_feature_keys])
+                self.ignore_feature_keys = set(
+                    [
+                        self._inverse_remap_feature_key(key)
+                        for key in ignore_feature_keys
+                    ]
+                )
         else:
             self.ignore_feature_keys = set()
         # Separate to ignore video_keys
@@ -439,7 +446,11 @@ class LeRobotSingleDataset(BaseDataset):
         if self.image_stats_preset is not None:
             # TODO(Siyuan): Test this.
             logging.info(
-                colored(f"Using image stats preset: {self.image_stats_preset}.", "red", attrs=["bold"])
+                colored(
+                    f"Using image stats preset: {self.image_stats_preset}.",
+                    "red",
+                    attrs=["bold"],
+                )
             )
             image_stats_preset = load_image_stats_preset(self.image_stats_preset)
             # for k in self.meta.features_keys:
@@ -589,9 +600,9 @@ class LeRobotSingleDataset(BaseDataset):
         ep_end = self.episode_data_index["to"][ep_index_loaded]
 
         global_frame_index = ep_start + frame
-        assert (
-            global_frame_index < ep_end
-        ), f"invalid frame index {frame} for episode {episode} of length {ep_start - ep_end}."
+        assert global_frame_index < ep_end, (
+            f"invalid frame index {frame} for episode {episode} of length {ep_start - ep_end}."
+        )
 
     def _get_global_hf_query_indices(
         self,
@@ -623,9 +634,9 @@ class LeRobotSingleDataset(BaseDataset):
             # except KeyError:
             #     # Rolling back to old format.
             #     skill_breakpoints = self.meta.episodes[ep_idx].get("breakpoints", None)
-            assert (
-                skill_breakpoints is not None
-            ), f"No breakpoints found for episode {ep_idx}"
+            assert skill_breakpoints is not None, (
+                f"No breakpoints found for episode {ep_idx}"
+            )
             if len(skill_breakpoints) == 0:
                 global_segment_start = ep_start.item()
                 global_segment_end = ep_end.item()
@@ -778,7 +789,9 @@ class LeRobotSingleDataset(BaseDataset):
                     )
                     if self.fill_missing_features:
                         # print(self.meta.info)
-                        video_shape = self.meta.features[video_key]["shape"]  # (H, W, C)
+                        video_shape = self.meta.features[video_key][
+                            "shape"
+                        ]  # (H, W, C)
                         frames = torch.zeros(
                             len(query_indices),
                             video_shape[2],
@@ -971,7 +984,9 @@ class LeRobotSingleDataset(BaseDataset):
             #     # if key != "states":  # Exclude states field as it's not used in training
             #     filtered_item[key] = value
             # return filtered_item
-            return self.dataset_postprocess(item) if self.run_dataset_postprocess else item
+            return (
+                self.dataset_postprocess(item) if self.run_dataset_postprocess else item
+            )
         # 2. Get video frames
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
@@ -1133,9 +1148,9 @@ class LeRobotSingleDataset(BaseDataset):
         """
         Prepare relative action stats, and substitute the existing stats if exists.
         """
-        assert (
-            self.delta_timestamps is not None
-        ), "Delta indices must be set to prepare relative action stats."
+        assert self.delta_timestamps is not None, (
+            "Delta indices must be set to prepare relative action stats."
+        )
 
         relative_stats = {}
 
@@ -1332,12 +1347,14 @@ class LeRobotSingleDataset(BaseDataset):
         video_files = list(self.root.rglob("*.mp4"))
         assert len(video_files) == self.meta.total_episodes * len(
             self.meta.video_keys
-        ), f"Expected {self.meta.total_episodes * len(self.meta.video_keys)} video files, but got {len(video_files)}"
+        ), (
+            f"Expected {self.meta.total_episodes * len(self.meta.video_keys)} video files, but got {len(video_files)}"
+        )
 
         parquet_files = list(self.root.rglob("*.parquet"))
-        assert (
-            len(parquet_files) == self.meta.total_episodes
-        ), f"Expected {self.meta.total_episodes} parquet files, but got {len(parquet_files)}"
+        assert len(parquet_files) == self.meta.total_episodes, (
+            f"Expected {self.meta.total_episodes} parquet files, but got {len(parquet_files)}"
+        )
 
         if run_compute_stats:
             self._compute_stats(parquet_files)
@@ -1509,9 +1526,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 shape_mismatches[feat] = dataset_shapes
 
         # TODO: In the future, do some shape filling.
-        assert (
-            len(shape_mismatches) == 0
-        ), f"Shape mismatch found in datasets: {shape_mismatches}."
+        assert len(shape_mismatches) == 0, (
+            f"Shape mismatch found in datasets: {shape_mismatches}."
+        )
 
         # Missing key report with shape and dtypes.
         self.dataset_missing_features: Dict[int, Dict[str, Dict[str, Any]]] = {}
@@ -1623,9 +1640,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         # logging.info(f"[LerobotMultiDataset] Stats aggregated: {stats_aggregated}")
         for key, values in stats_aggregated.items():
             # logging.info(f"[LerobotMultiDataset] Aggregating stats for key: {key}, values: {values}")
-            assert len(values) == len(
-                self.datasets
-            ), f"Number of datasets ({len(self.datasets)}) does not match the number of values ({len(values)}) for key: {key}."
+            assert len(values) == len(self.datasets), (
+                f"Number of datasets ({len(self.datasets)}) does not match the number of values ({len(values)}) for key: {key}."
+            )
             self._stats[key] = self._aggregate_single_feature_stats(
                 values,
                 self.dataset_sampling_weights,
