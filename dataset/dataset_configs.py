@@ -82,6 +82,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         filesystem: AbstractFileSystem | None = None,
         bucket_name: str | None = None,
         episodes: List[int] | None = None,
+        nfs_dir: str | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
@@ -114,6 +115,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             meta_dict=meta_dict,
             filesystem=filesystem,
             bucket_name=bucket_name,
+            nfs_dir=nfs_dir,
         )
 
 

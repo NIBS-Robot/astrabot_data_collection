@@ -47,7 +47,7 @@ class CheckpointManager:
         
     ):
         self.max_saved_checkpoints = max_saved_checkpoints
-        self.output_dir = output_dir
+        self.output_dir = Path(output_dir) if isinstance(output_dir, str) else output_dir
         self.use_ema = use_ema
         self.saved_checkpoints = []
         self.total_steps = total_steps

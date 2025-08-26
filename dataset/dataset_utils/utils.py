@@ -1333,6 +1333,7 @@ def read_metadata_from_s3fs(path: str, fs: pfs.S3FileSystem,) -> Union[Dict[str,
         raise ValueError(f"Unsupported metadata file type: {path}")
 
     try:
+        print(f"Reading file: {path}")
         with fs.open_input_stream(path) as f:
             content = f.read().decode("utf-8")
             if file_type == "json":
@@ -1350,11 +1351,19 @@ def read_metadata_from_s3fs(path: str, fs: pfs.S3FileSystem,) -> Union[Dict[str,
         return None
 
 
-def load_ray_data_from_s3(root: str, profile_name: str) -> Tuple[Dict[str,ray.data.Dataset], Dict[str, Union[Dict, List]]]:
+def load_ray_data_from_s3(
+    root: str, 
+    profile_name: str,
+    filesystem: pfs.S3FileSystem | None = None
+) -> Tuple[Dict[str,ray.data.Dataset], Dict[str, Union[Dict, List]]]:
     """Load data from DigitalOcean to Ray dataset"""
 
     # Connect to DigitalOcean Spaces using credentials saved on Ray Cluster
-    fs, _ = get_s3_filesystem(profile_name)
+    if filesystem is None:
+        fs, _ = get_s3_filesystem(profile_name)
+    else:
+        fs = filesystem
+
     episodes = ray.data.read_json(f"{root}/{EPISODES_PATH}", filesystem=fs)
     meta = {
         "episodes": episodes.take_all(),
@@ -1391,5 +1400,6 @@ def load_ray_data_from_s3(root: str, profile_name: str) -> Tuple[Dict[str,ray.da
     filepaths = [file_info.path for file_info in fs.get_file_info(skill_selector)]
     print(f"Found {len(filepaths)} skill files: {filepaths}")
     meta["skills"] = [read_metadata_from_s3fs(filepath, fs) for filepath in filepaths]
+
 
     return episodes, meta
