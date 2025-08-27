@@ -126,14 +126,43 @@ def main():
                         # Dimensions remain the same (no rotation assumed for dimensions)
                         robot_dimensions = camera_dimensions  # Dimensions are lengths, not affected by translation
 
-                        # Pack data: detection_id, robot_center(3), robot_dims(3)
+                        # Get orientation from rotation matrix
+                        if "rotation_matrix" in detection["bbox_3d"]:
+                            # Convert rotation matrix to Euler angles (roll, pitch, yaw)
+                            rotation_matrix = detection["bbox_3d"]["rotation_matrix"]
+                            # Convert to Euler angles in ZYX order (yaw, pitch, roll)
+                            import scipy.spatial.transform as spt
+
+                            r = spt.Rotation.from_matrix(rotation_matrix)
+                            euler_angles = r.as_euler(
+                                "zyx", degrees=False
+                            )  # [yaw, pitch, roll] in radians
+                            orientation = euler_angles  # [yaw, pitch, roll]
+                        else:
+                            # Default orientation if no rotation matrix available
+                            orientation = [0.0, 0.0, 0.0]  # [yaw, pitch, roll]
+
+                        # Pack data: detection_id, robot_center(3), robot_dims(3), orientation(3)
                         detection_data.extend(
                             [
                                 detection_id,
                                 *robot_center,  # robot frame center (x, y, z)
                                 *robot_dimensions,  # robot frame dimensions (l, w, h)
+                                *orientation,  # robot frame orientation (yaw, pitch, roll) in radians
                             ]
                         )
+                        # print(
+                        #     f"  ID={detection_id} {detection['label']}: conf={detection['score']:.3f}"
+                        # )
+                        # print(
+                        #     f"    Camera frame - pos=({camera_center[0]:.2f},{camera_center[1]:.2f},{camera_center[2]:.2f}) "
+                        #     f"size=({camera_dimensions[0]:.2f},{camera_dimensions[1]:.2f},{camera_dimensions[2]:.2f})"
+                        # )
+                        # print(
+                        #     f"    Robot frame  - pos=({robot_center[0]:.2f},{robot_center[1]:.2f},{robot_center[2]:.2f}) "
+                        #     f"size=({robot_dimensions[0]:.2f},{robot_dimensions[1]:.2f},{robot_dimensions[2]:.2f}) "
+                        #     f"rot=({orientation[0]:.1f},{orientation[1]:.1f},{orientation[2]:.1f})°"
+                        # )
 
                     node.send_output("detections_3d", pa.array(detection_data))
 
@@ -155,28 +184,6 @@ def main():
                         pa.array(annotated_image.flatten()),
                         {"shape": annotated_image.shape},
                     )
-
-                    # Print detection info
-                    print(f"Found {len(detections_3d)} objects:")
-                    for detection_id, detection in enumerate(detections_3d):
-                        camera_center = detection["bbox_3d"]["center"]
-                        camera_dims = detection["bbox_3d"]["dimensions"]
-                        robot_center = transform_camera_to_robot(
-                            camera_center, transformation_matrix
-                        )
-                        robot_dims = camera_dims  # Same dimensions in both frames
-
-                        print(
-                            f"  ID={detection_id} {detection['label']}: conf={detection['score']:.3f}"
-                        )
-                        print(
-                            f"    Camera frame - pos=({camera_center[0]:.2f},{camera_center[1]:.2f},{camera_center[2]:.2f}) "
-                            f"size=({camera_dims[0]:.2f},{camera_dims[1]:.2f},{camera_dims[2]:.2f})"
-                        )
-                        print(
-                            f"    Robot frame  - pos=({robot_center[0]:.2f},{robot_center[1]:.2f},{robot_center[2]:.2f}) "
-                            f"size=({robot_dims[0]:.2f},{robot_dims[1]:.2f},{robot_dims[2]:.2f})"
-                        )
 
         elif event["id"] == "left_image" or event["id"] == "right_image":
             current_image = event["value"].to_numpy(zero_copy_only=False)
