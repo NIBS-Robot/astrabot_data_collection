@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-09 22:40:35
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-18 23:00:15
+LastEditTime: 2025-08-27 00:29:10
 FilePath: /rndcode/projects/policy_learning/script/tests/load_multi_datasets.py
 Description: 
 
@@ -72,18 +72,18 @@ def main():
     # Make datasets
     robot_setup_config = XarmDualSetupConfig(
         # data_transform=XarmDualPoints4DataCfg(),
-        ignore_feature_keys=["observation_images_left_eye", "observation_images_right_eye_masks"],
+        ignore_feature_keys=["observation_images_left_eye",],
     )
 
     dataset_config = TrainLeRobotMultiDatasetConfig(
         datasets = [TrainLeRobotDatasetConfig(root=root) for root in dataset_roots],
         # select_stats_from_datasets=[0,1],
         load_additional_info=True,
-        load_padding_mask=True,
+        # load_padding_mask=True,
         # select_stats_from_datasets=[0,1,2,3],
         load_prompt=True,
         uncommon_feature_handling='fill',
-        image_stats_preset="imagenet",
+        # image_stats_preset="imagenet",
     )
 
     training_dataset = dataset_config.build(

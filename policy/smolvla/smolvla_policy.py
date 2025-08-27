@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-19 14:47:58
+LastEditTime: 2025-08-26 21:56:29
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -272,7 +272,9 @@ class SmolVLAModel(nn.Module):
             num_vlm_layers=self.config.num_vlm_layers,
             self_attn_every_n_layers=self.config.self_attn_every_n_layers,
             expert_width_multiplier=self.config.expert_width_multiplier,
+            dtype=self.config.mixed_precision,
         )
+        logging.info(f"SmolVLM Model dtype: {next(self.vlm_with_expert.vlm.parameters()).dtype}")
         self.state_proj = nn.Linear(
             self.config.max_state_dim, self.vlm_with_expert.config.text_config.hidden_size
         )

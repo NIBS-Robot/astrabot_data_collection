@@ -56,10 +56,22 @@ class SmolVLMWithExpertModel(nn.Module):
         num_vlm_layers: int = -1,
         self_attn_every_n_layers: int = -1,
         expert_width_multiplier: float = 0.5,
+        dtype: str | None = None,
     ):
         super().__init__()
+
+        if dtype is None:
+            self.dtype = torch.float32
+        elif dtype in {"bfloat16", "bf16"}:
+            self.dtype = torch.bfloat16
+        elif dtype in {"float16", "fp16"}:
+            self.dtype = torch.float16
+        else:
+            raise ValueError(f"Invalid dtype: {self.dtype}")
+
         self.model_id = model_id
         config = AutoConfig.from_pretrained(model_id)
+        config.torch_dtype = self.dtype
         self.vlm = SmolVLMForConditionalGeneration(config=config)
         self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
@@ -116,7 +128,7 @@ class SmolVLMWithExpertModel(nn.Module):
         self.vlm = AutoModelForImageTextToText.from_pretrained(
             self.model_id,
             # device_map="auto",  # Have problem with multi-gpu training
-            torch_dtype=torch.bfloat16,
+            torch_dtype=self.dtype,
             low_cpu_mem_usage=True,
         )
         if self.set_num_vlm_layers > 0:

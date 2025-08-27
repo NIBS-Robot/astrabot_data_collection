@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-26 16:35:51
+LastEditTime: 2025-08-26 19:47:58
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate_fsdp.py
 Description: Distributed training with Accelerate.
 '''
@@ -129,11 +129,11 @@ def main(cfg: TrainPipelineConfig):
             "NONE": None,
         }
 
-        auto_wrap_policy = None
-        if cfg.fsdp.auto_wrap_policy == "size":
-            auto_wrap_policy = size_based_auto_wrap_policy(
-                min_num_params=cfg.fsdp.min_params
-            )
+        # auto_wrap_policy = None
+        # if cfg.fsdp.auto_wrap_policy == "size":
+        #     auto_wrap_policy = size_based_auto_wrap_policy(
+        #         min_num_params=cfg.fsdp.min_params
+        #     )
 
         fsdp_plugin = FullyShardedDataParallelPlugin(
             sharding_strategy=sharding_map.get(cfg.fsdp.sharding_strategy, ShardingStrategy.FULL_SHARD),
@@ -142,7 +142,7 @@ def main(cfg: TrainPipelineConfig):
             use_orig_params=cfg.fsdp.use_orig_params,
             sync_module_states=cfg.fsdp.sync_module_states,
             limit_all_gathers=cfg.fsdp.limit_all_gathers,
-            auto_wrap_policy=auto_wrap_policy,
+            auto_wrap_policy=cfg.fsdp.auto_wrap_policy,
         )
 
     accelerator = accelerate.Accelerator(

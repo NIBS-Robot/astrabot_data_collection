@@ -72,7 +72,15 @@ class EvalConfig:
 
 @dataclass(frozen=True)
 class DataloaderConfig:
-    batch_size: int = 16
+    """
+    The `batch size` for each process.
+
+    If `global_batch_size` is set and using distributed training,
+    the batch size for each process will be
+    `global_batch_size` / `world_size` and override `batch_size`.
+    """
+    batch_size: int | None = None
+    global_batch_size: int | None = None
     num_workers: int = 8
     shuffle: bool = True
     pin_memory: bool = True
@@ -180,7 +188,7 @@ class FSDPConfig:
     use_orig_params: bool = True
     sync_module_states: bool = True
     limit_all_gathers: bool = False
-    auto_wrap_policy: str | None = "size"
+    auto_wrap_policy: str | None = "size_based_wrap"  # "size_based_wrap" or "transformer_based_wrap"
     min_params: int = 10_000_000
     activation_checkpointing: bool = False
 
@@ -218,6 +226,8 @@ class TrainPipelineConfig(HubMixin):
     long_horizon_training: bool = False
 
     # EMA decay rate (0 to disable EMA)
+    # FSDP configuration
+    fsdp: FSDPConfig = field(default_factory=FSDPConfig)
     ema: EMAConfig = field(default_factory=EMAConfig)
 
     gradient_accumulate_every: int = 1
@@ -243,8 +253,6 @@ class TrainPipelineConfig(HubMixin):
     ray_job: RayJobConfig = field(default_factory=RayJobConfig)
 
     data_sync: DataSyncConfig = field(default_factory=DataSyncConfig)
-    # FSDP configuration
-    fsdp: FSDPConfig = field(default_factory=FSDPConfig)
 
     def __post_init__(self):
         self.checkpoint_path = None

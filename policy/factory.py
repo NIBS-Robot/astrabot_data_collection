@@ -35,6 +35,7 @@ POLICY_CLASS_PATHS = {
     "pi0_jax": "policy_learning.policy.pi0_jax.pi0_base_policy:Pi0JaxPolicy",
     "smolvla": "policy_learning.policy.smolvla.smolvla_policy:SmolVLAPolicy",
     "diffpo_vit_dit": "policy_learning.policy.diffpo.vithf_dit_policy:DiffPoViTDiTPolicy",
+    "diffpo_vitmae_dit": "policy_learning.policy.diffpo.vitmae_dit_policy:DiffPoViTMAEDiTPolicy",
 }
 
 

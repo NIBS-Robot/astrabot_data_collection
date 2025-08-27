@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-26 11:54:48
+LastEditTime: 2025-08-26 23:02:53
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
 Description: Distributed training with Accelerate.
 '''
@@ -110,9 +110,7 @@ def main(cfg: TrainPipelineConfig):
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
         step_scheduler_with_optimizer=False,  # A fix to the stepping logic as accelerate might make this thread-unsafe.
-        mixed_precision="bf16"
-        if cfg.policy.use_amp
-        else "no",  # Explicitly set mixed precision
+        mixed_precision=cfg.policy.mixed_precision if cfg.policy.use_amp else "no",
     )
 
     # Make the dataset:
@@ -213,11 +211,22 @@ def main(cfg: TrainPipelineConfig):
         dataset.cache_video()
     accelerator.wait_for_everyone()
 
+    # Get world size to calculate the local batch size
+    if cfg.dataloader.global_batch_size is not None:
+        world_size = accelerator.num_processes
+        local_batch_size = cfg.dataloader.global_batch_size // world_size
+        logging.info(f"Local batch size: {local_batch_size} (global batch size: {cfg.dataloader.global_batch_size} / {world_size})")
+    elif cfg.dataloader.batch_size is not None:
+        local_batch_size = cfg.dataloader.batch_size
+        logging.info(f"Local batch size: {local_batch_size}")
+    else:
+        raise ValueError("Either global_batch_size or batch_size must be set.")
+
     # Create dataloader
     dataloader = DataLoader(
         dataset,
         num_workers=cfg.dataloader.num_workers,
-        batch_size=cfg.dataloader.batch_size,
+        batch_size=local_batch_size,
         shuffle=cfg.dataloader.shuffle,
         sampler=None,  # TODO: Add sampler.
         pin_memory=device.type != "cpu",

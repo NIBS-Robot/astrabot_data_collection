@@ -82,6 +82,7 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # `use_amp` determines whether to use Automatic Mixed Precision (AMP) for training and evaluation. With AMP,
     # automatic gradient scaling is used.
     use_amp: bool = False
+    mixed_precision: str | None = None
 
     # Override the data transforms set in robot_setup_configs,
     # if you are not happy with the default ones.
