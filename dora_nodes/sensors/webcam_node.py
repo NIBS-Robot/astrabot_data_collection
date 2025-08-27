@@ -96,8 +96,6 @@ if __name__ == "__main__":
                 2,
                 1,
             )
-        else:
-            frame = cv2.resize(frame, (CAMERA_WIDTH, CAMERA_HEIGHT))
 
         image, meta = DoraImageCodec.encode_array(
             frame, encoding=RGB8(), src_color_format="bgr"
