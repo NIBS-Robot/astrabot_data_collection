@@ -211,13 +211,22 @@ class LeRobotDatasetMetadata:
     def state_keys(self) -> list[str]:
         """Keys to access state modalities."""
         # This is the keys to access state modalities
-        return [key for key in self.features.keys() if key.startswith(OBS_STATE_PREFIX)]
+        return [
+            key
+            for key in self.features.keys()
+            if key.startswith(OBS_STATE_PREFIX)
+        ]
 
     @property
     def pose_keys(self) -> list[str]:
         """Keys to access pose modalities."""
         # This is the keys to access pose modalities
-        return [key for key in self.features.keys() if key.startswith(OBS_STATE_POSE)]
+        return [
+            key
+            for key in self.features.keys()
+            # HACK: This is a hack for UMI stuff. Should be removed if tested not needed.
+            if key.startswith(OBS_STATE_POSE) and "wrt" not in key
+        ]
 
     # @property
     # def pose_repr(self) -> str:
