@@ -17,7 +17,7 @@ import numpy as np
 import pyarrow as pa
 import cv2
 
-cv2.namedWindow("annotated_image", cv2.WINDOW_NORMAL)
+# cv2.namedWindow("annotated_image", cv2.WINDOW_NORMAL)
 import os
 import json
 from robot_common.utils.ThreeD_bbox import Object3DDetector, draw_3d_bbox_on_image
@@ -107,15 +107,15 @@ def main():
 
                 # Use prompt-based detection
                 prompt = "flower pot. pink bowl."  # Can be made configurable
-                
+
                 # Convert camera matrix to the expected camera_intrinsics format
                 camera_intrinsics = {
                     "fx": float(camera_matrix[0, 0]),
                     "fy": float(camera_matrix[1, 1]),
                     "ppx": float(camera_matrix[0, 2]),
-                    "ppy": float(camera_matrix[1, 2])
+                    "ppy": float(camera_matrix[1, 2]),
                 }
-                
+
                 detections_3d = detector.detect_3d_objects(
                     pil_image, current_depth, camera_intrinsics, prompt
                 )
@@ -138,33 +138,32 @@ def main():
 
                         # Get orientation from rotation matrix
                         if "rotation_matrix" in detection["bbox_3d"]:
-                            # Convert rotation matrix to Euler angles (roll, pitch, yaw)
+                            # Convert rotation matrix to quaternion
                             rotation_matrix = detection["bbox_3d"]["rotation_matrix"]
-                            # Convert to Euler angles in ZYX order (yaw, pitch, roll)
                             import scipy.spatial.transform as spt
 
                             r = spt.Rotation.from_matrix(rotation_matrix)
-                            euler_angles = r.as_euler(
-                                "zyx", degrees=False
-                            )  # [yaw, pitch, roll] in radians
-                            orientation = euler_angles  # [yaw, pitch, roll]
+                            quaternion = (
+                                r.as_quat()
+                            )  # [x, y, z, w] format (scalar last)
+                            orientation = quaternion  # [x, y, z, w]
                         else:
-                            # Default orientation if no rotation matrix available
-                            orientation = [0.0, 0.0, 0.0]  # [yaw, pitch, roll]
+                            # Default orientation if no rotation matrix available (identity quaternion)
+                            orientation = [0.0, 0.0, 0.0, 1.0]  # [x, y, z, w]
 
-                        # Pack data: detection_id, robot_center(3), robot_dims(3), orientation(3)
+                        # Pack data: detection_id, robot_center(3), robot_dims(3), orientation(4)
                         detection_data.extend(
                             [
                                 detection_id,
                                 *robot_center,  # robot frame center (x, y, z)
                                 *robot_dimensions,  # robot frame dimensions (l, w, h)
-                                *orientation,  # robot frame orientation (yaw, pitch, roll) in radians
+                                *orientation,  # robot frame orientation (x, y, z, w) quaternion
                             ]
                         )
                         print(
                             f"    Robot frame  - pos=({robot_center[0]:.2f},{robot_center[1]:.2f},{robot_center[2]:.2f}) "
                             f"size=({robot_dimensions[0]:.2f},{robot_dimensions[1]:.2f},{robot_dimensions[2]:.2f}) "
-                            f"rot=({orientation[0]:.1f},{orientation[1]:.1f},{orientation[2]:.1f})°"
+                            f"quat=({orientation[0]:.3f},{orientation[1]:.3f},{orientation[2]:.3f},{orientation[3]:.3f})"
                         )
 
                     node.send_output("detections_3d", pa.array(detection_data))
