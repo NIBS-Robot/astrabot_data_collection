@@ -17,7 +17,7 @@ import numpy as np
 import pyarrow as pa
 import cv2
 
-# cv2.namedWindow("annotated_image", cv2.WINDOW_NORMAL)
+cv2.namedWindow("annotated_image", cv2.WINDOW_NORMAL)
 import os
 import json
 from robot_common.utils.ThreeD_bbox import Object3DDetector, draw_3d_bbox_on_image
@@ -106,8 +106,17 @@ def main():
 
                 # Use prompt-based detection
                 prompt = "flower pot. pink bowl."  # Can be made configurable
+                
+                # Convert camera matrix to the expected camera_intrinsics format
+                camera_intrinsics = {
+                    "fx": float(camera_matrix[0, 0]),
+                    "fy": float(camera_matrix[1, 1]),
+                    "ppx": float(camera_matrix[0, 2]),
+                    "ppy": float(camera_matrix[1, 2])
+                }
+                
                 detections_3d = detector.detect_3d_objects(
-                    pil_image, current_depth, camera_matrix, prompt
+                    pil_image, current_depth, camera_intrinsics, prompt
                 )
 
                 if detections_3d:
@@ -168,7 +177,7 @@ def main():
 
                     # Send annotated image
                     annotated_image = draw_3d_bbox_on_image(
-                        current_image, detections_3d, camera_matrix
+                        current_image, detections_3d, camera_intrinsics
                     )
                     if visualize:
                         # Convert RGB to BGR for OpenCV display (cv2.imshow expects BGR)

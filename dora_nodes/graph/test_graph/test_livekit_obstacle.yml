@@ -2,15 +2,15 @@ nodes:
   - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: ../../../target/release/livekit-bridge
+      source: ../../../../../target/release/livekit-bridge
       inputs:
         tick: dora/timer/millis/33
         stop: keyboard/esc
         video_images_left_eye: head_camera/left_image
         video_images_right_eye: zed_object_detection/annotated_image
-        video_images_chest: fisheye_camera/image
-        video_images_left_wrist: left_wrist_camera/image
-        video_images_right_wrist: right_wrist_camera/image
+        # video_images_chest: fisheye_camera/image
+        # video_images_left_wrist: left_wrist_camera/image
+        # video_images_right_wrist: right_wrist_camera/image
         # # These states are got during action execution.
         data_states_joint_angle_left: control_left/joint_angle
         data_states_joint_angle_right: control_right/joint_angle
@@ -18,12 +18,12 @@ nodes:
         data_states_ee_pose_right: control_right/ee_pose
         data_states_gripper_position_left: control_left/gripper_position
         data_states_gripper_position_right: control_right/gripper_position
-        data_obs_buffer: data_buffer/obs_dict_remote
+        # data_obs_buffer: data_buffer/obs_dict_remote
         data_obstacle: zed_object_detection/detections_3d
         # Action from teleop.
         # data_actions_left: control_left/action
         # data_actions_right: control_right/action
-        data_boardcast: recorder/data_collection_instruction
+        # data_boardcast: recorder/data_collection_instruction
         # data_recording_started:
         # publisher
         #publisher_attributes: publisher_converter/publisher_attribute
@@ -41,7 +41,7 @@ nodes:
 
   - id: teleop
     custom:
-      source: ../node/teleop/teleop_livekit_node.py
+      source: ../../../../robot_data_collection/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
@@ -87,7 +87,6 @@ nodes:
       # Function States
         - Function_Calibrate
         - Function_CurrentMode
-
         - Fun_status_corrected
         - Fun_status_abort
         - Fun_status_smooth
@@ -97,7 +96,7 @@ nodes:
   # ==========Control Node==========
   - id: control_left
     custom:
-      source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
+      source: ../../../robot_setups/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop/Action_L
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -113,7 +112,7 @@ nodes:
         TELEOP_MODE: 1
   - id: control_right
     custom:
-      source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
+      source: ../../../robot_setups/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop/Action_R
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
@@ -169,7 +168,7 @@ nodes:
     custom:
       source: ../../perception/3D_bbox_node.py
       inputs:
-        tick: dora/timer/millis/67
+        tick: dora/timer/millis/33
         right_image: head_camera/raw_right_image
         depth: head_camera/depth
         stop: keyboard/esc
@@ -178,4 +177,4 @@ nodes:
         - detections_3d
       envs:
         VISUALIZE: 1
-        CAMERA_CONFIG_PATH: ../../utils/camera_config.json
+        CAMERA_CONFIG_PATH: /home/zhexin/workspace/rndcode/projects/robot_common/utils/zed_mini_extrinsic.json
