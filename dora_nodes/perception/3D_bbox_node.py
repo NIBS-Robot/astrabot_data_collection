@@ -21,6 +21,7 @@ import cv2
 import os
 import json
 from robot_common.utils.ThreeD_bbox import Object3DDetector, draw_3d_bbox_on_image
+from robot_common.utils.dora import DoraImageCodec, RGB8
 
 
 def load_camera_config(config_path: str):
@@ -151,18 +152,11 @@ def main():
                                 *orientation,  # robot frame orientation (yaw, pitch, roll) in radians
                             ]
                         )
-                        # print(
-                        #     f"  ID={detection_id} {detection['label']}: conf={detection['score']:.3f}"
-                        # )
-                        # print(
-                        #     f"    Camera frame - pos=({camera_center[0]:.2f},{camera_center[1]:.2f},{camera_center[2]:.2f}) "
-                        #     f"size=({camera_dimensions[0]:.2f},{camera_dimensions[1]:.2f},{camera_dimensions[2]:.2f})"
-                        # )
-                        # print(
-                        #     f"    Robot frame  - pos=({robot_center[0]:.2f},{robot_center[1]:.2f},{robot_center[2]:.2f}) "
-                        #     f"size=({robot_dimensions[0]:.2f},{robot_dimensions[1]:.2f},{robot_dimensions[2]:.2f}) "
-                        #     f"rot=({orientation[0]:.1f},{orientation[1]:.1f},{orientation[2]:.1f})°"
-                        # )
+                        print(
+                            f"    Robot frame  - pos=({robot_center[0]:.2f},{robot_center[1]:.2f},{robot_center[2]:.2f}) "
+                            f"size=({robot_dimensions[0]:.2f},{robot_dimensions[1]:.2f},{robot_dimensions[2]:.2f}) "
+                            f"rot=({orientation[0]:.1f},{orientation[1]:.1f},{orientation[2]:.1f})°"
+                        )
 
                     node.send_output("detections_3d", pa.array(detection_data))
 
@@ -178,11 +172,16 @@ def main():
                         cv2.imshow("annotated_image", annotated_image_bgr)
                         if cv2.waitKey(1) & 0xFF == ord("q"):
                             break
-
+                    # Send annotated image
+                    annotated_image_data, annotated_image_meta = (
+                        DoraImageCodec.encode_array(
+                            annotated_image, encoding=RGB8(), src_color_format="rgb"
+                        )
+                    )
                     node.send_output(
                         "annotated_image",
-                        pa.array(annotated_image.flatten()),
-                        {"shape": annotated_image.shape},
+                        annotated_image_data,
+                        metadata=annotated_image_meta,
                     )
 
         elif event["id"] == "left_image" or event["id"] == "right_image":
