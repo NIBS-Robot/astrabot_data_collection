@@ -227,7 +227,7 @@ class DiffPoViTDiTConfig(PreTrainedConfig):
             model_type="facebook/dinov3-vitb16-pretrain-lvd1689m",
             tune_vision_encoder=True,
             tune_projection_layer=True,
-            output_projection_dim=None,  # No projection.
+            output_projection_dim=768,  # No projection.
         )
     )
 
