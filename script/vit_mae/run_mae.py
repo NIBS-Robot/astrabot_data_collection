@@ -1,13 +1,22 @@
 """
+Author: Si-Yuan Huang siyuan.huang@astrabot.com
+Date: 2025-08-20 17:26:56
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-28 17:31:00
+FilePath: /rndcode/projects/policy_learning/script/vit_mae/run_mae.py
+Description: 
+
 python vit_mae/run_mae.py --overwrite_output_dir \
-    --model_name_or_path facebook/vit-mae-base \
+    --model_name_or_path=facebook/vit-mae-base \
     --wandb_project="vit_mae" \
     --log_predictions True \
+    --no_cuda False \
+    --dataloader_num_workers 10 \
     --dataset_name imagefolder \
-    --train_dir dataset_mae \
+    --train_dir data/packing_frames \
     --remove_unused_columns False \
     --label_names pixel_values \
-    --output_dir ./vit-mae-xarm \
+    --output_dir ./mae_packing0805-0806 \
     --mask_ratio 0.75 \
     --norm_pix_loss \
     --do_train \
@@ -18,7 +27,7 @@ python vit_mae/run_mae.py --overwrite_output_dir \
     --num_train_epochs 800 \
     --warmup_ratio 0.05 \
     --per_device_train_batch_size 256 \
-    --per_device_eval_batch_size 8 \
+    --per_device_eval_batch_size 64 \
     --logging_strategy steps \
     --logging_steps 10 \
     --eval_strategy epoch \
@@ -45,6 +54,12 @@ from torchvision.transforms import (
     RandomHorizontalFlip,
     RandomResizedCrop,
     ToTensor,
+    ColorJitter,
+    RandomRotation,
+    RandomAdjustSharpness,
+    RandomAutocontrast,
+    RandomChoice,
+    RandomErasing,
 )
 from torchvision.transforms.functional import InterpolationMode
 
@@ -252,16 +267,14 @@ class CustomTrainingArguments(TrainingArguments):
     )
     num_log_images: int = field(
         default=9,
-        metadata={
-            "help": "Number of images to include when logging visuals to wandb."
-        },
+        metadata={"help": "Number of images to include when logging visuals to wandb."},
     )
 
 
 def visualize_3x3_grid(original_images, reconstructed_images, step):
     """
     Visualize 9 images in a 3x3 grid for both original and reconstructed images side by side.
-    
+
     Args:
         original_images: numpy array of shape (9, 224, 224, 3) with values in [0, 255]
         reconstructed_images: numpy array of shape (9, 224, 224, 3) with values in [0, 255]
@@ -269,53 +282,59 @@ def visualize_3x3_grid(original_images, reconstructed_images, step):
     """
     plt.close()
     if len(original_images) != 9 or len(reconstructed_images) != 9:
-        print(f"Warning: Expected 9 images, got {len(original_images)} original and {len(reconstructed_images)} reconstructed")
+        print(
+            f"Warning: Expected 9 images, got {len(original_images)} original and {len(reconstructed_images)} reconstructed"
+        )
         return
-    
+
     # Create figure with 2 subplots side by side (original and reconstructed)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 8))
-    
+
     # Create 3x3 grid for original images
-    original_grid = np.zeros((3*224, 3*224, 3), dtype=np.uint8)
+    original_grid = np.zeros((3 * 224, 3 * 224, 3), dtype=np.uint8)
     for i in range(3):
         for j in range(3):
             idx = i * 3 + j
-            original_grid[i*224:(i+1)*224, j*224:(j+1)*224, :] = original_images[idx]
-    
-    # Create 3x3 grid for reconstructed images  
-    reconstructed_grid = np.zeros((3*224, 3*224, 3), dtype=np.uint8)
+            original_grid[i * 224 : (i + 1) * 224, j * 224 : (j + 1) * 224, :] = (
+                original_images[idx]
+            )
+
+    # Create 3x3 grid for reconstructed images
+    reconstructed_grid = np.zeros((3 * 224, 3 * 224, 3), dtype=np.uint8)
     for i in range(3):
         for j in range(3):
             idx = i * 3 + j
-            reconstructed_grid[i*224:(i+1)*224, j*224:(j+1)*224, :] = reconstructed_images[idx]
-    
+            reconstructed_grid[i * 224 : (i + 1) * 224, j * 224 : (j + 1) * 224, :] = (
+                reconstructed_images[idx]
+            )
+
     # Display original images grid
     ax1.imshow(original_grid)
-    ax1.set_title("Original Images (3x3 Grid)", fontsize=16, fontweight='bold')
-    ax1.axis('off')
-    
+    ax1.set_title("Original Images (3x3 Grid)", fontsize=16, fontweight="bold")
+    ax1.axis("off")
+
     # Add grid lines for original
     for i in range(1, 3):
-        ax1.axhline(y=i*224, color='white', linewidth=2)
-        ax1.axvline(x=i*224, color='white', linewidth=2)
-    
+        ax1.axhline(y=i * 224, color="white", linewidth=2)
+        ax1.axvline(x=i * 224, color="white", linewidth=2)
+
     # Display reconstructed images grid
     ax2.imshow(reconstructed_grid)
-    ax2.set_title("Reconstructed Images (3x3 Grid)", fontsize=16, fontweight='bold')
-    ax2.axis('off')
-    
+    ax2.set_title("Reconstructed Images (3x3 Grid)", fontsize=16, fontweight="bold")
+    ax2.axis("off")
+
     # Add grid lines for reconstructed
     for i in range(1, 3):
-        ax2.axhline(y=i*224, color='white', linewidth=2)
-        ax2.axvline(x=i*224, color='white', linewidth=2)
-    
+        ax2.axhline(y=i * 224, color="white", linewidth=2)
+        ax2.axvline(x=i * 224, color="white", linewidth=2)
+
     plt.tight_layout()
-    
+
     # Save the figure
-    filename = f'mae_comparison_step_{step}.png'
-    plt.savefig(filename, dpi=150, bbox_inches='tight')
+    filename = f"mae_comparison_step_{step}.png"
+    plt.savefig(filename, dpi=150, bbox_inches="tight")
     print(f"Saved visualization to {filename}")
-    
+
     # # Show the plot
     # plt.show()
     # Get the plot as a numpy array
@@ -362,7 +381,7 @@ class WandbImageLoggerCallback(TrainerCallback):
 
         # Store original training mode
         original_mode = model.training
-        
+
         with torch.no_grad():
             count = min(self.num_images, len(self.dataset))
             samples = [self.dataset[i] for i in range(count)]
@@ -372,30 +391,32 @@ class WandbImageLoggerCallback(TrainerCallback):
             pixel_values = torch.stack(
                 [s["pixel_values"] for s in samples]
             )  # (N, C, H, W), normalized
-            
+
             # Move to model's device
             device = next(model.parameters()).device
             pixel_values = pixel_values.to(device)
-            
+
             # Get model predictions
             model.eval()
             outputs = model(pixel_values)
             # print(outputs)
-            
+
             # Get reconstructed images from model output
             # MAE output contains 'logits' which are the reconstructed patches
-            if hasattr(outputs, 'logits'):
+            if hasattr(outputs, "logits"):
                 reconstructed = outputs.logits
-            elif hasattr(outputs, 'reconstruction'):
+            elif hasattr(outputs, "reconstruction"):
                 reconstructed = outputs.reconstruction
             else:
                 # Fallback: try to find reconstruction in output dict
-                reconstructed = getattr(outputs, 'last_hidden_state', pixel_values)
-            
+                reconstructed = getattr(outputs, "last_hidden_state", pixel_values)
+
             # Denormalize for visualization
-            mean = torch.tensor(self.image_processor.image_mean).view(-1, 1, 1).to(device)
+            mean = (
+                torch.tensor(self.image_processor.image_mean).view(-1, 1, 1).to(device)
+            )
             std = torch.tensor(self.image_processor.image_std).view(-1, 1, 1).to(device)
-            
+
             # Original images
             original_images = pixel_values * std + mean
             original_images = original_images.clamp(0, 1)
@@ -406,28 +427,28 @@ class WandbImageLoggerCallback(TrainerCallback):
                 .cpu()
                 .numpy()
             )
-            
+
             # For MAE, we need to unpatchify the reconstruction
             # The reconstruction is in patch format, need to convert back to image
-            if hasattr(model, 'unpatchify') and reconstructed.dim() == 3:
+            if hasattr(model, "unpatchify") and reconstructed.dim() == 3:
                 # reconstructed shape: (batch_size, num_patches, patch_size^2 * channels)
                 reconstructed_images = model.unpatchify(reconstructed)
             else:
                 # If already in image format or can't unpatchify
                 reconstructed_images = reconstructed
-                
+
             # Ensure reconstructed images are in the right format
             if reconstructed_images.shape != pixel_values.shape:
                 # Try to reshape or interpolate to match
                 print(f"Reconstructed images shape: {reconstructed_images.shape}")
                 print(f"Pixel values shape: {pixel_values.shape}")
                 reconstructed_images = torch.nn.functional.interpolate(
-                    reconstructed_images, 
-                    size=pixel_values.shape[-2:], 
-                    mode='bilinear', 
-                    align_corners=False
+                    reconstructed_images,
+                    size=pixel_values.shape[-2:],
+                    mode="bilinear",
+                    align_corners=False,
                 )
-            
+
             # Denormalize reconstructed images
             reconstructed_images = reconstructed_images * std + mean
             reconstructed_images = reconstructed_images.clamp(0, 1)
@@ -448,14 +469,12 @@ class WandbImageLoggerCallback(TrainerCallback):
         #     wandb.Image(img, caption=f"reconstructed_{i}")
         #     for i, img in enumerate(reconstructed_uint8)
         # ]
-        
+
         # Create 3x3 grid visualization
         fig = visualize_3x3_grid(original_uint8, reconstructed_uint8, state.global_step)
         # Log the plot as a wandb image
-        wandb.log({
-            "mae_comparison": wandb.Image(fig)
-        }, step=int(state.global_step))
-        
+        wandb.log({"mae_comparison": wandb.Image(fig)}, step=int(state.global_step))
+
         # Restore original training mode
         model.train(original_mode)
 
@@ -502,6 +521,22 @@ def main():
     logger.warning(
         f"Process rank: {training_args.local_rank}, device: {training_args.device}, n_gpu: {training_args.n_gpu}, "
         + f"distributed training: {training_args.parallel_mode.value == 'distributed'}, 16-bits training: {training_args.fp16}"
+    )
+
+    # Debug GPU availability
+    import torch
+
+    logger.warning(f"PyTorch CUDA available: {torch.cuda.is_available()}")
+    logger.warning(f"PyTorch CUDA device count: {torch.cuda.device_count()}")
+    if torch.cuda.is_available():
+        logger.warning(
+            f"GPU devices: {[torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]}"
+        )
+    logger.warning(
+        f"Training args use_cpu: {getattr(training_args, 'use_cpu', 'Not set')}"
+    )
+    logger.warning(
+        f"Training args no_cuda: {getattr(training_args, 'no_cuda', 'Not set')}"
     )
     logger.info(f"Training/evaluation parameters {training_args}")
 
@@ -643,7 +678,31 @@ def main():
                 size, scale=(0.2, 1.0), interpolation=InterpolationMode.BICUBIC
             ),
             RandomHorizontalFlip(),
+            # Geometric augmentations
+            RandomRotation(degrees=5, interpolation=InterpolationMode.BILINEAR),
+            # Random 90-degree rotations (0, 90, 180, 270 degrees)
+            RandomChoice(
+                [
+                    Lambda(lambda x: x),  # 0 degrees (no rotation)
+                    Lambda(lambda x: x.rotate(90, expand=True)),  # 90 degrees
+                    Lambda(lambda x: x.rotate(180, expand=True)),  # 180 degrees
+                    Lambda(lambda x: x.rotate(270, expand=True)),  # 270 degrees
+                ]
+            ),
+            # Color augmentations - apply with some probability
+            ColorJitter(
+                brightness=0.2,  # ±20% brightness variation
+                contrast=0.2,  # ±20% contrast variation
+                saturation=0.2,  # ±20% saturation variation
+                hue=0.1,  # ±10% hue variation (±36 degrees)
+            ),
+            # Additional augmentations with probability
+            RandomAdjustSharpness(sharpness_factor=2, p=0.3),
+            RandomAutocontrast(p=0.2),
+            # GaussianBlur(kernel_size=3, sigma=(0.1, 2.0)),
             ToTensor(),
+            # Tensor-based augmentations (applied after ToTensor)
+            RandomErasing(p=0.1, scale=(0.02, 0.20), ratio=(0.3, 3.3)),
             Normalize(mean=image_processor.image_mean, std=image_processor.image_std),
         ]
     )
