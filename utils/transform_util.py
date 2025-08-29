@@ -338,7 +338,7 @@ class Transform(object):
 
         Args:
             ee (np.ndarray): (3,): ee translation point.
-            center (np.ndarray): (3,): center point of gripper. z axis determined by (center - ee).
+            center (np.ndarray): (3,): center point of the gripper. z axis determined by (center - ee).
             y (np.ndarray): (3,): y axis positive direction. Eg for aarm, it's (gripper right - gripper left).
         """
         # ee_pos = np.asarray(ee_pos)
