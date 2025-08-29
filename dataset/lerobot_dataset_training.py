@@ -526,19 +526,19 @@ class LeRobotSingleDataset(BaseDataset):
                 rel_path = self.root.relative_to(Path(self.nfs_dir))
             else:
                 rel_path = self.root
-            root_path = Path(f"s3://{self.bucket_name}") / rel_path
+            root_path = f"s3://{self.bucket_name}/{str(rel_path)}"
         else:
-            root_path = self.root
+            root_path = str(self.root)
         
         if self.episodes is None:
             # Load the entire dataset.
-            path = root_path / "data"
+            path = f"{root_path}/data"
             storage_options = self.filesystem.storage_options["storage_options"] if self.filesystem is not None else None
             hf_dataset = load_dataset("parquet", data_dir=path, split="train", storage_options=storage_options)
         else:
             # Load the selected episodes - used to exclude discarded episodes.
             files = [
-                root_path / self.meta.get_data_file_path(ep_idx)
+                f"{root_path}/{self.meta.get_data_file_path(ep_idx)}"
                 for ep_idx in self.episodes
             ]
             storage_options = self.filesystem.storage_options["storage_options"] if self.filesystem is not None else None
