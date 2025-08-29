@@ -148,23 +148,7 @@ class TeleopAllInOneNode:
             "Signal_Mode",
         }
 
-        self.prev_button_state = {
-            # "Button_A": None,
-            # "Button_B": None,
-            # "Button_X": None,
-            # "Button_Y": None,
-            # "Button_RJS": None,
-            # "Button_LJS": None,
-            # "Button_Touch_A": None,
-            # "Button_Touch_B": None,
-            # "Button_Touch_X": None,
-            # "Button_Touch_Y": None,
-            # "Button_Touch_RJS": None,
-            # "Button_Touch_LJS": None,
-            # "Button_Touch_IndexTrigger_R": None,
-            # "Button_Touch_IndexTrigger_L": None,
-            # "Function_Calibrate": None,
-        }
+        self.prev_button_state = {}
 
         self.prev_key_state = {
             "Function_JS_DPad_right": "0",
@@ -193,20 +177,21 @@ class TeleopAllInOneNode:
                             if data_name.startswith("Signal_Mode"):
                                 self.signal_mode = data[data_name]
                             elif data_name.startswith("Button"):
-                                if (
-                                    data[data_name]
-                                    is not self.prev_button_state[self.parse_topic(data_name)]
+                                parsed_topic = self.parse_topic(data_name)
+                                if data[data_name] is not self.prev_button_state.get(
+                                    parsed_topic, False
                                 ):
                                     print(
-                                        f"[Teleop] {self.parse_topic(data_name)} changed to {data[data_name]}"
+                                        f"[Teleop] {parsed_topic} changed to {data[data_name]}"
                                     )
                                     self.send_output(data_name, [data[data_name]])
-                                    self.prev_button_state[self.parse_topic(data_name)] = data[data_name]
+                                    self.prev_button_state[parsed_topic] = data[
+                                        data_name
+                                    ]
                             elif data_name.startswith("Action_R"):
-                                new_is_valid = (
-                                    data["Axis_HandTrigger_R"] >= 0.5
-                                    and data["isSafe_R"]
-                                )
+                                new_is_valid = data.get(
+                                    "Axis_HandTrigger_R", 0.0
+                                ) >= 0.5 and data.get("isSafe_R", False)
                                 # print(f"[Teleop] Action_R: {data[data_name]}")
                                 self.is_valid["Action_R"] = new_is_valid
                                 self.send_output(
@@ -219,10 +204,9 @@ class TeleopAllInOneNode:
                                     },
                                 )
                             elif data_name.startswith("Action_L"):
-                                self.is_valid["Action_L"] = (
-                                    data["Axis_HandTrigger_L"] >= 0.5
-                                    and data["isSafe_L"]
-                                )
+                                self.is_valid["Action_L"] = data.get(
+                                    "Axis_HandTrigger_L", 0.0
+                                ) >= 0.5 and data.get("isSafe_L", False)
                                 self.send_output(
                                     data_name,
                                     [data[data_name]],
@@ -233,7 +217,9 @@ class TeleopAllInOneNode:
                                     },
                                 )
                             elif data_name.startswith("isActive_Head"):
-                                self.is_valid["Action_Head"] = data["isActive_Head"]
+                                self.is_valid["Action_Head"] = data.get(
+                                    "isActive_Head", False
+                                )
                             elif data_name.startswith("Action_Head"):
                                 self.send_output(
                                     data_name,
@@ -280,9 +266,9 @@ class TeleopAllInOneNode:
             return self.last_frame_data
 
     def send_js_dpad(self, data, data_name):
-        current_data = data[data_name]
+        current_data = data.get(data_name, 0)
         side = data_name.split("_")[-1]
-        if self.prev_key_state[data_name] != current_data:
+        if self.prev_key_state.get(data_name, "0") != current_data:
             if current_data == 1:  # RJS push left
                 self.send_output(f"JS_{side}_push_left", [0])
                 print(self.parse_topic(f"JS_{side}_push_left"))
@@ -310,10 +296,14 @@ class TeleopAllInOneNode:
         self.frame_queue.append(frame.data.copy())
 
     def parse_output_list(self):
-        for node in self.node.dataflow_descriptor()["nodes"]:
-            if node["id"] == "teleop":
-                self.output_list = node["custom"]["outputs"]
-                return
+        try:
+            for node in self.node.dataflow_descriptor().get("nodes", []):
+                if node.get("id") == "teleop":
+                    self.output_list = node.get("custom", {}).get("outputs")
+                    return
+        except Exception as e:
+            print(f"[Teleop] Error parsing output list: {e}")
+
         print(
             f"[Teleop] Please set the teleop node id to 'teleop' to avoid unexpected warnings"
         )
