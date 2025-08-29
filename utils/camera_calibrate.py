@@ -288,7 +288,7 @@ def main(target_type=TARGET_APRILTAG):
     calibrator = HandEyeCalibrator(camera_matrix, dist_coeffs, target_type)
 
     # Calibration data paths
-    base_path = "/home/qtus/calibration_data"
+    base_path = "/home/qtus/Downloads/calibration_data"
 
     # Target-specific parameters
     if target_type == TARGET_APRILTAG:

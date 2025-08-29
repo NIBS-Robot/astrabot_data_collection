@@ -295,7 +295,7 @@ def draw_3d_bbox_on_image(image, detections_3d, camera_intrinsics):
         if "corners" in bbox_3d and bbox_3d["corners"] is not None:
             # Use the oriented corners from PCA
             corners_3d_world = bbox_3d["corners"]
-            print(f"corners_3d_world: {corners_3d_world}")
+            # print(f"corners_3d_world: {corners_3d_world}")
         else:
             # Fallback to axis-aligned corners
             dx, dy, dz = dimensions / 2
