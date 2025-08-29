@@ -25,6 +25,9 @@ from robot_common.constants import (
     PROMPT_PREFIX,
     OBS_IMAGE_PREFIX,
 )
+from robot_common.data_types import (
+    ImageStatsPreset,
+)
 from functools import cached_property
 from robot_common.utils.pytorch_util import dict_apply
 from robot_common.dataset.dataset_utils.utils import (
@@ -45,6 +48,7 @@ from robot_common.dataset.dataset_utils.utils import (
     check_stats_compatibility,
     check_version_compatibility,
     get_hf_features_from_features,
+    load_image_stats_preset,
 )
 from robot_common.data_structs import PoseGripperAction
 from robot_common.utils.transform_util import Transform
@@ -67,6 +71,8 @@ from robot_common.utils.torchvision_util import ImageTransforms
 from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 from fsspec.spec import AbstractFileSystem
 
+from robot_common.robot_setups import RobotSetupConfig
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
 
 CODEBASE_VERSION = "v2.0"  # TODO: Define our own codebase version.
 LEROBOT_HOME = Path(os.getenv("LEROBOT_HOME", "~/.cache/dataset")).expanduser()
@@ -78,17 +84,12 @@ class LeRobotSingleDataset(BaseDataset):
         repo_id: str | None = None,
         *,
         root: str | Path | None = None,
+        robot_setup_config: RobotSetupConfig | None = None,
+        policy_config: PreTrainedConfig | None = None,
         episodes: List[int] | str | None = None,
         image_augmentation: ImageTransforms | None = None,
-        dataset_postprocess: Callable | None = None,
-        n_obs_steps: int | None = 1,
-        action_horizon: int | None = 1,
-        sample_fps: float | None = None,
-        use_relative_action: bool = False,
-        action_relative_to_pose: Dict[str, str] | None = None,
         load_additional_info: bool = True,
         load_prompt: bool = True,
-        # load_action_keys: List[str] | None = None,  # TODO: Remove this.
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
@@ -97,14 +98,14 @@ class LeRobotSingleDataset(BaseDataset):
         normalize_images: bool = True,  # Whether to normalize the images from 0-255 to 0-1.
         long_horizon_training: bool = True,  # Using the skill metadata for training.
         fill_missing_features: bool = True,  # TODO(policy): experimental design of handling missing videos / features.
-        ignore_feature_keys: List[str] | None = None,
-        # TODO(policy): experimental design of remapping the feature key
-        # and stats key when training with multiple setups.
         feature_key_remapping: Dict[str, str] | None = None,
         meta_dict: Dict[str, Any] | None = None,
         filesystem: AbstractFileSystem | None = None,
         bucket_name: str | None = None,
         nfs_dir: str | None = None,
+        image_stats_preset: ImageStatsPreset | None = None,
+        action_relative_to_pose: Dict[str, str]
+        | None = None,  # Override the action relative to pose.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -151,15 +152,35 @@ class LeRobotSingleDataset(BaseDataset):
             else:
                 self.root = root
         
+        assert self.root is not None or self.repo_id is not None, (
+            "Either root or repo_id must be provided."
+        )
+
         self.image_transforms = image_augmentation
-        self.dataset_postprocess = dataset_postprocess
-        self.run_dataset_postprocess = True
-        self.n_obs_steps = n_obs_steps
-        self.action_horizon = action_horizon
+        self.dataset_postprocess = (
+            robot_setup_config.data_transform.dataset_postprocessor
+            if robot_setup_config is not None
+            else lambda x: x
+        )
+        if policy_config is not None:
+            self.n_obs_steps = policy_config.n_obs_steps
+            self.action_horizon = policy_config.chunk_size
+            self.use_relative_action = policy_config.use_relative_action
+            self.use_relative_pose = policy_config.use_relative_pose
+            if self.n_obs_steps == 1 and self.use_relative_pose:
+                raise ValueError(
+                    "Using relative pose for n_obs_steps == 1 is not possible."
+                    "Please set n_obs_steps > 1 or use relative action."
+                )
+        else:
+            self.n_obs_steps = 1
+            self.action_horizon = 1
+            self.use_relative_action = False
+            self.use_relative_pose = False
         self.load_prompt = load_prompt
         self.load_additional_info = load_additional_info
-        self.use_relative_action = use_relative_action
         self.normalize_images = normalize_images
+        self.image_stats_preset = image_stats_preset
 
         assert video_backend in [
             "decord",
@@ -191,6 +212,36 @@ class LeRobotSingleDataset(BaseDataset):
         # Load dataset action and pose representations.
         self.dataset_action_rep = self.meta.action_repr
         self.dataset_pose_rep = self.meta.pose_repr
+        if self.use_relative_action or self.use_relative_pose:
+            if robot_setup_config is not None:
+                # Get the repr information for all the repr related features.
+                self.post_dataset_repr_mapping = {
+                    key: feature_meta.rep
+                    for key, feature_meta in robot_setup_config.post_dataset_features.items()
+                    if feature_meta.rep is not None
+                }
+                if self.use_relative_action:
+                    # Get action relativity information if we are using relative action.
+                    self.action_relative_to_pose = (
+                        robot_setup_config.robot.action_relative_to_pose
+                        if action_relative_to_pose is None
+                        else action_relative_to_pose
+                    )
+            else:
+                self.post_dataset_repr_mapping = {
+                    key: feature_meta.get("rep", None)
+                    for key, feature_meta in self.meta.features.items()
+                    if feature_meta.get("rep", None) is not None
+                }
+                if self.use_relative_action:
+                    assert action_relative_to_pose is not None, (
+                        "action_relative_to_pose must be provided"
+                        "if robot_setup_config is not provided"
+                        "and use_relative_action is True."
+                    )
+                    self.action_relative_to_pose = action_relative_to_pose
+
+        self.run_dataset_postprocess = True  # Controlled by MultiDataset.
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
 
@@ -199,38 +250,13 @@ class LeRobotSingleDataset(BaseDataset):
         # - Assumption: the data postprocess is the same for all datasets, operation is on the remapped keys.
         # - aciton relative to pose is shared across datasets, hence need to remap the keys if there is any conflict.
         self.feature_key_remapping = feature_key_remapping
-        self.ignore_feature_keys = (
-            ignore_feature_keys
-            if self.feature_key_remapping is None
-            else [self._inverse_remap_feature_key(key) for key in ignore_feature_keys]
+        # Ignore feature key need to take into account the feature key remapping.
+        # The ignore feature keys are the remapped keys.
+        self.set_ignore_feature_keys(
+            robot_setup_config.ignore_feature_keys
+            if robot_setup_config is not None
+            else None
         )
-
-        if (
-            action_relative_to_pose is not None
-            and self.feature_key_remapping is not None
-        ):
-            # update the key-value in action_relative_to_pose to the remapped keys.
-            action_relative_to_pose = {
-                self._remap_feature_key(k): self._remap_feature_key(v)
-                for k, v in action_relative_to_pose.items()
-            }
-        self.action_relative_to_pose = action_relative_to_pose
-
-        # Separate to ignore video_keys
-        self.ignore_video_keys = []  # Skip video query to save time
-        self.ignore_state_keys = []
-        if ignore_feature_keys is not None:
-            for key in ignore_feature_keys:
-                if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
-                    self.ignore_video_keys.append(key)
-                else:
-                    self.ignore_state_keys.append(key)
-            logging.debug(
-                f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}"
-            )
-            logging.debug(
-                f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}"
-            )
 
         # Prepare episodes to load.
         if isinstance(episodes, str):
@@ -270,17 +296,15 @@ class LeRobotSingleDataset(BaseDataset):
             )
         )
 
-        self.delta_indices = None
-        if sample_fps is not None:
-            self.delta_timestamps = prepare_timestamps(
-                sample_fps, action_horizon, n_obs_steps
-            )
+        self.delta_timestamps = prepare_timestamps(
+            policy_config.freq if policy_config is not None else self.fps,
+            self.action_horizon,
+            self.n_obs_steps,
+        )
 
-            check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
-            self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
-            logging.debug(
-                f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}"
-            )
+        check_delta_timestamps(self.delta_timestamps, self.fps, tolerance_s=1e-4)
+        self.delta_indices = get_delta_indices(self.delta_timestamps, self.fps)
+        # logging.debug(f"delta_indices: {self.delta_indices}, delta_timestamps: {self.delta_timestamps}")
 
         self.hf_dataset = self.load_hf_dataset()
         self.episode_data_index = get_episode_global_index(
@@ -294,12 +318,10 @@ class LeRobotSingleDataset(BaseDataset):
             select_skill_ids=skill_id_filter,
             select_skill_quality=quality_filter,
         )
-        if self.frame_indices is not None and len(self.frame_indices) != len(
-            self.hf_dataset
-        ):
+        if self.frame_indices is not None:
             logging.info(
                 colored(
-                    f"[LeRobotSingleDataset] Loading frames: {len(self.frame_indices)}/{len(self.hf_dataset)}, "
+                    f"[LeRobotSingleDataset] Loading frames: {len(self.frame_indices)}/{self.meta.total_frames}, "
                     f"based on `{skill_id_filter=}` and `{quality_filter=}`.",
                     "green",
                     attrs=["bold"],
@@ -315,11 +337,12 @@ class LeRobotSingleDataset(BaseDataset):
             self.consolidate()
 
         # Action stats is related to the policy setup so should be computed here.
-        self._prepare_action_stats(
-            sample_fps=sample_fps,
-            action_horizon=action_horizon,
-            n_obs_steps=n_obs_steps,
-            use_relative_action=use_relative_action,
+        self._prepare_action_pose_stats(
+            sample_fps=policy_config.freq if policy_config is not None else self.fps,
+            action_horizon=self.action_horizon,
+            n_obs_steps=self.n_obs_steps,
+            use_relative_action=self.use_relative_action,
+            use_relative_pose=self.use_relative_pose,
         )
 
         check_version_compatibility(self.repo_id, self.meta._version, CODEBASE_VERSION)
@@ -390,6 +413,35 @@ class LeRobotSingleDataset(BaseDataset):
         """
         self.dataset_postprocess = dataset_postprocess
 
+    def set_ignore_feature_keys(self, ignore_feature_keys: List[str] | None):
+        """
+        Set the ignore feature keys.
+        If the feature key remapping is not None, the ignore feature keys are the remapped keys.
+        so we need to inverse the remapping to get the original keys and ignore them.
+        """
+        if ignore_feature_keys is not None:
+            if self.feature_key_remapping is None:
+                self.ignore_feature_keys = set(ignore_feature_keys)
+            else:
+                self.ignore_feature_keys = set(
+                    [
+                        self._inverse_remap_feature_key(key)
+                        for key in ignore_feature_keys
+                    ]
+                )
+        else:
+            self.ignore_feature_keys = set()
+        # Separate to ignore video_keys
+        self.ignore_video_keys = set()  # Skip video query to save time
+        self.ignore_state_keys = set()
+        for key in self.ignore_feature_keys:
+            if key.startswith(OBS_IMAGE_PREFIX) and key in self.meta.video_keys:
+                self.ignore_video_keys.add(key)
+            else:
+                self.ignore_state_keys.add(key)
+            # logging.info(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
+            # logging.info(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
+
     def set_epoch(self, epoch: int):
         """
         Set the epoch for the dataset.
@@ -418,10 +470,27 @@ class LeRobotSingleDataset(BaseDataset):
             }, ...
         }
         """
+        inner_stats = self.meta.stats
+        if self.image_stats_preset is not None:
+            # TODO(Siyuan): Test this.
+            logging.info(
+                colored(
+                    f"Using image stats preset: {self.image_stats_preset}.",
+                    "red",
+                    attrs=["bold"],
+                )
+            )
+            image_stats_preset = load_image_stats_preset(self.image_stats_preset)
+            # for k in self.meta.features_keys:
+            inner_stats = {
+                k: v if k not in self.meta.visual_keys else {**v, **image_stats_preset}
+                for k, v in inner_stats.items()
+            }
+        # print(inner_stats)
         if self.feature_key_remapping is None:
-            return self.meta.stats
+            return inner_stats
         else:
-            return {self._remap_feature_key(k): v for k, v in self.meta.stats.items()}
+            return {self._remap_feature_key(k): v for k, v in inner_stats.items()}
 
     # @property
     # def info(self) -> Dict[str, Any]:
@@ -438,9 +507,11 @@ class LeRobotSingleDataset(BaseDataset):
         return (
             len(self.frame_indices)
             if self.frame_indices is not None
-            else len(self.hf_dataset)
-            if self.hf_dataset is not None
-            else self.meta.total_frames
+            else (
+                len(self.hf_dataset)
+                if self.hf_dataset is not None
+                else self.meta.total_frames
+            )
         )
 
     @property
@@ -644,8 +715,8 @@ class LeRobotSingleDataset(BaseDataset):
 
         padding = None
         if self.load_additional_info:
-            # # TODO: currently only returns `action_is_pad` and `observation_is_pad`.
-            # # If we need more fine-grained padding, we can return more keys here.
+            # currently only returns `action_is_pad` and `observation_is_pad`.
+            # More fine-grained padding will be returned in the multi-dataset class.
             padding = {  # Pad values outside of current episode range
                 f"{key}_is_pad": torch.BoolTensor(
                     [
@@ -741,25 +812,45 @@ class LeRobotSingleDataset(BaseDataset):
         item = {}
         for video_key in self.meta.video_keys:
             if video_key in self.ignore_video_keys:
-                logging.debug(f"[LeRobotSingleDataset] Ignoring video key: {video_key}")
+                # logging.info(f"[LeRobotSingleDataset] Ignoring video key: {video_key}")
                 continue
             video_path = self.root / self.meta.get_video_file_path(ep_idx, video_key)
             if video_path.exists():
-                frames = get_frames_by_indices(
-                    video_path.as_posix(),
-                    query_indices,
-                    self.video_backend,
-                )
+                try:
+                    frames = get_frames_by_indices(
+                        video_path.as_posix(),
+                        query_indices,
+                        self.video_backend,
+                    )
+                except Exception as e:
+                    logging.warning(
+                        f"Error getting frames for {video_key}: {e}, filling with zeros."
+                    )
+                    if self.fill_missing_features:
+                        # print(self.meta.info)
+                        video_shape = self.meta.features[video_key][
+                            "shape"
+                        ]  # (H, W, C)
+                        frames = torch.zeros(
+                            len(query_indices),
+                            video_shape[2],
+                            video_shape[0],
+                            video_shape[1],
+                            dtype=torch.float32,
+                        )  # (T, C, H, W)
+                    else:
+                        raise e
             else:
                 if self.fill_missing_features:
+                    # TODO: deprecate this. we have a better way to handle this.
                     # Get original video shape from features:
-                    video_shape = self.meta.info[video_key]["shape"]  # (H, W, C)
+                    video_shape = self.meta.features[video_key]["shape"]  # (H, W, C)
                     frames = torch.zeros(
                         len(query_indices),
                         video_shape[2],
                         video_shape[0],
                         video_shape[1],
-                        dtype=torch.uint8,
+                        dtype=torch.float32,
                     )  # (T, C, H, W)
                 else:
                     raise FileNotFoundError(f"Video file not found: {video_path}")
@@ -867,7 +958,7 @@ class LeRobotSingleDataset(BaseDataset):
             #     )
             # if self.image_transforms:
             #     # Transform the images
-            #     for cam in self.meta.camera_keys:
+            #     for cam in self.meta.visual_keys:
             #         item[cam] = self.image_transforms(item[cam])
 
         return item
@@ -899,22 +990,25 @@ class LeRobotSingleDataset(BaseDataset):
             )
 
             if self.use_relative_action:
-                for action_key, pose_key in self.action_relative_to_pose.items():
+                for action_key, parent_pose_key in self.action_relative_to_pose.items():
                     # TODO: added for umi action relative to itself. test if this is correct.
-                    parent_pose_is_action = pose_key.startswith(ACTION)
-                    pose_rep = (
-                        self.dataset_pose_rep
-                        if not parent_pose_is_action
-                        else self.dataset_action_rep
-                    )
+                    parent_pose_is_action = parent_pose_key.startswith(ACTION)
                     query_result[action_key] = self._get_relative_action(
-                        parent_pose=query_result[pose_key][
+                        parent_pose=query_result[parent_pose_key][
                             self.n_obs_steps - 1
                         ],  # The last observation step.
                         action=query_result[action_key],
-                        action_rep=self.dataset_action_rep,
-                        pose_rep=pose_rep,
+                        action_rep=self.meta.features[action_key]["rep"],
+                        pose_rep=self.meta.features[parent_pose_key]["rep"],
                         parent_pose_is_action=parent_pose_is_action,
+                    )
+            if self.use_relative_pose:
+                # This must be done after the action is converted to relative ones.
+                for pose_key in self.meta.pose_keys:
+                    query_result[pose_key] = self._get_relative_pose(
+                        parent_pose=query_result[pose_key][self.n_obs_steps - 1],
+                        pose=query_result[pose_key],
+                        pose_rep=self.meta.features[pose_key]["rep"],
                     )
 
             if self.load_additional_info:
@@ -929,7 +1023,9 @@ class LeRobotSingleDataset(BaseDataset):
             #     # if key != "states":  # Exclude states field as it's not used in training
             #     filtered_item[key] = value
             # return filtered_item
-            return item
+            return (
+                self.dataset_postprocess(item) if self.run_dataset_postprocess else item
+            )
         # 2. Get video frames
         if len(self.meta.video_keys) > 0:
             query_video_indices = self._get_video_query_indices(idx, ep_index_loaded)
@@ -947,7 +1043,7 @@ class LeRobotSingleDataset(BaseDataset):
             item = {**item, **video_frames}
             if self.image_transforms:
                 # Image augmentation is done here.
-                for cam in self.meta.camera_keys:
+                for cam in self.meta.visual_keys:
                     if cam in self.ignore_video_keys:
                         continue
                     item[cam] = self.image_transforms(item[cam])
@@ -979,7 +1075,7 @@ class LeRobotSingleDataset(BaseDataset):
                 if key in item:
                     del item[key]
 
-        if self.dataset_postprocess and self.run_dataset_postprocess:
+        if self.run_dataset_postprocess:
             # - As a part of the data processing pipeline in the robot setup config.
             # - This can be overriden by policy config.
             # - run_dataset_postprocess is controlled by multi-dataset config.
@@ -1002,7 +1098,7 @@ class LeRobotSingleDataset(BaseDataset):
         """
         Convert pose gripper action to relative action.
 
-        TODO: Use the conversion class.
+        TODO: Now not supporting actions with kwargs - a big problem here.
         TODO: We have a strong assumption here that the last dimension of
             the parent pose is the gripper pose if it is an action.
         """
@@ -1014,6 +1110,20 @@ class LeRobotSingleDataset(BaseDataset):
         action_cls.to_relative(pose_tf)
         return action_cls.to_rep(action_rep).astype(np.float32)
 
+    def _get_relative_pose(
+        self,
+        parent_pose: torch.Tensor,
+        pose: torch.Tensor,
+        pose_rep: str,
+    ) -> torch.Tensor:
+        """
+        Convert pose to relative representation.
+
+        TODO: This is for UMI stuff. deprecate this if not needed.
+        """
+        pose_tf = Transform.from_rep(pose, from_rep=pose_rep)
+        return pose_tf.to_relative(parent_pose).to_rep(pose_rep).astype(np.float32)
+
     def _get_self_dataloader(
         self, batch_size: int = 64, shuffle: bool = False, num_workers: int = 8
     ):
@@ -1021,12 +1131,13 @@ class LeRobotSingleDataset(BaseDataset):
             self, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers
         )
 
-    def _prepare_action_stats(
+    def _prepare_action_pose_stats(
         self,
         sample_fps: float,
         action_horizon: int,
         n_obs_steps: int,
         use_relative_action: bool,
+        use_relative_pose: bool,
     ):
         """
         Prepare stats for action.
@@ -1038,7 +1149,7 @@ class LeRobotSingleDataset(BaseDataset):
             n_obs_steps: The number of observation steps of the dataset.
         """
 
-        if use_relative_action:
+        if use_relative_action or use_relative_pose:
             logging.info(
                 colored(
                     "[LeRobotSingleDataset] Using relative action.",
@@ -1046,11 +1157,15 @@ class LeRobotSingleDataset(BaseDataset):
                     attrs=["bold"],
                 )
             )
-            relative_action_stats = self._get_rel_action_stats(
-                sample_fps, action_horizon, n_obs_steps
+            relative_stats = self._get_rel_action_pose_stats(
+                sample_fps,
+                action_horizon,
+                n_obs_steps,
+                use_relative_action,
+                use_relative_pose,
             )
-            for action_key in relative_action_stats:
-                self.meta.stats[action_key] = relative_action_stats[action_key]
+            for key in relative_stats:
+                self.meta.stats[key] = relative_stats[key]
         else:
             logging.info(
                 colored(
@@ -1061,8 +1176,13 @@ class LeRobotSingleDataset(BaseDataset):
             )
 
     @torch.no_grad()
-    def _get_rel_action_stats(
-        self, sample_fps: float, action_horizon: int, n_obs_steps: int
+    def _get_rel_action_pose_stats(
+        self,
+        sample_fps: float,
+        action_horizon: int,
+        n_obs_steps: int,
+        use_relative_action: bool,
+        use_relative_pose: bool,
     ) -> Dict[str, torch.Tensor]:
         """
         Prepare relative action stats, and substitute the existing stats if exists.
@@ -1071,78 +1191,120 @@ class LeRobotSingleDataset(BaseDataset):
             "Delta indices must be set to prepare relative action stats."
         )
 
-        relative_action_stats = {}
+        relative_stats = {}
 
-        # Get the existing action stats from meta.
-        for action_key, pose_key in self.action_relative_to_pose.items():
-            if (
-                self.meta.action_stats is not None
-                and action_key in self.meta.action_stats
-            ):
-                for action_stat_dict in self.meta.action_stats[action_key]:
-                    if (
-                        action_stat_dict["rep"] == self.dataset_action_rep
-                        and action_stat_dict["relative_to"] == pose_key
-                        and action_stat_dict["sample_fps"] == sample_fps
-                        and action_stat_dict["action_horizon"] == action_horizon
-                        and action_stat_dict["n_obs_steps"] == n_obs_steps
-                    ):
-                        relative_action_stats[action_key] = dict_apply(
-                            action_stat_dict["stats"], lambda x: torch.tensor(x)
-                        )
-                        break
+        missing_action_stats_keys = []
+        missing_pose_stats_keys = []
+        if use_relative_action:
+            # Get the existing action stats from meta.
+            for action_key, parent_pose_key in self.action_relative_to_pose.items():
+                if (
+                    self.meta.action_stats is not None
+                    and action_key in self.meta.action_stats
+                ):
+                    # There is an cached action stat for this action key.
+                    # Check if it is compatible with the current action stats.
+                    action_rep = self.post_dataset_repr_mapping[action_key]
+                    for action_stat_dict in self.meta.action_stats[action_key]:
+                        if (
+                            action_stat_dict["rep"] == action_rep
+                            and action_stat_dict["relative_to"] == parent_pose_key
+                            and action_stat_dict["sample_fps"] == sample_fps
+                            and action_stat_dict["action_horizon"] == action_horizon
+                            and action_stat_dict["n_obs_steps"] == n_obs_steps
+                        ):
+                            relative_stats[action_key] = dict_apply(
+                                action_stat_dict["stats"], lambda x: torch.tensor(x)
+                            )
+                            break
 
-        # Get the missing action stats keys.
-        missing_action_stats_keys = [
-            action_key
-            for action_key in self.meta.action_keys
-            if action_key not in relative_action_stats
-        ]
-        if len(missing_action_stats_keys) == 0:
-            return relative_action_stats
+            # Get the missing action stats keys.
+            missing_action_stats_keys = [
+                action_key
+                for action_key in self.meta.action_keys
+                if action_key not in relative_stats
+            ]
+
+        if use_relative_pose:
+            # Get the existing pose stats from meta.
+            # HACK: we store pose rel stats in action stats.
+            for pose_key in self.meta.pose_keys:
+                if (
+                    self.meta.action_stats is not None
+                    and pose_key in self.meta.action_stats
+                ):
+                    pose_rep = self.post_dataset_repr_mapping[pose_key]
+                    for action_stat_dict in self.meta.action_stats[pose_key]:
+                        if (
+                            action_stat_dict["rep"] == pose_rep
+                            and action_stat_dict["sample_fps"] == sample_fps
+                            and action_stat_dict["n_obs_steps"] == n_obs_steps
+                        ):
+                            relative_stats[pose_key] = dict_apply(
+                                action_stat_dict["stats"], lambda x: torch.tensor(x)
+                            )
+                            break
+            missing_pose_stats_keys = [
+                pose_key
+                for pose_key in self.meta.pose_keys
+                if pose_key not in relative_stats
+            ]
+        if len(missing_action_stats_keys) == 0 and len(missing_pose_stats_keys) == 0:
+            return relative_stats
         logging.info(
             colored(
-                f"[LeRobotSingleDataset] Preparing relative action stats for {missing_action_stats_keys}.",
-                "green",
+                f"[LeRobotSingleDataset] Preparing rel stats"
+                f"for action: {missing_action_stats_keys}"
+                f"and pose: {missing_pose_stats_keys}.",
+                "yellow",
                 attrs=["bold"],
             )
         )
         this_dataloader = self._get_self_dataloader(
-            batch_size=128, shuffle=False, num_workers=32
+            batch_size=128, shuffle=False, num_workers=16
         )
-        relative_action_dict = dict([(key, []) for key in missing_action_stats_keys])
+        relative_data_aggregared_dict = defaultdict(list)
+
         # Disable video frame loading.
         self.query_parquet_only = True
-
         for batch in tqdm(this_dataloader, desc="Computing relative action stats"):
             # (B*T, action_dim)
-            for action_key in missing_action_stats_keys:
-                batch_action = batch[action_key].flatten(start_dim=0, end_dim=-2)
-                relative_action_dict[action_key].append(batch_action)
+            for key in missing_action_stats_keys + missing_pose_stats_keys:
+                unbatched_data = batch[key].flatten(start_dim=0, end_dim=-2)
+                relative_data_aggregared_dict[key].append(unbatched_data)
         self.query_parquet_only = False
 
-        for action_key in missing_action_stats_keys:
+        for key in missing_action_stats_keys + missing_pose_stats_keys:
             # (n_frame*T, action_dim) in relative frame.
-            all_rel_actions = torch.cat(relative_action_dict[action_key], dim=0)
+            rel_data_concat = torch.cat(relative_data_aggregared_dict[key], dim=0)
             # Generate stats.
-            stats = array_to_stats(all_rel_actions)
-            logging.debug(f"stats for {action_key}: {stats}")
-            relative_action_stats[action_key] = stats
-            this_stats_meta = {
-                "rep": self.dataset_action_rep,
-                "relative_to": self.action_relative_to_pose[action_key],
-                "sample_fps": int(sample_fps),
-                "action_horizon": int(action_horizon),
-                "n_obs_steps": int(n_obs_steps),
-                "stats": serialize_dict(stats),
-            }
+            stats = array_to_stats(rel_data_concat)
+            # logging.debug(f"stats for {action_key}: {stats}")
+            relative_stats[key] = stats
+            this_repr = self.post_dataset_repr_mapping[key]
+            if key in missing_action_stats_keys:
+                this_stats_meta = {
+                    "rep": this_repr,
+                    "relative_to": self.action_relative_to_pose[key],
+                    "sample_fps": int(sample_fps),
+                    "action_horizon": int(action_horizon),
+                    "n_obs_steps": int(n_obs_steps),
+                    "stats": serialize_dict(stats),
+                }
+            else:
+                this_stats_meta = {
+                    "rep": this_repr,
+                    "sample_fps": int(sample_fps),
+                    "n_obs_steps": int(n_obs_steps),
+                    "stats": serialize_dict(stats),
+                }
             if self.meta.action_stats is None:
                 self.meta.action_stats = {}
-            if action_key not in self.meta.action_stats:
-                self.meta.action_stats[action_key] = []
-            self.meta.action_stats[action_key].append(this_stats_meta)
+            if key not in self.meta.action_stats:
+                self.meta.action_stats[key] = []
+            self.meta.action_stats[key].append(this_stats_meta)
         write_json(self.meta.action_stats, self.root / ACTION_STATS_PATH)
-        return relative_action_stats
+        return relative_stats
 
     def __len__(self):
         return self.num_frames
@@ -1255,6 +1417,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
     def __init__(
         self,
         datasets: List[LeRobotSingleDataset],
+        load_padding_mask: bool = False,
         select_stats_from_datasets: List[int] | None = None,
         uncommon_feature_handling: str | None = "fill",
         percentile_mixing_method: str | None = "min_max",
@@ -1277,17 +1440,21 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             seed: Random seed for the dataset when weights are used.
         """
         super().__init__()
-        assert uncommon_feature_handling in ["fill", "discard", "disable"], (
-            f"Invalid uncommon feature handling method: {uncommon_feature_handling}."
-        )
+        assert uncommon_feature_handling in [
+            "fill",
+            "discard",
+            "disable",
+        ], f"Invalid uncommon feature handling method: {uncommon_feature_handling}."
         self.uncommon_feature_handling = uncommon_feature_handling
-
+        self.load_padding_mask = load_padding_mask
         self.select_stats_from_datasets = select_stats_from_datasets
         # Make the datasets.
 
         self.seed = seed
         self._stats: Dict[str, Dict[str, torch.Tensor]] = {}  # Store merged stats.
-        self.ignore_feature_keys = ignore_feature_keys
+        self.ignore_feature_keys = (
+            set(ignore_feature_keys) if ignore_feature_keys is not None else set()
+        )
 
         self.datasets = datasets
         for dataset in self.datasets:
@@ -1324,6 +1491,38 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         else:
             self.primary_dataset_indices = None
             self.dataset_sampling_weights = None
+
+        # Prepare the preset padding dict.
+        if self.load_padding_mask:
+            if self.uncommon_feature_handling == "fill":
+                features_to_load = self.all_features - self.ignore_feature_keys
+            elif self.uncommon_feature_handling == "discard":
+                features_to_load = (
+                    self.all_features
+                    - self.uncommon_features
+                    - self.ignore_feature_keys
+                )
+            else:
+                raise ValueError(
+                    f"Invalid uncommon feature handling method: {self.uncommon_feature_handling}."
+                )
+            # TODO: Currently we only take image features into account, we should also take the other features into account.
+            # Need to note that the padding mask is not the same as the is_pad.
+            # is_pad consists of higher level indicator for `observation` and `action` as a whole, if they are padded in the step dim.
+            # The padding mask is used to mask out the padded missing keys. If the key is padded, the padding mask will be True.
+            self.preset_padding_dict = {
+                f"padding_mask_{key}": torch.zeros(
+                    dataset.n_obs_steps, dtype=torch.bool
+                )
+                for key in features_to_load
+                if key.startswith(
+                    OBS_IMAGE_PREFIX
+                )  # TODO: Currently we only take image features into account
+            }
+            logging.info(f"[LerobotMultiDataset] Features to load: {features_to_load}")
+            logging.info(
+                f"[LerobotMultiDataset] Preset padding dict: {self.preset_padding_dict}"
+            )
 
         # update the the dataset metadata, including:
         # - Merge dataset stats.
@@ -1387,20 +1586,26 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 # convert to filling shape and dtype.
                 # 1. obs_steps
                 # Get the first dataset's obs_steps. All datasets should have the same obs_steps.
+                fill_dtype = (
+                    DATASET_TORCH_DTYPE_MAPPING[ref_dtype]
+                    if isinstance(ref_dtype, str)
+                    else ref_dtype
+                )
 
                 # TODO: Hardcoded for images now.
                 if len(ref_shape) == 3 and ref_shape[-1] == 3:
                     # convert to channel first.
                     ref_shape = (ref_shape[2], ref_shape[0], ref_shape[1])
+                    fill_dtype = (
+                        torch.float32
+                    )  # We just fill the image with float32 - expected postprocessing.
 
                 n_obs_steps = self.datasets[dataset_index].n_obs_steps
                 ref_shape = (n_obs_steps, *ref_shape)
 
                 missing_info[key] = {
                     "shape": ref_shape,
-                    "dtype": DATASET_TORCH_DTYPE_MAPPING[ref_dtype]
-                    if isinstance(ref_dtype, str)
-                    else ref_dtype,
+                    "dtype": fill_dtype,
                 }
             if len(missing_info) > 0:
                 self.dataset_missing_features[dataset_index] = missing_info
@@ -1473,6 +1678,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                     stats_aggregated[key].append(None)
         # logging.info(f"[LerobotMultiDataset] Stats aggregated: {stats_aggregated}")
         for key, values in stats_aggregated.items():
+            # logging.info(f"[LerobotMultiDataset] Aggregating stats for key: {key}, values: {values}")
             assert len(values) == len(self.datasets), (
                 f"Number of datasets ({len(self.datasets)}) does not match the number of values ({len(values)}) for key: {key}."
             )
@@ -1557,20 +1763,17 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                         if key in self.ignore_feature_keys:
                             # Not filling keys declared in the ignore_feature_keys.
                             continue
-                        item[key] = torch.zeros(
-                            value["shape"],
-                            dtype=value["dtype"],
-                        )
-                        logging.debug(
-                            f"[LerobotMultiDataset] Filled missing feature: {key} with shape {item[key].shape} and dtype {item[key].dtype}."
-                        )
+                        item[key] = torch.zeros(value["shape"], dtype=value["dtype"])
+                        if self.load_padding_mask:
+                            # Indicates that this key is padded with invalid values.
+                            item[f"padding_mask_{key}"] = torch.ones(
+                                value["shape"][0], dtype=torch.bool
+                            )
             case "discard":
                 for key in self.uncommon_features:
                     if key in item:
                         del item[key]
-                        logging.debug(
-                            f"[LerobotMultiDataset] Discarded uncommon feature: {key}."
-                        )
+                        # logging.info(f"[LerobotMultiDataset] Discarded uncommon feature: {key}.")
             case _:
                 raise ValueError(
                     f"Invalid uncommon feature handling method: {self.uncommon_feature_handling}."
@@ -1590,10 +1793,13 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             step_idx = idx - index_offset
         else:
             dataset_idx, step_idx = self.sample_step(idx)
-        logging.debug(
-            f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}."
-        )
+        # logging.debug(f"[LerobotMultiDataset] Sampling dataset {dataset_idx} and step {step_idx} at index {idx}.")
         item = self.datasets[int(dataset_idx)][int(step_idx)]
+        if self.load_padding_mask:
+            item = {
+                **item,
+                **self.preset_padding_dict,
+            }
         item = self._feature_conflict_handling(item, dataset_idx)
 
         # As the filled missing features are not post-processed, we need to do it here.
@@ -1623,7 +1829,12 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         select_stats_from_datasets: List[int] | None = None,
     ) -> Dict[str, torch.Tensor]:
         # Number of dimensions (assuming consistent across tasks)
-        feature_shape = feature_stats_per_dataset[0]["mean"].shape
+        # print(feature_stats_per_dataset)
+        for i in range(len(feature_stats_per_dataset)):
+            if feature_stats_per_dataset[i] is not None:
+                # This is the first non-None feature stats.
+                feature_shape = feature_stats_per_dataset[i]["mean"].shape
+                break
 
         # Initialize accumulators for means and variances
         weighted_means = torch.zeros(feature_shape)
@@ -1646,9 +1857,12 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         if select_stats_from_datasets is not None:
             this_feature_dataset_weights = torch.tensor(
                 [
-                    dataset_sampling_weights[dataset_index]
-                    if stat is not None and dataset_index in select_stats_from_datasets
-                    else 0
+                    (
+                        dataset_sampling_weights[dataset_index]
+                        if stat is not None
+                        and dataset_index in select_stats_from_datasets
+                        else 0
+                    )
                     for dataset_index, stat in enumerate(feature_stats_per_dataset)
                 ]
             )
@@ -1664,9 +1878,10 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         this_feature_dataset_weights /= this_feature_dataset_weights.sum()
 
         for dataset_index, stats in enumerate(feature_stats_per_dataset):
-            logging.debug(
-                f"[LerobotMultiDataset] Aggregating stats from dataset {dataset_index} with weight {this_feature_dataset_weights[dataset_index]}."
-            )
+            # logging.debug(
+            #     f"[LerobotMultiDataset] Aggregating stats from dataset {dataset_index} "
+            #     f"with weight {this_feature_dataset_weights[dataset_index]}."
+            # )
             w_i = this_feature_dataset_weights[dataset_index]
             if w_i == 0:
                 # stats is none.

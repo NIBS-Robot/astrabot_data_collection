@@ -68,6 +68,7 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
 
     # Action related parameters.
     use_relative_action: bool = True  # If using relative action or not.
+    use_relative_pose: bool = False  # If using relative pose or not.
 
     # TODO: Normalization parameters.
     normalization_mapping: Dict[str, NormalizationMode] = field(default_factory=dict)

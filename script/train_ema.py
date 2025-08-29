@@ -43,7 +43,7 @@ from robot_common.utils.train_utils import (
 )
 from robot_common.dataset.dataset_utils.utils import cycle
 from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
-from robot_learning.script.eval import eval_policy_trajectory_plot
+from robot_learning.script.eval import eval_on_sampled_trajectory
 
 # from policy_learning.policy.modules.ema.ema_model import EMAModel
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
@@ -382,7 +382,7 @@ def main(cfg: TrainPipelineConfig):
                     else nullcontext()
                 ),
             ):
-                eval_policy_trajectory_plot(
+                eval_on_sampled_trajectory(
                     step=step,
                     policy=eval_model,
                     sampled_batch=eval_batch,

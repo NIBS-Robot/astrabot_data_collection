@@ -3,10 +3,10 @@ import logging
 import torch
 from torch import nn
 from transformers import (
-    AutoConfig,
     AutoModel,
-    AutoModelForImageTextToText,
+    AutoConfig,
     AutoProcessor,
+    AutoModelForImageTextToText,
     SmolVLMForConditionalGeneration,
 )
 
@@ -116,7 +116,7 @@ class SmolVLMWithExpertModel(nn.Module):
         self.vlm = AutoModelForImageTextToText.from_pretrained(
             self.model_id,
             # device_map="auto",  # Have problem with multi-gpu training
-            torch_dtype="bfloat16",
+            torch_dtype=torch.bfloat16,
             low_cpu_mem_usage=True,
         )
         if self.set_num_vlm_layers > 0:

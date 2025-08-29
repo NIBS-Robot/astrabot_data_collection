@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-09 12:33:38
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-05-08 11:33:40
-FilePath: /code/projects/robot_learning/robot_learning/policy/vla_encdec/vla_encdec_configs.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-18 15:25:00
+FilePath: /rndcode/projects/policy_learning/policy/vla_encdec/vla_encdec_configs.py
 Description: This file provides a general config interface for encoder-decoder style VLA models.
 
 The model consists of:
@@ -22,22 +22,19 @@ The model consists of:
 
 from dataclasses import dataclass, field
 from policy_learning.training.optim.optim_configs import AdamWConfig
-from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from robot_common.data_types import (
     FeatureType,
     NormalizationMode,
     ActionType,
 )
 from typing import Dict
-# from policy_learning.policy.modules.vlm.eagle.eagle_backbone import EagleBackboneConfig
-# from robot_common.constants import OBS_STATE_PREFIX
-# from policy_learning.gr00t.model.action_head import ActionHeadConfig
-from policy_learning.training.optim.schedulers import CosineDecayWithWarmupSchedulerConfig
-# from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiTConfig
-from policy_learning.policy.modules.vlm import PaliGemmaBackboneConfig
-from policy_learning.policy.modules.action_head.diffusion.dit.state_action_dit import StateActionDiTConfig
 from policy_learning.policy.modules.module_config import ModuleConfig
+from policy_learning.policy.modules.vlm import PaliGemmaBackboneConfig
+from policy_learning.policy.common.policy_configs import PreTrainedConfig
+from policy_learning.policy.modules.observation_encoders.vit_hf import ViTHFConfig
+from policy_learning.training.optim.schedulers import CosineDecayWithWarmupSchedulerConfig
 from policy_learning.policy.modules.action_head.diffusion.dit.cross_attention_dit import ActionDiTConfig
+from policy_learning.policy.modules.action_head.diffusion.dit.state_action_dit import StateActionDiTConfig
 
 
 @PreTrainedConfig.register_subclass("paligemma_dit")
@@ -81,7 +78,7 @@ class PaliGemmaDiTConfig(PreTrainedConfig):
         default_factory=lambda: {
             FeatureType.VISUAL_LANGUAGE: PaliGemmaBackboneConfig(
                 model_type="google/paligemma2-3b-pt-224",
-                output_projection_dim=1536,
+                output_projection_dim=1536,  # Match 1
                 tune_llm=True,
                 tune_vision_encoder=True,
                 select_layer=-1,
@@ -93,21 +90,21 @@ class PaliGemmaDiTConfig(PreTrainedConfig):
     action_head: ModuleConfig = field(
         default_factory=lambda: StateActionDiTConfig(
             dit=ActionDiTConfig(
-                attention_head_dim=48,
+                attention_head_dim=48,  # Match 1 = attention_head_dim * num_attention_heads
                 dropout=0.2,
                 final_dropout=True,
                 interleave_self_attention=True,
                 norm_type="ada_norm",
-                num_attention_heads=32,
+                num_attention_heads=32,  # Match 1 = attention_head_dim * num_attention_heads
                 num_layers=16,
                 output_dim=1024,
                 positional_embeddings=None
             ),
-            input_hidden_size=1536,
+            input_hidden_size=1536,  # Match 1
             state_action_hidden_size=1024,
             num_timestep_buckets=1000,
             max_state_dim=34,
-            max_action_dim=20,  # if action is padded.
+            max_action_dim=20,
             max_chunk_size=50,  # For positional encoding.
         )
     )
@@ -179,3 +176,76 @@ class PaliGemmaDiTConfig(PreTrainedConfig):
     def action_delta_indices(self) -> list:
         list(range(1 - self.n_obs_steps, 1 - self.n_obs_steps + self.n_action_steps))
         return list(range(self.chunk_size))
+
+
+# @PreTrainedConfig.register_subclass("dino_dit")
+# @dataclass
+# class DinoV3DiTConfig(PreTrainedConfig):
+#     """
+#     DinoV3 + State-ActionDiT action head.
+#     """
+#     n_obs_steps: int = 1
+#     chunk_size: int = 32
+#     n_action_steps: int = 32
+
+#     # Normalization mapping for each feature type.
+#     normalization_mapping: dict[str, NormalizationMode] = field(
+#         default_factory=lambda: {
+#             FeatureType.VISUAL: NormalizationMode.MEAN_STD,  # DINO uses imagenet stats.
+#             FeatureType.STATE: NormalizationMode.MIN_MAX,
+#             ActionType.POSE_GRIPPER: NormalizationMode.MIN_MAX,
+#         }
+#     )
+
+#     # Encoders for each modality;
+#     # TODO: but what if we want to use different encoders
+#     # for different keys in the same modality?
+#     # For example, the wrist cameras can share the same encoder.
+#     encoders: Dict[FeatureType, ModuleConfig] = field(
+#         default_factory=lambda: {
+#             FeatureType.VISUAL: ViTHFConfig(
+#                 model_type="facebook/dinov3-vitb16-pretrain-lvd1689m",
+#                 tune_vision_encoder=True,
+#                 tune_projection_layer=True,
+#                 output_projection_dim=None,  # No projection.
+#             )
+#         }
+#     )
+
+#     action_head: ModuleConfig = field(
+#         default_factory=lambda: StateActionDiTConfig(
+#             dit=ActionDiTConfig(
+#                 attention_head_dim=48,  # Match 1 = attention_head_dim * num_attention_heads
+#                 dropout=0.2,
+#                 final_dropout=True,
+#                 interleave_self_attention=True,
+#                 norm_type="ada_norm",
+#                 num_attention_heads=16,  # Match 1 = attention_head_dim * num_attention_heads
+#                 num_layers=16,
+#                 output_dim=1024,
+#                 positional_embeddings=None
+#             ),
+#             input_hidden_size=768,  # Match 1
+#             state_action_hidden_size=1024,
+#             num_timestep_buckets=1000,
+#             max_state_dim=34,
+#             max_action_dim=20,
+#             max_chunk_size=50,  # For positional encoding.
+#         )
+#     )
+
+#     optimizer_lr: float = 3.0e-4
+#     optimizer_betas: tuple[float, float] = (0.9, 0.95)
+#     optimizer_eps: float = 1e-8
+#     optimizer_weight_decay: float = 2.5e-6
+
+#     optimizer_vlm_lr: float | None = 3.0e-5
+#     optimizer_vlm_weight_decay: float | None = 2.5e-6
+
+#     # LR Scheduler
+#     # scheduler_name: str = "cosine"
+#     scheduler_warmup_steps: int = 1000
+#     scheduler_decay_lr: float = 2.5e-6
+#     scheduler_decay_steps: int = 200_000
+
+#     use_amp: bool = False

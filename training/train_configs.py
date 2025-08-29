@@ -180,9 +180,7 @@ class TrainPipelineConfig(HubMixin):
     max_saved_checkpoints: int = 10
     # Checkpoint is saved every `save_freq` training iterations and after the last training step.
     save_freq: int = 10_000
-    use_policy_training_preset: bool = (
-        True  # Use the optimizer and scheduler preset from the policy.
-    )
+    use_policy_training_preset: bool = True
     optimizer: OptimizerConfig | None = None
     scheduler: LRSchedulerConfig | None = None
     evaluation: EvalConfig = field(default_factory=EvalConfig)
@@ -238,12 +236,12 @@ class TrainPipelineConfig(HubMixin):
             cli_overrides: Dict[str, Any] = parser.get_cli_overrides("policy")
             # policy_config_cls = PreTrainedConfig.get_choice_class()
             self.policy = PreTrainedConfig.from_pretrained(policy_path, cli_overrides=cli_overrides)
-            self.policy.pretrained_path = policy_path
+            self.policy.pretrained_path = policy_path  # 
             # for k, v in cli_overrides.items():
             #     setattr(self.policy, k, v)
         elif self.resume:
             # The entire train config is already loaded, we just need to get the checkpoint dir
-            config_path = parser.parse_arg("config_path")
+            config_path = parser.parse_arg("config_path")  # To train config.
             if not config_path:
                 raise ValueError(
                     f"A config_path is expected when resuming a run. Please specify path to {TRAIN_CONFIG_NAME}"

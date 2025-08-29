@@ -1,12 +1,13 @@
-"""
+'''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-18 12:18:49
 LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-18 10:10:01
+LastEditTime: 2025-08-14 23:01:14
 FilePath: /code/policy_learning_pipline/robot_learning/dataset/factory.py
 Description:
 1. Functions to create training dataset config.
-"""
+
+'''
 
 from robot_common.dataset.dataset_configs import TrainLeRobotDatasetConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
@@ -40,12 +41,8 @@ def make_training_dataset(
     dataset_config: TrainLeRobotDatasetConfig = cfg.dataset
     # Single dataset training.
     dataset = dataset_config.build(
-        dataset_postprocess=cfg.robot_setup.data_transform.dataset_postprocessor,
-        n_obs_steps=cfg.policy.n_obs_steps,
-        action_horizon=cfg.policy.chunk_size,
-        sample_fps=cfg.policy.freq,
-        use_relative_action=cfg.policy.use_relative_action,
-        action_relative_to_pose=cfg.robot_setup.robot.action_relative_to_pose,
+        robot_setup_config=cfg.robot_setup,
+        policy_config=cfg.policy,
         long_horizon_training=cfg.long_horizon_training,
         ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
         meta_dict=meta_dict,

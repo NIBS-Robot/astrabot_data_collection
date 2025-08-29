@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-07 03:41:25
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-20 13:00:40
-FilePath: /code/projects/robot_learning/robot_learning/training/collate/dataset_collate_fn.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-15 20:25:02
+FilePath: /rndcode/projects/policy_learning/training/collate/dataset_collate_fn.py
 Description: 
 
 '''

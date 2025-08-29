@@ -58,7 +58,7 @@ def train_func(config):
     from robot_common.utils.train_utils import CheckpointManager, load_training_state
     from robot_common.dataset.dataset_utils.utils import cycle
     from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
-    from policy_learning.script.eval import eval_policy_trajectory_plot
+    from policy_learning.script.eval import eval_on_sampled_trajectory
     from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
     from robot_common.dataset.dataset_utils.utils import get_s3_filesystem
     import accelerate
@@ -407,13 +407,14 @@ def train_func(config):
                         torch.no_grad(),
                         accelerator.autocast() if cfg.policy.use_amp else nullcontext(),
                     ):
-                        eval_policy_trajectory_plot(
+                        eval_on_sampled_trajectory(
                             step=step,
                             policy=eval_model,
                             sampled_batch=eval_batch,
                             device=device,
-                            output_dir=f"{temp_dir}/eval",
+                            output_dir=cfg.output_dir / "eval",
                             wandb_logger=wandb_logger,
+                            plot_trajectory="2d",
                         )
             
             if cfg.save_checkpoint and is_saving_step:
