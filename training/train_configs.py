@@ -138,6 +138,7 @@ class DataSyncConfig:
     obj_storage_ssh: str | None = None
     obj_storage_data: str | None = None
     sync_interval: int | None = None
+    profile_name: str | None = None
 
 
 @dataclass(frozen=True)

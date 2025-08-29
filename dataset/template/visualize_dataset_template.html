@@ -214,6 +214,17 @@
                 </span>
             </span>
             <!--zhangzhen-->
+
+            <!-- Frame Boundaries Control -->
+            <span class="ml-4 text-base font-semibold">
+                <label class="mr-2">Start Frame:</label>
+                <input type="number" id="startFrameInput" value="{{ start_frame }}" min="0" max="{{ end_frame }}" class="text-black px-2 py-1 rounded w-20">
+                <label class="mr-2 ml-2">End Frame:</label>
+                <input type="number" id="endFrameInput" value="{{ end_frame }}" min="{{ start_frame }}" class="text-black px-2 py-1 rounded w-20">
+                <button id="updateFrameBoundariesBtn" class="ml-2 px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">
+                    Update Boundaries
+                </button>
+            </span>
         </h1>
 
         <!--zhangzhen-->
@@ -327,6 +338,79 @@
         </script>
         <!--zhangzhen-->
 
+        <!-- Frame Boundaries Update Script -->
+        <script>
+            document.addEventListener("DOMContentLoaded", function() {
+                const startFrameInput = document.getElementById("startFrameInput");
+                const endFrameInput = document.getElementById("endFrameInput");
+                const updateBtn = document.getElementById("updateFrameBoundariesBtn");
+
+                // Update min/max constraints when inputs change
+                startFrameInput.addEventListener("input", function() {
+                    const startValue = parseInt(this.value) || 0;
+                    endFrameInput.min = startValue;
+                });
+
+                endFrameInput.addEventListener("input", function() {
+                    const endValue = parseInt(this.value) || 0;
+                    startFrameInput.max = endValue;
+                });
+
+                updateBtn.addEventListener("click", function() {
+                    const startFrame = parseInt(startFrameInput.value) || 0;
+                    const endFrame = parseInt(endFrameInput.value) || 0;
+
+                    if (startFrame >= endFrame) {
+                        alert("Start frame must be less than end frame");
+                        return;
+                    }
+
+                    // Show loading state
+                    updateBtn.textContent = "Updating...";
+                    updateBtn.disabled = true;
+
+                    fetch("/api/update_frame_boundaries", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({
+                            episode_id: {{ episode_id }},
+                            start_frame: startFrame,
+                            end_frame: endFrame
+                        })
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data.success) {
+                            updateBtn.textContent = "Updated!";
+                            updateBtn.classList.remove("bg-blue-600", "hover:bg-blue-700");
+                            updateBtn.classList.add("bg-green-600");
+                            
+                            // Reset button after 2 seconds
+                            setTimeout(() => {
+                                updateBtn.textContent = "Update Boundaries";
+                                updateBtn.disabled = false;
+                                updateBtn.classList.remove("bg-green-600");
+                                updateBtn.classList.add("bg-blue-600", "hover:bg-blue-700");
+                            }, 2000);
+                        } else {
+                            throw new Error(data.error || "Unknown error");
+                        }
+                    })
+                    .catch(err => {
+                        console.error("Error:", err);
+                        alert("Failed to update frame boundaries: " + err.message);
+                        updateBtn.textContent = "Update Boundaries";
+                        updateBtn.disabled = false;
+                    });
+                });
+            });
+        </script>
+
         <!-- Error message -->
         <div class="font-medium text-orange-700 hidden" :class="{ 'hidden': !videoCodecError }">
             <p>Videos could NOT play because <a href="https://en.wikipedia.org/wiki/AV1" target="_blank" class="underline">AV1</a> decoding is not available on your browser.</p>
@@ -367,12 +451,16 @@
             {% for video_info in videos_info %}
             <div x-show="!videoCodecError && videosKeysSelected.includes('{{ video_info.filename }}')" class="max-w-96 relative">
                 <p class="absolute inset-x-0 -top-4 text-sm text-gray-300 bg-gray-800 px-2 rounded-t-xl truncate">{{ video_info.filename }}</p>
-                <video muted loop type="video/mp4" class="object-contain w-full h-full" @canplaythrough="videoCanPlay" @timeupdate="() => {
+                <video muted loop type="video/mp4" class="object-contain w-full h-full" @canplaythrough="videoCanPlay"                 @timeupdate="() => {
                     if (video.duration) {
                       const time = video.currentTime;
                       const pc = (100 / video.duration) * time;
                       $refs.slider.value = pc;
-                      dygraphTime = time;
+                      
+                      // Convert time to frame number for consistency
+                      const fps = 30; // Same fps as used in formatTime function
+                      const currentFrame = Math.round(time * fps);
+                      dygraphTime = currentFrame; // Use frame number instead of time
                       dygraphIndex = Math.floor(pc * dygraph.numRows() / 100);
                       dygraph.setSelection(dygraphIndex, undefined, true, true);
 
@@ -416,9 +504,9 @@
                 $refs.btnPlay.classList.toggle('hidden');
                 $refs.btnPause.classList.toggle('hidden');
             }">⏸️</button>
-            <button title="Jump backward 5 seconds"
+            <button title="Jump backward 5 frames"
                 @click="() => (videos.forEach(video => (video.currentTime -= 5)))">⏪</button>
-            <button title="Jump forward 5 seconds"
+            <button title="Jump forward 5 frames"
                 @click="() => (videos.forEach(video => (video.currentTime += 5)))">⏩</button>
             <button title="Rewind from start"
                 @click="() => (videos.forEach(video => (video.currentTime = 0.0)))">↩️</button>
@@ -429,8 +517,8 @@
                     video.currentTime = time;
                 });
             }" />
-            <div x-ref="timer" class="font-mono text-sm border border-slate-500 rounded-lg px-1 py-0.5 shrink-0">0:00 /
-                0:00
+            <div x-ref="timer" class="font-mono text-sm border border-slate-500 rounded-lg px-1 py-0.5 shrink-0">Frame {{ start_frame }} /
+                Frame {{ end_frame }}
             </div>
         </div>
 
@@ -439,12 +527,14 @@
             <div>
                 <div id="graph" @mouseleave="() => {
                     dygraph.setSelection(dygraphIndex, undefined, true, true);
-                    dygraphTime = video.currentTime;
+                    // Convert time to frame number for consistency
+                    const fps = 30;
+                    dygraphTime = Math.round(video.currentTime * fps);
                 }">
                 </div>
                 <p x-ref="graphTimer" class="font-mono ml-14 mt-4"
-                    x-init="$watch('dygraphTime', value => ($refs.graphTimer.innerText = `Time: ${dygraphTime.toFixed(2)}s`))">
-                    Time: 0.00s
+                    x-init="$watch('dygraphTime', value => ($refs.graphTimer.innerText = `Frame: ${Math.round(dygraphTime)}`))">
+                    Frame: 0
                 </p>
             </div>
 
@@ -565,11 +655,13 @@
                         labelsKMB: true,
                         strokeWidth: 1.5,
                         pointClickCallback: (event, point) => {
-                            this.dygraphTime = point.xval;
+                            // X-axis values are already frame numbers, no need to multiply by fps
+                            this.dygraphTime = Math.round(point.xval);
                             this.updateTableValues(this.dygraphTime);
                         },
                         highlightCallback: (event, x, points, row, seriesName) => {
-                            this.dygraphTime = x;
+                            // X-axis values are already frame numbers, no need to multiply by fps
+                            this.dygraphTime = Math.round(x);
                             this.updateTableValues(this.dygraphTime);
                         },
                         drawCallback: (dygraph, is_initial) => {
@@ -692,12 +784,10 @@
                 },
 
                 formatTime(time) {
-                    var hours = Math.floor(time / 3600);
-                    var minutes = Math.floor((time % 3600) / 60);
-                    var seconds = Math.floor(time % 60);
-                    return (hours > 0 ? hours + ':' : '') + (minutes < 10 ? '0' + minutes : minutes) + ':' + (seconds <
-                        10 ?
-                        '0' + seconds : seconds);
+                    // Convert time to frame number (assuming 30 fps, adjust as needed)
+                    const fps = 30; // You can make this configurable if needed
+                    const frame = Math.round(time * fps);
+                    return `Frame ${frame}`;
                 },
 
                 videoCanPlay() {

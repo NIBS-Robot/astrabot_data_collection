@@ -1,8 +1,16 @@
+'''
+Author: zhexin.shen jefferyshen1015@gmail.com
+Date: 2025-07-21 11:11:32
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-08-29 17:51:08
+FilePath: /rndcode/projects/policy_learning/dataset/script/reencode_mp4.py
+Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+'''
 import os
 import subprocess
 
 # Set your root directory here
-ROOT = "/home/zhexin/Data/serve_pasta_depth"
+ROOT = "/home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/pour-rice_250820"
 
 def reencode_mp4_inplace(input_path):
     tmp_output = input_path + ".tmp_h264.mp4"
