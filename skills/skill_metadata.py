@@ -510,6 +510,11 @@ class MultiSkillWrapper:
             #     draccus.dump(self, f, indent=4, encoding="utf-8", allow_unicode=True)
             yaml.safe_dump(self, f, indent=4, encoding="utf-8", allow_unicode=True)
 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "SkillMetadata":
+        """Load a SkillMetadata instance from a dictionary.
+        """
+        return cls(**data)
 
 if __name__ == "__main__":
     skill_meta = SkillMetadata.from_yaml(
