@@ -7,6 +7,7 @@ nodes:
         stop: teleop/Fun_JS_right_push_up
       outputs:
         - teleop_TABLE_XARM
+        - teleop_keyboard_event
       envs:
         RUST_LOG: info
         FPS: 30
@@ -23,6 +24,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/50
         stop: teleop/Fun_JS_right_push_up
+        keyboard_event: robot_livekit/teleop_keyboard_event
         teleop_raw_data: robot_livekit/teleop_TABLE_XARM
       outputs:
         # ===== MODE 1 OUTPUTS =====
@@ -121,7 +123,19 @@ nodes:
         - Fun_Pose_to_CalibrationBase_R
         - Fun_Pose_to_CalibrationBase_L
         - Fun_Pose_to_CalibrationBase_Head
+
+        - kb_Escape
+        - kb_RightShift
+        - kb_RightControl
+        - kb_RightAlt
+        - kb_A
+        - kb_S
+        - kb_D
+        - kb_W
+        - kb_Q
+        - kb_E
+        - kb_R
+        - kb_F
+
       envs:
         GRIPPER_MODE: 0
-
-  
