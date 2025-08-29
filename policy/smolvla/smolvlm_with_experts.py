@@ -56,23 +56,26 @@ class SmolVLMWithExpertModel(nn.Module):
         num_vlm_layers: int = -1,
         self_attn_every_n_layers: int = -1,
         expert_width_multiplier: float = 0.5,
-        dtype: str | None = None,
+        cast_dtype: str | None = None,
     ):
         super().__init__()
-
-        if dtype is None:
-            self.dtype = torch.float32
-        elif dtype in {"bfloat16", "bf16"}:
-            self.dtype = torch.bfloat16
-        elif dtype in {"float16", "fp16"}:
-            self.dtype = torch.float16
-        else:
-            raise ValueError(f"Invalid dtype: {self.dtype}")
-
         self.model_id = model_id
         config = AutoConfig.from_pretrained(model_id)
-        config.torch_dtype = self.dtype
+        # config.torch_dtype = self.dtype
         self.vlm = SmolVLMForConditionalGeneration(config=config)
+
+        if cast_dtype in {"bfloat16", "bf16"}:
+            self.dtype = torch.bfloat16
+            self.vlm.to(self.dtype)
+        elif cast_dtype in {"float16", "fp16"}:
+            self.dtype = torch.float16
+            self.vlm.to(self.dtype)
+        elif cast_dtype in {"float32", "fp32"}:
+            self.dtype = torch.float32
+            self.vlm.to(self.dtype)
+        else:
+            self.dtype = None
+        logging.info(f"SmolVLM Model dtype: {next(self.vlm.parameters()).dtype}")
         self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
             logging.info(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
@@ -125,12 +128,19 @@ class SmolVLMWithExpertModel(nn.Module):
 
     def init_weights(self):
         # logging.info(f"Loading  {self.model_id} weights ...")
-        self.vlm = AutoModelForImageTextToText.from_pretrained(
-            self.model_id,
-            # device_map="auto",  # Have problem with multi-gpu training
-            torch_dtype=self.dtype,
-            low_cpu_mem_usage=True,
-        )
+        if self.dtype is not None:
+            self.vlm = AutoModelForImageTextToText.from_pretrained(
+                self.model_id,
+                # device_map="auto",  # Have problem with multi-gpu training
+                torch_dtype=self.dtype,
+                low_cpu_mem_usage=True,
+            )
+        else:
+            self.vlm = AutoModelForImageTextToText.from_pretrained(
+                self.model_id,
+                # device_map="auto",  # Have problem with multi-gpu training
+                low_cpu_mem_usage=True,
+            )
         if self.set_num_vlm_layers > 0:
             # print(f"Reducing the number of VLM layers to {self.set_num_vlm_layers} ...")
             self.get_vlm_model().text_model.layers = self.get_vlm_model().text_model.layers[:self.set_num_vlm_layers]
