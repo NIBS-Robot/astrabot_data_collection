@@ -149,21 +149,21 @@ class TeleopAllInOneNode:
         }
 
         self.prev_button_state = {
-            "Button_A": None,
-            "Button_B": None,
-            "Button_X": None,
-            "Button_Y": None,
-            "Button_RJS": None,
-            "Button_LJS": None,
-            "Button_Touch_A": None,
-            "Button_Touch_B": None,
-            "Button_Touch_X": None,
-            "Button_Touch_Y": None,
-            "Button_Touch_RJS": None,
-            "Button_Touch_LJS": None,
-            "Button_Touch_IndexTrigger_R": None,
-            "Button_Touch_IndexTrigger_L": None,
-            "Function_Calibrate": None,
+            # "Button_A": None,
+            # "Button_B": None,
+            # "Button_X": None,
+            # "Button_Y": None,
+            # "Button_RJS": None,
+            # "Button_LJS": None,
+            # "Button_Touch_A": None,
+            # "Button_Touch_B": None,
+            # "Button_Touch_X": None,
+            # "Button_Touch_Y": None,
+            # "Button_Touch_RJS": None,
+            # "Button_Touch_LJS": None,
+            # "Button_Touch_IndexTrigger_R": None,
+            # "Button_Touch_IndexTrigger_L": None,
+            # "Function_Calibrate": None,
         }
 
         self.prev_key_state = {
@@ -195,13 +195,13 @@ class TeleopAllInOneNode:
                             elif data_name.startswith("Button"):
                                 if (
                                     data[data_name]
-                                    is not self.prev_button_state[data_name]
+                                    is not self.prev_button_state[self.parse_topic(data_name)]
                                 ):
-                                    # print(
-                                    #     f"[Teleop] {self.parse_topic(data_name)} changed to {data[data_name]}"
-                                    # )
+                                    print(
+                                        f"[Teleop] {self.parse_topic(data_name)} changed to {data[data_name]}"
+                                    )
                                     self.send_output(data_name, [data[data_name]])
-                                    self.prev_button_state[data_name] = data[data_name]
+                                    self.prev_button_state[self.parse_topic(data_name)] = data[data_name]
                             elif data_name.startswith("Action_R"):
                                 new_is_valid = (
                                     data["Axis_HandTrigger_R"] >= 0.5
