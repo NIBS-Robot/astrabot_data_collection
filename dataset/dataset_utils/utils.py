@@ -1352,27 +1352,31 @@ def read_metadata_from_s3fs(path: str, fs: pfs.S3FileSystem,) -> Union[Dict[str,
 
 
 def load_ray_data_from_s3(
-    root: str, 
-    profile_name: str,
+    root: str,
+    bucket_name: str,
+    nfs_dir: str,
+    profile_name: str | None = None,
     filesystem: pfs.S3FileSystem | None = None
 ) -> Tuple[Dict[str,ray.data.Dataset], Dict[str, Union[Dict, List]]]:
     """Load data from DigitalOcean to Ray dataset"""
+    print(f"Creating Ray dataset from cloud storage: {bucket_name}/{root}")
 
     # Connect to DigitalOcean Spaces using credentials saved on Ray Cluster
-    if filesystem is None:
+    if filesystem is None and profile_name is not None:
         fs, _ = get_s3_filesystem(profile_name)
     else:
         fs = filesystem
 
-    episodes = ray.data.read_json(f"{root}/{EPISODES_PATH}", filesystem=fs)
+    s3_root = f"{bucket_name}/{root}"
+    episodes = ray.data.read_json(f"{s3_root}/{EPISODES_PATH}", filesystem=fs)
     meta = {
         "episodes": episodes.take_all(),
-        "info": read_metadata_from_s3fs(f"{root}/{INFO_PATH}", fs),
-        "stats": read_metadata_from_s3fs(f"{root}/{STATS_PATH}", fs),
-        "tasks": read_metadata_from_s3fs(f"{root}/{TASKS_PATH}", fs),
-        "action_stats": read_metadata_from_s3fs(f"{root}/{ACTION_STATS_PATH}", fs),
-        "env_meta": read_metadata_from_s3fs(f"{root}/{ENV_METADATA_PATH}", fs),
-        "prompt_augmentations": read_metadata_from_s3fs(f"{root}/{PROMPT_AUGMENTATIONS_PATH}", fs),
+        "info": read_metadata_from_s3fs(f"{s3_root}/{INFO_PATH}", fs),
+        "stats": read_metadata_from_s3fs(f"{s3_root}/{STATS_PATH}", fs),
+        "tasks": read_metadata_from_s3fs(f"{s3_root}/{TASKS_PATH}", fs),
+        "action_stats": read_metadata_from_s3fs(f"{s3_root}/{ACTION_STATS_PATH}", fs),
+        "env_meta": read_metadata_from_s3fs(f"{s3_root}/{ENV_METADATA_PATH}", fs),
+        "prompt_augmentations": read_metadata_from_s3fs(f"{s3_root}/{PROMPT_AUGMENTATIONS_PATH}", fs),
     }
 
     # Ensure that the stats are in the correct format
@@ -1396,10 +1400,39 @@ def load_ray_data_from_s3(
         }
 
     # Get feature names to load skill json files
-    skill_selector = pfs.FileSelector(f"{root}/{SKILLS_PATH}", allow_not_found=True)
+    skill_selector = pfs.FileSelector(f"{s3_root}/{SKILLS_PATH}", allow_not_found=True)
     filepaths = [file_info.path for file_info in fs.get_file_info(skill_selector)]
     print(f"Found {len(filepaths)} skill files: {filepaths}")
     meta["skills"] = [read_metadata_from_s3fs(filepath, fs) for filepath in filepaths]
+
+    # Copy videos to NFS directory and validate
+    dest_root = Path(f"{nfs_dir}/{root}/videos")
+
+    dest_root.mkdir(parents=True, exist_ok=True)
+
+    
+    print(f"Copying videos to NFS directory: {dest_root}")
+    pfs.copy_files(
+        f"{s3_root}/videos",
+        f"file://{dest_root}",
+        source_filesystem=fs,
+    )
+
+    # Validate all MP4s with ffprobe via helper util
+    # from robot_common.dataset.dataset_utils.video_utils import get_video_info
+
+    # bad_files: list[str] = []
+    # for mp4_path in dest_root.rglob("*.mp4"):
+    #     try:
+    #         _ = get_video_info(mp4_path)
+    #     except Exception as e:
+    #         print(f"ffprobe validation failed for {mp4_path}: {e}")
+    #         bad_files.append(str(mp4_path))
+
+    # if bad_files:
+    #     raise RuntimeError(
+    #         f"Video validation failed for {len(bad_files)} files. Example: {bad_files[:3]}"
+    #     )
 
 
     return episodes, meta
