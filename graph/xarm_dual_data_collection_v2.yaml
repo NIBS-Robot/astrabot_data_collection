@@ -63,43 +63,16 @@ nodes:
         - Button_B
         - Button_X
         - Button_Y
-        - Button_RJS
-        - Button_LJS
-      # Pressed to switch the gripper pose (true, false)
-        - Button_Trigger_R
-        - Button_Trigger_L
-      # Touch Buttons: Boolean
-        - Button_Touch_A
-        - Button_Touch_B
-        - Button_Touch_X
-        - Button_Touch_Y
-        - Button_Touch_RJS
-        - Button_Touch_LJS
-        - Button_Touch_IndexTrigger_R
-        - Button_Touch_IndexTrigger_L
-      # Axes: Float
-        - Axis_IndexTrigger_R
-        - Axis_IndexTrigger_L
-        - Axis_HandTrigger_R
-        - Axis_HandTrigger_L
-        - Axis_RJS
-        - Axis_LJS
-      # Safety and Status
-        - isSafe_R
-        - isSafe_L
-      # Pose to Calibration Base
-        - Pose_to_CalibrationBase_R
-        - Pose_to_CalibrationBase_L
-        - Pose_to_CalibrationBase_Head
-      # Function States
-        - Function_Calibrate
-        - Function_CurrentMode
+      # for mode two signals
+        - Fun_Button_A
+        - Fun_Button_B
+        - Fun_Button_X
+        - Fun_Button_Y
 
-        - Fun_status_corrected
-        - Fun_status_abort
-        - Fun_status_smooth
-        - Fun_status_fail
-        - Fun_exit
+        - Fun_JS_right_push_up
+        - Fun_JS_right_push_down
+        - Fun_JS_right_push_right
+        - Fun_JS_right_push_left
 
   # ==========Control Node==========
   - id: control_left
@@ -232,6 +205,7 @@ nodes:
         reset: teleop/Button_B
         terminate: keyboard/esc
         episode_status: recorder/episode_status
+        send_instruction: teleop/Fun_Button_Y
       outputs:
         - skill_info
         - skill_id
@@ -292,10 +266,10 @@ nodes:
         # Keyboard control
         record_toggle: teleop/Button_A
         # Save status control.
-        status_abort: teleop/Fun_status_abort
-        status_smooth: teleop/Fun_status_smooth
-        status_fail: teleop/Fun_status_fail
-        status_corrected: teleop/Fun_status_corrected
+        status_abort: teleop/Fun_JS_right_push_right
+        status_smooth: teleop/Fun_JS_right_push_up
+        status_fail: teleop/Fun_JS_right_push_down
+        status_corrected: teleop/Fun_JS_right_push_left
         # Terminate the program.
         terminate: keyboard/esc
         # Set current skill from planning node
