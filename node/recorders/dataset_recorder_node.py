@@ -57,9 +57,9 @@ def main():
             dora_id = event["id"]
             # Handle observation data
             if dora_id == "obs_dict":
-                print(
-                    f"[{recorder.robot_type}_recorder] obs_dict: {recorder.episode_start}"
-                )
+                # print(
+                #     f"[{recorder.robot_type}_recorder] obs_dict: {recorder.episode_start}"
+                # )
                 if not recorder.episode_start:
                     continue
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
@@ -84,6 +84,9 @@ def main():
                     skill_id=skill_meta["skill_id"],
                     skill_instruction=skill_meta["skill_instruction"],
                 )
+                print(
+                    f"[{recorder.robot_type}_recorder] skill_id: {recorder.current_skill_id}, skill_instruction: {recorder.current_skill_instruction}"
+                )
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
@@ -93,6 +96,9 @@ def main():
             # Handle episode status
             elif dora_id.startswith("status_"):
                 episode_status = dora_id.split("_")[-1]
+                print(
+                    f"[{recorder.robot_type}_recorder] episode_status: {episode_status}"
+                )
                 recorder.save_episode(episode_status)
                 if recorder.send_instruction:
                     node.send_output(
@@ -111,9 +117,9 @@ def main():
                 break
 
             # print the episode_frame_count at recorder.episode_frame_count
-            print(
-                f"[{recorder.robot_type}_recorder] episode_frame_count: {recorder.episode_frame_count}"
-            )
+            # print(
+            #     f"[{recorder.robot_type}_recorder] episode_frame_count: {recorder.episode_frame_count}"
+            # )
 
 
 if __name__ == "__main__":

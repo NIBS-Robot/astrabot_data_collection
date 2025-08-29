@@ -323,8 +323,9 @@ class LeRobotDatasetRecorder:
 
     def set_current_skill(self, skill_id: str, skill_instruction: str):
         """Set the current skill ID."""
-        if self.current_skill_id == skill_id:
-            return
+        # if self.current_skill_id == skill_id:
+        #     self.current_skill_instruction = skill_instruction
+        #     return
         self.current_skill_id = skill_id
         self.current_skill_instruction = skill_instruction
 
