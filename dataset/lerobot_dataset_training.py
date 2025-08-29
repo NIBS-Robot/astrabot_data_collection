@@ -210,8 +210,6 @@ class LeRobotSingleDataset(BaseDataset):
         self.bucket_name = bucket_name
 
         # Load dataset action and pose representations.
-        self.dataset_action_rep = self.meta.action_repr
-        self.dataset_pose_rep = self.meta.pose_repr
         if self.use_relative_action or self.use_relative_pose:
             if robot_setup_config is not None:
                 # Get the repr information for all the repr related features.
