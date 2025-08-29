@@ -1396,6 +1396,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             uncommon_feature_handling: How to handle the uncommon features.
             percentile_mixing_method: How to mix the stats of the datasets.
             dataset_sampling_weights: Sampling weights for the datasets.
+                The length should match the number of datasets. There must be at least one dataset with weight 1.0.
+                If None, all datasets will be sampled with equal weights.
             balance_dataset_weights: Whether to balance the dataset weights.
             ignore_feature_keys: List of feature keys to ignore.
             seed: Random seed for the dataset when weights are used.
@@ -1440,18 +1442,18 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                 )
             if self.balance_dataset_weights:
                 dataset_sampling_weights *= self.dataset_lengths
-            self.dataset_sampling_weights = (
+            self.dataset_sampling_prob = (
                 dataset_sampling_weights / dataset_sampling_weights.sum()
             )  # Normalized weights.
             logging.info(
                 f"[LerobotMultiDataset] Primary dataset indices: {self.primary_dataset_indices}"
             )
             logging.info(
-                f"[LerobotMultiDataset] Dataset sampling weights: {self.dataset_sampling_weights}"
+                f"[LerobotMultiDataset] Dataset sampling weights: {self.dataset_sampling_prob}"
             )
         else:
             self.primary_dataset_indices = None
-            self.dataset_sampling_weights = None
+            self.dataset_sampling_prob = None
 
         # Prepare the preset padding dict.
         if self.load_padding_mask:
@@ -1645,7 +1647,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             )
             self._stats[key] = self._aggregate_single_feature_stats(
                 values,
-                self.dataset_sampling_weights,
+                self.dataset_sampling_prob,
                 percentile_mixing_method=percentile_mixing_method,
                 select_stats_from_datasets=self.select_stats_from_datasets,
             )
@@ -1657,14 +1659,12 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
             dataset.cache_video()
 
     def __len__(self):
-        if self.dataset_sampling_weights is not None:
+        if self.dataset_sampling_prob is not None:
             # Sample a dataset index based on the sampling weights.
             return int(
-                (
-                    (self.dataset_lengths / self.dataset_sampling_weights)[
-                        self.primary_dataset_indices
-                    ]
-                ).max()
+                (self.dataset_lengths / self.dataset_sampling_prob)[
+                    self.primary_dataset_indices
+                ].max()
             )
         else:
             return self.num_frames
@@ -1699,8 +1699,9 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         """
         seed = safe_hash((self.epoch, index, self.seed))  # During training.
         rng = np.random.default_rng(seed)
+
         # Sample dataset
-        dataset_index = rng.choice(len(self.datasets), p=self.dataset_sampling_weights)
+        dataset_index = rng.choice(len(self.datasets), p=self.dataset_sampling_prob)
 
         # Sample trajectory
         step_index = rng.choice(self.dataset_lengths[dataset_index])
@@ -1742,7 +1743,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         return item
 
     def __getitem__(self, idx: int) -> Dict[str, Any]:
-        if self.dataset_sampling_weights is None:
+        if self.dataset_sampling_prob is None:
             # Sample a dataset index based on the sampling weights.
             # Search the accumulated dataset lengths to find the dataset index.
             dataset_idx = np.searchsorted(self.dataset_lengths_accumulated, idx + 1)
@@ -1877,19 +1878,8 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         q01_array = torch.stack(q01_list)
         q99_array = torch.stack(q99_list)
         if percentile_mixing_method == "weighted_average":
-            raise NotImplementedError(
-                "Weighted average is not implemented for multi-dataset stats aggregation."
-            )
-            weighted_q01 = torch.av(
-                q01_array, axis=0, weights=this_feature_dataset_weights
-            ).tolist()
-            weighted_q99 = np.average(
-                q99_array, axis=0, weights=this_feature_dataset_weights
-            ).tolist()
-            # std_q01 = np.std(q01_array, axis=0).tolist()
-            # std_q99 = np.std(q99_array, axis=0).tolist()
-            # logging.debug(f"{std_q01=}, {std_q99=}")
-            # logging.debug(f"{weighted_q01=}, {weighted_q99=}")
+            weighted_q01 = this_feature_dataset_weights @ q01_array
+            weighted_q99 = this_feature_dataset_weights @ q99_array
         elif percentile_mixing_method == "min_max":
             weighted_q01 = torch.min(q01_array, dim=0).values
             weighted_q99 = torch.max(q99_array, dim=0).values
