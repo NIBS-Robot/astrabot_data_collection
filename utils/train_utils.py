@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-18 03:54:34
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-22 12:19:54
-FilePath: /code/projects/robot_learning/robot_learning/utils/train_utils.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-25 22:06:57
+FilePath: /rndcode/projects/robot_common/utils/train_utils.py
 Description: A checkpoint manager that wraps the checkpoint saving logic.
 
 '''
@@ -19,7 +19,7 @@ from robot_common.constants import (
     CHECKPOINTS_DIR,
     LAST_CHECKPOINT_LINK,
     PRETRAINED_MODEL_DIR,
-    PRETRAINED_MODEL_EMA_DIR,
+    # PRETRAINED_MODEL_EMA_DIR,
     TRAINING_STATE_DIR,
     TRAINING_STEP,
 )
@@ -155,16 +155,18 @@ def save_checkpoint(
 
     005000/  #  training step at checkpoint
     ├── pretrained_model/
-    │   ├── config.json  # policy config
-    │   ├── model.safetensors  # policy weights
-    │   └── train_config.json  # train config
-    ├── skill_folder/  # (optional) copied skill folder
+    │   ├── skill_folder/       # (optional) copied skill folder
+    │   ├── config.json         # policy config
+    │   ├── model.safetensors   # policy weights, if using EMA, this is the EMA model weights
+    │   └── train_config.json   # train config
     └── training_state/
-        ├── optimizer_param_groups.json  #  optimizer param groups
-        ├── optimizer_state.safetensors  # optimizer state
-        ├── rng_state.safetensors  # rng states
-        ├── scheduler_state.json  # scheduler state
-        └── training_step.json  # training step
+        ├── model.safetensors               # Non-EMA policy weights
+        ├── config.json                     # Non-EMA policy config
+        ├── optimizer_param_groups.json     # optimizer param groups
+        ├── optimizer_state.safetensors     # optimizer state
+        ├── rng_state.safetensors           # rng states
+        ├── scheduler_state.json            # scheduler state
+        └── training_step.json              # training step
 
     Args:
         cfg (TrainPipelineConfig): The training config used for this run.
@@ -176,13 +178,16 @@ def save_checkpoint(
         save_skill_folder_path (Path | None, optional): Path to the skill folder to copy. Required if save_skill_folder is True.
     """
     pretrained_dir = checkpoint_dir / PRETRAINED_MODEL_DIR
-    policy.save_pretrained(pretrained_dir)
-    cfg.save_pretrained(pretrained_dir)
-    if ema_model is not None:
-        pretrained_ema_dir = checkpoint_dir / PRETRAINED_MODEL_EMA_DIR
-        ema_model.save_pretrained(pretrained_ema_dir)
-        cfg.save_pretrained(pretrained_ema_dir)
-    save_training_state(checkpoint_dir, step, optimizer, scheduler)
+    if ema_model is None:
+        # pretrained_dir = checkpoint_dir / PRETRAINED_MODEL_DIR
+        policy.save_pretrained(pretrained_dir)
+        cfg.save_pretrained(pretrained_dir)
+        save_training_state(checkpoint_dir, step, optimizer, scheduler)
+    else:
+        # pretrained_ema_dir = checkpoint_dir / PRETRAINED_MODEL_EMA_DIR
+        ema_model.save_pretrained(pretrained_dir)
+        cfg.save_pretrained(pretrained_dir)
+        save_training_state(checkpoint_dir, step, optimizer, scheduler, non_ema_model=policy)
     if save_skill_folder:  # TODO: Check what this is for.
         assert save_skill_folder_path is not None, "save_skill_folder_path is required when save_skill_folder is True"
         assert save_skill_folder_path.exists(), f"Skill folder path {save_skill_folder_path} does not exist"
@@ -191,11 +196,13 @@ def save_checkpoint(
             shutil.rmtree(skill_folder_dest)
         shutil.copytree(save_skill_folder_path, skill_folder_dest)
 
+
 def save_training_state(
     checkpoint_dir: Path,
     train_step: int,
     optimizer: Optimizer | None = None,
     scheduler: LRScheduler | None = None,
+    non_ema_model: PreTrainedPolicy | None = None,
 ) -> None:
     """
     Saves the training step, optimizer state, scheduler state, and rng state.
@@ -216,6 +223,8 @@ def save_training_state(
         save_optimizer_state(optimizer, save_dir)
     if scheduler is not None:
         save_scheduler_state(scheduler, save_dir)
+    if non_ema_model is not None:
+        non_ema_model.save_pretrained(save_dir)
 
 
 def load_training_state(

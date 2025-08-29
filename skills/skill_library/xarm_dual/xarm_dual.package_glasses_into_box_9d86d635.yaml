@@ -7,8 +7,6 @@ grounded: true
 initial_condition: (<glasses> is on <table>) AND (<black_glasses_box> is on <table>)
 instruction:
 - Put <glasses> into <black_glasses_box>.
-- Place <glasses> inside of <black_glasses_box>.
-- Could you please put <glasses> into <black_glasses_box>?
 metadata:
     author: Zhexin Shen
     original_skill_id: xarm_dual.package_glasses_into_box

@@ -106,7 +106,8 @@ class XarmUmiGripperObsDataCfg(DataTransformConfig):
                     -1,
                 ),
                 OBS_STATE_PREFIX: (
-                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
                     -1,
                 ),
             }
@@ -188,7 +189,7 @@ class XarmUmiTestDataCfg(DataTransformConfig):
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
-                f"observation_images_right_wrist": [
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
                     ImagePaddingResize(
                         target_shape=(224, 224), pad_value=0, pad_mode="bottom"
                     )
@@ -202,6 +203,10 @@ class XarmUmiTestDataCfg(DataTransformConfig):
             pattern={
                 ACTION: (
                     f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
                     -1,
                 ),
             }

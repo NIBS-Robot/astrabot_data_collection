@@ -71,8 +71,11 @@ class XarmUmiGripperObsConfig(RobotConfig):
             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
-            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(1,), fps=50
+            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(10,), fps=50
+            ),
+            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(9,), fps=50
             ),
         }
     )
@@ -169,13 +172,13 @@ class XarmUmiDualGripperObsConfig(RobotConfig):
 @dataclass(frozen=True)
 class XarmUmiTestConfig(RobotConfig):
     """
-    Single UMI gripper with umi gripper as observation.
+    Single UMI gripper.
     """
 
-    # UMI has visual observation and gripper width as observation.
+    # UMI has only visual observation.
     _obs_features: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
-            f"observation_images_right_wrist": PolicyFeatureMeta(
+            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
         }
@@ -197,6 +200,5 @@ class XarmUmiTestConfig(RobotConfig):
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
-            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
         }
     )
