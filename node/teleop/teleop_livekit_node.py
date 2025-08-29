@@ -181,9 +181,9 @@ class TeleopAllInOneNode:
                                 if data[data_name] is not self.prev_button_state.get(
                                     parsed_topic, False
                                 ):
-                                    print(
-                                        f"[Teleop] {parsed_topic} changed to {data[data_name]}"
-                                    )
+                                    # print(
+                                    #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                    # )
                                     self.send_output(data_name, [data[data_name]])
                                     self.prev_button_state[parsed_topic] = data[
                                         data_name
@@ -241,8 +241,8 @@ class TeleopAllInOneNode:
 
                 elif event["id"] == "keyboard_event":
                     keyboard_event = event["value"][0].as_py()
-                    print(f"[Teleop] Trigger: kb_{keyboard_event}")
-                    self.node.send_output(f"kb_{keyboard_event}", pa.array([0]))
+                    self.send_output(f"kb_{keyboard_event}", [0])
+                    # print(f"[Teleop] Trigger: kb_{keyboard_event}")
 
                 if event["id"] == "stop":
                     self.stop()
@@ -286,8 +286,14 @@ class TeleopAllInOneNode:
     def send_output(self, topic: str, data: list, metadata: dict = None):
         parsed_topic = self.parse_topic(topic)
         if self.output_list is not None:
-            if parsed_topic in self.output_list:
-                self.node.send_output(parsed_topic, pa.array(data), metadata=metadata)
+            if parsed_topic in self.output_list or topic in self.output_list:
+                if topic.startswith("kb_"):
+                    self.node.send_output(topic, pa.array(data), metadata=metadata)
+                    # print(f"[Teleop] Trigger: {topic}")
+                else:
+                    self.node.send_output(
+                        parsed_topic, pa.array(data), metadata=metadata
+                    )
         else:
             self.node.send_output(parsed_topic, pa.array(data), metadata=metadata)
 
