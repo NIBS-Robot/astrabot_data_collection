@@ -63,19 +63,6 @@ class SmolVLMWithExpertModel(nn.Module):
         config = AutoConfig.from_pretrained(model_id)
         # config.torch_dtype = self.dtype
         self.vlm = SmolVLMForConditionalGeneration(config=config)
-
-        if cast_dtype in {"bfloat16", "bf16"}:
-            self.dtype = torch.bfloat16
-            self.vlm.to(self.dtype)
-        elif cast_dtype in {"float16", "fp16"}:
-            self.dtype = torch.float16
-            self.vlm.to(self.dtype)
-        elif cast_dtype in {"float32", "fp32"}:
-            self.dtype = torch.float32
-            self.vlm.to(self.dtype)
-        else:
-            self.dtype = None
-        logging.info(f"SmolVLM Model dtype: {next(self.vlm.parameters()).dtype}")
         self.processor = AutoProcessor.from_pretrained(model_id)
         if num_vlm_layers > 0:
             logging.info(f"Reducing the number of VLM layers to {num_vlm_layers} ...")
@@ -88,7 +75,9 @@ class SmolVLMWithExpertModel(nn.Module):
         lm_expert_config = copy.deepcopy(config.text_config)
         hidden_size = lm_expert_config.hidden_size
         lm_expert_config.hidden_size = int(hidden_size * expert_width_multiplier)  # hidden_size // 2
-        lm_expert_config.intermediate_size = get_intermediate_size(int(hidden_size * expert_width_multiplier))
+        lm_expert_config.intermediate_size = get_intermediate_size(
+            int(hidden_size * expert_width_multiplier)
+        )
         lm_expert_config.num_hidden_layers = self.num_vlm_layers
         if num_expert_layers > 0:
             assert len(self.get_vlm_model().text_model.layers) % num_expert_layers == 0, (
@@ -96,7 +85,6 @@ class SmolVLMWithExpertModel(nn.Module):
             )
             lm_expert_config.num_hidden_layers = num_expert_layers
         self.lm_expert = AutoModel.from_config(lm_expert_config)
-
         self.num_expert_layers = len(self.lm_expert.layers)
         self.self_attn_every_n_layers = self_attn_every_n_layers
         if "cross" in attention_mode:
@@ -116,15 +104,31 @@ class SmolVLMWithExpertModel(nn.Module):
                 )
         # Remove unused embed_tokens
         self.lm_expert.embed_tokens = None
-
         self.num_attention_heads = self.config.text_config.num_attention_heads
         self.num_key_value_heads = self.config.text_config.num_key_value_heads
-
         self.freeze_vision_encoder = freeze_vision_encoder
         self.train_expert_only = train_expert_only
         self.attention_mode = attention_mode
         self.expert_hidden_size = lm_expert_config.hidden_size
         self.set_trainable_parameters()
+        self.cast_dtype(cast_dtype)
+
+    def cast_dtype(self, cast_dtype: str):
+        if cast_dtype in {"bfloat16", "bf16"}:
+            self.dtype = torch.bfloat16
+            self.vlm.to(self.dtype)
+            self.lm_expert.to(self.dtype)
+        elif cast_dtype in {"float16", "fp16"}:
+            self.dtype = torch.float16
+            self.vlm.to(self.dtype)
+            self.lm_expert.to(self.dtype)
+        elif cast_dtype in {"float32", "fp32"}:
+            self.dtype = torch.float32
+            self.vlm.to(self.dtype)
+            self.lm_expert.to(self.dtype)
+        else:
+            self.dtype = None
+        logging.info(f"SmolVLM Model dtype: {next(self.vlm.parameters()).dtype}")
 
     def init_weights(self):
         # logging.info(f"Loading  {self.model_id} weights ...")

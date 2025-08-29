@@ -1729,7 +1729,7 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
                             # Indicates that this key is padded with invalid values.
                             item[f"padding_mask_{key}"] = torch.ones(
                                 value["shape"][0], dtype=torch.bool
-                            )
+                            )  # (n_obs_steps, )
             case "discard":
                 for key in self.uncommon_features:
                     if key in item:

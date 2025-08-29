@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-26 19:47:58
+LastEditTime: 2025-08-28 23:32:07
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate_fsdp.py
 Description: Distributed training with Accelerate.
 '''
@@ -195,6 +195,8 @@ def main(cfg: TrainPipelineConfig):
             use_ema=False,
             reset_normalizer=cfg.reset_normalizer,
         )
+    for name, param in policy.named_parameters():
+        print(f"{name} {param.dtype}")
 
     optimizer, lr_scheduler = make_optimizer_and_scheduler(cfg, policy)
     optimizer = optimizer_to(optimizer, device)
