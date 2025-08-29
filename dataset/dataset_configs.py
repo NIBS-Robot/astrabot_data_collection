@@ -13,7 +13,7 @@ import abc
 import draccus
 import logging
 from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Tuple
+from typing import Optional, Dict, List, Tuple, Any
 from robot_common.data_types import ImageStatsPreset
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.utils.torchvision_util import ImageAugmentationsConfig
@@ -98,7 +98,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             root=self.root,
             robot_setup_config=robot_setup_config,
             policy_config=policy_config,
-            episodes=self.episodes if self.episodes is not None else episodes,,
+            episodes=self.episodes if self.episodes is not None else episodes,
             image_augmentation=image_augmentation,
             load_additional_info=self.load_additional_info,
             load_prompt=self.load_prompt,
