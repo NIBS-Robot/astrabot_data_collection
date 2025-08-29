@@ -196,7 +196,7 @@ class TeleopAllInOneNode:
                                 self.is_valid["Action_R"] = new_is_valid
                                 self.send_output(
                                     data_name,
-                                    [data[data_name]],
+                                    data[data_name],
                                     metadata={
                                         "is_valid": self.is_valid["Action_R"],
                                         "is_relative": True,
@@ -209,7 +209,7 @@ class TeleopAllInOneNode:
                                 ) >= 0.5 and data.get("isSafe_L", False)
                                 self.send_output(
                                     data_name,
-                                    [data[data_name]],
+                                    data[data_name],
                                     metadata={
                                         "is_valid": self.is_valid["Action_L"],
                                         "is_relative": True,
@@ -223,7 +223,7 @@ class TeleopAllInOneNode:
                             elif data_name.startswith("Action_Head"):
                                 self.send_output(
                                     data_name,
-                                    [data[data_name]],
+                                    data[data_name],
                                     metadata={
                                         "is_valid": self.is_valid["Action_Head"],
                                         "is_valid_action": True,
