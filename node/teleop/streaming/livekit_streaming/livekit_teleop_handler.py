@@ -103,64 +103,65 @@ class TeleopFrame:
         gripper_mode: int,
         previous_status: Dict[str, Union[bool, float, str, np.ndarray]],
     ) -> Dict[str, Union[bool, float, str, np.ndarray]]:
-        if gripper_mode == 0:
-            rjs = np.linalg.norm(data_dict["Axis_RJS"]) > 0.5
-            ljs = np.linalg.norm(data_dict["Axis_LJS"]) > 0.5
-            button_rising_edge_rjs = (rjs != previous_status["Button_RJS"]) and (rjs)
-            button_rising_edge_ljs = (ljs != previous_status["Button_LJS"]) and (ljs)
+        if data_dict["Signal_Mode"] == 0:
+            if gripper_mode == 0:
+                rjs = np.linalg.norm(data_dict["Axis_RJS"]) > 0.5
+                ljs = np.linalg.norm(data_dict["Axis_LJS"]) > 0.5
+                button_rising_edge_rjs = (rjs != previous_status["Button_RJS"]) and (rjs)
+                button_rising_edge_ljs = (ljs != previous_status["Button_LJS"]) and (ljs)
 
-            if button_rising_edge_rjs:
-                previous_status["right_gripper_pause_state"] = not previous_status[
-                    "right_gripper_pause_state"
-                ]
-            if previous_status["right_gripper_pause_state"]:
-                data_dict["Action_R"][-1] = previous_status["Axis_IndexTrigger_R"]
+                if button_rising_edge_rjs:
+                    previous_status["right_gripper_pause_state"] = not previous_status[
+                        "right_gripper_pause_state"
+                    ]
+                if previous_status["right_gripper_pause_state"]:
+                    data_dict["Action_R"][-1] = previous_status["Axis_IndexTrigger_R"]
+                else:
+                    previous_status["Axis_IndexTrigger_R"] = data_dict[
+                        "Axis_IndexTrigger_R"
+                    ]
+
+                if button_rising_edge_ljs:
+                    previous_status["left_gripper_pause_state"] = not previous_status[
+                        "left_gripper_pause_state"
+                    ]
+                if previous_status["left_gripper_pause_state"]:
+                    data_dict["Action_L"][-1] = previous_status["Axis_IndexTrigger_L"]
+                else:
+                    previous_status["Axis_IndexTrigger_L"] = data_dict[
+                        "Axis_IndexTrigger_L"
+                    ]
+
+                previous_status["Button_RJS"] = rjs
+                previous_status["Button_LJS"] = ljs
+
+            elif gripper_mode == 1:
+                current_trigger_state = data_dict["Axis_IndexTrigger_R"] > 0.5
+                if (
+                    previous_status["Button_Touch_IndexTrigger_R"]
+                    and not current_trigger_state
+                ):
+                    previous_status["trigger_toggle_state_R"] = not previous_status[
+                        "trigger_toggle_state_R"
+                    ]
+                previous_status["Button_Touch_IndexTrigger_R"] = current_trigger_state
+                data_dict["Action_R"][-1] = previous_status["trigger_toggle_state_R"]
+
+                current_trigger_state = data_dict["Axis_IndexTrigger_L"] > 0.5
+                if (
+                    previous_status["Button_Touch_IndexTrigger_L"]
+                    and not current_trigger_state
+                ):
+                    previous_status["trigger_toggle_state_L"] = not previous_status[
+                        "trigger_toggle_state_L"
+                    ]
+                previous_status["Button_Touch_IndexTrigger_L"] = current_trigger_state
+                data_dict["Action_L"][-1] = previous_status["trigger_toggle_state_L"]
+
+            elif gripper_mode == 2:
+                pass  # it is raw gripper mode by default
             else:
-                previous_status["Axis_IndexTrigger_R"] = data_dict[
-                    "Axis_IndexTrigger_R"
-                ]
-
-            if button_rising_edge_ljs:
-                previous_status["left_gripper_pause_state"] = not previous_status[
-                    "left_gripper_pause_state"
-                ]
-            if previous_status["left_gripper_pause_state"]:
-                data_dict["Action_L"][-1] = previous_status["Axis_IndexTrigger_L"]
-            else:
-                previous_status["Axis_IndexTrigger_L"] = data_dict[
-                    "Axis_IndexTrigger_L"
-                ]
-
-            previous_status["Button_RJS"] = rjs
-            previous_status["Button_LJS"] = ljs
-
-        elif gripper_mode == 1:
-            current_trigger_state = data_dict["Axis_IndexTrigger_R"] > 0.5
-            if (
-                previous_status["Button_Touch_IndexTrigger_R"]
-                and not current_trigger_state
-            ):
-                previous_status["trigger_toggle_state_R"] = not previous_status[
-                    "trigger_toggle_state_R"
-                ]
-            previous_status["Button_Touch_IndexTrigger_R"] = current_trigger_state
-            data_dict["Action_R"][-1] = previous_status["trigger_toggle_state_R"]
-
-            current_trigger_state = data_dict["Axis_IndexTrigger_L"] > 0.5
-            if (
-                previous_status["Button_Touch_IndexTrigger_L"]
-                and not current_trigger_state
-            ):
-                previous_status["trigger_toggle_state_L"] = not previous_status[
-                    "trigger_toggle_state_L"
-                ]
-            previous_status["Button_Touch_IndexTrigger_L"] = current_trigger_state
-            data_dict["Action_L"][-1] = previous_status["trigger_toggle_state_L"]
-
-        elif gripper_mode == 2:
-            pass  # it is raw gripper mode by default
-        else:
-            raise ValueError(f"Invalid gripper mode: {gripper_mode}")
+                raise ValueError(f"Invalid gripper mode: {gripper_mode}")
         return data_dict
 
     @classmethod
