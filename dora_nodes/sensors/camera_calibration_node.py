@@ -13,7 +13,11 @@ import cv2
 import json
 import os
 from datetime import datetime
-from robot_common.utils.camera_calibrate import HandEyeCalibrator, EYE_IN_HAND, EYE_TO_HAND
+from robot_common.utils.camera_calibrate import (
+    HandEyeCalibrator,
+    EYE_IN_HAND,
+    EYE_TO_HAND,
+)
 from scipy.spatial.transform import Rotation
 import pyarrow as pa
 
@@ -124,7 +128,7 @@ class CameraCalibration:
 
             # Add to calibrator
             success = self.calibrator.add_pose_pair(
-                image, robot_pose, tag_size=TAG_SIZE / 1000
+                image, robot_pose, target_size=TAG_SIZE / 1000
             )
             if not success:
                 print(f"Failed to detect AprilTag in {img_file}")
