@@ -45,8 +45,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 30             | 0%         |
+|----------------|--------------|
+| 30             | 0/30         |
 
 ---
 
@@ -60,8 +60,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 65             | 95%        |
+|----------------|--------------|
+| 65             | 62/65        |
 
 ---
 
@@ -79,8 +79,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 100            | 70%        |
+|----------------|---------------|
+| 100            | 70/100        |
 
 ---
 
@@ -99,8 +99,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 100            | 90%        |
+|----------------|---------------|
+| 100            | 90/100        |
 
 ---
 
@@ -122,8 +122,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 60             | 90%        |
+|----------------|--------------|
+| 60             | 54/60        |
 
 ---
 
@@ -149,11 +149,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
-|------------|----------------|------------|
-| bean_sort1 | 20             | 90%        |
-| bean_sort2 | 30             | 90%        |
-| bean_sort3 | 30             | 80%        |
-| bean_sort4 | 10             | 20%        |
+|------------|----------------|--------------|
+| bean_sort1 | 20             | 18/20        |
+| bean_sort2 | 30             | 18/20        |
+| bean_sort3 | 30             | 16/20        |
+| bean_sort4 | 10             | 2/10         |
 
 ---
 
@@ -166,8 +166,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 20             | 95%        |
+|----------------|--------------|
+| 20             | 19/20        |
 
 ---
 
@@ -185,9 +185,9 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
-|--------------|----------------|------------|
-| service_rice | 20             | 70%        |
-| service_rice | 30             | 80%        |
+|--------------|----------------|--------------|
+| service_rice | 20             | 14/20        |
+| service_rice | 30             | 24/30        |
 
 ---
 
@@ -201,8 +201,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 10             | 80%        |
+|----------------|-------------|
+| 10             | 8/10        |
 
 ---
 
@@ -219,8 +219,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Validation Metrics**:
 | Verification frequency | Success Rate |
-|----------------|------------|
-| 10             | 90%        |
+|----------------|-------------|
+| 10             | 9/10        |
 
 ---
 
@@ -236,9 +236,9 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
-|------------|----------------|------------|
-| shangliao1 | 10             | 0%         |
-| shangliao1 | 20             | 50%        |
+|------------|----------------|--------------|
+| shangliao1 | 10             | 0/10         |
+| shangliao1 | 20             | 10/20        |
 
 ---
 
@@ -262,13 +262,13 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
-|--------------|----------------|------------|
-| service_rice | 20             | 80%        |
-| service_rice | 20             | 80%        |
-| service_rice | 20             | 80%        |
-| service_rice | 20             | 80%        |
-| service_rice | 20             | 80%        |
-| service_rice | 20             | 80%        |
+|--------------|----------------|--------------|
+| service_rice | 20             | 16/20        |
+| service_rice | 20             | 16/20        |
+| service_rice | 20             | 16/20        |
+| service_rice | 20             | 16/20        |
+| service_rice | 20             | 16/20        |
+| service_rice | 20             | 16/20        |
 
 ---
 
@@ -283,9 +283,9 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
-|-------------|----------------|------------|
-| shangliao_1 | 20             | 90%        |
-| shangliao_2 | 20             | 70%        |
+|-------------|----------------|--------------|
+| shangliao_1 | 20             | 18/20        |
+| shangliao_2 | 20             | 14/20        |
 
 ---
 
@@ -301,8 +301,8 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
-|-------------|----------------|------------|
-| chongdain_1 | 00             | 00%        |
-| chongdain_2 | 00             | 00%        |
+|-------------|---------------|------------|
+| chongdain_1 | 5             | 0/5        |
+| chongdain_2 | 5             | 0/5        |
 
 ---
