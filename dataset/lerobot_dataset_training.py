@@ -90,6 +90,7 @@ class LeRobotSingleDataset(BaseDataset):
         image_augmentation: ImageTransforms | None = None,
         load_additional_info: bool = True,
         load_prompt: bool = True,
+        # prompt_formatter: Formatter | None = None,
         video_backend: str | None = "decord",
         cache_frame_size: tuple[int, int] | None = None,
         cache_video_workers: int | None = None,
@@ -106,6 +107,7 @@ class LeRobotSingleDataset(BaseDataset):
         image_stats_preset: ImageStatsPreset | None = None,
         action_relative_to_pose: Dict[str, str]
         | None = None,  # Override the action relative to pose.
+        ignore_feature_keys: List[str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -253,7 +255,7 @@ class LeRobotSingleDataset(BaseDataset):
         self.set_ignore_feature_keys(
             robot_setup_config.ignore_feature_keys
             if robot_setup_config is not None
-            else None
+            else ignore_feature_keys
         )
 
         # Prepare episodes to load.
