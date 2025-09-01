@@ -43,6 +43,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 
 **Model**: `/media/ubuntu/.../model/coffe/stir`
 
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 30             | 0%         |
+
 ---
 
 #### 💧 Water Pouring  
@@ -52,6 +57,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 | dataset_2025-05-23_17-51-44 | 300 ep, tar |
 
 **Model**: `/media/ubuntu/.../model/coffe/pour_water`
+
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 65             | 95%        |
 
 ---
 
@@ -67,6 +77,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 
 **Model**: `/media/ubuntu/.../model/coffe/seal_all`
 
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 100            | 70%        |
+
 ---
 
 #### 🥤 Take a Cup & Scan Code to Get Water  
@@ -81,6 +96,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/coffe`
 | dataset_2025-06-04_10-59-13 | 100 ep, source+tar |
 
 **Model**: `/media/ubuntu/.../model/coffe/grab_code_addwater`
+
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 100            | 90%        |
 
 ---
 
@@ -99,6 +119,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 | dataset_2025-06-06_17-35-05 | - |
 
 **Model**: `/media/ubuntu/.../model/restaurant/evt1b/danshouzhuwan`
+
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 60             | 90%        |
 
 ---
 
@@ -122,6 +147,14 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 - bean_sort3 → `/media/ubuntu/.../model/restaurant/evt1b/yaoman4`  
 - bean_sort4 → `/media/ubuntu/.../model/restaurant/evt1b/yaoman4zhuashaozi`  
 
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|------------|----------------|------------|
+| bean_sort1 | 20             | 90%        |
+| bean_sort2 | 30             | 90%        |
+| bean_sort3 | 30             | 80%        |
+| bean_sort4 | 10             | 20%        |
+
 ---
 
 #### 🧹 Clean  
@@ -130,6 +163,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 | dataset_2025-07-04_11-14-51 | 340 ep |
 
 **Model**: `/media/ubuntu/.../model/restaurant/evt1b/shuangshoudasao`
+
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 20             | 95%        |
 
 ---
 
@@ -145,6 +183,12 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 - `/media/ubuntu/.../model/restaurant/evt1b/skill/service_rice`  
 - `/media/ubuntu/.../model/restaurant/evt1b/skill/service_rice2`
 
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|--------------|----------------|------------|
+| service_rice | 20             | 70%        |
+| service_rice | 30             | 80%        |
+
 ---
 
 #### 🌱 Bean Sorting (Skill)  
@@ -154,6 +198,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt1b
 | dataset_2025-07-22_14-38-26 | 188 ep |
 
 **Model**: `/media/ubuntu/.../model/restaurant/evt1b/skill/yaoman4zhuashaozi`
+
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 10             | 80%        |
 
 ---
 
@@ -168,6 +217,11 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Model**: `/media/ubuntu/.../model/restaurant/evt11/duanpanzi`
 
+**Validation Metrics**:
+| Verification frequency | Success Rate |
+|----------------|------------|
+| 10             | 90%        |
+
 ---
 
 #### 📦 Loading Task  
@@ -179,5 +233,76 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 **Models**:  
 - Task1 → `/media/ubuntu/.../model/restaurant/evt11/shangliao1`  
 - Task2 → `/media/ubuntu/.../model/restaurant/evt11/shangliao2`  
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|------------|----------------|------------|
+| shangliao1 | 10             | 0%         |
+| shangliao1 | 20             | 50%        |
+
+---
+
+#### 🍳 Cooking  
+| Dataset | Description |
+|---------|-------------|
+| dataset_2025-08-13_17-24-15 | 1000 ep, action/action_filter |
+| dataset_2025-08-18_10-06-11 | 1000 ep, action/action_filter |
+| dataset_2025-08-19_10-23-50 | 1000 ep, action/action_filter |
+| dataset_2025-08-19_10-23-50 | 1000 ep, action/action_filter |
+| dataset_2025-08-20_17-48-20 | 1000 ep, action/action_filter |
+| dataset_2025-08-22_15-03-05 | 1000 ep, action/action_filter |
+
+**Models**:  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_1`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_2`
+- `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_3`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_4`
+- `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_5`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_6`
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|--------------|----------------|------------|
+| service_rice | 20             | 80%        |
+| service_rice | 20             | 80%        |
+| service_rice | 20             | 80%        |
+| service_rice | 20             | 80%        |
+| service_rice | 20             | 80%        |
+| service_rice | 20             | 80%        |
+
+---
+
+#### Feeding box  
+| Dataset | Description |
+|---------|-------------|
+| dataset_2025-08-25_16-21-26 | 500 ep, action/action_filter |
+
+**Models**:  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/shangliao_1`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/shangliao_2`
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|-------------|----------------|------------|
+| shangliao_1 | 20             | 90%        |
+| shangliao_2 | 20             | 70%        |
+
+---
+
+#### Charge 
+| Dataset | Description |
+|---------|-------------|
+| dataset_2025-08-12_17-44-26 | 200 ep, action/action_filter |
+| dataset_2025-08-14_10-15-08 | 100 ep, action/action_filter |
+
+**Models**:  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chongdain_1`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chongdain_1`
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|-------------|----------------|------------|
+| chongdain_1 | 00             | 00%        |
+| chongdain_2 | 00             | 00%        |
 
 ---
