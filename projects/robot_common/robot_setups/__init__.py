@@ -57,6 +57,18 @@ from robot_common.robot_setups.astrabot.astrabot_data_configs import (
     AstrabotDataCfg,
 )
 
+from robot_common.robot_setups.sim_astrabot.sim_astrabot_task_configs import (
+    SimAstrabotTaskConfig,
+)
+
+
+from robot_common.robot_setups.sim_astrabot.sim_astrabot_robot_configs import (
+    SimAstrabotConfig,
+)
+
+from robot_common.robot_setups.sim_astrabot.sim_astrabot_data_configs import (
+    SimAstrabotDataCfg,
+)
 __all__ = [
     "SensorFeaturesConfig",
     "RobotConfig",
@@ -71,4 +83,7 @@ __all__ = [
     "AstrabotTaskConfig",
     "AstrabotArmConfig",
     "AstrabotDataCfg",
+    "SimAstrabotTaskConfig",
+    "SimAstrabotConfig",
+    "SimAstrabotDataCfg",
 ]
