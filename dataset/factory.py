@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-18 12:18:49
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-08-14 23:01:14
-FilePath: /code/policy_learning_pipline/robot_learning/dataset/factory.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-09-03 12:06:17
+FilePath: /rndcode/projects/policy_learning/dataset/factory.py
 Description:
 1. Functions to create training dataset config.
 
@@ -44,7 +44,7 @@ def make_training_dataset(
         robot_setup_config=cfg.robot_setup,
         policy_config=cfg.policy,
         long_horizon_training=cfg.long_horizon_training,
-        ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
+        # ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
         meta_dict=meta_dict,
         filesystem=filesystem,
         episodes=episodes,
