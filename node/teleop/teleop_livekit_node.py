@@ -178,13 +178,34 @@ class TeleopAllInOneNode:
                                 self.signal_mode = data[data_name]
                             elif data_name.startswith("Button"):
                                 parsed_topic = self.parse_topic(data_name)
-                                if data[data_name] is not self.prev_button_state.get(
-                                    parsed_topic, False
-                                ):
-                                    # print(
-                                    #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
-                                    # )
-                                    self.send_output(data_name, [data[data_name]])
+                                if self.signal_mode == 0:
+                                    if data[
+                                        data_name
+                                    ] is not self.prev_button_state.get(
+                                        parsed_topic, False
+                                    ):
+                                        print(
+                                            f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        )
+                                        self.node.send_output(
+                                            data_name, pa.array([data[data_name]])
+                                        )
+                                        self.prev_button_state[data_name] = data[
+                                            data_name
+                                        ]
+                                elif self.signal_mode == 1:
+                                    if data[data_name] and (
+                                        data[data_name]
+                                        is not self.prev_button_state.get(
+                                            parsed_topic, False
+                                        )
+                                    ):
+                                        print(
+                                            f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        )
+                                        self.node.send_output(
+                                            data_name, pa.array([data[data_name]])
+                                        )
                                     self.prev_button_state[parsed_topic] = data[
                                         data_name
                                     ]
@@ -260,6 +281,7 @@ class TeleopAllInOneNode:
     def read_data(self):
         if len(self.frame_queue) > 0:
             frame_data = self.frame_queue.popleft()
+            # print(f"[Teleop] frame_data: {frame_data}")
             self.last_frame_data = frame_data
             return frame_data
         else:
