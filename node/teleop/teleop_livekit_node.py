@@ -184,9 +184,9 @@ class TeleopAllInOneNode:
                                     ] is not self.prev_button_state.get(
                                         parsed_topic, False
                                     ):
-                                        print(
-                                            f"[Teleop] {parsed_topic} changed to {data[data_name]}"
-                                        )
+                                        # print(
+                                        #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        # )
                                         self.node.send_output(
                                             data_name, pa.array([data[data_name]])
                                         )
@@ -200,9 +200,9 @@ class TeleopAllInOneNode:
                                             parsed_topic, False
                                         )
                                     ):
-                                        print(
-                                            f"[Teleop] {parsed_topic} changed to {data[data_name]}"
-                                        )
+                                        # print(
+                                        #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        # )
                                         self.node.send_output(
                                             data_name, pa.array([data[data_name]])
                                         )
