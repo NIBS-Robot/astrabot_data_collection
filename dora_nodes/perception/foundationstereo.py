@@ -33,65 +33,50 @@ VISUALIZE = bool(int(os.getenv("VISUALIZE", "0")))
 
 class FoundationStereoProcessor:
     def __init__(self, config=None):
-        # Default configuration
-        default_config = {
-            "ckpt_dir": "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/pretrained_models/23-51-11/model_best_bp2.pth",
-            "intrinsic_file": "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/assets/K.txt",
-            "out_dir": "/tmp/foundationstereo_output/",
-            "scale": 1.0,
-            "hiera": 0,
-            "z_far": 10.0,
-            "valid_iters": 32,
-            "get_pc": 1,
-            "remove_invisible": 1,
-            "denoise_cloud": 1,
-            "denoise_nb_points": 30,
-            "denoise_radius": 0.03,
+        # Configuration with environment variable overrides
+        self.args = {
+            "ckpt_dir": os.getenv(
+                "FOUNDATIONSTEREO_CKPT_DIR",
+                "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/pretrained_models/model_best_bp2.pth",
+            ),
+            "intrinsic_file": os.getenv(
+                "FOUNDATIONSTEREO_INTRINSIC_FILE",
+                "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/assets/K.txt",
+            ),
+            "out_dir": os.getenv(
+                "FOUNDATIONSTEREO_OUT_DIR", "/tmp/foundationstereo_output/"
+            ),
+            "scale": float(os.getenv("FOUNDATIONSTEREO_SCALE", "1.0")),
+            "hiera": int(os.getenv("FOUNDATIONSTEREO_HIERA", "0")),
+            "z_far": float(os.getenv("FOUNDATIONSTEREO_Z_FAR", "10.0")),
+            "valid_iters": int(os.getenv("FOUNDATIONSTEREO_VALID_ITERS", "32")),
+            "get_pc": int(os.getenv("FOUNDATIONSTEREO_GET_PC", "1")),
+            "remove_invisible": int(
+                os.getenv("FOUNDATIONSTEREO_REMOVE_INVISIBLE", "1")
+            ),
+            "denoise_cloud": int(os.getenv("FOUNDATIONSTEREO_DENOISE_CLOUD", "1")),
+            "denoise_nb_points": int(
+                os.getenv("FOUNDATIONSTEREO_DENOISE_NB_POINTS", "30")
+            ),
+            "denoise_radius": float(
+                os.getenv("FOUNDATIONSTEREO_DENOISE_RADIUS", "0.03")
+            ),
         }
 
-        # Override with environment variables if available
-        env_config = {}
-        if os.getenv("FOUNDATIONSTEREO_CKPT_DIR"):
-            env_config["ckpt_dir"] = os.getenv("FOUNDATIONSTEREO_CKPT_DIR")
-        if os.getenv("FOUNDATIONSTEREO_INTRINSIC_FILE"):
-            env_config["intrinsic_file"] = os.getenv("FOUNDATIONSTEREO_INTRINSIC_FILE")
-        if os.getenv("FOUNDATIONSTEREO_OUT_DIR"):
-            env_config["out_dir"] = os.getenv("FOUNDATIONSTEREO_OUT_DIR")
-        if os.getenv("FOUNDATIONSTEREO_SCALE"):
-            env_config["scale"] = float(os.getenv("FOUNDATIONSTEREO_SCALE"))
-        if os.getenv("FOUNDATIONSTEREO_VALID_ITERS"):
-            env_config["valid_iters"] = int(os.getenv("FOUNDATIONSTEREO_VALID_ITERS"))
-        if os.getenv("FOUNDATIONSTEREO_Z_FAR"):
-            env_config["z_far"] = float(os.getenv("FOUNDATIONSTEREO_Z_FAR"))
-        if os.getenv("FOUNDATIONSTEREO_HIERA"):
-            env_config["hiera"] = int(os.getenv("FOUNDATIONSTEREO_HIERA"))
-        if os.getenv("FOUNDATIONSTEREO_GET_PC"):
-            env_config["get_pc"] = int(os.getenv("FOUNDATIONSTEREO_GET_PC"))
-        if os.getenv("FOUNDATIONSTEREO_REMOVE_INVISIBLE"):
-            env_config["remove_invisible"] = int(
-                os.getenv("FOUNDATIONSTEREO_REMOVE_INVISIBLE")
-            )
-        if os.getenv("FOUNDATIONSTEREO_DENOISE_CLOUD"):
-            env_config["denoise_cloud"] = int(
-                os.getenv("FOUNDATIONSTEREO_DENOISE_CLOUD")
-            )
-
-        # Merge configurations: default < config parameter < environment variables
-        self.args = default_config.copy()
+        # Override with config parameter if provided
         if config:
             self.args.update(config)
-        self.args.update(env_config)
         self.HEIGHT = 480
         self.WIDTH = 640
         self.CHANNELS = 3
 
         # Initialize the FoundationStereo adapter
         adapter_config = {
-            "ckpt_dir": config["ckpt_dir"],
-            "scale": config.get("scale", 1.0),
-            "valid_iters": config.get("valid_iters", 32),
-            "hiera": config.get("hiera", 0),
-            "z_far": config.get("z_far", 10.0),
+            "ckpt_dir": self.args["ckpt_dir"],
+            "scale": self.args["scale"],
+            "valid_iters": self.args["valid_iters"],
+            "hiera": self.args["hiera"],
+            "z_far": self.args["z_far"],
             "device": "cuda" if torch.cuda.is_available() else "cpu",
         }
         self.adapter = FoundationStereoAdapter(adapter_config)
@@ -99,15 +84,15 @@ class FoundationStereoProcessor:
         # Load camera intrinsics if available
         self.intrinsic_matrix = None
         self.baseline = None
-        if "intrinsic_file" in config and os.path.exists(config["intrinsic_file"]):
+        if os.path.exists(self.args["intrinsic_file"]):
             try:
                 self.intrinsic_matrix, self.baseline = load_intrinsics(
-                    config["intrinsic_file"]
+                    self.args["intrinsic_file"]
                 )
                 # Scale intrinsics if needed
-                if config.get("scale", 1.0) != 1.0:
+                if self.args["scale"] != 1.0:
                     self.intrinsic_matrix = self.intrinsic_matrix.copy()
-                    self.intrinsic_matrix[:2] *= config["scale"]
+                    self.intrinsic_matrix[:2] *= self.args["scale"]
                 logging.info(
                     f"Loaded intrinsics - focal length: {self.intrinsic_matrix[0, 0]:.1f}, baseline: {self.baseline:.3f}m"
                 )
@@ -268,16 +253,11 @@ def main():
         if event["type"] == "INPUT":
             if event["id"] == "left_image":
                 img_array = event["value"].to_numpy()
-                left = img_array.reshape(processor.HEIGHT, processor.WIDTH)
-                # Convert to 3 channel image by repeating the grayscale channel
-                left = np.stack([left] * 3, axis=-1)
+                left = img_array.reshape(processor.HEIGHT, processor.WIDTH, 3)
 
             elif event["id"] == "right_image":
                 img_array = event["value"].to_numpy()
-                right = img_array.reshape(processor.HEIGHT, processor.WIDTH)
-                # Convert to 3 channel image by repeating the grayscale channel
-                right = np.stack([right] * 3, axis=-1)
-
+                right = img_array.reshape(processor.HEIGHT, processor.WIDTH, 3)
             elif event["id"] == "stop":
                 print("Received stop signal")
                 break
