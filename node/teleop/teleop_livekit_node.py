@@ -184,11 +184,11 @@ class TeleopAllInOneNode:
                                     ] is not self.prev_button_state.get(
                                         parsed_topic, False
                                     ):
-                                        # print(
-                                        #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
-                                        # )
-                                        self.node.send_output(
-                                            parsed_topic, pa.array([data[data_name]])
+                                        print(
+                                            f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        )
+                                        self.send_output(
+                                            data_name, pa.array([data[data_name]])
                                         )
                                         self.prev_button_state[parsed_topic] = data[
                                             data_name
@@ -200,11 +200,11 @@ class TeleopAllInOneNode:
                                             parsed_topic, False
                                         )
                                     ):
-                                        # print(
-                                        #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
-                                        # )
-                                        self.node.send_output(
-                                            parsed_topic, pa.array([data[data_name]])
+                                        print(
+                                            f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        )
+                                        self.send_output(
+                                            data_name, pa.array([data[data_name]])
                                         )
                                     self.prev_button_state[parsed_topic] = data[
                                         data_name
@@ -213,11 +213,10 @@ class TeleopAllInOneNode:
                                 new_is_valid = data.get(
                                     "Axis_HandTrigger_R", 0.0
                                 ) >= 0.5 and data.get("isSafe_R", False)
-                                parsed_topic = self.parse_topic(data_name)
                                 # print(f"[Teleop] Action_R: {data[data_name]}")
                                 self.is_valid["Action_R"] = new_is_valid
                                 self.send_output(
-                                    parsed_topic,
+                                    data_name,
                                     data[data_name],
                                     metadata={
                                         "is_valid": self.is_valid["Action_R"],
@@ -229,9 +228,8 @@ class TeleopAllInOneNode:
                                 self.is_valid["Action_L"] = data.get(
                                     "Axis_HandTrigger_L", 0.0
                                 ) >= 0.5 and data.get("isSafe_L", False)
-                                parsed_topic = self.parse_topic(data_name)
                                 self.send_output(
-                                    parsed_topic,
+                                    data_name,
                                     data[data_name],
                                     metadata={
                                         "is_valid": self.is_valid["Action_L"],
@@ -244,9 +242,8 @@ class TeleopAllInOneNode:
                                     "isActive_Head", False
                                 )
                             elif data_name.startswith("Action_Head"):
-                                parsed_topic = self.parse_topic(data_name)
                                 self.send_output(
-                                    parsed_topic,
+                                    data_name,
                                     data[data_name],
                                     metadata={
                                         "is_valid": self.is_valid["Action_Head"],
