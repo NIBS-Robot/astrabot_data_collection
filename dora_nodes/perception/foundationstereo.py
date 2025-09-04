@@ -18,17 +18,49 @@ from PIL import Image
 from dora import Node
 import pyarrow as pa
 import open3d as o3d
+import json
 
 # Add the cloud_intelligence module to path
 sys.path.append("/home/qtus/rndcode/projects/model_runtime/cloud_intelligence")
 
 from cloud_intelligence.adapters.foundation_stereo_adapter import (  # noqa: E402
     FoundationStereoAdapter,
-    load_intrinsics,
 )
 
-
 VISUALIZE = bool(int(os.getenv("VISUALIZE", "0")))
+
+
+def load_camera_config(config_path: str):
+    """Load camera intrinsic and extrinsic parameters from JSON file.
+
+    Expected JSON format:
+    {
+        "camera_matrix": [[fx, 0, cx], [0, fy, cy], [0, 0, 1]],
+        "distortion_coefficients": [k1, k2, p1, p2, k3],
+        "transformation_matrix": [[r11, r12, r13, tx], [r21, r22, r23, ty], [r31, r32, r33, tz], [0, 0, 0, 1]]
+    }
+    """
+    with open(config_path, "r") as f:
+        config = json.load(f)
+
+    camera_matrix = np.array(config["camera_matrix"], dtype=np.float32)
+    # Pay attention to the camera matrix scaling
+    camera_matrix[0, 0] = camera_matrix[0, 0]
+    camera_matrix[1, 1] = camera_matrix[1, 1]
+    camera_matrix[0, 2] = camera_matrix[0, 2]
+    camera_matrix[1, 2] = camera_matrix[1, 2]
+    dist_coeffs = np.array(config["distortion_coefficients"], dtype=np.float32)
+
+    # Transformation matrix from the calibration (typically camera-to-robot or robot-to-camera)
+    # This needs to be verified based on your calibration setup
+    if "transformation_matrix" in config:
+        transformation_matrix = np.array(
+            config["transformation_matrix"], dtype=np.float32
+        )
+    else:
+        transformation_matrix = np.eye(4)
+
+    return camera_matrix, dist_coeffs, transformation_matrix
 
 
 class FoundationStereoProcessor:
@@ -40,32 +72,28 @@ class FoundationStereoProcessor:
                 "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/pretrained_models/model_best_bp2.pth",
             ),
             "intrinsic_file": os.getenv(
-                "FOUNDATIONSTEREO_INTRINSIC_FILE",
-                "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/assets/K.txt",
+                "INTRINSIC_FILE",
+                "/home/qtus/rndcode/projects/robot_common/dora_nodes/sensors/assets/webcam_intrinsic.json",
             ),
             "out_dir": os.getenv(
                 "FOUNDATIONSTEREO_OUT_DIR", "/tmp/foundationstereo_output/"
             ),
-            "scale": float(os.getenv("FOUNDATIONSTEREO_SCALE", "1.0")),
-            "hiera": int(os.getenv("FOUNDATIONSTEREO_HIERA", "0")),
-            "z_far": float(os.getenv("FOUNDATIONSTEREO_Z_FAR", "10.0")),
-            "valid_iters": int(os.getenv("FOUNDATIONSTEREO_VALID_ITERS", "32")),
-            "get_pc": int(os.getenv("FOUNDATIONSTEREO_GET_PC", "1")),
-            "remove_invisible": int(
-                os.getenv("FOUNDATIONSTEREO_REMOVE_INVISIBLE", "1")
-            ),
-            "denoise_cloud": int(os.getenv("FOUNDATIONSTEREO_DENOISE_CLOUD", "1")),
-            "denoise_nb_points": int(
-                os.getenv("FOUNDATIONSTEREO_DENOISE_NB_POINTS", "30")
-            ),
-            "denoise_radius": float(
-                os.getenv("FOUNDATIONSTEREO_DENOISE_RADIUS", "0.03")
-            ),
+            "scale": float(os.getenv("SCALE", "1.0")),
+            "hiera": int(os.getenv("HIERA", "0")),
+            "z_far": float(os.getenv("Z_FAR", "10.0")),
+            "valid_iters": int(os.getenv("VALID_ITERS", "32")),
+            "get_pc": int(os.getenv("GET_PC", "1")),
+            "remove_invisible": int(os.getenv("REMOVE_INVISIBLE", "1")),
+            "denoise_cloud": int(os.getenv("DENOISE_CLOUD", "1")),
+            "denoise_nb_points": int(os.getenv("DENOISE_NB_POINTS", "30")),
+            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "0.03")),
         }
+        need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
 
         # Override with config parameter if provided
         if config:
             self.args.update(config)
+        # Provide default values for height and width
         self.HEIGHT = 480
         self.WIDTH = 640
         self.CHANNELS = 3
@@ -83,21 +111,116 @@ class FoundationStereoProcessor:
 
         # Load camera intrinsics if available
         self.intrinsic_matrix = None
+        self.dist_coeffs = None
+        self.transformation_matrix = None
         self.baseline = None
+
+        logging.info(f"*** CHECKING INTRINSIC FILE: {self.args['intrinsic_file']} ***")
+        logging.info(
+            f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
+        )
         if os.path.exists(self.args["intrinsic_file"]):
             try:
-                self.intrinsic_matrix, self.baseline = load_intrinsics(
-                    self.args["intrinsic_file"]
+                logging.info("*** CALLING load_camera_config ***")
+                self.intrinsic_matrix, self.dist_coeffs, self.transformation_matrix = (
+                    load_camera_config(self.args["intrinsic_file"])
                 )
+                logging.info("*** RETURNED FROM load_camera_config ***")
+                logging.info(f"Intrinsic matrix: {self.intrinsic_matrix}")
+                logging.info(f"Distortion coefficients: {self.dist_coeffs}")
+                logging.info(f"Transformation matrix: {self.transformation_matrix}")
+
                 # Scale intrinsics if needed
                 if self.args["scale"] != 1.0:
                     self.intrinsic_matrix = self.intrinsic_matrix.copy()
                     self.intrinsic_matrix[:2] *= self.args["scale"]
+
                 logging.info(
-                    f"Loaded intrinsics - focal length: {self.intrinsic_matrix[0, 0]:.1f}, baseline: {self.baseline:.3f}m"
+                    f"Loaded intrinsics - focal length: {self.intrinsic_matrix[0, 0]:.1f}"
                 )
             except Exception as e:
                 logging.warning(f"Failed to load intrinsics: {e}")
+                logging.info("Using fallback intrinsic parameters")
+
+        if need_rectification:
+            # Initialize stereo rectification maps if calibration data is available
+            self.map1_left = None
+            self.map2_left = None
+            self.map1_right = None
+            self.map2_right = None
+            self.Q = None
+            self._init_stereo_rectification()
+
+    def _init_stereo_rectification(self):
+        """Initialize stereo rectification maps using same intrinsic parameters for both cameras"""
+
+        # Use the same intrinsic parameters for both cameras
+        if self.intrinsic_matrix is not None:
+            image_size = (self.WIDTH, self.HEIGHT)
+
+            # Use the same camera matrix and distortion coefficients for both cameras
+            K_left = K_right = self.intrinsic_matrix
+            D_left = D_right = (
+                self.dist_coeffs if self.dist_coeffs is not None else np.zeros(5)
+            )
+            logging.info(f"K_left: {K_left}")
+            logging.info(f"D_left: {D_left}")
+            logging.info(f"K_right: {K_right}")
+            logging.info(f"D_right: {D_right}")
+
+            # Set baseline for stereo setup (6cm default)
+            if self.baseline is None:
+                self.baseline = 0.063  # 6.3cm baseline assumption
+
+            # Stereo setup parameters - assuming horizontal stereo rig
+            # Identity rotation (cameras are aligned)
+            R = np.eye(3, dtype=np.float64)
+            # Translation vector (baseline in x-direction)
+            T = np.array([self.baseline, 0.0, 0.0], dtype=np.float64)
+
+            # Compute rectification transforms
+            R1, R2, P1, P2, self.Q, _, _ = cv2.stereoRectify(
+                K_left,
+                D_left,
+                K_right,
+                D_right,
+                image_size,
+                R,
+                T,
+                alpha=0.0,  # 0 = crop to valid pixels, 1 = keep all pixels
+            )
+            logging.info(f"R1: {R1}")
+            logging.info(f"R2: {R2}")
+            logging.info(f"P1: {P1}")
+            logging.info(f"P2: {P2}")
+            logging.info(f"Q: {self.Q}")
+
+            # Compute rectification maps
+            self.map1_left, self.map2_left = cv2.initUndistortRectifyMap(
+                K_left, D_left, R1, P1, image_size, cv2.CV_32FC1
+            )
+            self.map1_right, self.map2_right = cv2.initUndistortRectifyMap(
+                K_right, D_right, R2, P2, image_size, cv2.CV_32FC1
+            )
+
+            logging.info(
+                f"Stereo rectification initialized with baseline: {self.baseline:.3f}m"
+            )
+
+    def _rectify_stereo_pair(self, left_img, right_img):
+        """Rectify and undistort stereo image pair"""
+        if self.map1_left is not None and self.map1_right is not None:
+            left_rect = cv2.remap(
+                left_img, self.map1_left, self.map2_left, cv2.INTER_LINEAR
+            )
+            right_rect = cv2.remap(
+                right_img, self.map1_right, self.map2_right, cv2.INTER_LINEAR
+            )
+            return left_rect, right_rect
+        else:
+            # If no rectification maps available, return original images
+            logging.warning("No rectification maps available, using original images")
+            return left_img, right_img
 
     def _create_disparity_visualization(self, disparity):
         """Create disparity visualization"""
@@ -178,16 +301,18 @@ class FoundationStereoProcessor:
 
     def process_stereo_pair(self, left_img, right_img):
         """Process a stereo pair and return disparity and point cloud"""
-        # Convert numpy arrays to PIL Images for the adapter
-        if isinstance(left_img, np.ndarray):
-            left_pil = Image.fromarray(left_img.astype(np.uint8))
-        else:
-            left_pil = left_img
+        # Ensure images are numpy arrays
+        if isinstance(left_img, Image.Image):
+            left_img = np.array(left_img)
+        if isinstance(right_img, Image.Image):
+            right_img = np.array(right_img)
 
-        if isinstance(right_img, np.ndarray):
-            right_pil = Image.fromarray(right_img.astype(np.uint8))
-        else:
-            right_pil = right_img
+        # Rectify and undistort the stereo pair
+        left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+
+        # Convert rectified numpy arrays to PIL Images for the adapter
+        left_pil = Image.fromarray(left_rect.astype(np.uint8))
+        right_pil = Image.fromarray(right_rect.astype(np.uint8))
 
         # Use adapter to predict disparity
         disparity = self.adapter.predict_disparity(left_pil, right_pil)
@@ -199,11 +324,8 @@ class FoundationStereoProcessor:
         # Create visualization
         disp_vis = self._create_disparity_visualization(disparity)
 
-        # Ensure left_img is numpy array for concatenation
-        if isinstance(left_img, Image.Image):
-            left_img = np.array(left_img)
-
-        vis = np.concatenate([left_img, disp_vis], axis=1)
+        # Use rectified left image for visualization
+        vis = np.concatenate([left_rect, right_rect, disp_vis], axis=1)
 
         # Generate depth and point cloud if intrinsics available
         depth = None
@@ -218,8 +340,8 @@ class FoundationStereoProcessor:
                 disparity, self.baseline, self.intrinsic_matrix[0, 0]
             )
 
-            # Create point cloud
-            pcd = self._create_point_cloud_from_depth(depth, left_img)
+            # Create point cloud using rectified left image
+            pcd = self._create_point_cloud_from_depth(depth, left_rect)
 
         return disparity, depth, vis, pcd
 
@@ -237,40 +359,47 @@ def main():
     # Create output directory
     os.makedirs(processor.args["out_dir"], exist_ok=True)
 
-    print("Foundation Stereo Dora node starting...")
-    print("Waiting for stereo image pairs...")
-    print(f"Model: {processor.args['ckpt_dir']}")
-    print(
-        f"Configuration: scale={processor.args['scale']}, iters={processor.args['valid_iters']}"
-    )
-
     left = None
     right = None
     need_image = False
 
     # Main event loop
     for event in node:
+        logging.info(
+            f"[DEBUG] Received event: {event['type']} - {event.get('id', 'N/A')}"
+        )
+
         if event["type"] == "INPUT":
             if event["id"] == "left_image":
-                img_array = event["value"].to_numpy()
-                left = img_array.reshape(processor.HEIGHT, processor.WIDTH, 3)
+                logging.info("[DEBUG] Processing left_image")
+                img_array = event["value"].to_numpy(zero_copy_only=False)
+                left = img_array.reshape(event["metadata"]["shape"])
+                logging.info(f"[DEBUG] Left image shape: {left.shape}")
 
             elif event["id"] == "right_image":
-                img_array = event["value"].to_numpy()
-                right = img_array.reshape(processor.HEIGHT, processor.WIDTH, 3)
+                logging.info("[DEBUG] Processing right_image")
+                img_array = event["value"].to_numpy(zero_copy_only=False)
+                right = img_array.reshape(event["metadata"]["shape"])
+                logging.info(f"[DEBUG] Right image shape: {right.shape}")
+
             elif event["id"] == "stop":
-                print("Received stop signal")
+                logging.info("Received stop signal")
                 break
 
             elif event["id"] == "need_image":
-                print("Received need_image signal")
+                logging.info("*** RECEIVED NEED_IMAGE SIGNAL - SHIFT+R PRESSED! ***")
                 need_image = True
 
             elif event["id"] == "tick":
+                logging.info(
+                    f"[DEBUG] Tick - need_image: {need_image}, left: {left is not None}, right: {right is not None}"
+                )
                 # Process when have both images and need_image is True
                 if need_image and left is not None and right is not None:
-                    print("Processing stereo pair...")
+                    logging.info("*** STARTING STEREO PROCESSING ***")
                     try:
+                        processor.height = left.shape[0]
+                        processor.width = left.shape[1]
                         # Process stereo pair
                         disp, depth, vis, pcd = processor.process_stereo_pair(
                             left, right
@@ -299,21 +428,30 @@ def main():
 
                         # Optional visualization
                         if VISUALIZE:
+                            logging.info(
+                                f"*** SAVING VISUALIZATION - VISUALIZE={VISUALIZE} ***"
+                            )
                             preview = np.hstack([left, right])
-                            cv2.imshow("Stereo Input", preview)
-                            cv2.imshow("Disparity", vis)
-                            cv2.waitKey(1)
+                            success1 = cv2.imwrite("stereo_input.jpg", preview)
+                            success2 = cv2.imwrite("disparity.jpg", vis)
+                            logging.info(
+                                f"Saved stereo input: {success1} to stereo_input.jpg"
+                            )
+                            logging.info(
+                                f"Saved disparity: {success2} to disparity.jpg"
+                            )
+                            success3 = o3d.io.write_point_cloud("pointcloud.ply", pcd)
+                            logging.info(
+                                f"Saved pointcloud: {success3} to pointcloud.ply"
+                            )
 
-                            if pcd is not None:
-                                o3d.visualization.draw_geometries([pcd])
-
-                        print(
-                            f"Processed successfully - disparity range: {disp.min():.2f} to {disp.max():.2f}"
+                        logging.info(
+                            f"*** PROCESSED SUCCESSFULLY - disparity range: {disp.min():.2f} to {disp.max():.2f} ***"
                         )
 
                     except Exception as e:
-                        print(f"Error processing stereo pair: {e}")
-                        print(
+                        logging.error(f"ERROR processing stereo pair: {e}")
+                        logging.error(
                             f"Left shape: {left.shape if left is not None else None}, Right shape: {right.shape if right is not None else None}"
                         )
                         import traceback
@@ -321,11 +459,12 @@ def main():
                         traceback.print_exc()
 
                     # Reset flags after processing
+                    logging.info("[DEBUG] Resetting flags after processing")
                     need_image = False
                     left = None
                     right = None
 
-    print("Foundation Stereo node stopped.")
+    logging.info("Foundation Stereo node stopped.")
 
 
 if __name__ == "__main__":
