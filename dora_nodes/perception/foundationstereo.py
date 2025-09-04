@@ -271,7 +271,7 @@ class FoundationStereoProcessor:
         z = depth
 
         # Filter valid points
-        valid_mask = (depth > 0) & (depth <= self.args.get("z_far", 10.0))
+        valid_mask = (depth > 0) & (depth <= self.args.get("z_far", 2.0))
 
         points_3d = np.stack([x, y, z], axis=-1)[valid_mask]
 

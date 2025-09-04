@@ -89,6 +89,6 @@ nodes:
         REMOVE_INVISIBLE: 1
         DENOISE_CLOUD: 1
         DENOISE_NB_POINTS: 30
-        DENOISE_RADIUS: 0.03
+        # DENOISE_RADIUS: 0.03
         NEED_RECTIFICATION: 1
         INTRINSIC_FILE: /home/qtus/rndcode/projects/robot_common/dora_nodes/sensors/assets/webcam_intrinsic.json
