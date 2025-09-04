@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-14 16:25:52
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-14 17:51:45
+LastEditTime: 2025-09-03 19:55:10
 FilePath: /rndcode/projects/robot_common/data_transform_utils.py
 Description: Utilities for data transform for feature meta.
 '''
@@ -135,7 +135,7 @@ def transform_feature_meta(
         data_transform = [data_transform]
     processed_obs_dict = update_feature_meta_after_transform(
         features, data_transform, is_tensor=is_tensor, steps=steps, batch_size=batch_size,
-    )[0]
+    )[-1]
 
     features = resolve_output_repr(
         transform=data_transform,
@@ -194,6 +194,9 @@ def init_dummy_features(
         if key in DEFAULT_FEATURES:
             continue
         shape = feature_meta["shape"]
+        if shape == ():
+            # TODO: Temporary solution to handle the case that the feature is not defined.
+            continue
 
         if steps is not None:
             shape = (steps, *shape)
@@ -232,7 +235,7 @@ def init_dummy_features(
 
 def update_feature_meta_after_transform(
     features: Dict[str, PolicyFeatureMeta | Dict],
-    data_transform: DataTransform | List[DataTransform],
+    data_transform: List[DataTransform],
     is_tensor: bool = False,
     batch_size: int | None = None,
     steps: int | None = None,
@@ -258,6 +261,7 @@ def update_feature_meta_after_transform(
             data: Dict[str, Any],
             keys: List[str] = [],
             feature_meta: Dict[str, PolicyFeatureMeta] = {},
+            outmost_dict: bool = True,
         ) -> Dict[str, tuple]:
             if isinstance(data, np.ndarray | torch.Tensor):
                 # HACK(refact): This is a temporary solution.
@@ -265,10 +269,14 @@ def update_feature_meta_after_transform(
                     this_original_meta = dict_getattr_nested(feature_meta, keys)
                     if this_original_meta is None:
                         this_original_meta = {}
-
+                    data_ndim = len(data.shape)
+                    if data_ndim == shape_start_index and data.shape[-1] == steps:
+                        this_shape = (1,)
+                    else:
+                        this_shape = tuple(data.shape[shape_start_index:])
                     return PolicyFeatureMeta(
                         dtype=this_original_meta.get("dtype", None),
-                        shape=tuple(data.shape[shape_start_index:]),
+                        shape=this_shape,
                         rep=this_original_meta.get("rep", None),
                         compose=this_original_meta.get("compose", None),
                     )
@@ -277,16 +285,16 @@ def update_feature_meta_after_transform(
                     return PolicyFeatureMeta(
                         shape=tuple(data.shape[shape_start_index:]),
                     )
-            elif isinstance(data, Dict):
+            elif isinstance(data, Dict) and outmost_dict:
+                # TODO: what if the feature is a dict?
                 return {
-                    k: _get_dict_of_shape(v, keys + [k], feature_meta)
+                    k: _get_dict_of_shape(v, keys + [k], feature_meta, outmost_dict=False)
                     for k, v in data.items()
                 }
             else:
-                logging.warning(f"Unsupported data type: {type(data)}")
+                logging.warning(f"[data_transform_parser] Unsupported data type: {type(data)}")
                 return PolicyFeatureMeta(shape=())
-
-        shape_meta = _get_dict_of_shape(processed_obs_dict, keys=[], feature_meta=features)
+        shape_meta = _get_dict_of_shape(processed_obs_dict, keys=[], feature_meta=features, outmost_dict=True)
         # # TODO: This is a temp solution to handle repacked features.
         # repack_tf = None
         # if isinstance(data_transform, RepackDictTransform):

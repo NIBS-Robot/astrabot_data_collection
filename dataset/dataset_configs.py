@@ -13,11 +13,12 @@ import abc
 import draccus
 import logging
 from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Tuple
+from typing import Optional, Dict, List, Tuple, Any
 from robot_common.data_types import ImageStatsPreset
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.utils.torchvision_util import ImageAugmentationsConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
+from fsspec.spec import AbstractFileSystem
 
 
 @dataclass
@@ -79,6 +80,12 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         robot_setup_config: RobotSetupConfig,
         policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
+        # ignore_feature_keys: List[str] | None = None,
+        meta_dict: Dict[str, Any] | None = None,
+        filesystem: AbstractFileSystem | None = None,
+        bucket_name: str | None = None,
+        episodes: List[int] | None = None,
+        nfs_dir: str | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
@@ -91,7 +98,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             root=self.root,
             robot_setup_config=robot_setup_config,
             policy_config=policy_config,
-            episodes=self.episodes,
+            episodes=self.episodes if self.episodes is not None else episodes,
             image_augmentation=image_augmentation,
             load_additional_info=self.load_additional_info,
             load_prompt=self.load_prompt,
@@ -103,6 +110,10 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
             feature_key_remapping=self.feature_key_remapping,
+            meta_dict=meta_dict,
+            filesystem=filesystem,
+            bucket_name=bucket_name,
+            nfs_dir=nfs_dir,
             image_stats_preset=self.image_stats_preset,
         )
 
@@ -158,6 +169,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         robot_setup_config: RobotSetupConfig,
         policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
+        **kwargs,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
         # TODO: We have a strong assumption here that the dataset postprocess is the same for all datasets,
