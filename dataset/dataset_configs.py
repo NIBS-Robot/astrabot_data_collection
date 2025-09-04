@@ -80,7 +80,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         robot_setup_config: RobotSetupConfig,
         policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
-        ignore_feature_keys: List[str] | None = None,
+        # ignore_feature_keys: List[str] | None = None,
         meta_dict: Dict[str, Any] | None = None,
         filesystem: AbstractFileSystem | None = None,
         bucket_name: str | None = None,
@@ -169,6 +169,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         robot_setup_config: RobotSetupConfig,
         policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
+        **kwargs,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
         # TODO: We have a strong assumption here that the dataset postprocess is the same for all datasets,
