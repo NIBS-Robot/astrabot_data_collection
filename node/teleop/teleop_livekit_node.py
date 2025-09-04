@@ -2,7 +2,7 @@
 Author: jinhong.yu
 Date: 2025-01-09 16:42:51
 LastEditors: jinhong.yu yjh849625800@gmail.com
-LastEditTime: 2025-08-06 12:03:02
+LastEditTime: 2025-09-04 13:52:31
 FilePath: /rndcode/projects/robot_data_collection/node/teleop/teleop_livekit_node.py
 Description:
 
@@ -258,6 +258,7 @@ class TeleopAllInOneNode:
                                 self.send_output(data_name, [data[data_name]])
                 elif event["id"] == "teleop_raw_data":
                     raw_data = str(event["value"][0].as_py())
+                    print(f"[Teleop] raw_data: {raw_data}")
                     self.process_raw_data(raw_data)
 
                 elif event["id"] == "keyboard_event":
