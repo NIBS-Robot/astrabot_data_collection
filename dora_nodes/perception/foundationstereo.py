@@ -19,6 +19,7 @@ from dora import Node
 import pyarrow as pa
 import open3d as o3d
 import json
+import time
 
 # Add the cloud_intelligence module to path
 sys.path.append("/home/qtus/rndcode/projects/model_runtime/cloud_intelligence")
@@ -125,11 +126,6 @@ class FoundationStereoProcessor:
                 self.intrinsic_matrix, self.dist_coeffs, self.transformation_matrix = (
                     load_camera_config(self.args["intrinsic_file"])
                 )
-                logging.info("*** RETURNED FROM load_camera_config ***")
-                logging.info(f"Intrinsic matrix: {self.intrinsic_matrix}")
-                logging.info(f"Distortion coefficients: {self.dist_coeffs}")
-                logging.info(f"Transformation matrix: {self.transformation_matrix}")
-
                 # Scale intrinsics if needed
                 if self.args["scale"] != 1.0:
                     self.intrinsic_matrix = self.intrinsic_matrix.copy()
@@ -337,7 +333,7 @@ class FoundationStereoProcessor:
         ):
             # Convert disparity to depth
             depth = self.adapter.disparity_to_depth(
-                disparity, self.baseline, self.intrinsic_matrix[0, 0]
+                disparity, self.intrinsic_matrix, self.baseline
             )
 
             # Create point cloud using rectified left image
@@ -365,22 +361,14 @@ def main():
 
     # Main event loop
     for event in node:
-        logging.info(
-            f"[DEBUG] Received event: {event['type']} - {event.get('id', 'N/A')}"
-        )
-
         if event["type"] == "INPUT":
             if event["id"] == "left_image":
-                logging.info("[DEBUG] Processing left_image")
                 img_array = event["value"].to_numpy(zero_copy_only=False)
                 left = img_array.reshape(event["metadata"]["shape"])
-                logging.info(f"[DEBUG] Left image shape: {left.shape}")
 
             elif event["id"] == "right_image":
-                logging.info("[DEBUG] Processing right_image")
                 img_array = event["value"].to_numpy(zero_copy_only=False)
                 right = img_array.reshape(event["metadata"]["shape"])
-                logging.info(f"[DEBUG] Right image shape: {right.shape}")
 
             elif event["id"] == "stop":
                 logging.info("Received stop signal")
@@ -391,20 +379,22 @@ def main():
                 need_image = True
 
             elif event["id"] == "tick":
-                logging.info(
-                    f"[DEBUG] Tick - need_image: {need_image}, left: {left is not None}, right: {right is not None}"
-                )
                 # Process when have both images and need_image is True
                 if need_image and left is not None and right is not None:
+                    time_start = time.time()
                     logging.info("*** STARTING STEREO PROCESSING ***")
                     try:
                         processor.height = left.shape[0]
                         processor.width = left.shape[1]
                         # Process stereo pair
+                        time_start_stereo = time.time()
                         disp, depth, vis, pcd = processor.process_stereo_pair(
                             left, right
                         )
-
+                        time_end_stereo = time.time()
+                        logging.info(
+                            f"Time cost for stereo processing: {time_end_stereo - time_start_stereo}"
+                        )
                         # Send outputs
                         node.send_output("disparity", pa.array(disp.ravel().tolist()))
                         if depth is not None:
@@ -460,6 +450,8 @@ def main():
 
                     # Reset flags after processing
                     logging.info("[DEBUG] Resetting flags after processing")
+                    time_end = time.time()
+                    logging.info(f"Time cost: {time_end - time_start}")
                     need_image = False
                     left = None
                     right = None

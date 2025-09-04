@@ -82,13 +82,13 @@ nodes:
       envs:
         VISUALIZE: 1
         SCALE: 1
-        HIERA: 0
-        Z_FAR: 10
+        HIERA: 1
+        Z_FAR: 1
         VALID_ITERS: 32
         GET_PC: 1
         REMOVE_INVISIBLE: 1
         DENOISE_CLOUD: 1
-        DENOISE_NB_POINTS: 30
+        DENOISE_NB_POINTS: 40
         # DENOISE_RADIUS: 0.03
         NEED_RECTIFICATION: 1
         INTRINSIC_FILE: /home/qtus/rndcode/projects/robot_common/dora_nodes/sensors/assets/webcam_intrinsic.json
