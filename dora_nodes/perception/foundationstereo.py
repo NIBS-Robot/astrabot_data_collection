@@ -87,9 +87,9 @@ class FoundationStereoProcessor:
             "remove_invisible": int(os.getenv("REMOVE_INVISIBLE", "1")),
             "denoise_cloud": int(os.getenv("DENOISE_CLOUD", "1")),
             "denoise_nb_points": int(os.getenv("DENOISE_NB_POINTS", "30")),
-            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "0.03")),
+            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "3")) / 1000.0,
         }
-        need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
+        self.need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
 
         # Override with config parameter if provided
         if config:
@@ -114,7 +114,8 @@ class FoundationStereoProcessor:
         self.intrinsic_matrix = None
         self.dist_coeffs = None
         self.transformation_matrix = None
-        self.baseline = None
+        # convert baseline to meters
+        self.baseline = float(os.getenv("BASELINE", "63")) / 1000.0
 
         logging.info(f"*** CHECKING INTRINSIC FILE: {self.args['intrinsic_file']} ***")
         logging.info(
@@ -138,7 +139,7 @@ class FoundationStereoProcessor:
                 logging.warning(f"Failed to load intrinsics: {e}")
                 logging.info("Using fallback intrinsic parameters")
 
-        if need_rectification:
+        if self.need_rectification:
             # Initialize stereo rectification maps if calibration data is available
             self.map1_left = None
             self.map2_left = None
@@ -163,10 +164,6 @@ class FoundationStereoProcessor:
             logging.info(f"D_left: {D_left}")
             logging.info(f"K_right: {K_right}")
             logging.info(f"D_right: {D_right}")
-
-            # Set baseline for stereo setup (6cm default)
-            if self.baseline is None:
-                self.baseline = 0.063  # 6.3cm baseline assumption
 
             # Stereo setup parameters - assuming horizontal stereo rig
             # Identity rotation (cameras are aligned)
@@ -304,7 +301,10 @@ class FoundationStereoProcessor:
             right_img = np.array(right_img)
 
         # Rectify and undistort the stereo pair
-        left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+        if self.need_rectification:
+            left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+        else:
+            left_rect, right_rect = left_img, right_img
 
         # Convert rectified numpy arrays to PIL Images for the adapter
         left_pil = Image.fromarray(left_rect.astype(np.uint8))
@@ -384,8 +384,8 @@ def main():
                     time_start = time.time()
                     logging.info("*** STARTING STEREO PROCESSING ***")
                     try:
-                        processor.height = left.shape[0]
-                        processor.width = left.shape[1]
+                        processor.HEIGHT = left.shape[0]
+                        processor.WIDTH = left.shape[1]
                         # Process stereo pair
                         time_start_stereo = time.time()
                         disp, depth, vis, pcd = processor.process_stereo_pair(
@@ -422,7 +422,8 @@ def main():
                                 f"*** SAVING VISUALIZATION - VISUALIZE={VISUALIZE} ***"
                             )
                             preview = np.hstack([left, right])
-                            success1 = cv2.imwrite("stereo_input.jpg", preview)
+                            preview_bgr = cv2.cvtColor(preview, cv2.COLOR_RGB2BGR)
+                            success1 = cv2.imwrite("stereo_input.jpg", preview_bgr)
                             success2 = cv2.imwrite("disparity.jpg", vis)
                             logging.info(
                                 f"Saved stereo input: {success1} to stereo_input.jpg"
