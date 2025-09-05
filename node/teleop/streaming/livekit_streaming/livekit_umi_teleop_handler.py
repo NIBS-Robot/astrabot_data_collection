@@ -168,16 +168,7 @@ class TeleopFrame:
             gripper_mode=gripper_mode,
             data={
                 # Actions: pose + quat + gripper
-                "Action_R": [
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    0.0,
-                ],  # 3 for pose + 4 for quat + 1 for gripper
+                "Action_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
                 "Action_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
                 "Action_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
                 # Buttons: Boolean
@@ -207,18 +198,9 @@ class TeleopFrame:
                 "isSafe_R": False,
                 "isSafe_L": False,
                 "isActive_Head": False,
-                "Pose_to_CalibrationBase_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                "Pose_to_CalibrationBase_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                "Pose_to_CalibrationBase_Head": [
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    0.0,
-                ],
+                "Pose_to_CalibrationBase_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                "Pose_to_CalibrationBase_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                "Pose_to_CalibrationBase_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
                 "Function_Calibrate": False,
                 "Function_CurrentMode": "0",
                 "Function_EpisodeMarking": "0",
