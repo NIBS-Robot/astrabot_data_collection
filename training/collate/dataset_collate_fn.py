@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-04-07 03:41:25
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 16:21:52
+LastEditTime: 2025-09-05 16:28:28
 FilePath: /rndcode/projects/policy_learning/training/collate/dataset_collate_fn.py
 Description: 
 
@@ -34,9 +34,10 @@ class DefaultCollator(BaseCollator):
 class PromptAsListCollator(BaseCollator):
     def __call__(self, batch: List[Dict[str, Any]]):
 
-        prompts = [d.pop(PROMPT_PREFIX) for d in batch]
+        prompts = [d.pop(PROMPT_PREFIX) for d in batch if PROMPT_PREFIX in d]
         processed_batch = default_collate(batch)
-        processed_batch[PROMPT_PREFIX] = prompts
+        if len(prompts) > 0:
+            processed_batch[PROMPT_PREFIX] = prompts
         # for key, value in processed_batch.items():
         #     try:
         #         logging.info(f"Key: {key}, Value: {value.shape}")
