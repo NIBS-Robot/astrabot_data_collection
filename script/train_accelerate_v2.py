@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-09-05 11:03:54
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 18:22:25
+LastEditTime: 2025-09-05 18:43:51
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate_v2.py
 Description:
 CUDA_VISIBLE_DEVICES=1 accelerate launch --num_processes=1 \
@@ -141,6 +141,7 @@ def main():
     arg_parser.add_argument("--load_prompt", action="store_true", default=False)
     arg_parser.add_argument("--load_additional_info", action="store_true", default=False)
     arg_parser.add_argument("--load_padding_mask", action="store_true", default=False)
+    arg_parser.add_argument("--skill_id_filter", type=str, nargs="+", default=None)
 
     arg_parser.add_argument("--dataloader_global_batch_size", type=int, default=None)
     arg_parser.add_argument("--dataloader_batch_size", type=int, default=None)
@@ -220,6 +221,7 @@ def main():
             load_padding_mask=load_padding_mask,
             load_prompt=load_prompt,
             load_additional_info=load_additional_info,
+            skill_id_filter=args.skill_id_filter,
         )
 
     train_cfg = TrainPipelineConfig(

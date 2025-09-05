@@ -22,8 +22,6 @@ from simulation.env_configs import EnvRunnerConfig
 from policy_learning.training.optim import OptimizerConfig
 from policy_learning.training.optim.schedulers import LRSchedulerConfig
 from policy_learning.policy.common.hub import HubMixin
-
-# from robot_common.utils.utils_fn import auto_select_torch_device, is_amp_available
 from policy_learning.config import parser
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 from robot_common.dataset.dataset_configs import (
@@ -31,9 +29,8 @@ from robot_common.dataset.dataset_configs import (
     TrainLeRobotDatasetConfig,
 )
 from robot_common.robot_setups import RobotSetupConfig
-from policy_learning.training.collate.dataset_collate_fn import BaseCollator
 from robot_common.constants import OUTPUT_DIR
-# from robot_learning.simulation.env.robomimic.robomimic_env_config import MimicEnvRunnerConfig
+
 
 # The file to save the train config.
 TRAIN_CONFIG_NAME = "train_config.json"
@@ -152,14 +149,16 @@ class FSDPConfig:
         - SHARD_GRAD_OP: shard grads+opt states only (ZeRO-2). Good balance.
         - NO_SHARD: replicate everything (like DDP). Easiest; most VRAM.
         - HYBRID_SHARD: shard within node, replicate across nodes. Good for multi-node.
-        - HYBRID_SHARD_ZERO2: hybrid ZeRO-2 variant; may appear as private enum in some torch versions. Prefer HYBRID_SHARD if your torch doesn’t expose it.
+        - HYBRID_SHARD_ZERO2: hybrid ZeRO-2 variant;
+            may appear as private enum in some torch versions.
+            Prefer HYBRID_SHARD if your torch doesn't expose it.
         - Example:
             - Single-node, huge model, tight VRAM: FULL_SHARD
             - Multi-node, limited interconnect: HYBRID_SHARD
             - Debugging or simplest baseline: NO_SHARD
     - backward_prefetch: Overlap communication with backward compute.
-        - BACKWARD_PRE: prefetch next layer’s params before its backward. More overlap, slightly higher memory.
-        - BACKWARD_POST: prefetch after a layer’s backward. Lower memory, slightly less overlap.
+        - BACKWARD_PRE: prefetch next layer's params before its backward. More overlap, slightly higher memory.
+        - BACKWARD_POST: prefetch after a layer's backward. Lower memory, slightly less overlap.
         - NONE: disable prefetch. Simplest; can increase stalls.
         - Example:
             - Tall transformer blocks with stable memory: BACKWARD_PRE
