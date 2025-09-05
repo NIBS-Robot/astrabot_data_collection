@@ -328,7 +328,7 @@ class DiffPoDiTPolicy(PreTrainedPolicy):
         self.diffpo_model = DiffPoDiTModel(
             shape_meta={**config.input_features, **config.output_features},
             config=config,
-        )
+        )  # TODO: Change this to `model` in the future.
 
         # Initialize the normalizer.
         self.normalizer = LinearNormalizer()

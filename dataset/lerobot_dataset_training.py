@@ -439,8 +439,10 @@ class LeRobotSingleDataset(BaseDataset):
                 self.ignore_video_keys.add(key)
             else:
                 self.ignore_state_keys.add(key)
-            # logging.info(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}")
-            # logging.info(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}")
+            if len(self.ignore_video_keys) > 0:
+                logging.info(colored(f"[LeRobotSingleDataset] Ignore video keys: {self.ignore_video_keys}", "red", attrs=["bold"]))
+            if len(self.ignore_state_keys) > 0:
+                logging.info(colored(f"[LeRobotSingleDataset] Ignore state keys: {self.ignore_state_keys}", "red", attrs=["bold"]))
 
     def set_epoch(self, epoch: int):
         """

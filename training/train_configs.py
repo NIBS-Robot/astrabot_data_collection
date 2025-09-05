@@ -70,7 +70,8 @@ class EvalConfig:
             )
 
 
-@dataclass(frozen=True)
+# @dataclass(frozen=True)
+@dataclass
 class DataloaderConfig:
     """
     The `batch size` for each process.
@@ -85,7 +86,7 @@ class DataloaderConfig:
     shuffle: bool = True
     pin_memory: bool = True
     persistent_workers: bool = True
-    collate_fn: BaseCollator | None = None
+    collate_fn: str | None = None
 
 
 # @dataclass(frozen=True)
@@ -98,7 +99,8 @@ class DataloaderConfig:
 #     max_value: float = 0.9999
 
 
-@dataclass(frozen=True)
+# @dataclass(frozen=True)
+@dataclass
 class EMAConfig:
     use_ema: bool = True
     decay: float = 0.99
@@ -196,28 +198,56 @@ class FSDPConfig:
 
 @dataclass
 class TrainPipelineConfig(HubMixin):
-    # Training dataset config.
+
     dataset: BaseDatasetConfig = field(default_factory=TrainLeRobotDatasetConfig)
-    # Task setup config.
+    """
+    Training dataset config.
+    """
+
     robot_setup: RobotSetupConfig | None = None
-    # Reserved for simulators.
+    """
+    Robot setup config.
+    """
+
     env: EnvRunnerConfig | None = None
-    # Policy config.
+    """
+    Reserved for simulators.
+    """
+
     policy: PreTrainedConfig | None = None
-    # Whether to use torch.compile to speed up the policy.
+    """
+    Policy config.
+    """
+
     torch_compile: bool = False
-    # Set `dir` to where you would like to save all of the run outputs. If you run another training session
-    # with the same value for `dir` its contents will be overwritten unless you set `resume` to true.
+    """
+    Whether to use torch.compile to speed up the policy.
+    """
+
     output_dir: Path | None = None
-    # Wandb job name.
+    """
+    Set `dir` to where you would like to save all of the run outputs. If you run another training session
+    with the same value for `dir` its contents will be overwritten unless you set `resume` to true.
+    """
+
     job_name: str | None = None
-    # Set `resume` to true to resume a previous run. In order for this to work, you will need to make sure
-    # `dir` is the directory of an existing run with at least one checkpoint in it.
-    # Note that when resuming a run, the default behavior is to use the configuration from the checkpoint,
-    # regardless of what's provided with the training command at the time of resumption.
+    """
+    Wandb job name.
+    """
+    
     resume: bool = False
-    # Whether to reset the normalizer.
+    """
+    Set `resume` to true to resume a previous run. In order for this to work, you will need to make sure
+    `dir` is the directory of an existing run with at least one checkpoint in it.
+    Note that when resuming a run, the default behavior is to use the configuration from the checkpoint,
+    regardless of what's provided with the training command at the time of resumption.
+    """
+
     reset_normalizer: bool = False  # TODO: This is not used.
+    """
+    Whether to reset the normalizer.
+    """
+
     # `seed` is used for training (eg: model initialization, dataset shuffling)
     # AND for the evaluation environments.
     seed: int | None = 42
@@ -245,6 +275,7 @@ class TrainPipelineConfig(HubMixin):
     use_policy_training_preset: bool = True
     optimizer: OptimizerConfig | None = None
     scheduler: LRSchedulerConfig | None = None
+
     evaluation: EvalConfig = field(default_factory=EvalConfig)
     wandb: WandBConfig = field(default_factory=WandBConfig)
 
@@ -280,37 +311,36 @@ class TrainPipelineConfig(HubMixin):
                 "debug" if self.job_name is None else self.job_name + "_debug"
             )
 
-    def validate(self):
-        # HACK: We parse again the cli args here to get the pretrained paths if there was some.
-        # Way of calling:
-        policy_path = parser.get_path_arg(
-            "policy"
-        )  # Get the "policy.path" from the cli args.
-        # logging.info(f"policy_path: {policy_path}")
+    def validate(self, parse_args: bool = True):
+        if parse_args:
+            # This is for backward compatibility for training with cli args.
+            # HACK: We parse again the cli args here to get the pretrained paths if there was some.
+            # Get the "policy.path" from the cli args.
+            policy_path = parser.get_path_arg("policy")
 
-        # Policy path and self self.resume are mutually exclusive.
-        assert not (policy_path and self.resume), (
-            "Policy path and resume are mutually exclusive."
-        )
+            # Policy path and self self.resume are mutually exclusive.
+            assert not (policy_path and self.resume), (
+                "Policy path and resume are mutually exclusive."
+            )
 
-        if policy_path:
-            # Only load the policy config
-            cli_overrides: Dict[str, Any] = parser.get_cli_overrides("policy")
-            # policy_config_cls = PreTrainedConfig.get_choice_class()
-            self.policy = PreTrainedConfig.from_pretrained(policy_path, cli_overrides=cli_overrides)
-            self.policy.pretrained_path = policy_path  # 
-            # for k, v in cli_overrides.items():
-            #     setattr(self.policy, k, v)
-        elif self.resume:
-            # The entire train config is already loaded, we just need to get the checkpoint dir
-            config_path = parser.parse_arg("config_path")  # To train config.
-            if not config_path:
-                raise ValueError(
-                    f"A config_path is expected when resuming a run. Please specify path to {TRAIN_CONFIG_NAME}"
-                )
-            policy_path = Path(config_path).parent
-            self.policy.pretrained_path = policy_path
-            self.checkpoint_path = policy_path.parent
+            if policy_path:
+                # Only load the policy config
+                cli_overrides: Dict[str, Any] = parser.get_cli_overrides("policy")
+                # policy_config_cls = PreTrainedConfig.get_choice_class()
+                self.policy = PreTrainedConfig.from_pretrained(policy_path, cli_overrides=cli_overrides)
+                self.policy.pretrained_path = policy_path
+                # for k, v in cli_overrides.items():
+                #     setattr(self.policy, k, v)
+            elif self.resume:
+                # The entire train config is already loaded, we just need to get the checkpoint dir
+                config_path = parser.parse_arg("config_path")  # To train config.
+                if not config_path:
+                    raise ValueError(
+                        f"A config_path is expected when resuming a run. Please specify path to {TRAIN_CONFIG_NAME}"
+                    )
+                policy_path = Path(config_path).parent
+                self.policy.pretrained_path = policy_path
+                self.checkpoint_path = policy_path.parent  # For loading the training stats.
 
         # data transform config override, if exists in policy config
         if self.policy.data_transform_override is not None:
@@ -342,6 +372,7 @@ class TrainPipelineConfig(HubMixin):
         elif self.use_policy_training_preset and not self.resume:
             self.optimizer = self.policy.get_optimizer_preset()
             self.scheduler = self.policy.get_scheduler_preset()
+        # If resume, this will be loaded from the checkpoint.
 
     @classmethod
     def __get_path_fields__(cls) -> list[str]:
