@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-26 23:02:53
+LastEditTime: 2025-09-05 16:20:30
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
 Description: Distributed training with Accelerate.
 '''
@@ -39,6 +39,7 @@ from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
+from policy_learning.training.collate.dataset_collate_fn import get_collator_by_name
 
 
 def step_training(
@@ -232,7 +233,7 @@ def main(cfg: TrainPipelineConfig):
         pin_memory=device.type != "cpu",
         drop_last=False,
         persistent_workers=cfg.dataloader.persistent_workers,
-        collate_fn=cfg.dataloader.collate_fn,
+        collate_fn=get_collator_by_name(cfg.dataloader.collate_fn),
     )
     # Prepare with accelerator - this handles the data parallel distribution
     policy, optimizer, dataloader, lr_scheduler = accelerator.prepare(
