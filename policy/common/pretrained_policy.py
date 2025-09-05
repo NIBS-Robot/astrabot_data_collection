@@ -61,10 +61,7 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
     def _save_pretrained(self, save_directory: Path) -> None:
         self.config._save_pretrained(save_directory)
         # model_to_save = self.module if hasattr(self, "module") else self
-        save_model_as_safetensor(
-            self,
-            str(save_directory / SAFETENSORS_SINGLE_FILE)
-        )
+        save_model_as_safetensor(self, str(save_directory / SAFETENSORS_SINGLE_FILE))
 
     def init_weights(self):
         """
@@ -155,10 +152,10 @@ class PreTrainedPolicy(nn.Module, HubMixin, abc.ABC):
                     " Please update safetensors to version 0.4.3 or above for improved performance."
                 )
                 model.to(map_location)
-        elif packaging.version.parse(safetensors.__version__) >= packaging.version.parse(
-            "0.6.0"
-        ):
-            # TODO: resolve the issue of loading the normalizer with safetensors version 0.6.0 
+        elif packaging.version.parse(
+            safetensors.__version__
+        ) >= packaging.version.parse("0.6.0"):
+            # TODO: resolve the issue of loading the normalizer with safetensors version 0.6.0
             raise NotImplementedError("Safetensors version 0.6.0 is not supported yet.")
         else:
             safetensors.torch.load_model(
