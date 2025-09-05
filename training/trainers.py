@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 15:41:23
+LastEditTime: 2025-09-05 18:02:23
 FilePath: /rndcode/projects/policy_learning/training/trainers.py
 Description: Distributed training with Accelerate.
 '''
@@ -184,14 +184,14 @@ class AccelerateTrainer:
                 "update_s": AverageMeter("updt_s", ":.3f"),
                 "dataloading_s": AverageMeter("data_s", ":.3f"),
             }
-            main_process_num_frames = len(self.dataloader) * cfg.dataloader.batch_size
+            main_process_num_frames = len(self.dataloader) * local_batch_size
             main_process_num_episodes = int(
                 dataset.num_episodes * (main_process_num_frames / dataset.num_frames)
             )
             # logging.info(f"Number of epochs per epoch in main process: {main_process_num_episodes}")
             # logging.info(f"Number of frames per epoch in main process: {main_process_num_frames}")
             self.train_tracker = MetricsTracker(
-                batch_size=cfg.dataloader.batch_size,
+                batch_size=local_batch_size,
                 num_frames=main_process_num_frames,
                 num_episodes=main_process_num_episodes,
                 metrics=train_metrics,
@@ -209,7 +209,7 @@ class AccelerateTrainer:
         # step: int,
         batch: Dict[str, torch.Tensor | Any],
         # optimizer: Optimizer,
-        grad_clip_norm: float,
+        # grad_clip_norm: float,
         # accelerator: accelerate.Accelerator,
         # train_metrics: MetricsTracker | None = None,
         # lr_scheduler: LRScheduler | None = None,
@@ -229,7 +229,7 @@ class AccelerateTrainer:
         if self.accelerator.sync_gradients:
             grad_norm = self.accelerator.clip_grad_norm_(
                 self.policy.parameters(),
-                grad_clip_norm,
+                self.cfg.optimizer.grad_clip_norm,
             )
 
             self.optimizer.step()
@@ -285,10 +285,7 @@ class AccelerateTrainer:
             
             batch = self.model_preprocessor(batch)
             with self.accelerator.accumulate(self.policy):
-                output_metadata = self.step_training(
-                    batch,
-                    self.cfg.optimizer.grad_clip_norm
-                )
+                output_metadata = self.step_training(batch)
             if not self.accelerator.is_main_process:
                 self.step += 1
                 continue

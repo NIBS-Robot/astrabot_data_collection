@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 16:20:30
+LastEditTime: 2025-09-05 18:28:28
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
 Description: Distributed training with Accelerate.
 '''
@@ -256,14 +256,14 @@ def main(cfg: TrainPipelineConfig):
             "update_s": AverageMeter("updt_s", ":.3f"),
             "dataloading_s": AverageMeter("data_s", ":.3f"),
         }
-        main_process_num_frames = len(dataloader) * cfg.dataloader.batch_size
+        main_process_num_frames = len(dataloader) * local_batch_size
         main_process_num_episodes = int(
             dataset.num_episodes * (main_process_num_frames / dataset.num_frames)
         )
         # logging.info(f"Number of epochs per epoch in main process: {main_process_num_episodes}")
         # logging.info(f"Number of frames per epoch in main process: {main_process_num_frames}")
         train_tracker = MetricsTracker(
-            batch_size=cfg.dataloader.batch_size,
+            batch_size=local_batch_size,
             num_frames=main_process_num_frames,
             num_episodes=main_process_num_episodes,
             metrics=train_metrics,
