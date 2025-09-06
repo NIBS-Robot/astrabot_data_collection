@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 18:02:23
+LastEditTime: 2025-09-05 19:08:16
 FilePath: /rndcode/projects/policy_learning/training/trainers.py
 Description: Distributed training with Accelerate.
 '''
@@ -24,13 +24,16 @@ from robot_common.utils.train_utils import (
     CheckpointManager,
     load_training_state,
 )
+from policy_learning.training.train_configs import (
+    FSDPConfig,
+    TrainPipelineConfig,
+)
 from robot_common.utils.wandb_utils import WandBLogger
 from robot_common.utils.pytorch_util import optimizer_to
 from robot_common.dataset.dataset_utils.utils import cycle
 from policy_learning.policy.factory import make_training_policy
 from policy_learning.dataset.factory import make_training_dataset
 from policy_learning.script.eval import eval_on_sampled_trajectory
-from policy_learning.training.train_configs import TrainPipelineConfig
 from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
 from policy_learning.training.collate.dataset_collate_fn import get_collator_by_name
@@ -43,6 +46,7 @@ class AccelerateTrainer:
 
     def __init__(self, cfg: TrainPipelineConfig):
         self.use_amp = cfg.policy.use_amp
+
         self.accelerator = accelerate.Accelerator(
             gradient_accumulation_steps=cfg.gradient_accumulate_every,
             log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
@@ -50,8 +54,9 @@ class AccelerateTrainer:
             # A fix to the stepping logic as accelerate might make this thread-unsafe.
             step_scheduler_with_optimizer=False,
             mixed_precision=cfg.policy.mixed_precision if self.use_amp else "no",
+            fsdp_plugin=self.make_fsdp_plugin(cfg.fsdp),
         )
-        
+
         dataset = make_training_dataset(cfg)
         if cfg.seed is not None:
             accelerate.utils.set_seed(cfg.seed)
@@ -202,6 +207,55 @@ class AccelerateTrainer:
         self.last_log_step = -1
         self.last_save_step = -1
         self.last_eval_step = -1
+
+    def make_fsdp_plugin(
+        self,
+        fsdp_cfg: FSDPConfig,
+        policy_overrides: Dict[str, Any] = {},  # TODO
+    ):
+        if not fsdp_cfg.enable:
+            return None
+        from torch.distributed.fsdp import (
+            BackwardPrefetch,
+            ShardingStrategy,
+        )
+        from accelerate.utils import FullyShardedDataParallelPlugin
+        # from torch.distributed.fsdp.wrap import size_based_auto_wrap_policy
+
+        sharding_map = {
+            "FULL_SHARD": ShardingStrategy.FULL_SHARD,
+            "SHARD_GRAD_OP": ShardingStrategy.SHARD_GRAD_OP,
+            "NO_SHARD": ShardingStrategy.NO_SHARD,
+            "HYBRID_SHARD": ShardingStrategy.HYBRID_SHARD,
+            "HYBRID_SHARD_ZERO2": ShardingStrategy._HYBRID_SHARD_ZERO2,
+        }
+        backward_prefetch_map = {
+            None: None,
+            "BACKWARD_PRE": BackwardPrefetch.BACKWARD_PRE,
+            "BACKWARD_POST": BackwardPrefetch.BACKWARD_POST,
+            "NONE": None,
+        }
+
+        # auto_wrap_policy = None
+        # if cfg.fsdp.auto_wrap_policy == "size":
+        #     auto_wrap_policy = size_based_auto_wrap_policy(
+        #         min_num_params=cfg.fsdp.min_params
+        #     )
+
+        fsdp_plugin = FullyShardedDataParallelPlugin(
+            sharding_strategy=sharding_map.get(
+                fsdp_cfg.sharding_strategy, ShardingStrategy.FULL_SHARD
+            ),
+            backward_prefetch=backward_prefetch_map.get(
+                fsdp_cfg.backward_prefetch, BackwardPrefetch.BACKWARD_POST
+            ),
+            cpu_offload=fsdp_cfg.cpu_offload,
+            use_orig_params=fsdp_cfg.use_orig_params,
+            sync_module_states=fsdp_cfg.sync_module_states,
+            limit_all_gathers=fsdp_cfg.limit_all_gathers,
+            auto_wrap_policy=fsdp_cfg.auto_wrap_policy,
+        )
+        return fsdp_plugin
 
     def step_training(
         self,

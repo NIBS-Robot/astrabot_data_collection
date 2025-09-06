@@ -105,8 +105,8 @@ class LeRobotSingleDataset(BaseDataset):
         bucket_name: str | None = None,
         nfs_dir: str | None = None,
         image_stats_preset: ImageStatsPreset | None = None,
-        action_relative_to_pose: Dict[str, str]
-        | None = None,  # Override the action relative to pose.
+        # Overrides the robot setup config.
+        action_relative_to_pose: Dict[str, str] | None = None,
         ignore_feature_keys: List[str] | None = None,
     ):
         """Initialize the LeRobotSingleDataset.

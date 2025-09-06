@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-09-05 11:03:54
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 18:43:51
+LastEditTime: 2025-09-05 21:26:47
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate_v2.py
 Description:
 CUDA_VISIBLE_DEVICES=1 accelerate launch --num_processes=1 \
@@ -25,13 +25,13 @@ projects/policy_learning/script/train_accelerate_v2.py \
 import torch
 import argparse
 from pathlib import Path
-from typing import Any, List, Optional, Dict
+# from typing import Any, List, Optional, Dict
 from robot_common.dataset.dataset_configs import (
     TrainLeRobotDatasetConfig,
     TrainLeRobotMultiDatasetConfig, 
 )
 from policy_learning.policy import PreTrainedConfig
-from robot_common.utils.utils_fn import init_logging
+from robot_common.utils.utils_fn import init_logging, parse_cli_overrides
 from robot_common.robot_setups.robot_setup_configs import (
     RobotSetupConfig,
     DataTransformConfig,
@@ -40,103 +40,23 @@ from policy_learning.training.trainers import AccelerateTrainer
 from policy_learning.training.train_configs import TrainPipelineConfig
 
 
-def parse_cli_overrides(namespaces: List[str], unknown: Optional[List[str]] = None) -> Dict[str, Dict[str, Any]]:
-    """
-    Parse CLI overrides for the provided first-level namespaces in the form of:
-      --<ns>.xxx value, --<ns>.xxx=value
-
-    Returns a dict mapping each namespace to a dict of keys/values.
-    - Supports nested keys: --<ns>.optim.lr 1e-4 -> {"optim": {"lr": 1e-4}}
-    - Type conversion: true/false -> bool, none -> None, ints/floats -> numbers
-    - Flags without value (next token starts with -- or missing) -> True
-    """
-
-    def convert_value(raw: str) -> Any:
-        lower = raw.lower()
-        if lower == "true":
-            return True
-        if lower == "false":
-            return False
-        if lower == "none":
-            return None
-        # numeric
-        try:
-            if raw.isdigit() or (raw.startswith("-") and raw[1:].isdigit()):
-                return int(raw)
-            return float(raw)
-        except ValueError:
-            # list by comma
-            if "," in raw:
-                return [convert_value(part) for part in raw.split(",")]
-            return raw
-
-    def set_nested(d: Dict[str, Any], dotted_key: str, value: Any) -> None:
-        parts = dotted_key.split(".") if dotted_key else []
-        current = d
-        for p in parts[:-1]:
-            if p not in current or not isinstance(current[p], dict):
-                current[p] = {}
-            current = current[p]
-        if parts:
-            current[parts[-1]] = value
-
-    if unknown is None:
-        # Fallback to sys.argv scan if unknown not provided
-        import sys
-        unknown = sys.argv[1:]
-
-    result: Dict[str, Dict[str, Any]] = {ns: {} for ns in namespaces}
-    i = 0
-    while i < len(unknown):
-        token = unknown[i]
-        matched_ns = None
-        key_part = None
-        for ns in namespaces:
-            prefix = f"--{ns}."
-            if isinstance(token, str) and token.startswith(prefix):
-                matched_ns = ns
-                key_part = token[len(prefix):]
-                break
-        if matched_ns is None:
-            i += 1
-            continue
-
-        value: Any
-        # Support --ns.key=value style
-        if "=" in key_part:
-            key, raw_value = key_part.split("=", 1)
-            value = convert_value(raw_value)
-            set_nested(result[matched_ns], key, value)
-            i += 1
-            continue
-
-        # Otherwise expect a following token as value, unless next is another --flag
-        next_token = unknown[i + 1] if (i + 1) < len(unknown) else None
-        if next_token is None or (isinstance(next_token, str) and next_token.startswith("--")):
-            # flag without explicit value => True
-            set_nested(result[matched_ns], key_part, True)
-            i += 1
-            continue
-
-        # Use the next token as value
-        value = convert_value(next_token)
-        set_nested(result[matched_ns], key_part, value)
-        i += 2
-    return result
-
-def main():
+def parse_training_args() -> tuple[argparse.Namespace, list[str]]:
     arg_parser = argparse.ArgumentParser()
     # You should either provide a policy_type or a resume_path or a pretrained_path
     arg_parser.add_argument("--policy", type=str, default=None)
     arg_parser.add_argument("--resume_path", type=str, default=None)
     arg_parser.add_argument("--pretrained_path", type=str, default=None)
+    arg_parser.add_argument("--use_relative_action", action="store_true", default=False)
     arg_parser.add_argument("--reset_normalizer", action="store_true", default=False)
     arg_parser.add_argument("--torch_compile", action="store_true", default=False)
     arg_parser.add_argument("--use_ema", action="store_true", default=False)
 
-    arg_parser.add_argument("--use_relative_action", action="store_true", default=False)
+    arg_parser.add_argument("--use_fsdp", action="store_true", default=False)
+    arg_parser.add_argument("--mixed_precision", type=str, default=None)
 
     arg_parser.add_argument("--dataset", type=str, nargs="+", required=True)
+    arg_parser.add_argument("--dataset_sampling_weights", type=float, nargs="+", default=None)
+    arg_parser.add_argument("--balance_dataset_weights", action="store_true", default=False)
     arg_parser.add_argument("--long_horizon_training", action="store_true", default=False)
     arg_parser.add_argument("--load_prompt", action="store_true", default=False)
     arg_parser.add_argument("--load_additional_info", action="store_true", default=False)
@@ -156,7 +76,11 @@ def main():
     arg_parser.add_argument("--job_name", type=str, default=None)
     arg_parser.add_argument("--steps", type=int, default=200_000)
     args, _unknown = arg_parser.parse_known_args()
+    return args, _unknown
 
+
+def main():
+    args, _unknown = parse_training_args()
 
     assert args.policy is not None or args.resume_path is not None or args.pretrained_path is not None, \
         "You should either provide a `policy` or a `resume_path` or a `pretrained_path`"
@@ -168,11 +92,13 @@ def main():
     # # TODO: Handle CLI overrides if starts with `--policy.`, e.g. `--policy.use_relative_action`
     # Parse them into a dictionary named policy_cli_overrides.
     if args.policy is not None:
-        policy_config_class = PreTrainedConfig.get_choice_class(args.policy)
+        policy_config_class: type[PreTrainedConfig] = PreTrainedConfig.get_choice_class(args.policy)
 
         policy_cfg = policy_config_class(**cli_overrides["policy"])
-        if args.use_relative_action:
-            policy_cfg.use_relative_action = True
+        policy_cfg.use_relative_action = args.use_relative_action
+        if args.mixed_precision is not None:
+            policy_cfg.mixed_precision = args.mixed_precision
+            policy_cfg.use_amp = args.mixed_precision != "no"
         # Apply simple overrides onto policy config if attributes exist
         # for k, v in cli_overrides.get("policy", {}).items():
         #     # Only apply top-level keys safely; nested keys can be handled in config loader if needed
@@ -222,6 +148,8 @@ def main():
             load_prompt=load_prompt,
             load_additional_info=load_additional_info,
             skill_id_filter=args.skill_id_filter,
+            dataset_sampling_weights=args.dataset_sampling_weights,
+            balance_dataset_weights=args.balance_dataset_weights,
         )
 
     train_cfg = TrainPipelineConfig(
@@ -246,6 +174,7 @@ def main():
 
     train_cfg.dataloader.num_workers = args.dataloader_num_workers
     train_cfg.dataloader.collate_fn = args.dataloader_collate_fn
+    train_cfg.fsdp.enable = args.use_fsdp
 
     # Start training.
     train_cfg.validate(parse_args=False)
