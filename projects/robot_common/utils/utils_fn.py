@@ -5,7 +5,7 @@ import platform
 from copy import copy
 from datetime import datetime, timezone
 from pathlib import Path
-
+from typing import Any, List, Optional, Dict
 import torch
 
 
@@ -236,3 +236,88 @@ def class_name_to_snake_case(name: str) -> str:
 
     s1 = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", name)
     return re.sub("([a-z0-9])([A-Z])", r"\1_\2", s1).lower()
+
+
+def parse_cli_overrides(namespaces: List[str], unknown: Optional[List[str]] = None) -> Dict[str, Dict[str, Any]]:
+    """
+    Parse CLI overrides for the provided first-level namespaces in the form of:
+      --<ns>.xxx value, --<ns>.xxx=value
+
+    Returns a dict mapping each namespace to a dict of keys/values.
+    - Supports nested keys: --<ns>.optim.lr 1e-4 -> {"optim": {"lr": 1e-4}}
+    - Type conversion: true/false -> bool, none -> None, ints/floats -> numbers
+    - Flags without value (next token starts with -- or missing) -> True
+    """
+
+    def convert_value(raw: str) -> Any:
+        lower = raw.lower()
+        if lower == "true":
+            return True
+        if lower == "false":
+            return False
+        if lower == "none":
+            return None
+        # numeric
+        try:
+            if raw.isdigit() or (raw.startswith("-") and raw[1:].isdigit()):
+                return int(raw)
+            return float(raw)
+        except ValueError:
+            # list by comma
+            if "," in raw:
+                return [convert_value(part) for part in raw.split(",")]
+            return raw
+
+    def set_nested(d: Dict[str, Any], dotted_key: str, value: Any) -> None:
+        parts = dotted_key.split(".") if dotted_key else []
+        current = d
+        for p in parts[:-1]:
+            if p not in current or not isinstance(current[p], dict):
+                current[p] = {}
+            current = current[p]
+        if parts:
+            current[parts[-1]] = value
+
+    if unknown is None:
+        # Fallback to sys.argv scan if unknown not provided
+        import sys
+        unknown = sys.argv[1:]
+
+    result: Dict[str, Dict[str, Any]] = {ns: {} for ns in namespaces}
+    i = 0
+    while i < len(unknown):
+        token = unknown[i]
+        matched_ns = None
+        key_part = None
+        for ns in namespaces:
+            prefix = f"--{ns}."
+            if isinstance(token, str) and token.startswith(prefix):
+                matched_ns = ns
+                key_part = token[len(prefix):]
+                break
+        if matched_ns is None:
+            i += 1
+            continue
+
+        value: Any
+        # Support --ns.key=value style
+        if "=" in key_part:
+            key, raw_value = key_part.split("=", 1)
+            value = convert_value(raw_value)
+            set_nested(result[matched_ns], key, value)
+            i += 1
+            continue
+
+        # Otherwise expect a following token as value, unless next is another --flag
+        next_token = unknown[i + 1] if (i + 1) < len(unknown) else None
+        if next_token is None or (isinstance(next_token, str) and next_token.startswith("--")):
+            # flag without explicit value => True
+            set_nested(result[matched_ns], key_part, True)
+            i += 1
+            continue
+
+        # Use the next token as value
+        value = convert_value(next_token)
+        set_nested(result[matched_ns], key_part, value)
+        i += 2
+    return result
