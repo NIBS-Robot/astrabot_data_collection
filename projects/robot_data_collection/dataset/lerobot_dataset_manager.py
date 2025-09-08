@@ -803,7 +803,7 @@ class LeRobotDatasetManager(BaseDataset):
             return
         episode_index = self.episode_buffer["episode_index"]
         if self.image_writer is not None:
-            for cam_key in self.meta.camera_keys:
+            for cam_key in self.meta.visual_keys:
                 img_dir = self._get_image_file_path(
                     episode_index=episode_index, image_key=cam_key, frame_index=0
                 ).parent

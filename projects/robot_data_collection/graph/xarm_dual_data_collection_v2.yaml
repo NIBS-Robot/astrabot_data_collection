@@ -63,43 +63,16 @@ nodes:
         - Button_B
         - Button_X
         - Button_Y
-        - Button_RJS
-        - Button_LJS
-      # Pressed to switch the gripper pose (true, false)
-        - Button_Trigger_R
-        - Button_Trigger_L
-      # Touch Buttons: Boolean
-        - Button_Touch_A
-        - Button_Touch_B
-        - Button_Touch_X
-        - Button_Touch_Y
-        - Button_Touch_RJS
-        - Button_Touch_LJS
-        - Button_Touch_IndexTrigger_R
-        - Button_Touch_IndexTrigger_L
-      # Axes: Float
-        - Axis_IndexTrigger_R
-        - Axis_IndexTrigger_L
-        - Axis_HandTrigger_R
-        - Axis_HandTrigger_L
-        - Axis_RJS
-        - Axis_LJS
-      # Safety and Status
-        - isSafe_R
-        - isSafe_L
-      # Pose to Calibration Base
-        - Pose_to_CalibrationBase_R
-        - Pose_to_CalibrationBase_L
-        - Pose_to_CalibrationBase_Head
-      # Function States
-        - Function_Calibrate
-        - Function_CurrentMode
+      # for mode two signals
+        - Fun_Button_A
+        - Fun_Button_B
+        - Fun_Button_X
+        - Fun_Button_Y
 
-        - Fun_status_corrected
-        - Fun_status_abort
-        - Fun_status_smooth
-        - Fun_status_fail
-        - Fun_exit
+        - Fun_JS_right_push_up
+        - Fun_JS_right_push_down
+        - Fun_JS_right_push_right
+        - Fun_JS_right_push_left
 
   # ==========Control Node==========
   - id: control_left
@@ -195,7 +168,7 @@ nodes:
     custom:
       source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
-        tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
+        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
       outputs:
         - image
@@ -204,14 +177,14 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 0
+        CAMERA_ID: 4
         VISUALIZE: 1
 
   - id: right_wrist_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
-        tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
+        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
         stop: keyboard/esc
       outputs:
         - image
@@ -220,7 +193,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 4
+        CAMERA_ID: 0
         VISUALIZE: 1
 
   # ================Planning Node===============
@@ -232,6 +205,7 @@ nodes:
         reset: teleop/Button_B
         terminate: keyboard/esc
         episode_status: recorder/episode_status
+        send_instruction: teleop/Fun_Button_Y
       outputs:
         - skill_info
         - skill_id
@@ -241,7 +215,7 @@ nodes:
         - exit
       envs:
         SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
 
   # ================Data recorder===============
   - id: data_buffer
@@ -292,10 +266,10 @@ nodes:
         # Keyboard control
         record_toggle: teleop/Button_A
         # Save status control.
-        status_abort: teleop/Fun_status_abort
-        status_smooth: teleop/Fun_status_smooth
-        status_fail: teleop/Fun_status_fail
-        status_corrected: teleop/Fun_status_corrected
+        status_abort: teleop/Fun_JS_right_push_right
+        status_smooth: teleop/Fun_JS_right_push_up
+        status_fail: teleop/Fun_JS_right_push_down
+        status_corrected: teleop/Fun_JS_right_push_left
         # Terminate the program.
         terminate: keyboard/esc
         # Set current skill from planning node
@@ -304,10 +278,10 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        # RESUME_PATH: /home/zhexin/Data/pink_box
+        #RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-08-20_11-12-39
         ROBOT_TYPE: xarm_dual
         SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/xarm_dual
+        SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16

@@ -2,7 +2,7 @@
 Author: Si-Yuan siyuan.huang@quantgroup.com
 Date: 2025-01-15 23:29:30
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 19:42:39
+LastEditTime: 2025-08-11 16:40:56
 FilePath: /rndcode/projects/robot_data_collection/node/recorders/dataset_recorder_node.py
 Description:
 - Lerobot dataset recorder node. Added support for draccus configs. v.07/14/2025
@@ -57,6 +57,9 @@ def main():
             dora_id = event["id"]
             # Handle observation data
             if dora_id == "obs_dict":
+                # print(
+                #     f"[{recorder.robot_type}_recorder] obs_dict: {recorder.episode_start}"
+                # )
                 if not recorder.episode_start:
                     continue
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
@@ -81,6 +84,9 @@ def main():
                     skill_id=skill_meta["skill_id"],
                     skill_instruction=skill_meta["skill_instruction"],
                 )
+                print(
+                    f"[{recorder.robot_type}_recorder] skill_id: {recorder.current_skill_id}, skill_instruction: {recorder.current_skill_instruction}"
+                )
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
@@ -90,6 +96,9 @@ def main():
             # Handle episode status
             elif dora_id.startswith("status_"):
                 episode_status = dora_id.split("_")[-1]
+                print(
+                    f"[{recorder.robot_type}_recorder] episode_status: {episode_status}"
+                )
                 recorder.save_episode(episode_status)
                 if recorder.send_instruction:
                     node.send_output(
@@ -106,6 +115,11 @@ def main():
                         pa.array([recorder.data_collection_instruction]),
                     )
                 break
+
+            # print the episode_frame_count at recorder.episode_frame_count
+            # print(
+            #     f"[{recorder.robot_type}_recorder] episode_frame_count: {recorder.episode_frame_count}"
+            # )
 
 
 if __name__ == "__main__":

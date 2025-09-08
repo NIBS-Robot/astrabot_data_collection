@@ -2,7 +2,7 @@
 Author: jinhong.yu
 Date: 2025-01-09 16:42:51
 LastEditors: jinhong.yu yjh849625800@gmail.com
-LastEditTime: 2025-08-06 12:03:02
+LastEditTime: 2025-09-04 13:52:31
 FilePath: /rndcode/projects/robot_data_collection/node/teleop/teleop_livekit_node.py
 Description:
 
@@ -15,15 +15,91 @@ from robot_data_collection.node.teleop.streaming.livekit_streaming.livekit_teleo
 import pyarrow as pa
 from collections import deque
 import os
+# from robot_runtime.dora import (
+#     DoraNodeChild,
+#     TimerOutput,
+#     NodeOutput,
+#     NodeInput,
+#     PythonSource,
+# )
 
 GRIPPER_MODE = int(os.getenv("GRIPPER_MODE", "0"))
 # PUBLISH_NULL_ACTION = os.getenv("PUBLISH_NULL_ACTION", "0") == "1"
+
+
+# class TeleopLivekitNodeConfig(DoraNodeChild):
+#     def _source(self):
+#         return PythonSource(module="robot_data_collection.node.teleop.teleop_livekit_node")
+
+#     def _inputs(self):
+#         return [
+#             NodeInput(name="tick", data_type="timer").with_source(
+#                 TimerOutput(interval="millis/5")
+#             ),
+#             NodeInput(name="stop"),
+#             NodeInput(name="teleop_raw_data"),
+#         ]
+
+#     def _outputs(self):
+#         return [
+#             # Actions: pose + quat + gripper =  3 + 4 + 1
+#             NodeOutput(name="Action_R"),
+#             NodeOutput(name="Action_L"),
+#             NodeOutput(name="Action_Head"),
+#             # Buttons: Boolean
+#             NodeOutput(name="Button_A"),
+#             NodeOutput(name="Button_B"),
+#             NodeOutput(name="Button_X"),
+#             NodeOutput(name="Button_Y"),
+#             NodeOutput(name="Button_RJS"),
+#             NodeOutput(name="Button_LJS"),
+#             # Pressed to switch the gripper pose (true, false)
+#             NodeOutput(name="Button_Trigger_R"),
+#             NodeOutput(name="Button_Trigger_L"),
+#             # Touch Buttons: Boolean
+#             NodeOutput(name="Button_Touch_A"),
+#             NodeOutput(name="Button_Touch_B"),
+#             NodeOutput(name="Button_Touch_X"),
+#             NodeOutput(name="Button_Touch_Y"),
+#             NodeOutput(name="Button_Touch_RJS"),
+#             NodeOutput(name="Button_Touch_LJS"),
+#             NodeOutput(name="Button_Touch_IndexTrigger_R"),
+#             NodeOutput(name="Button_Touch_IndexTrigger_L"),
+#             # Axes: Float
+#             NodeOutput(name="Axis_IndexTrigger_R"),
+#             NodeOutput(name="Axis_IndexTrigger_L"),
+#             NodeOutput(name="Axis_HandTrigger_R"),
+#             NodeOutput(name="Axis_HandTrigger_L"),
+#             NodeOutput(name="Axis_RJS"),
+#             NodeOutput(name="Axis_LJS"),
+#             # Safety and Status
+#             NodeOutput(name="isSafe_R"),
+#             NodeOutput(name="isSafe_L"),
+#             # Pose to Calibration Base
+#             NodeOutput(name="Pose_to_CalibrationBase_R"),
+#             NodeOutput(name="Pose_to_CalibrationBase_L"),
+#             NodeOutput(name="Pose_to_CalibrationBase_Head"),
+#             # Function States
+#             NodeOutput(name="Function_Calibrate"),
+#             NodeOutput(name="Function_CurrentMode"),
+#             NodeOutput(name="Fun_status_corrected"),
+#             NodeOutput(name="Fun_status_abort"),
+#             NodeOutput(name="Fun_status_smooth"),
+#             NodeOutput(name="Fun_status_fail"),
+#             NodeOutput(name="Fun_exit"),
+#         ]
+
+#     # TODO: add config
 
 
 class TeleopAllInOneNode:
     def __init__(self) -> None:
         self.node = Node()
         self.frame_queue = deque(maxlen=2)
+        self.output_list = None
+        self.parse_output_list()
+        # from pprint import pprint
+        # pprint(self.output_list)
         self.last_frame_data = TeleopFrame.default_data().data
         self.previous_status = {
             "Button_RJS": False,
@@ -67,33 +143,17 @@ class TeleopAllInOneNode:
             "Pose_to_CalibrationBase_R",
             "Pose_to_CalibrationBase_L",
             "Pose_to_CalibrationBase_Head",
-            "Function_Calibrate",
-            "Function_CurrentMode",
-            "Function_EpisodeMarking",
-            "Function_Exit",
+            "Function_JS_DPad_left",
+            "Function_JS_DPad_right",
+            "Signal_Mode",
         }
 
-        self.prev_button_state = {
-            "Button_A": None,
-            "Button_B": None,
-            "Button_X": None,
-            "Button_Y": None,
-            "Button_RJS": None,
-            "Button_LJS": None,
-            "Button_Touch_A": None,
-            "Button_Touch_B": None,
-            "Button_Touch_X": None,
-            "Button_Touch_Y": None,
-            "Button_Touch_RJS": None,
-            "Button_Touch_LJS": None,
-            "Button_Touch_IndexTrigger_R": None,
-            "Button_Touch_IndexTrigger_L": None,
-            "Function_Calibrate": None,
-        }
+        self.prev_button_state = {}
 
         self.prev_key_state = {
-            "Function_EpisodeMarking": "0",
-            "Function_Exit": False,
+            "Function_JS_DPad_right": "0",
+            "Function_JS_DPad_left": "0",
+            # "Function_Exit": False,
         }
 
         self.is_valid = {
@@ -102,112 +162,120 @@ class TeleopAllInOneNode:
             "Action_Head": False,
         }
 
+        self.signal_mode = 0
+
     def run(self):
         print("[Teleop] Teleop node spinning.")
         for event in self.node:
             if event["type"] == "INPUT":
                 if event["id"] == "tick":
                     data = self.read_data()
-                    # print(f"[Teleop] Data: {data}")
                     if data is None:
                         continue
                     for data_name in self.data_name_list:
                         if data_name in data and data[data_name] is not None:
-                            if data_name.startswith("Button"):
-                                if (
-                                    data[data_name]
-                                    is not self.prev_button_state[data_name]
-                                ):
-                                    # print(
-                                    #     f"[Teleop] {data_name} changed to {data[data_name]}"
-                                    # )
-                                    self.node.send_output(
-                                        data_name, pa.array([data[data_name]])
-                                    )
-                                    self.prev_button_state[data_name] = data[data_name]
+                            if data_name.startswith("Signal_Mode"):
+                                self.signal_mode = data[data_name]
+                            elif data_name.startswith("Button"):
+                                parsed_topic = self.parse_topic(data_name)
+                                if self.signal_mode == 0:
+                                    if data[
+                                        data_name
+                                    ] is not self.prev_button_state.get(
+                                        parsed_topic, False
+                                    ):
+                                        # print(
+                                        #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        # )
+                                        self.send_output(
+                                            data_name, pa.array([data[data_name]])
+                                        )
+                                        self.prev_button_state[parsed_topic] = data[
+                                            data_name
+                                        ]
+                                elif self.signal_mode == 1:
+                                    if data[data_name] and (
+                                        data[data_name]
+                                        is not self.prev_button_state.get(
+                                            parsed_topic, False
+                                        )
+                                    ):
+                                        # print(
+                                        #     f"[Teleop] {parsed_topic} changed to {data[data_name]}"
+                                        # )
+                                        self.send_output(
+                                            data_name, pa.array([data[data_name]])
+                                        )
+                                    self.prev_button_state[parsed_topic] = data[
+                                        data_name
+                                    ]
                             elif data_name.startswith("Action_R"):
-                                new_is_valid = (
-                                    data["Axis_HandTrigger_R"] >= 0.5
-                                    and data["isSafe_R"]
-                                )
+                                new_is_valid = data.get(
+                                    "Axis_HandTrigger_R", 0.0
+                                ) >= 0.5 and data.get("isSafe_R", False)
                                 # print(f"[Teleop] Action_R: {data[data_name]}")
                                 self.is_valid["Action_R"] = new_is_valid
-                                # if (
-                                #     not PUBLISH_NULL_ACTION
-                                #     and not self.is_valid["Action_R"]
-                                # ):
-                                #     continue
-                                # else:
-                                self.node.send_output(
+                                self.send_output(
                                     data_name,
-                                    pa.array(data[data_name]),
-                                    metadata={"is_valid": self.is_valid["Action_R"]},
+                                    data[data_name],
+                                    metadata={
+                                        "is_valid": self.is_valid["Action_R"],
+                                        "is_relative": True,
+                                        "is_valid_action": True,
+                                    },
                                 )
                             elif data_name.startswith("Action_L"):
-                                self.is_valid["Action_L"] = (
-                                    data["Axis_HandTrigger_L"] >= 0.5
-                                    and data["isSafe_L"]
-                                )
-                                # if (
-                                #     not PUBLISH_NULL_ACTION
-                                #     and not self.is_valid["Action_L"]
-                                # ):
-                                #     continue
-                                # else:
-                                self.node.send_output(
+                                self.is_valid["Action_L"] = data.get(
+                                    "Axis_HandTrigger_L", 0.0
+                                ) >= 0.5 and data.get("isSafe_L", False)
+                                self.send_output(
                                     data_name,
-                                    pa.array(data[data_name]),
-                                    metadata={"is_valid": self.is_valid["Action_L"]},
+                                    data[data_name],
+                                    metadata={
+                                        "is_valid": self.is_valid["Action_L"],
+                                        "is_relative": True,
+                                        "is_valid_action": True,
+                                    },
                                 )
                             elif data_name.startswith("isActive_Head"):
-                                self.is_valid["Action_Head"] = data["isActive_Head"]
+                                self.is_valid["Action_Head"] = data.get(
+                                    "isActive_Head", False
+                                )
                             elif data_name.startswith("Action_Head"):
-                                self.node.send_output(
+                                self.send_output(
                                     data_name,
-                                    pa.array(data[data_name]),
-                                    metadata={"is_valid": self.is_valid["Action_Head"]},
+                                    data[data_name],
+                                    metadata={
+                                        "is_valid": self.is_valid["Action_Head"],
+                                        "is_relative": True,
+                                        "is_valid_action": True,
+                                    },
                                 )
                             elif data_name.startswith("Pose_to_CalibrationBase"):
-                                self.node.send_output(
-                                    data_name, pa.array(data[data_name])
-                                )
-                            elif data_name.startswith("Function_EpisodeMarking"):
-                                self.send_episode_marking(data, data_name)
-                            elif data_name.startswith("Function_Exit"):
-                                current_data = data[data_name]
-                                if current_data and (
-                                    current_data != self.prev_key_state[data_name]
-                                ):
-                                    print("fun_exit")
-                                    self.node.send_output("Fun_exit", pa.array([0]))
-
-                                self.prev_key_state[data_name] = current_data
+                                self.send_output(data_name, [data[data_name]])
+                            elif data_name.startswith("Function_JS_DPad"):
+                                self.send_js_dpad(data, data_name)
                             else:
-                                self.node.send_output(
-                                    data_name, pa.array([data[data_name]])
-                                )
+                                self.send_output(data_name, [data[data_name]])
                 elif event["id"] == "teleop_raw_data":
                     raw_data = str(event["value"][0].as_py())
+                    # print(f"[Teleop] raw_data: {raw_data}")
                     self.process_raw_data(raw_data)
-                elif event["id"] == "canvas_pointing":
-                    print("canvas_pointing received")
-                    pointing_data = event["value"][0].as_py()
-                    print(f"[Teleop] Pointing data: {pointing_data}")
-                    # self.process_pointing_data(pointing_data)
-                # elif event["id"] == "send_text":
-                #     text_received = str(event["value"][0].as_py())
-                #     if text_received != self.prev_text:
-                #         self.prev_text = text_received
-                #         print(f"Sending text: {text_received}")
-                #         self.send_boardcast_info(text_received, "teleop-boardcast")
+
                 elif event["id"] == "keyboard_event":
                     keyboard_event = event["value"][0].as_py()
-                    print(f"[Teleop] Trigger: kb_{keyboard_event}")
-                    self.node.send_output(f"kb_{keyboard_event}", pa.array([0]))
+                    self.send_output(f"kb_{keyboard_event}", [0])
+                    # print(f"[Teleop] Trigger: kb_{keyboard_event}")
 
                 if event["id"] == "stop":
                     self.stop()
                     break
+
+    def parse_topic(self, topic: str):
+        if self.signal_mode == 0:
+            return topic
+        else:
+            return f"Fun_{topic}"
 
     def stop(self):
         print("[Teleop] Teleop node stopped.")
@@ -215,36 +283,60 @@ class TeleopAllInOneNode:
     def read_data(self):
         if len(self.frame_queue) > 0:
             frame_data = self.frame_queue.popleft()
+            # print(f"[Teleop] frame_data: {frame_data}")
             self.last_frame_data = frame_data
             return frame_data
         else:
             return self.last_frame_data
 
-    def send_episode_marking(self, data, data_name):
-        current_data = data[data_name]
-        # print(f"[udp node]marking data: {current_data}")
-        if self.prev_key_state[data_name] != current_data:
+    def send_js_dpad(self, data, data_name):
+        current_data = data.get(data_name, 0)
+        side = data_name.split("_")[-1]
+        if self.prev_key_state.get(data_name, "0") != current_data:
             if current_data == 1:  # RJS push left
-                self.node.send_output("Fun_status_corrected", pa.array([0]))
-                print("fun_status_corrected")
+                self.send_output(f"JS_{side}_push_left", [0])
+                print(self.parse_topic(f"JS_{side}_push_left"))
             elif current_data == 2:  # RJS push up
-                self.node.send_output("Fun_status_abort", pa.array([0]))
-                print("fun_status_abort")
+                self.send_output(f"JS_{side}_push_up", [0])
+                print(self.parse_topic(f"JS_{side}_push_up"))
             elif current_data == 3:  # RJS push right
-                self.node.send_output("Fun_status_smooth", pa.array([0]))
-                print("fun_status_smooth")
+                self.send_output(f"JS_{side}_push_right", [0])
+                print(self.parse_topic(f"JS_{side}_push_right"))
             elif current_data == 4:  # RJS push down
-                self.node.send_output("Fun_status_fail", pa.array([0]))
-                print("fun_status_fail")
+                self.send_output(f"JS_{side}_push_down", [0])
+                print(self.parse_topic(f"JS_{side}_push_down"))
         self.prev_key_state[data_name] = current_data
 
-    # def send_boardcast_info(self, data: str, topic: str):
-    #     data = f"BOARDCAST|{data}|END"
-    #     self.teleop_receiver.send_datapacket(data, topic)
+    def send_output(self, topic: str, data: list, metadata: dict = None):
+        parsed_topic = self.parse_topic(topic)
+        if self.output_list is not None:
+            if parsed_topic in self.output_list or topic in self.output_list:
+                if topic.startswith("kb_"):
+                    self.node.send_output(topic, pa.array(data), metadata=metadata)
+                    # print(f"[Teleop] Trigger: {topic}")
+                else:
+                    self.node.send_output(
+                        parsed_topic, pa.array(data), metadata=metadata
+                    )
+        else:
+            self.node.send_output(parsed_topic, pa.array(data), metadata=metadata)
 
     def process_raw_data(self, raw_data: str):
         frame = TeleopFrame.from_vr_data(raw_data, GRIPPER_MODE, self.previous_status)
         self.frame_queue.append(frame.data.copy())
+
+    def parse_output_list(self):
+        try:
+            for node in self.node.dataflow_descriptor().get("nodes", []):
+                if node.get("id") == "teleop":
+                    self.output_list = node.get("custom", {}).get("outputs")
+                    return
+        except Exception as e:
+            print(f"[Teleop] Error parsing output list: {e}")
+
+        print(
+            f"[Teleop] Please set the teleop node id to 'teleop' to avoid unexpected warnings"
+        )
 
 
 if __name__ == "__main__":
