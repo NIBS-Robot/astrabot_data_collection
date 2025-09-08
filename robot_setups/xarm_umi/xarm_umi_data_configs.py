@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:52:39
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-07 12:21:46
+LastEditTime: 2025-08-11 16:06:16
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_data_configs.py
 Description:
 """
@@ -106,7 +106,8 @@ class XarmUmiGripperObsDataCfg(DataTransformConfig):
                     -1,
                 ),
                 OBS_STATE_PREFIX: (
-                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
                     -1,
                 ),
             }
@@ -162,6 +163,50 @@ class XarmUmiDualGripperObsDataCfg(DataTransformConfig):
                 OBS_STATE_PREFIX: (
                     f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
                     f"{OBS_STATE_PREFIX}_{LEFT_SUFFIX}_gripper_width",
+                    -1,
+                ),
+            }
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_umi_test")
+@dataclass
+class XarmUmiTestDataCfg(DataTransformConfig):
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+            }
+        )
+    )
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    )
+                ],
+            }
+        )
+    )
+
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
                     -1,
                 ),
             }

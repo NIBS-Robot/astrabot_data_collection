@@ -31,11 +31,13 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiConfig,
     XarmUmiGripperObsConfig,
     XarmUmiDualGripperObsConfig,
+    XarmUmiTestConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
     XarmUmiGripperObsDataCfg,
     XarmUmiDualGripperObsDataCfg,
+    XarmUmiTestDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
@@ -77,3 +79,14 @@ class XarmUmiDualGripperObsSetupConfig(RobotSetupConfig):
     data_transform: DataTransformConfig = field(
         default_factory=XarmUmiDualGripperObsDataCfg
     )
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_test")
+@dataclass
+class XarmUmiTestSetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with test observation.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiTestConfig)
+    data_transform: DataTransformConfig = field(default_factory=XarmUmiTestDataCfg)

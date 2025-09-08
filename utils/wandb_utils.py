@@ -97,9 +97,9 @@ class WandBLogger:
     #     return cls
 
 
-    def __init__(self, cfg: TrainPipelineConfig):
+    def __init__(self, cfg: TrainPipelineConfig, output_dir: str | None = None):
         self.cfg = cfg.wandb
-        self.log_dir = cfg.output_dir
+        self.log_dir = output_dir if output_dir is not None else cfg.output_dir
         self.job_name = cfg.job_name
         # self.env_fps = cfg.env.fps if cfg.env else None
         self._group = cfg_to_group(cfg)
@@ -133,7 +133,8 @@ class WandBLogger:
         wandb.config.update(
             {
                 "output_dir": str(self.log_dir),
-            }
+            },
+            allow_val_change=True
         )
         logging.info(colored("Logs will be synced with wandb.", "blue", attrs=["bold"]))
         logging.info(
