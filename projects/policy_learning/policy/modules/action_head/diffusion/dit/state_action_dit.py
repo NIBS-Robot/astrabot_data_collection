@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang
 Date: 2025-04-15 22:35:52
-LastEditors: Si-Yuan Huang
-LastEditTime: 2025-04-30 07:56:22
-FilePath: /robot_learning/robot_learning/policy/modules/action_head/diffusion/dit/state_action_dit.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-18 12:02:56
+FilePath: /rndcode/projects/policy_learning/policy/modules/action_head/diffusion/dit/state_action_dit.py
 Description: Action head with state-action encoder and a Diffusion Transformer action head.
 '''
 import logging
@@ -89,7 +89,7 @@ class StateActionDiT(nn.Module):
             hidden_size=self.config.input_hidden_size,
         )
         self.action_decoder = SingleEmbodimentMLP(
-            input_dim=self.state_action_hidden_size,
+            input_dim=self.config.dit.output_dim,
             hidden_dim=self.state_action_hidden_size,
             output_dim=self.config.max_action_dim
         )

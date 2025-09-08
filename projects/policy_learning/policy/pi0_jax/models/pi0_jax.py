@@ -68,6 +68,7 @@ class Pi0(_model.BaseModel):
         
         # read image_keys from config
         self.image_keys = policy.image_keys
+        print(f"image_keys: {self.image_keys}")
         
         paligemma_config = _gemma.get_config(policy._config.paligemma_variant)
         action_expert_config = _gemma.get_config(policy._config.action_expert_variant)

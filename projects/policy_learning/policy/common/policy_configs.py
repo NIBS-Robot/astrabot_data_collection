@@ -68,6 +68,7 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
 
     # Action related parameters.
     use_relative_action: bool = True  # If using relative action or not.
+    use_relative_pose: bool = False  # If using relative pose or not.
 
     # TODO: Normalization parameters.
     normalization_mapping: Dict[str, NormalizationMode] = field(default_factory=dict)
@@ -81,6 +82,7 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
     # `use_amp` determines whether to use Automatic Mixed Precision (AMP) for training and evaluation. With AMP,
     # automatic gradient scaling is used.
     use_amp: bool = False
+    mixed_precision: str | None = None
 
     # Override the data transforms set in robot_setup_configs,
     # if you are not happy with the default ones.
@@ -96,11 +98,14 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
             self.device = auto_device.type
 
         # Automatically deactivate AMP if necessary
-        if self.use_amp and not is_amp_available(self.device):
-            logging.warning(
-                f"Automatic Mixed Precision (amp) is not available on device '{self.device}'. Deactivating AMP."
-            )
-            self.use_amp = False
+        if self.use_amp:
+            if not is_amp_available(self.device):
+                logging.warning(
+                    f"Automatic Mixed Precision (amp) is not available on device '{self.device}'. Deactivating AMP."
+                )
+                self.use_amp = False
+            else:
+                logging.info(f"Using AMP with mixed precision '{self.mixed_precision}'.")
 
         # Standardize the input and output features.
         # TODO: This is ugly, we should not need to do this.
