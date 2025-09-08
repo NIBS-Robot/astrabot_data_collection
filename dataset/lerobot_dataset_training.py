@@ -108,6 +108,7 @@ class LeRobotSingleDataset(BaseDataset):
         # Overrides the robot setup config.
         action_relative_to_pose: Dict[str, str] | None = None,
         ignore_feature_keys: List[str] | None = None,
+        positive_example_dis: float = -1.0,  # if you want to use positive example, set this to a positive value, like 0.1.
     ):
         """Initialize the LeRobotSingleDataset.
 
@@ -244,6 +245,7 @@ class LeRobotSingleDataset(BaseDataset):
         self.run_dataset_postprocess = True  # Controlled by MultiDataset.
         self.query_parquet_only = False  # load only low-dim features.
         self.fill_missing_features = fill_missing_features
+        self.positive_example_dis = positive_example_dis
 
         # Feature key remapping.
         # TODO(multi-dataset): Current implementation has some strong assumptions:
@@ -457,7 +459,6 @@ class LeRobotSingleDataset(BaseDataset):
     @property
     def stats(self) -> Dict[str, Dict[str, torch.Tensor]]:
         """
-
         Within this class itself, the stats is stored in the meta.stats which should not be modified.
         This method is used to remap the stats key to the new key if the feature key remapping is not None.
         Stats Meta:
@@ -965,6 +966,22 @@ class LeRobotSingleDataset(BaseDataset):
 
         return item
 
+    def _add_progress_label(self, idx, ep_index_loaded):
+        ep_start = self.episode_data_index["from"][ep_index_loaded]
+        ep_end = self.episode_data_index["to"][ep_index_loaded] 
+        frame_length = ep_end.item() - ep_start.item()
+        
+        cur_frame = self.hf_dataset[idx]
+        cur_left_pos = cur_frame['observation_states_ee_pose_left'][0:3]
+        cur_right_pos = cur_frame['observation_states_ee_pose_right'][0:3]
+        end_frame = self.hf_dataset[ep_end.item()-1]
+        end_left_pos = end_frame['observation_states_ee_pose_left'][0:3]
+        end_right_pos = end_frame['observation_states_ee_pose_right'][0:3]
+        delta_dis = np.linalg.norm(cur_right_pos - end_right_pos).item() + np.linalg.norm(cur_left_pos - end_left_pos).item()
+        # the last positive example frames delta_dis < self.positive_example_dis 
+        positive_example = (ep_end.item() - idx < frame_length // 2) and (delta_dis < self.positive_example_dis)
+        return positive_example
+
     def __getitem__(self, idx) -> Dict[str, Any]:
         # threadpool_limits(1)
         if self.frame_indices is not None:
@@ -1087,6 +1104,13 @@ class LeRobotSingleDataset(BaseDataset):
         if self.feature_key_remapping is not None:
             # Remap the feature keys to the remapped keys.
             item = self._remap_feature_dict(item)
+        
+        if self.positive_example_dis > 0.0:    
+            positive_example = self._add_progress_label(idx, ep_index_loaded)
+            item['progress_label'] = torch.tensor(
+                [1.0], dtype=torch.float32
+            ) if positive_example else torch.tensor([0.0], dtype=torch.float32)
+                
         return item
 
     def _get_relative_action(
@@ -1431,7 +1455,6 @@ class LeRobotMultiDataset(torch.utils.data.Dataset):
         """
         Multi-dataset class for training.
         NOTE: Use config.build to create the dataset instance.
-
         Args:
             datasets: List of LeRobotSingleDataset instances.
             uncommon_feature_handling: How to handle the uncommon features.
