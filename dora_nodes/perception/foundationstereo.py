@@ -74,7 +74,6 @@ class FoundationStereoProcessor:
             ),
             "intrinsic_file": os.getenv(
                 "INTRINSIC_FILE",
-                "/home/qtus/rndcode/projects/robot_common/dora_nodes/sensors/assets/webcam_intrinsic.json",
             ),
             "out_dir": os.getenv(
                 "FOUNDATIONSTEREO_OUT_DIR", "/tmp/foundationstereo_output/"
@@ -87,9 +86,9 @@ class FoundationStereoProcessor:
             "remove_invisible": int(os.getenv("REMOVE_INVISIBLE", "1")),
             "denoise_cloud": int(os.getenv("DENOISE_CLOUD", "1")),
             "denoise_nb_points": int(os.getenv("DENOISE_NB_POINTS", "30")),
-            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "0.03")),
+            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "3")) / 1000.0,
         }
-        need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
+        self.need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
 
         # Override with config parameter if provided
         if config:
@@ -114,13 +113,17 @@ class FoundationStereoProcessor:
         self.intrinsic_matrix = None
         self.dist_coeffs = None
         self.transformation_matrix = None
-        self.baseline = None
+        # convert baseline to meters
+        self.baseline = float(os.getenv("BASELINE", "63")) / 1000.0
 
         logging.info(f"*** CHECKING INTRINSIC FILE: {self.args['intrinsic_file']} ***")
-        logging.info(
-            f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
-        )
-        if os.path.exists(self.args["intrinsic_file"]):
+        if self.args["intrinsic_file"] is not None:
+            logging.info(
+                f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
+            )
+        if self.args["intrinsic_file"] is not None and os.path.exists(
+            self.args["intrinsic_file"]
+        ):
             try:
                 logging.info("*** CALLING load_camera_config ***")
                 self.intrinsic_matrix, self.dist_coeffs, self.transformation_matrix = (
@@ -131,14 +134,11 @@ class FoundationStereoProcessor:
                     self.intrinsic_matrix = self.intrinsic_matrix.copy()
                     self.intrinsic_matrix[:2] *= self.args["scale"]
 
-                logging.info(
-                    f"Loaded intrinsics - focal length: {self.intrinsic_matrix[0, 0]:.1f}"
-                )
             except Exception as e:
                 logging.warning(f"Failed to load intrinsics: {e}")
                 logging.info("Using fallback intrinsic parameters")
 
-        if need_rectification:
+        if self.need_rectification:
             # Initialize stereo rectification maps if calibration data is available
             self.map1_left = None
             self.map2_left = None
@@ -163,10 +163,6 @@ class FoundationStereoProcessor:
             logging.info(f"D_left: {D_left}")
             logging.info(f"K_right: {K_right}")
             logging.info(f"D_right: {D_right}")
-
-            # Set baseline for stereo setup (6cm default)
-            if self.baseline is None:
-                self.baseline = 0.063  # 6.3cm baseline assumption
 
             # Stereo setup parameters - assuming horizontal stereo rig
             # Identity rotation (cameras are aligned)
@@ -267,9 +263,18 @@ class FoundationStereoProcessor:
         z = depth
 
         # Filter valid points
-        valid_mask = (depth > 0) & (depth <= self.args.get("z_far", 2.0))
+        z_far = self.args.get("z_far", 2.0)
+        valid_mask = (depth > 0) & (depth <= z_far)
+
+        logging.info(
+            f"Depth range: {depth[depth > 0].min():.3f} to {depth[depth > 0].max():.3f}, z_far: {z_far}"
+        )
+        logging.info(
+            f"Valid points before filtering: {np.sum(depth > 0)}, after z_far filtering: {np.sum(valid_mask)}"
+        )
 
         points_3d = np.stack([x, y, z], axis=-1)[valid_mask]
+        logging.info(f"Final point cloud size: {points_3d.shape[0]} points")
 
         # Create point cloud
         pcd = o3d.geometry.PointCloud()
@@ -304,7 +309,10 @@ class FoundationStereoProcessor:
             right_img = np.array(right_img)
 
         # Rectify and undistort the stereo pair
-        left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+        if self.need_rectification:
+            left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+        else:
+            left_rect, right_rect = left_img, right_img
 
         # Convert rectified numpy arrays to PIL Images for the adapter
         left_pil = Image.fromarray(left_rect.astype(np.uint8))
@@ -320,8 +328,10 @@ class FoundationStereoProcessor:
         # Create visualization
         disp_vis = self._create_disparity_visualization(disparity)
 
+        left_rect_bgr = cv2.cvtColor(left_rect, cv2.COLOR_RGB2BGR)
+        right_rect_bgr = cv2.cvtColor(right_rect, cv2.COLOR_RGB2BGR)
         # Use rectified left image for visualization
-        vis = np.concatenate([left_rect, right_rect, disp_vis], axis=1)
+        vis = np.concatenate([left_rect_bgr, right_rect_bgr, disp_vis], axis=1)
 
         # Generate depth and point cloud if intrinsics available
         depth = None
@@ -337,7 +347,7 @@ class FoundationStereoProcessor:
             )
 
             # Create point cloud using rectified left image
-            pcd = self._create_point_cloud_from_depth(depth, left_rect)
+            pcd = self._create_point_cloud_from_depth(depth, left_rect_bgr)
 
         return disparity, depth, vis, pcd
 
@@ -370,6 +380,18 @@ def main():
                 img_array = event["value"].to_numpy(zero_copy_only=False)
                 right = img_array.reshape(event["metadata"]["shape"])
 
+            elif event["id"] == "intrinsics":
+                intrinsics = event["value"].to_numpy(zero_copy_only=False)
+                intrinsics_json = json.loads(intrinsics[0])
+                fx = intrinsics_json["fx"]
+                fy = intrinsics_json["fy"]
+                ppx = intrinsics_json["ppx"]
+                ppy = intrinsics_json["ppy"]
+                processor.intrinsic_matrix = np.array(
+                    [[fx, 0, ppx], [0, fy, ppy], [0, 0, 1]], dtype=np.float32
+                )
+                logging.info(f"intrinsics matrix: {processor.intrinsic_matrix}")
+
             elif event["id"] == "stop":
                 logging.info("Received stop signal")
                 break
@@ -384,8 +406,8 @@ def main():
                     time_start = time.time()
                     logging.info("*** STARTING STEREO PROCESSING ***")
                     try:
-                        processor.height = left.shape[0]
-                        processor.width = left.shape[1]
+                        processor.HEIGHT = left.shape[0]
+                        processor.WIDTH = left.shape[1]
                         # Process stereo pair
                         time_start_stereo = time.time()
                         disp, depth, vis, pcd = processor.process_stereo_pair(
@@ -422,7 +444,8 @@ def main():
                                 f"*** SAVING VISUALIZATION - VISUALIZE={VISUALIZE} ***"
                             )
                             preview = np.hstack([left, right])
-                            success1 = cv2.imwrite("stereo_input.jpg", preview)
+                            preview_bgr = cv2.cvtColor(preview, cv2.COLOR_RGB2BGR)
+                            success1 = cv2.imwrite("stereo_input.jpg", preview_bgr)
                             success2 = cv2.imwrite("disparity.jpg", vis)
                             logging.info(
                                 f"Saved stereo input: {success1} to stereo_input.jpg"
@@ -430,10 +453,15 @@ def main():
                             logging.info(
                                 f"Saved disparity: {success2} to disparity.jpg"
                             )
-                            success3 = o3d.io.write_point_cloud("pointcloud.ply", pcd)
-                            logging.info(
-                                f"Saved pointcloud: {success3} to pointcloud.ply"
-                            )
+                            if pcd is not None:
+                                success3 = o3d.io.write_point_cloud(
+                                    "pointcloud.ply", pcd
+                                )
+                                logging.info(
+                                    f"Saved pointcloud: {success3} to pointcloud.ply"
+                                )
+                            else:
+                                logging.info("No point cloud to save (pcd is None)")
 
                         logging.info(
                             f"*** PROCESSED SUCCESSFULLY - disparity range: {disp.min():.2f} to {disp.max():.2f} ***"

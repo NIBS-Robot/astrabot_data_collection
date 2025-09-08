@@ -669,9 +669,9 @@ def filter_frame_indices(
         to_idx = episode_global_index["to"][ep_idx_loaded]
 
         # If the episode has valid range, need to limit the range to this.
-        if "valid_range" in episode_dicts[ep_idx]:
-            valid_from_idx = episode_dicts[ep_idx]["valid_range"][0]
-            valid_to_idx = episode_dicts[ep_idx]["valid_range"][1]
+        if "start_end" in episode_dicts[ep_idx]:
+            valid_from_idx = episode_dicts[ep_idx]["start_end"]["start_frame"]
+            valid_to_idx = episode_dicts[ep_idx]["start_end"]["end_frame"]
             from_idx = from_idx + valid_from_idx
             to_idx = from_idx + valid_to_idx
 
