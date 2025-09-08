@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-01-18 00:20:08
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 20:04:03
-FilePath: /rndcode/projects/common/dora_nodes/data_buffer/data_buffer_node.py
+LastEditTime: 2025-08-11 17:45:47
+FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node.py
 Description:
 1. Multi-observation ring buffer.
 2. Publish the latest frame during recording / latest n steps of frames during policy rollout.
@@ -105,9 +105,15 @@ def main():
             # print(f"[obs_buffer_node] dora_id: {dora_id}")
             if dora_id in buffer_features.keys():
                 # Receive observation / action data.
-                value = event["value"].to_numpy()
+                try:
+                    value = event["value"].to_numpy()
+                except Exception as e:
+                    print(f"[obs_buffer_node] Received value: {event['value']} from id {dora_id}")
+                    raise ValueError(f"{e} Invalid value type: {event['value']}") from e
                 # print(f"[obs_buffer_node] Received value: {value}")
                 data_buffer.put(key=dora_id, value=value)
+                # print(f"action_buffer_keys: {buffer_features.keys()}")
+                # print(f"[obs_buffer_node] {dora_id} is value: {event['value'].to_numpy()}")
 
             elif dora_id == "tick":
                 # for key in data_buffer.obs_buffers.keys():
@@ -142,9 +148,9 @@ def main():
                     print(
                         "[obs_buffer_node] !!!!!!Waiting for observation buffer to be full..."
                     )
-                    # for key in shared_obs_buffer.obs_buffers.keys():
-                    #     if not shared_obs_buffer.obs_buffers[key].is_buffer_full:
-                    #         print(f"[obs_buffer_node] {key} is not full.")
+                    for key in data_buffer.obs_buffers.keys():
+                        if not data_buffer.obs_buffers[key].is_buffer_full:
+                            print(f"[obs_buffer_node] {key} is not full.")
                     continue
                 frame = data_buffer.get()
                 # print("--------------------------------")

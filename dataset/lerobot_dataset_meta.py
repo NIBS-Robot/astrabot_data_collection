@@ -11,7 +11,7 @@ import logging
 import random
 from functools import cached_property
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 import os
 from robot_common.constants import (
     OBS_STATE_PREFIX,
@@ -70,6 +70,7 @@ class LeRobotDatasetMetadata:
         # skill_sequence: list[str] | None = None,
         # skill_library_path: str | None = None,
         load_skill_metadata: bool = False,
+        meta_dict: Optional[Dict[str, Any]] = None,
     ):
         """Metadata for a LeRobotDataset.
 
@@ -80,41 +81,56 @@ class LeRobotDatasetMetadata:
                 return the path to the local cached file if it exists.
             load_skills (bool): If `True`, load the skill metadata from the dataset.
         """
-        self.repo_id = repo_id  # something like "qtus/reach_tape_xarm"
-        self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
-        self.local_files_only = local_files_only
+        if meta_dict is not None:
+            self.info = meta_dict["info"]
+            self.stats = meta_dict["stats"]
+            self.tasks = meta_dict["tasks"]
+            self.episodes = meta_dict["episodes"]
+            self.prompt_augmentations = meta_dict["prompt_augmentations"]
+            self.action_stats = meta_dict["action_stats"]
+            self.env_meta = meta_dict["env_meta"]
+            self.skills = {}
 
-        # Load metadata
-        self.pull_from_repo(allow_patterns="meta/")  # Only get metadata from the repo
-        self.info = load_info(self.root)  # Dataset info
-        self.stats = load_stats(self.root)  # Data stats for normalization
-        self.tasks = load_tasks(self.root)  # Tasks
-        self.episodes = load_episodes(self.root)  # Episodes
+            if load_skill_metadata:
+                for skill in meta_dict["skills"]:
+                    self.skills[skill["skill_id"]] = SkillMetadata.from_dict(skill)
+        else:
+            self.repo_id = repo_id  # something like "qtus/reach_tape_xarm"
+            self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
+            self.local_files_only = local_files_only
 
-        # self.skill_ids = load_skill_ids(self.root)  # load list of skill identifiers.
-        # # Update additional grounded skills if provided
-        # if skill_sequence is not None and skill_library_path is not None:
-        #     # TODO: What if the skill is already in the dataset?
-        #     self.skill_ids = update_grounded_skills(
-        #         root=self.root,
-        #         skills=self.skill_ids,
-        #         skill_sequence=skill_sequence,
-        #         skill_library_path=skill_library_path,
-        #     )
+            # Load metadata
+            self.pull_from_repo(allow_patterns="meta/")  # Only get metadata from the repo
+            self.info = load_info(self.root)  # Dataset info
+            self.stats = load_stats(self.root)  # Data stats for normalization
+            self.tasks = load_tasks(self.root)  # Tasks
+            self.episodes = load_episodes(self.root)  # Episodes
 
-        self.skill_ids = load_skill_ids(self.root)
-        self.skills = {}
-        if load_skill_metadata:
-            # If training involves skills, load the skill metadata from the dataset.
-            # For data collection we don't quite need to load the skill meta, just the skill ids.
-            self.skills = load_skills_metadata(self.root, self.skill_ids)
-        logging.debug(f"[LeRobotDatasetMetadata] Skills loaded: {self.skills}")
+            # self.skill_ids = load_skill_ids(self.root)  # load list of skill identifiers.
+            # # Update additional grounded skills if provided
+            # if skill_sequence is not None and skill_library_path is not None:
+            #     # TODO: What if the skill is already in the dataset?
+            #     self.skill_ids = update_grounded_skills(
+            #         root=self.root,
+            #         skills=self.skill_ids,
+            #         skill_sequence=skill_sequence,
+            #         skill_library_path=skill_library_path,
+            #     )
 
-        # Training related metadata
-        # TODO: This needs to be refactored.
-        self.task_augmentations = load_prompt_augmentations(self.root)
-        self.action_stats = load_action_stats(self.root)
-        self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
+            self.skill_ids = load_skill_ids(self.root)
+            self.skills = {}
+            if load_skill_metadata:
+                # If training involves skills, load the skill metadata from the dataset.
+                # For data collection we don't quite need to load the skill meta, just the skill ids.
+                self.skills = load_skills_metadata(self.root, self.skill_ids)
+            logging.debug(f"[LeRobotDatasetMetadata] Skills loaded: {self.skills}")
+
+            # Training related metadata
+            # TODO: This needs to be refactored.
+            self.task_augmentations = load_prompt_augmentations(self.root)
+            self.action_stats = load_action_stats(self.root)
+            self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
+            
 
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
@@ -211,21 +227,30 @@ class LeRobotDatasetMetadata:
     def state_keys(self) -> list[str]:
         """Keys to access state modalities."""
         # This is the keys to access state modalities
-        return [key for key in self.features.keys() if key.startswith(OBS_STATE_PREFIX)]
+        return [
+            key
+            for key in self.features.keys()
+            if key.startswith(OBS_STATE_PREFIX)
+        ]
 
     @property
     def pose_keys(self) -> list[str]:
         """Keys to access pose modalities."""
         # This is the keys to access pose modalities
-        return [key for key in self.features.keys() if key.startswith(OBS_STATE_POSE)]
+        return [
+            key
+            for key in self.features.keys()
+            # HACK: This is a hack for UMI stuff. Should be removed if tested not needed.
+            if key.startswith(OBS_STATE_POSE) and "wrt" not in key
+        ]
 
-    @property
-    def pose_repr(self) -> str:
-        """Representation of pose modalities."""
-        # This is the representation of pose modalities
-        if len(self.pose_keys) == 0:
-            return None
-        return self.features[self.pose_keys[0]]["rep"]
+    # @property
+    # def pose_repr(self) -> str:
+    #     """Representation of pose modalities."""
+    #     # This is the representation of pose modalities
+    #     if len(self.pose_keys) == 0:
+    #         return None
+    #     return self.features[self.pose_keys[0]]["rep"]
 
     @property
     def action_keys(self) -> list[str]:
@@ -235,16 +260,16 @@ class LeRobotDatasetMetadata:
             key for key in self.features.keys() if key.startswith(ACTION_PREFIX)
         ]  # TODO: This is hardcoded for now.
 
-    @property
-    def action_repr(self) -> str | None:
-        """Representation of action modalities."""
-        # This is the representation of action modalities
-        for action_key in self.action_keys:
-            rep = self.features[action_key].get("rep", None)
-            if rep:
-                return rep
-        logging.warning("No action representation found in the dataset.")
-        return None
+    # @property
+    # def action_repr(self) -> str | None:
+    #     """Representation of action modalities."""
+    #     # This is the representation of action modalities
+    #     for action_key in self.action_keys:
+    #         rep = self.features[action_key].get("rep", None)
+    #         if rep:
+    #             return rep
+    #     logging.warning("No action representation found in the dataset.")
+    #     return None
 
     @property
     def image_keys(self) -> list[str]:
@@ -265,7 +290,7 @@ class LeRobotDatasetMetadata:
         return [key for key, ft in self.features.items() if ft["dtype"] == "depth"]
 
     @property
-    def camera_keys(self) -> list[str]:
+    def visual_keys(self) -> list[str]:
         """Keys to access visual modalities (regardless of their storage method)."""
         # This is the keys to access visual modalities (regardless of their storage method)
         return [

@@ -120,7 +120,7 @@ def calculate_dataset_statistics(
     return dataset_statistics
 
 
-def get_range_normalizer_from_stat(
+def get_linear_normalizer_from_stat(
     stat,
     output_max=1,
     output_min=-1,
@@ -151,33 +151,47 @@ def get_range_normalizer_from_stat(
         scale = (output_max - output_min) / input_range
         offset = output_min - scale * input_min
         offset[ignore_dim] = (output_max + output_min) / 2 - input_min[ignore_dim]
+    elif mode == NormalizationMode.MEAN_STD:
+        scale = 1 / stat["std"]
+        offset = -stat["mean"] * scale
     else:
         raise ValueError(
-            f"[get_range_normalizer_from_stat] Invalid normalization mode: {mode}"
+            f"[get_linear_normalizer_from_stat] Invalid normalization mode: {mode}"
         )
     return SingleFieldLinearNormalizer.create_manual(
         scale=scale, offset=offset, input_stats_dict=stat
     )
 
 
-def get_image_range_normalizer(stats, **kwargs):
+def get_image_normalizer(stats, mode: NormalizationMode, **kwargs):
     """Normalizer for normalized image in range [0, 1]
 
     Returns:
         _type_: _description_
     """
-    scale = np.array([2], dtype=np.float32)
-    offset = np.array([-1], dtype=np.float32)
-    stat = {
-        "min": np.array([0], dtype=np.float32),
-        "max": np.array([1], dtype=np.float32),
-        "mean": np.array([0.5], dtype=np.float32),
-        "std": np.array([0.5], dtype=np.float32),
-        "q01": np.array([0], dtype=np.float32),
-        "q99": np.array([1], dtype=np.float32),
-    }
+    match mode:
+        # NOTE: normalize - scale * x + offset
+        case NormalizationMode.MIN_MAX:
+            scale = torch.ones_like(stats["max"], dtype=torch.float32) * 2
+            offset = torch.ones_like(stats["max"], dtype=torch.float32) * -1
+        case NormalizationMode.MEAN_STD:
+            # stats is of size (1, 1,)
+            scale = 1 / stats["std"]
+            offset = -stats["mean"] * scale
+        case _:
+            raise NotImplementedError(
+                f"Normalization mode {mode} not implemented."
+            )
+    # stat = {
+    #     "min": np.array([0], dtype=np.float32),
+    #     "max": np.array([1], dtype=np.float32),
+    #     "mean": np.array([0.5], dtype=np.float32),
+    #     "std": np.array([0.5], dtype=np.float32),
+    #     "q01": np.array([0], dtype=np.float32),
+    #     "q99": np.array([1], dtype=np.float32),
+    # }
     return SingleFieldLinearNormalizer.create_manual(
-        scale=scale, offset=offset, input_stats_dict=stat
+        scale=scale, offset=offset, input_stats_dict=stats
     )
 
 
@@ -231,6 +245,7 @@ def pose_normalizer_from_stat(
         return {"scale": scale, "offset": offset}, stat
 
     def get_rot_param_info(stat):
+        # No normalization for rotation.
         example = stat["max"]
         scale = np.ones_like(example)
         offset = np.zeros_like(example)
@@ -244,7 +259,7 @@ def pose_normalizer_from_stat(
         }
         return {"scale": scale, "offset": offset}, info
 
-    pos_param, pos_info = get_pos_param_info(result["pos"])
+    pos_param, pos_info = get_pos_param_info(result["pos"], mode=mode)
     other_param, other_info = get_rot_param_info(result["rot"])
     param = dict_apply_reduce(
         [pos_param, other_param], lambda x: np.concatenate(x, axis=-1, dtype=np.float32)
@@ -366,35 +381,82 @@ def action_normalizer_from_stat(
     )
 
 
-def action3pts_normalizer_from_stat(stat, abs_action=None):
-    # TODO(Si-Yuan): Test this version from Haojie.
-    result = dict_apply_split(
-        stat, lambda x: {"pos1": x[..., :3], "pos2": x[..., 3:6], "pos3": x[..., 6:9]}
-    )
+# def action3pts_normalizer_from_stat(stat, abs_action=None):
+#     # TODO(Si-Yuan): Test this version from Haojie.
+#     result = dict_apply_split(
+#         stat, lambda x: {"pos1": x[..., :3], "pos2": x[..., 3:6], "pos3": x[..., 6:9]}
+#     )
 
-    def get_pos_param_info(stat, output_max=1, output_min=-1, range_eps=1e-7):
-        # -1, 1 normalization
-        input_max = stat["max"]
-        input_min = stat["min"]
-        input_range = input_max - input_min
-        ignore_dim = input_range < range_eps
-        input_range[ignore_dim] = output_max - output_min
-        scale = (output_max - output_min) / input_range
-        offset = output_min - scale * input_min
-        offset[ignore_dim] = (output_max + output_min) / 2 - input_min[ignore_dim]
-        return {"scale": scale, "offset": offset}, stat
+#     def get_pos_param_info(stat, output_max=1, output_min=-1, range_eps=1e-7):
+#         # -1, 1 normalization
+#         input_max = stat["max"]
+#         input_min = stat["min"]
+#         input_range = input_max - input_min
+#         ignore_dim = input_range < range_eps
+#         input_range[ignore_dim] = output_max - output_min
+#         scale = (output_max - output_min) / input_range
+#         offset = output_min - scale * input_min
+#         offset[ignore_dim] = (output_max + output_min) / 2 - input_min[ignore_dim]
+#         return {"scale": scale, "offset": offset}, stat
 
-    pos_param1, pos_info1 = get_pos_param_info(result["pos1"])
-    pos_param2, pos_info2 = get_pos_param_info(result["pos2"])
-    pos_param3, pos_info3 = get_pos_param_info(result["pos3"])
-    param = dict_apply_reduce(
-        [pos_param1, pos_param2, pos_param3], lambda x: np.concatenate(x, axis=-1)
-    )
-    info = dict_apply_reduce(
-        [pos_info1, pos_info2, pos_info3], lambda x: np.concatenate(x, axis=-1)
-    )
+#     pos_param1, pos_info1 = get_pos_param_info(result["pos1"])
+#     pos_param2, pos_info2 = get_pos_param_info(result["pos2"])
+#     pos_param3, pos_info3 = get_pos_param_info(result["pos3"])
+#     param = dict_apply_reduce(
+#         [pos_param1, pos_param2, pos_param3], lambda x: np.concatenate(x, axis=-1)
+#     )
+#     info = dict_apply_reduce(
+#         [pos_info1, pos_info2, pos_info3], lambda x: np.concatenate(x, axis=-1)
+#     )
+#     return SingleFieldLinearNormalizer.create_manual(
+#         scale=param["scale"], offset=param["offset"], input_stats_dict=info
+#     )
+
+
+def action_range_normalizer_from_stat(
+    stat: Dict[str, Any],
+    abs_action: bool,
+    # rep: PoseControlRepr | str = PoseControlRepr.ROTATION_6D,
+    mode: NormalizationMode = NormalizationMode.MIN_MAX,  # TODO(Siyuan): implement this.
+    output_max=1.0,
+    output_min=-1.0,
+    range_eps=1e-7,
+):
+    """
+    If using relative action, we will only apply scaling, without offset to the action to retain the relativitiy.
+    """
+    if mode == NormalizationMode.MIN_MAX or mode == NormalizationMode.Q99:
+        if mode == NormalizationMode.MIN_MAX:
+            max_tag = "max"
+            min_tag = "min"
+        elif mode == NormalizationMode.Q99:
+            max_tag = "q99"
+            min_tag = "q01"
+        if not abs_action:
+            # Relative action, no normalization. testing.
+            # Relative action, scaling only.
+            stacked = np.vstack([np.abs(stat[max_tag]), np.abs(stat[min_tag])])
+            scale = 1 / np.max(stacked, axis=0)
+            offset = np.zeros_like(stat["max"])
+            logging.info(
+                f"[ActionNormalizer] Relative action, Scale: {scale}, no offset."
+            )
+        else:
+            logging.info("[ActionNormalizer] Absolute action.")
+            input_max = stat[max_tag]
+            input_min = stat[min_tag]
+            input_range = input_max - input_min
+            ignore_dim = input_range < range_eps
+            input_range[ignore_dim] = output_max - output_min
+            scale = (output_max - output_min) / input_range
+            offset = output_min - scale * input_min
+            offset[ignore_dim] = (output_max + output_min) / 2 - input_min[ignore_dim]
+    else:
+        raise ValueError(
+            f"[get_linear_normalizer_from_stat] Invalid normalization mode: {mode}"
+        )
     return SingleFieldLinearNormalizer.create_manual(
-        scale=param["scale"], offset=param["offset"], input_stats_dict=info
+        scale=scale, offset=offset, input_stats_dict=stat
     )
 
 
