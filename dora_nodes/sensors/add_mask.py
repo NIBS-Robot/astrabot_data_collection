@@ -80,7 +80,12 @@ def main():
                 vis_image = image.copy()
                 # Create mask overlay for visualization with boxes
                 if all_points:  # Only if there are points
-                    for point in all_points:
+                    for i, point in enumerate(all_points):
+                        # Reset visualization for subsequent points (i > 0)
+                        if i > 0:
+                            vis_image = image.copy()
+                            mask = np.zeros((image_height, image_width, 3), dtype=np.uint8)
+                            
                         boundaries = None
 
                         if len(point) == 4:  # [action_type, x, y, boundaries]
@@ -145,20 +150,26 @@ def main():
                                 for corner in corners:
                                     cv2.circle(vis_image, corner, 4, (255, 0, 0), -1)
                         else:
-                            # For points without action type, just draw the mask
-                            cv2.circle(vis_image, (px, py), 4, (0, 0, 255), -1)
-                            if boundaries:
+                            if i == 0:
+                                # For points without action type, just draw the mask
+                                # cv2.circle(vis_image, (px, py), 1, (0, 255, 0), -1)
                                 cv2.rectangle(
                                     vis_image,
                                     (cell_left, cell_top),
                                     (cell_right, cell_bottom),
-                                    (0, 0, 255),
+                                    (0, 255, 0),
                                     2,
                                 )
-
-                            # Blend mask with visualization image
-                            alpha = 0.3  # Transparency factor
-                            vis_image = cv2.addWeighted(vis_image, 1, mask, alpha, 0)
+                            else:
+                                
+                                # cv2.circle(vis_image, (px, py), 1, (255, 0, 0), -1)
+                                cv2.rectangle(
+                                    vis_image,
+                                    (cell_left, cell_top),
+                                    (cell_right, cell_bottom),
+                                    (255, 0, 0),
+                                    2,
+                                )
 
                 # Send the mask as output (3 channels)
                 node.send_output(
