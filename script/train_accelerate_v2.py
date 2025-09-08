@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-09-05 11:03:54
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 21:26:47
+LastEditTime: 2025-09-05 21:47:31
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate_v2.py
 Description:
 CUDA_VISIBLE_DEVICES=1 accelerate launch --num_processes=1 \
@@ -23,8 +23,10 @@ projects/policy_learning/script/train_accelerate_v2.py \
 '''
 # import draccus
 import torch
-import argparse
 from pathlib import Path
+from dataclasses import dataclass
+from typing import List, Optional
+from simple_parsing import ArgumentParser
 # from typing import Any, List, Optional, Dict
 from robot_common.dataset.dataset_configs import (
     TrainLeRobotDatasetConfig,
@@ -40,43 +42,57 @@ from policy_learning.training.trainers import AccelerateTrainer
 from policy_learning.training.train_configs import TrainPipelineConfig
 
 
-def parse_training_args() -> tuple[argparse.Namespace, list[str]]:
-    arg_parser = argparse.ArgumentParser()
-    # You should either provide a policy_type or a resume_path or a pretrained_path
-    arg_parser.add_argument("--policy", type=str, default=None)
-    arg_parser.add_argument("--resume_path", type=str, default=None)
-    arg_parser.add_argument("--pretrained_path", type=str, default=None)
-    arg_parser.add_argument("--use_relative_action", action="store_true", default=False)
-    arg_parser.add_argument("--reset_normalizer", action="store_true", default=False)
-    arg_parser.add_argument("--torch_compile", action="store_true", default=False)
-    arg_parser.add_argument("--use_ema", action="store_true", default=False)
+@dataclass
+class TrainingArgs:
+    # Required high-level settings
+    robot_setup: str
+    dataset: List[str]
 
-    arg_parser.add_argument("--use_fsdp", action="store_true", default=False)
-    arg_parser.add_argument("--mixed_precision", type=str, default=None)
+    # Policy / loading
+    policy: Optional[str] = None
+    resume_path: Optional[str] = None
+    pretrained_path: Optional[str] = None
 
-    arg_parser.add_argument("--dataset", type=str, nargs="+", required=True)
-    arg_parser.add_argument("--dataset_sampling_weights", type=float, nargs="+", default=None)
-    arg_parser.add_argument("--balance_dataset_weights", action="store_true", default=False)
-    arg_parser.add_argument("--long_horizon_training", action="store_true", default=False)
-    arg_parser.add_argument("--load_prompt", action="store_true", default=False)
-    arg_parser.add_argument("--load_additional_info", action="store_true", default=False)
-    arg_parser.add_argument("--load_padding_mask", action="store_true", default=False)
-    arg_parser.add_argument("--skill_id_filter", type=str, nargs="+", default=None)
+    # Policy toggles
+    use_relative_action: bool = False
+    mixed_precision: Optional[str] = None
 
-    arg_parser.add_argument("--dataloader_global_batch_size", type=int, default=None)
-    arg_parser.add_argument("--dataloader_batch_size", type=int, default=None)
-    arg_parser.add_argument("--dataloader_num_workers", type=int, default=4)
-    arg_parser.add_argument("--dataloader_collate_fn", type=str, default=None)
+    # Training toggles
+    reset_normalizer: bool = False
+    torch_compile: bool = False
+    use_ema: bool = False
+    use_fsdp: bool = False
+    long_horizon_training: bool = False
 
-    arg_parser.add_argument("--robot_setup", type=str, required=True)
-    arg_parser.add_argument("--data_transform_override", type=str, default=None)
-    arg_parser.add_argument("--ignore_feature_keys", type=str, nargs="+", default=None)
-    
-    arg_parser.add_argument("--wandb_project", type=str, default=None)
-    arg_parser.add_argument("--job_name", type=str, default=None)
-    arg_parser.add_argument("--steps", type=int, default=200_000)
-    args, _unknown = arg_parser.parse_known_args()
-    return args, _unknown
+    # Dataset options
+    dataset_sampling_weights: Optional[List[float]] = None
+    balance_dataset_weights: bool = False
+    load_prompt: bool = False
+    load_additional_info: bool = False
+    load_padding_mask: bool = False
+    skill_id_filter: Optional[List[str]] = None
+
+    # Dataloader options
+    dataloader_global_batch_size: Optional[int] = None
+    dataloader_batch_size: Optional[int] = None
+    dataloader_num_workers: int = 4
+    dataloader_collate_fn: Optional[str] = None
+
+    # Robot setup overrides
+    data_transform_override: Optional[str] = None
+    ignore_feature_keys: Optional[List[str]] = None
+
+    # Logging / misc
+    wandb_project: Optional[str] = None
+    job_name: Optional[str] = None
+    steps: int = 200_000
+
+
+def parse_training_args() -> tuple[TrainingArgs, list[str]]:
+    parser = ArgumentParser()
+    parser.add_arguments(TrainingArgs, dest="cfg")
+    namespace, unknown = parser.parse_known_args()
+    return namespace.cfg, unknown
 
 
 def main():

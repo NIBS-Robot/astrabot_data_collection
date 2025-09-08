@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-05 19:08:16
+LastEditTime: 2025-09-08 10:32:14
 FilePath: /rndcode/projects/policy_learning/training/trainers.py
 Description: Distributed training with Accelerate.
 '''
@@ -10,6 +10,7 @@ Description: Distributed training with Accelerate.
 import time
 import copy
 import torch
+import draccus
 import logging
 import accelerate
 from tqdm import tqdm
@@ -72,7 +73,7 @@ class AccelerateTrainer:
                 device=self.device,
                 dataset_stats=dataset.stats,
                 robot_setup=cfg.robot_setup,
-                use_compile=cfg.torch_compile,
+                use_compile=cfg.torch_compile and not cfg.fsdp.enable,
                 use_ema=cfg.ema.use_ema,
                 resume=cfg.resume,  # If resuming from checkpoint, load pretrained EMA model.
                 ema_config=cfg.ema,
@@ -90,7 +91,7 @@ class AccelerateTrainer:
                 device=self.device,
                 dataset_stats=dataset.stats,
                 robot_setup=cfg.robot_setup,
-                use_compile=cfg.torch_compile,
+                use_compile=cfg.torch_compile and not cfg.fsdp.enable,
                 use_ema=False,
                 reset_normalizer=cfg.reset_normalizer,
             )
@@ -208,33 +209,27 @@ class AccelerateTrainer:
         self.last_save_step = -1
         self.last_eval_step = -1
 
+        # Print the train cfg.
+        if self.accelerator.is_main_process:
+            logging.info(
+                colored(draccus.dump(cfg, indent=4), "blue", attrs=["bold"])
+            )
+        
+
     def make_fsdp_plugin(
         self,
         fsdp_cfg: FSDPConfig,
         policy_overrides: Dict[str, Any] = {},  # TODO
     ):
+        # TODO: This is not quite working with ema.
         if not fsdp_cfg.enable:
             return None
-        from torch.distributed.fsdp import (
-            BackwardPrefetch,
-            ShardingStrategy,
-        )
+        # from torch.distributed.fsdp import (
+        #     BackwardPrefetch,
+        #     ShardingStrategy,
+        # )
         from accelerate.utils import FullyShardedDataParallelPlugin
         # from torch.distributed.fsdp.wrap import size_based_auto_wrap_policy
-
-        sharding_map = {
-            "FULL_SHARD": ShardingStrategy.FULL_SHARD,
-            "SHARD_GRAD_OP": ShardingStrategy.SHARD_GRAD_OP,
-            "NO_SHARD": ShardingStrategy.NO_SHARD,
-            "HYBRID_SHARD": ShardingStrategy.HYBRID_SHARD,
-            "HYBRID_SHARD_ZERO2": ShardingStrategy._HYBRID_SHARD_ZERO2,
-        }
-        backward_prefetch_map = {
-            None: None,
-            "BACKWARD_PRE": BackwardPrefetch.BACKWARD_PRE,
-            "BACKWARD_POST": BackwardPrefetch.BACKWARD_POST,
-            "NONE": None,
-        }
 
         # auto_wrap_policy = None
         # if cfg.fsdp.auto_wrap_policy == "size":
@@ -243,18 +238,16 @@ class AccelerateTrainer:
         #     )
 
         fsdp_plugin = FullyShardedDataParallelPlugin(
-            sharding_strategy=sharding_map.get(
-                fsdp_cfg.sharding_strategy, ShardingStrategy.FULL_SHARD
-            ),
-            backward_prefetch=backward_prefetch_map.get(
-                fsdp_cfg.backward_prefetch, BackwardPrefetch.BACKWARD_POST
-            ),
+            fsdp_version=fsdp_cfg.fsdp_version,
+            reshard_after_forward=fsdp_cfg.sharding_strategy,
+            backward_prefetch=fsdp_cfg.backward_prefetch,
             cpu_offload=fsdp_cfg.cpu_offload,
             use_orig_params=fsdp_cfg.use_orig_params,
             sync_module_states=fsdp_cfg.sync_module_states,
             limit_all_gathers=fsdp_cfg.limit_all_gathers,
             auto_wrap_policy=fsdp_cfg.auto_wrap_policy,
         )
+        logging.info(colored(f"Using FSDP plugin: {fsdp_plugin}", "blue", attrs=["bold"]))
         return fsdp_plugin
 
     def step_training(

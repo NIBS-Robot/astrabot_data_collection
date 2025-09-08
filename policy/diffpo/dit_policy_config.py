@@ -8,7 +8,7 @@ Description:
 1. Flow matching Diffusion policy with ActionDiT as action head.
 """
 
-from typing import List, Set
+from typing import List, Set, Dict
 from dataclasses import dataclass, field
 from robot_common.data_types import ActionType
 from robot_common.data_types import FeatureType
@@ -16,7 +16,10 @@ from robot_common.data_types import NormalizationMode
 from policy_learning.training.optim import AdamWConfig
 from policy_learning.policy.modules import ModuleConfig
 # from policy_learning.policy.modules.language import LlamaEncoderConfig
-from policy_learning.policy.common.policy_configs import PreTrainedConfig
+from policy_learning.policy.common.policy_configs import (
+    PreTrainedConfig,
+    PolicyFeatureMeta,
+)
 from policy_learning.training.optim.schedulers import DiffuserSchedulerConfig
 from policy_learning.policy.modules.observation_encoders.vit_hf import ViTHFConfig
 from policy_learning.policy.modules.observation_encoders.vit_hf import ViTMAEEncoderConfig
@@ -45,11 +48,11 @@ class DiffPoDiTConfig(PreTrainedConfig):
 
     # Empty dicts for input and output features, need to be set in the factory.
     # {FeatureType: {key: shape, ...}, ...}
-    input_features: dict = field(default_factory=dict)
-    output_features: dict = field(default_factory=dict)
+    input_features: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
+    output_features: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
 
     # Normalization mapping: TODO: Not detailed enough.
-    normalization_mapping: dict[str, NormalizationMode] = field(
+    normalization_mapping: Dict[str, NormalizationMode] = field(
         default_factory=lambda: {
             FeatureType.VISUAL: NormalizationMode.MIN_MAX,
             FeatureType.STATE: NormalizationMode.MIN_MAX,
@@ -121,19 +124,21 @@ class DiffPoDiTConfig(PreTrainedConfig):
     input_perturb: float = 0.1
 
     # Optimizer config:
-    optimizer_lr: float = 3.0e-4
+    optimizer_lr: float = 1.0e-4
     optimizer_betas: tuple[float, float] = (0.9, 0.95)
     optimizer_eps: float = 1e-8
     optimizer_weight_decay: float = 1e-6
 
     # optionally use different learning rate for pretrained vision encoder.
     # This helps to prevent the pretrained vision encoder from being destroyed.
-    optimizer_vision_lr: float | None = 3.0e-5
+    optimizer_vision_lr: float | None = 1.0e-5
     optimizer_vision_weight_decay: float | None = 1e-6
 
     # Scheduler config:
     scheduler_name: str = "cosine"
     scheduler_warmup_steps: int = 500
+
+    use_amp: bool = False
 
     def __post_init__(self):
         super().__post_init__()
@@ -177,12 +182,12 @@ class DiffPoDiTConfig(PreTrainedConfig):
         return
 
     @property
-    def observation_delta_indices(self) -> list:
+    def observation_delta_indices(self) -> List[int]:
         # This needs to be scaled by dataset.fps / policy.fps to get the correct delta indices.
         return list(range(1 - self.n_obs_steps, 1))  # [1-n_obs_steps, ..., 0]
 
     @property
-    def action_delta_indices(self) -> list:
+    def action_delta_indices(self) -> List[int]:
         # This needs to be scaled by dataset.fps / policy.fps to get the correct delta indices.
         return list(range(1 - self.n_obs_steps, 1 - self.n_obs_steps + self.chunk_size))
 

@@ -98,11 +98,14 @@ class PreTrainedConfig(draccus.ChoiceRegistry, HubMixin, abc.ABC):
             self.device = auto_device.type
 
         # Automatically deactivate AMP if necessary
-        if self.use_amp and not is_amp_available(self.device):
-            logging.warning(
-                f"Automatic Mixed Precision (amp) is not available on device '{self.device}'. Deactivating AMP."
-            )
-            self.use_amp = False
+        if self.use_amp:
+            if not is_amp_available(self.device):
+                logging.warning(
+                    f"Automatic Mixed Precision (amp) is not available on device '{self.device}'. Deactivating AMP."
+                )
+                self.use_amp = False
+            else:
+                logging.info(f"Using AMP with mixed precision '{self.mixed_precision}'.")
 
         # Standardize the input and output features.
         # TODO: This is ugly, we should not need to do this.

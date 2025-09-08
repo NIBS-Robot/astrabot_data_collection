@@ -140,7 +140,7 @@ class DataSyncConfig:
     profile_name: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass
 class FSDPConfig:
     """Configuration for PyTorch FSDP via Accelerate.
     
@@ -183,8 +183,9 @@ class FSDPConfig:
             - Small models: leave None (wrap top-level only).
     """
     enable: bool = False
-    sharding_strategy: str = "FULL_SHARD"
-    state_dict_type: str = "FULL"
+    fsdp_version: int = 1
+    sharding_strategy: str | bool = "FULL_SHARD"
+    # state_dict_type: str = "FULL"
     backward_prefetch: str | None = "BACKWARD_POST"
     cpu_offload: bool = False
     use_orig_params: bool = True
