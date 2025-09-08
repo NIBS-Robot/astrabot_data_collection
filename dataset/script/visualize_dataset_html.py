@@ -116,12 +116,50 @@ def run_server(
                         continue
                     obj = json.loads(line)
                     if obj.get("episode_index") == episode_id:
-                        # For abort status, completely replace with ["abort"]
-                        if new_status == "abort":
-                            obj["task_status"] = ["abort"]
-                        else:
-                            # For non-abort statuses, just set the status directly
-                            obj["task_status"] = new_status
+                        # Update the quality field instead of task_status
+                        obj["quality"] = new_status
+
+                        lines[i] = json.dumps(obj, ensure_ascii=False) + "\n"
+                        updated = True
+                        break
+                if updated:
+                    with open(jsonl_path, "w", encoding="utf-8") as f:
+                        f.writelines(lines)
+                    return jsonify({"success": True})
+                else:
+                    return jsonify(
+                        {"success": False, "error": "Episode not found"}
+                    ), 404
+            else:
+                return jsonify(
+                    {"success": False, "error": "episodes.jsonl not found"}
+                ), 404
+        else:
+            return jsonify({"success": False, "error": "Dataset not loaded"}), 400
+
+    @app.route("/api/update_frame_boundaries", methods=["POST"])
+    def update_frame_boundaries():
+        data = request.json
+        episode_id = data.get("episode_id")
+        start_frame = data.get("start_frame")
+        end_frame = data.get("end_frame")
+        
+        if dataset is not None and hasattr(dataset, "root"):
+            jsonl_path = Path(dataset.root) / "meta" / "episodes.jsonl"
+            if jsonl_path.exists():
+                with open(jsonl_path, "r", encoding="utf-8") as f:
+                    lines = f.readlines()
+                updated = False
+                for i, line in enumerate(lines):
+                    if not line.strip():
+                        continue
+                    obj = json.loads(line)
+                    if obj.get("episode_index") == episode_id:
+                        # Update or add start_end key
+                        if "start_end" not in obj:
+                            obj["start_end"] = {}
+                        obj["start_end"]["start_frame"] = start_frame
+                        obj["start_end"]["end_frame"] = end_frame
 
                         lines[i] = json.dumps(obj, ensure_ascii=False) + "\n"
                         updated = True
@@ -213,15 +251,12 @@ def run_server(
 
         # Get filter parameters from request
         task_id_filter = request.args.get("task_id", None)
-        status_filter = request.args.get("status", None)
         skill_filter = request.args.get("skill_id", None)
         quality_filter = request.args.get("quality", None)
 
         # Read episodes.jsonl content
         episodes_jsonl = []
-        task_status = "unknown"
         current_quality = "unknown"
-        episodes_status_map = {}
         episodes_quality_map = {}
         available_task_ids = set()
         available_skills = {}
@@ -235,19 +270,20 @@ def run_server(
 
                 # Process all episodes for filtering
                 for ep in episodes_jsonl:
-                    ep_status = ep.get("task_status", "unknown")
+                    # Get quality from the quality field (replaces task_status)
                     ep_quality = ep.get("quality", "unknown")
-                    if isinstance(ep_status, list):
-                        ep_status = ep_status[-1] if ep_status else "unknown"
-
+                    
+                    # Get skills from frame_labels.skill.skill_sequence
+                    ep_skills = []
+                    if "frame_labels" in ep and "skill" in ep["frame_labels"]:
+                        ep_skills = ep["frame_labels"]["skill"].get("skill_sequence", [])
+                    
                     ep_tasks = ep.get("tasks", [])
                     ep_index = ep.get("episode_index")
-                    ep_skills = ep.get("skill_sequence", [])
 
-                    # Store task IDs, status and quality mapping
+                    # Store task IDs and quality mapping
                     for task in ep_tasks:
                         available_task_ids.add(task)
-                    episodes_status_map[ep_index] = ep_status
                     episodes_quality_map[ep_index] = ep_quality
 
                     # Store unique skills and get their descriptions
@@ -270,29 +306,26 @@ def run_server(
                     matches_task = not task_id_filter or any(
                         task_id_filter in task for task in ep_tasks
                     )
-                    matches_status = not status_filter or ep_status == status_filter
                     matches_skill = not skill_filter or skill_filter in ep_skills
                     matches_quality = not quality_filter or ep_quality == quality_filter
 
                     if (
                         matches_task
-                        and matches_status
                         and matches_skill
                         and matches_quality
                     ):
                         filtered_episodes.append(ep_index)
 
-                    # Get current episode status and quality
+                    # Get current episode quality and frame boundaries
                     if ep_index == episode_id:
-                        task_status = ep_status
                         current_quality = ep_quality
+                        current_episode_data = ep
 
         # If no episodes match the filters, use all episodes
         if not filtered_episodes:
-            filtered_episodes = list(episodes_status_map.keys())
+            filtered_episodes = list(episodes_quality_map.keys())
 
-        # Get unique statuses and qualities for filter options
-        available_statuses = sorted(list(set(episodes_status_map.values())))
+        # Get unique qualities for filter options
         available_qualities = sorted(list(set(episodes_quality_map.values())))
         available_task_ids = sorted(list(available_task_ids))
         available_skills = dict(sorted(available_skills.items()))
@@ -308,6 +341,41 @@ def run_server(
         episode_data_csv_str, columns, ignored_columns = get_episode_data(
             dataset, episode_id
         )
+
+        # Calculate start and end frames for current episode
+        if isinstance(dataset, LeRobotDatasetManager):
+            # Get episode-specific frame boundaries from episode_data_index
+            episode_start_frame = dataset.episode_data_index["from"][episode_id].item()
+            episode_end_frame = dataset.episode_data_index["to"][episode_id].item()
+            episode_length = episode_end_frame - episode_start_frame
+            
+            # Default to episode boundaries (relative to episode start)
+            start_frame = 0
+            end_frame = episode_length
+            
+            # Override with custom boundaries if they exist
+            if current_episode_data and "start_end" in current_episode_data:
+                custom_start = current_episode_data["start_end"].get("start_frame", 0)
+                custom_end = current_episode_data["start_end"].get("end_frame", episode_length)
+                
+                # Ensure custom boundaries are within episode bounds
+                start_frame = max(0, min(custom_start, episode_length))
+                end_frame = max(start_frame, min(custom_end, episode_length))
+            
+            # Store the global episode boundaries for reference
+            episode_global_start = episode_start_frame
+            episode_global_end = episode_end_frame
+        else:
+            # For non-LeRobotDatasetManager, fall back to dataset total
+            start_frame = 0
+            end_frame = dataset.total_frames if hasattr(dataset, 'total_frames') else 1000
+            
+            if current_episode_data and "start_end" in current_episode_data:
+                start_frame = current_episode_data["start_end"].get("start_frame", 0)
+                end_frame = current_episode_data["start_end"].get("end_frame", end_frame)
+            
+            episode_global_start = 0
+            episode_global_end = end_frame
 
         dataset_info = {
             "repo_id": f"{dataset_namespace}/{dataset_name}",
@@ -374,6 +442,26 @@ def run_server(
             else [ep for ep in episodes if ep in filtered_episodes]
         )
 
+        # Calculate episodes_status and task_status for the template
+        episodes_status = {}
+        for ep in episodes_jsonl:
+            ep_index = ep.get("episode_index")
+            if ep_index is not None:
+                # Map quality to task_status for backward compatibility
+                quality = ep.get("quality", "unknown")
+                if quality == "smooth":
+                    task_status = "success"
+                elif quality == "fail":
+                    task_status = "fail"
+                elif quality == "corrected":
+                    task_status = "recovered"
+                else:
+                    task_status = "unknown"
+                episodes_status[str(ep_index)] = task_status
+
+        # Get current episode's task_status
+        current_task_status = episodes_status.get(str(episode_id), "unknown")
+
         return render_template(
             "visualize_dataset_template.html",
             episode_id=episode_id,
@@ -383,18 +471,20 @@ def run_server(
             episode_data_csv_str=episode_data_csv_str,
             columns=columns,
             ignored_columns=ignored_columns,
-            episodes_status=episodes_status_map,
             episodes_quality=episodes_quality_map,
             quality_colors=quality_colors,
-            task_status=task_status,
             current_quality=current_quality,
-            available_statuses=available_statuses,
             available_qualities=available_qualities,
             available_task_ids=available_task_ids,
             available_skills=available_skills,
             current_task_id=task_id_filter,
-            current_status=status_filter,
             current_skill=skill_filter,
+            episodes_status=episodes_status,
+            task_status=current_task_status,
+            start_frame=start_frame,
+            end_frame=end_frame,
+            episode_global_start=episode_global_start,
+            episode_global_end=episode_global_end,
         )
 
     app.run(host=host, port=port, debug=False)
@@ -406,7 +496,7 @@ def get_ep_csv_fname(episode_id: int):
 
 
 def get_episode_data(dataset: LeRobotDatasetManager | IterableNamespace, episode_index):
-    """Get a csv str containing timeseries data of an episode (e.g. state and action).
+    """Get a csv str containing frame-based data of an episode (e.g. state and action).
     This file will be loaded by Dygraph javascript to plot data in real time."""
     columns = []
 
@@ -415,18 +505,21 @@ def get_episode_data(dataset: LeRobotDatasetManager | IterableNamespace, episode
         for col, ft in dataset.features.items()
         if ft["dtype"] in ["float32", "int32"]
     ]
-    selected_columns.remove("timestamp")
+    # Remove timestamp since we're using frame indices instead
+    if "timestamp" in selected_columns:
+        selected_columns.remove("timestamp")
 
     ignored_columns = []
     for column_name in selected_columns:
         shape = dataset.features[column_name]["shape"]
         shape_dim = len(shape)
         if shape_dim > 1:
-            selected_columns.remove(column_name)
+            # Don't remove multi-dimensional columns - they're important for plotting!
+            # Just add them to ignored_columns for reference
             ignored_columns.append(column_name)
 
-    # init header of csv with state and action names
-    header = ["timestamp"]
+    # init header of csv with frame index and state/action names
+    header = ["frame_index"]
 
     for column_name in selected_columns:
         dim_state = (
@@ -447,8 +540,6 @@ def get_episode_data(dataset: LeRobotDatasetManager | IterableNamespace, episode
         columns.append({"key": column_name, "value": column_names})
 
         header += column_names
-
-    selected_columns.insert(0, "timestamp")
 
     if isinstance(dataset, LeRobotDatasetManager):
         # from_idx = dataset.episode_data_index["from"][episode_index]
@@ -517,22 +608,13 @@ def get_episode_data(dataset: LeRobotDatasetManager | IterableNamespace, episode
     print("Processing data for CSV creation...")
 
     if hasattr(data, "_data"):  # Our SimpleDataFrame
-        timestamp_data = data["timestamp"]
-
-        # Convert timestamp to numpy array
-        if isinstance(timestamp_data[0], (list, np.ndarray)):
-            timestamp_col = np.array(
-                [
-                    ts[0] if isinstance(ts, (list, np.ndarray)) else ts
-                    for ts in timestamp_data
-                ]
-            )
-        else:
-            timestamp_col = np.array(timestamp_data)
-
+        # Generate frame indices (0, 1, 2, ...)
+        num_frames = len(next(iter(data._data.values())))
+        frame_indices = np.arange(num_frames)
+        
         # Process other columns
         other_cols = []
-        for col in selected_columns[1:]:
+        for col in selected_columns:
             col_data = data[col]
             if isinstance(col_data[0], (list, np.ndarray)):
                 # Convert list of arrays to 2D numpy array
@@ -541,13 +623,15 @@ def get_episode_data(dataset: LeRobotDatasetManager | IterableNamespace, episode
                 # Convert 1D list to column vector
                 other_cols.append(np.array(col_data).reshape(-1, 1))
 
-        rows = np.hstack([timestamp_col.reshape(-1, 1)] + other_cols).tolist()
+        rows = np.hstack([frame_indices.reshape(-1, 1)] + other_cols).tolist()
     else:
         # Original logic for pandas DataFrame (fallback)
+        num_frames = len(data)
+        frame_indices = np.arange(num_frames)
         rows = np.hstack(
             (
-                np.expand_dims(data["timestamp"], axis=1),
-                *[np.vstack(data[col]) for col in selected_columns[1:]],
+                np.expand_dims(frame_indices, axis=1),
+                *[np.vstack(data[col]) for col in selected_columns],
             )
         ).tolist()
 
@@ -609,7 +693,7 @@ def visualize_dataset_html(
     output_dir: Path | None = None,
     serve: bool = True,
     host: str = "127.0.0.1",
-    port: int = 9090,
+    port: int = 9091,
     force_override: bool = False,
 ) -> Path | None:
     init_logging()
@@ -715,7 +799,7 @@ def main():
     parser.add_argument(
         "--port",
         type=int,
-        default=9090,
+        default=9091,
         help="Web port used by the http server.",
     )
     parser.add_argument(

@@ -18,30 +18,36 @@ from termcolor import colored
 from importlib import import_module
 from typing import Optional, Type, Dict, Any
 from robot_common.robot_setups import RobotSetupConfig
-from robot_common.constants import PRETRAINED_MODEL_EMA_DIR
+from robot_common.constants import TRAINING_STATE_DIR
 from policy_learning.training.train_configs import EMAConfig
-from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
+
+# from huggingface_hub.constants import SAFETENSORS_SINGLE_FILE
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 from policy_learning.policy.common.policy_configs import PreTrainedConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 
 
 POLICY_CLASS_PATHS = {
-    "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
+    # "diffpo_unet": "policy_learning.policy.diffpo.diffpo_unet_policy:DiffPoUnetPolicy",
     "diffpo_dit": "policy_learning.policy.diffpo.vit_dit_policy:DiffPoDiTPolicy",
     "diffpo_dit_flag": "policy_learning.policy.diffpo.vit_dit_flag_policy:DiffPoDiTFlagPolicy",
-    "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
-    "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
-    "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",
+    # "vit_lang_dit": "policy_learning.policy.diffpo.vit_lang_dit_policy:ViTLanguageDiTPolicy",
+    # "diffpo_dit_mask": "policy_learning.policy.diffpo.vit_mask_dit_policy:DiffPoDiTMaskPolicy",
+    # "paligemma_dit": "policy_learning.policy.vla_encdec.vla_encdec_policy:VLAEncoderDecoderPolicy",
     "pi0_jax": "policy_learning.policy.pi0_jax.pi0_base_policy:Pi0JaxPolicy",
     "smolvla": "policy_learning.policy.smolvla.smolvla_policy:SmolVLAPolicy",
+    "diffpo_vit_dit": "policy_learning.policy.diffpo.vithf_dit_policy:DiffPoViTDiTPolicy",
+    "lbm_policy": "policy_learning.policy.lbm.lbm_policy:LBMPolicy",
+    "diffpo_vitmae_dit": "policy_learning.policy.diffpo.vitmae_dit_policy:DiffPoViTMAEDiTPolicy",
 }
 
 
 def _load_obj(dotted: str):
     mod_path, _, cls_name = dotted.partition(":")
     if not mod_path or not cls_name:
-        raise ValueError(f"Invalid dotted path {dotted!r}; expected 'pkg.module:ClassName'.")
+        raise ValueError(
+            f"Invalid dotted path {dotted!r}; expected 'pkg.module:ClassName'."
+        )
     module = import_module(mod_path)
     return getattr(module, cls_name)
 
@@ -51,7 +57,9 @@ def get_policy_class(name: str) -> Type[PreTrainedPolicy]:
         dotted = POLICY_CLASS_PATHS[name]
     except KeyError:
         available = ", ".join(sorted(POLICY_CLASS_PATHS))
-        raise NotImplementedError(f"Policy '{name}' is not registered. Available: {available}")
+        raise NotImplementedError(
+            f"Policy '{name}' is not registered. Available: {available}"
+        )
     cls = _load_obj(dotted)
     if not issubclass(cls, PreTrainedPolicy):
         raise TypeError(f"{cls} is not a PreTrainedPolicy.")
@@ -89,7 +97,6 @@ def make_policy(
     """
     # if bool(ds_meta) == bool(env_cfg):
     #     raise ValueError("Either one of a dataset metadata or a sim env must be provided.")
-
     policy_cls: Type[PreTrainedPolicy] = get_policy_class(cfg.type)
 
     kwargs = {}  # Store kwargs for policy initialization.
@@ -123,7 +130,11 @@ def make_policy(
                 "green",
             )
         )
-        if not policy.normalizer or not policy.normalizer.params_dict or reset_normalizer:
+        if (
+            not policy.normalizer
+            or not policy.normalizer.params_dict
+            or reset_normalizer
+        ):
             # If there is no parameter in the normalizer or the normalizer is None
             # This is for the case that the policy is loaded from a pretrained model from other sources,
             # and the normalizer is not included in the pretrained model.
@@ -138,7 +149,9 @@ def make_policy(
             policy.set_normalizer(policy.get_normalizer(dataset_stats))
     else:
         # Make a fresh policy.
-        assert dataset_stats is not None, "dataset_stats must be provided to make a fresh policy."
+        assert dataset_stats is not None, (
+            "dataset_stats must be provided to make a fresh policy."
+        )
         policy = policy_cls(**kwargs)
         # Init specific weights, if defined. Usually this load weights to the part of the model
         # that uses some pretrained weights, for example, the pretrained VLM in VLA models.
@@ -163,10 +176,19 @@ def make_policy(
                 mode="reduce-overhead",
                 dynamic=False,
             )  # Avoid adding _orig_mod. prefix.
-            logging.info(colored("[make_policy] Used `torch.compile` to speed up `policy.model`.", "cyan"))
+            logging.info(
+                colored(
+                    "[make_policy] Used `torch.compile` to speed up `policy.model`.",
+                    "cyan",
+                )
+            )
         except Exception as e:
-            logging.warning(colored(f"[make_policy] Failed to compile policy: {e}", "red"))
-            logging.warning(colored("[make_policy] Falling back to uncompiled version", "red"))
+            logging.warning(
+                colored(f"[make_policy] Failed to compile policy: {e}", "red")
+            )
+            logging.warning(
+                colored("[make_policy] Falling back to uncompiled version", "red")
+            )
 
     return policy
 
@@ -210,7 +232,7 @@ def make_training_policy(
     Returns:
         PreTrainedPolicy: The policy instance.
     """
-    policy = make_policy(
+    pretrained_policy = make_policy(
         cfg=cfg,
         device=device,
         dataset_stats=dataset_stats,
@@ -221,15 +243,15 @@ def make_training_policy(
 
     if not use_ema:
         # not using EMA
-        return policy, None
+        return pretrained_policy, None
 
     # Using EMA
-    ema_policy = policy
+    ema_policy = pretrained_policy
     if cfg.pretrained_path and resume:
         # If pretrained model is used for resuming training,
         # we need to load the EMA model from the checkpoint.
-        pretrained_path = Path(cfg.pretrained_path)  # ./pretrained_model/model.safetensors
-        model_id = pretrained_path.parent / PRETRAINED_MODEL_EMA_DIR
+        pretrained_path = Path(cfg.pretrained_path)  # ./workspace/pretrained_model
+        model_id = pretrained_path.parent / TRAINING_STATE_DIR
         # Load the EMA model from the checkpoint.
         # We assume that the EMA model is saved in `pretrained_model_ema/model.safetensors`,
         # under the same parent directory as the `pretrained_model` folder.
@@ -237,8 +259,16 @@ def make_training_policy(
             "pretrained_name_or_path": model_id,
             "config": cfg,
         }
-        ema_policy = policy.from_pretrained(**kwargs)
-        logging.info(colored(f"[make_training_policy] Loaded EMA model from {model_id}.", "green"))
+        policy = pretrained_policy.__class__.from_pretrained(**kwargs)
+        policy.to(device)
+        logging.info(
+            colored(
+                f"[make_training_policy] Loaded EMA model from {model_id}.",
+                "green",
+            )
+        )
+    else:
+        policy = pretrained_policy
     # Initialize the EMA model.
     ema = EMAAveragedModel(
         ema_policy,
@@ -250,8 +280,3 @@ def make_training_policy(
         dtype=ema_config.dtype,
     )
     return policy, ema
-
-
-if __name__ == "__main__":
-    policy_cls = get_policy_class("smolvla")
-    print(policy_cls)

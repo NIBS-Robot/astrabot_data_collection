@@ -1,12 +1,11 @@
-"""
+'''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-06 17:02:47
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-12 00:57:49
-FilePath: /code/policy_learning_pipline/robot_learning/script/eval.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-26 11:55:30
+FilePath: /rndcode/projects/policy_learning/script/eval.py
 Description:
-
-"""
+'''
 
 import torch
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
@@ -26,14 +25,14 @@ def rollout():
 
 
 @torch.no_grad
-def eval_policy_trajectory_plot(
+def eval_on_sampled_trajectory(
     step: int,
     policy: PreTrainedPolicy,
     sampled_batch: dict[str, torch.Tensor],
     device: torch.device,
     output_dir: Path | str,
     wandb_logger: WandBLogger | None = None,
-    plot_trajectory: bool = True,
+    plot_trajectory: str | None = None,
 ):
     """
     Rollout with sampled batch and plot the translation of the action.
@@ -72,10 +71,20 @@ def eval_policy_trajectory_plot(
         wandb_logger.log_dict(eval_result_dict, step, mode="eval")
 
     # Plot the action translation dimension scatter plot.
-    if plot_trajectory:
-        fig, _ = plot_2d_translation(
-            pred_action, gt_action, output_dir=output_dir, step=step
-        )
-        if wandb_logger is not None:
-            wandb_logger.log_image(fig, step, mode="eval", tag="rollout")
-        plt.close(fig)
+    match plot_trajectory:
+        case '2d':
+            fig, _ = plot_2d_translation(
+                pred_action, gt_action, output_dir=output_dir, step=step
+            )
+            if wandb_logger is not None:
+                wandb_logger.log_image(fig, step, mode="eval", tag="rollout")
+            plt.close(fig)
+        case '3d':
+            raise NotImplementedError("3D trajectory plot is not implemented yet.")
+        case None:
+            return
+
+
+EVAL_FN_MAP = {
+    "sample_trajectory": eval_on_sampled_trajectory,
+}

@@ -36,10 +36,6 @@ from policy_learning.policy.modules.observation_encoders.state_action_encoders i
     ActionEncoder,
     SingleEmbodimentMLP,
 )
-from policy_learning.policy.modules.observation_encoders.observation_mlp import (
-    ImageFeatureEncoderMlp,
-    StateEncoderMlp,
-)
 
 
 class DiffPoDiTModel(nn.Module):
@@ -102,8 +98,7 @@ class DiffPoDiTModel(nn.Module):
         self.flow_matching_scheduler = config.noise_scheduler.build()
         if config.add_pos_embed:
             self.position_embedding = nn.Embedding(config.max_seq_len, self.input_embedding_dim)
-            nn.init.normal_(self.position_embedding.weight, mean=0.0, std=0.02)    
-   
+            nn.init.normal_(self.position_embedding.weight, mean=0.0, std=0.02)
         self.set_trainable_parameters(
             tune_projector=config.tune_projector,
             tune_diffusion_model=config.tune_diffusion_model,
@@ -256,9 +251,7 @@ class DiffPoDiTModel(nn.Module):
             loss = loss.sum() / in_episode_bound.sum()
         else:
             loss = F.mse_loss(u_t, v_t)
-            
         return loss
-
 
     @torch.no_grad()
     def predict_action(
@@ -335,7 +328,7 @@ class DiffPoDiTPolicy(PreTrainedPolicy):
         self.diffpo_model = DiffPoDiTModel(
             shape_meta={**config.input_features, **config.output_features},
             config=config,
-        )
+        )  # TODO: Change this to `model` in the future.
 
         # Initialize the normalizer.
         self.normalizer = LinearNormalizer()

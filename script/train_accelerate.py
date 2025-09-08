@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-03-12 13:50:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-09 11:17:52
+LastEditTime: 2025-09-05 18:28:28
 FilePath: /rndcode/projects/policy_learning/script/train_accelerate.py
 Description: Distributed training with Accelerate.
 '''
@@ -33,12 +33,13 @@ from robot_common.utils.pytorch_util import optimizer_to
 from robot_common.dataset.dataset_utils.utils import cycle
 from policy_learning.policy.factory import make_training_policy
 from policy_learning.dataset.factory import make_training_dataset
-from policy_learning.script.eval import eval_policy_trajectory_plot
+from policy_learning.script.eval import eval_on_sampled_trajectory
 from policy_learning.training.train_configs import TrainPipelineConfig
 from robot_common.utils.logging_utils import AverageMeter, MetricsTracker
 from policy_learning.policy.modules.ema.ema_model import EMAAveragedModel
 from policy_learning.policy.common.pretrained_policy import PreTrainedPolicy
 from policy_learning.training.optim.factory import make_optimizer_and_scheduler
+from policy_learning.training.collate.dataset_collate_fn import get_collator_by_name
 
 
 def step_training(
@@ -110,9 +111,7 @@ def main(cfg: TrainPipelineConfig):
         log_with="wandb" if cfg.wandb.enable and cfg.wandb.project else None,
         device_placement=True,  # Explicitly enable device placement
         step_scheduler_with_optimizer=False,  # A fix to the stepping logic as accelerate might make this thread-unsafe.
-        mixed_precision="bf16"
-        if cfg.policy.use_amp
-        else "no",  # Explicitly set mixed precision
+        mixed_precision=cfg.policy.mixed_precision if cfg.policy.use_amp else "no",
     )
 
     # Make the dataset:
@@ -213,17 +212,28 @@ def main(cfg: TrainPipelineConfig):
         dataset.cache_video()
     accelerator.wait_for_everyone()
 
+    # Get world size to calculate the local batch size
+    if cfg.dataloader.global_batch_size is not None:
+        world_size = accelerator.num_processes
+        local_batch_size = cfg.dataloader.global_batch_size // world_size
+        logging.info(f"Local batch size: {local_batch_size} (global batch size: {cfg.dataloader.global_batch_size} / {world_size})")
+    elif cfg.dataloader.batch_size is not None:
+        local_batch_size = cfg.dataloader.batch_size
+        logging.info(f"Local batch size: {local_batch_size}")
+    else:
+        raise ValueError("Either global_batch_size or batch_size must be set.")
+
     # Create dataloader
     dataloader = DataLoader(
         dataset,
         num_workers=cfg.dataloader.num_workers,
-        batch_size=cfg.dataloader.batch_size,
+        batch_size=local_batch_size,
         shuffle=cfg.dataloader.shuffle,
         sampler=None,  # TODO: Add sampler.
         pin_memory=device.type != "cpu",
         drop_last=False,
         persistent_workers=cfg.dataloader.persistent_workers,
-        collate_fn=cfg.dataloader.collate_fn,
+        collate_fn=get_collator_by_name(cfg.dataloader.collate_fn),
     )
     # Prepare with accelerator - this handles the data parallel distribution
     policy, optimizer, dataloader, lr_scheduler = accelerator.prepare(
@@ -246,14 +256,14 @@ def main(cfg: TrainPipelineConfig):
             "update_s": AverageMeter("updt_s", ":.3f"),
             "dataloading_s": AverageMeter("data_s", ":.3f"),
         }
-        main_process_num_frames = len(dataloader) * cfg.dataloader.batch_size
+        main_process_num_frames = len(dataloader) * local_batch_size
         main_process_num_episodes = int(
             dataset.num_episodes * (main_process_num_frames / dataset.num_frames)
         )
         # logging.info(f"Number of epochs per epoch in main process: {main_process_num_episodes}")
         # logging.info(f"Number of frames per epoch in main process: {main_process_num_frames}")
         train_tracker = MetricsTracker(
-            batch_size=cfg.dataloader.batch_size,
+            batch_size=local_batch_size,
             num_frames=main_process_num_frames,
             num_episodes=main_process_num_episodes,
             metrics=train_metrics,
@@ -313,15 +323,25 @@ def main(cfg: TrainPipelineConfig):
         # Log, save, and eval flags
         if accelerator.is_main_process:
             is_log_step = (
-                cfg.log_freq > 0 and (train_tracker.steps + 1) % cfg.log_freq == 0
-            ) and last_log_step != train_tracker.steps
+                cfg.log_freq > 0
+                and train_tracker.steps > 0
+                and train_tracker.steps % cfg.log_freq == 0
+                # Avoid duplicated if using gradient accumulation.
+                and last_log_step != train_tracker.steps
+            )
             is_saving_step = (
-                (train_tracker.steps + 1) % cfg.save_freq == 0
-                or (step + 1) == cfg.steps
-            ) and last_save_step != train_tracker.steps
+                train_tracker.steps > 0
+                and (
+                    train_tracker.steps % cfg.save_freq == 0
+                    or step + 1 == cfg.steps
+                )
+                and last_save_step != train_tracker.steps
+            )
             is_eval_step = (
-                cfg.eval_freq > 0 and (train_tracker.steps + 1) % cfg.eval_freq == 0
-            ) and last_eval_step != train_tracker.steps
+                cfg.eval_freq > 0
+                and train_tracker.steps % cfg.eval_freq == 0
+                and last_eval_step != train_tracker.steps
+            )
             step += 1
 
             if is_log_step:
@@ -370,13 +390,14 @@ def main(cfg: TrainPipelineConfig):
                     torch.no_grad(),
                     accelerator.autocast() if cfg.policy.use_amp else nullcontext(),
                 ):
-                    eval_policy_trajectory_plot(
+                    eval_on_sampled_trajectory(
                         step=step,
                         policy=eval_model,
                         sampled_batch=eval_batch,
                         device=device,
                         output_dir=cfg.output_dir / "eval",
                         wandb_logger=wandb_logger,
+                        plot_trajectory="2d",
                     )
         else:
             step += 1

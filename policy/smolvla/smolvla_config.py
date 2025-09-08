@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:13
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-07-31 00:30:11
+LastEditTime: 2025-08-28 21:01:17
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_config.py
 Description: Configuration for SmolVLA policy.
 
@@ -41,7 +41,7 @@ class SmolVLAConfig(PreTrainedConfig):
         default_factory=lambda: {
             FeatureType.VISUAL: NormalizationMode.MIN_MAX,
             FeatureType.STATE: NormalizationMode.Q99,
-            ActionType.POSE_GRIPPER: NormalizationMode.Q99,
+            ActionType.POSE_GRIPPER: NormalizationMode.MIN_MAX,
         }
     )
 
@@ -93,9 +93,9 @@ class SmolVLAConfig(PreTrainedConfig):
     optimizer_weight_decay: float = 1e-10
     optimizer_grad_clip_norm: float = 10
 
-    scheduler_warmup_steps: int = 1_000
+    scheduler_warmup_steps: int = 1_00
     scheduler_decay_steps: int = 200_000
-    scheduler_decay_lr: float = 1e-5
+    scheduler_decay_lr: float = 2.5e-6
 
     # Pretrained VLM model checkpoint if initialzing VLA from pretrained VLM.
     vlm_model_name: str = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"  # Select the VLM backbone.
@@ -117,7 +117,10 @@ class SmolVLAConfig(PreTrainedConfig):
     min_period: float = 4e-3  # sensitivity range for the timestep used in sine-cosine positional encoding
     max_period: float = 4.0
 
-    use_amp: bool = True
+    vlm_dtype: str = "bf16"  # Can be None(preserves the original dtype) or "bf16" or "fp16" or "fp32"
+
+    use_amp: bool = False
+    # mixed_precision: str | None = "bf16"
 
     def __post_init__(self):
         super().__post_init__()
@@ -169,7 +172,3 @@ class SmolVLAConfig(PreTrainedConfig):
     @property
     def action_delta_indices(self) -> list:
         return list(range(self.chunk_size))
-
-    @property
-    def reward_delta_indices(self) -> None:
-        return None

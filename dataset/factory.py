@@ -1,20 +1,26 @@
-"""
+'''
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-18 12:18:49
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-18 10:10:01
-FilePath: /code/policy_learning_pipline/robot_learning/dataset/factory.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-09-03 12:06:17
+FilePath: /rndcode/projects/policy_learning/dataset/factory.py
 Description:
 1. Functions to create training dataset config.
-"""
+
+'''
 
 from robot_common.dataset.dataset_configs import TrainLeRobotDatasetConfig
 from policy_learning.training.train_configs import TrainPipelineConfig
 from policy_learning.dataset.lerobot_dataset_training import LeRobotSingleDataset, LeRobotMultiDataset
+from typing import Any, Dict, List
+from fsspec.spec import AbstractFileSystem
 
 
 def make_training_dataset(
-    cfg: TrainPipelineConfig
+    cfg: TrainPipelineConfig, 
+    meta_dict: Dict[str, Any] | None = None,
+    filesystem: AbstractFileSystem | None = None,
+    episodes: List[int] | None = None,
 ) -> LeRobotSingleDataset | LeRobotMultiDataset:
     """
     Generate  a dataset for training.
@@ -22,6 +28,8 @@ def make_training_dataset(
 
     Args:
         cfg (TrainPipelineConfig): A TrainPipelineConfig config which contains a DatasetConfig and a PreTrainedConfig.
+        meta_dict (Dict[str, Any] | None, optional): Optionally provide a meta dictionary for loading the metadata. Defaults to None.
+        filesystem (FileSystem | None, optional): The pyarrow filesystem to use for loading the dataset. Defaults to None.
 
     Raises:
         NotImplementedError: The MultiLeRobotDataset is currently deactivated.
@@ -33,14 +41,15 @@ def make_training_dataset(
     dataset_config: TrainLeRobotDatasetConfig = cfg.dataset
     # Single dataset training.
     dataset = dataset_config.build(
-        dataset_postprocess=cfg.robot_setup.data_transform.dataset_postprocessor,
-        n_obs_steps=cfg.policy.n_obs_steps,
-        action_horizon=cfg.policy.chunk_size,
-        sample_fps=cfg.policy.freq,
-        use_relative_action=cfg.policy.use_relative_action,
-        action_relative_to_pose=cfg.robot_setup.robot.action_relative_to_pose,
+        robot_setup_config=cfg.robot_setup,
+        policy_config=cfg.policy,
         long_horizon_training=cfg.long_horizon_training,
-        ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
+        # ignore_feature_keys=cfg.robot_setup.ignore_feature_keys,
+        meta_dict=meta_dict,
+        filesystem=filesystem,
+        episodes=episodes,
+        bucket_name=cfg.data_sync.obj_storage_data,
+        nfs_dir=cfg.data_sync.nfs_dir,
     )
 
     return dataset

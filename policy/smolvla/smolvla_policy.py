@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-07-24 12:09:22
-LastEditors: Zhexin Shen jefferyshen1015@gmail.com
-LastEditTime: 2025-08-10 01:16:22
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-08-28 21:02:00
 FilePath: /rndcode/projects/policy_learning/policy/smolvla/smolvla_policy.py
 Description:
 - SmolVLA policy implementations.
@@ -36,6 +36,16 @@ from typing import Dict, Any, List
 # from robot_common.data_types import ActionType
 from robot_common.constants import ACTION, OBS_STATE_PREFIX, PROMPT_PREFIX
 from transformers import AutoProcessor
+try:
+    # For transformers 4.51.x
+    from transformers.trainer import (
+        ALL_LAYERNORM_LAYERS,
+        get_parameter_names,
+    )
+except ImportError:
+    # For transformers >= 4.52.x
+    from transformers.pytorch_utils import ALL_LAYERNORM_LAYERS
+    from transformers.trainer_pt_utils import get_parameter_names
 from policy_learning.policy.smolvla.utils import (
     pad_vector,
     pad_tensor,
@@ -67,58 +77,77 @@ class SmolVLAPolicy(PreTrainedPolicy):
         self.model = SmolVLAModel(config)
         self.language_tokenizer = AutoProcessor.from_pretrained(self.config.vlm_model_name).tokenizer
 
-    # # HACK(aliberts, danaaubakirova): we overwrite this classmethod here to fix smolVLA-specific issues
-    # @classmethod
-    # def _load_as_safetensor(
-    #     cls,
-    #     model: "SmolVLAPolicy",
-    #     model_file: str,
-    #     map_location: str,
-    #     strict: bool,
-    # ):
-    #     safetensors.torch.load_model(model, model_file, strict=strict, device=map_location)
-    #     return load_smolvla(
-    #         model,
-    #         model_file,
-    #         device=map_location,
-    #         checkpoint_keys_mapping="model._orig_mod.//model.",
-    #     )
-
     def init_weights(self):
         self.model.init_weights()
 
     def get_optim_params(self) -> Dict[str, Any]:
-        return self.parameters()
+        decay_parameters = get_parameter_names(
+            model=self.model,
+            forbidden_layer_types=ALL_LAYERNORM_LAYERS
+        )
+        decay_parameters = [
+            name for name in decay_parameters
+            if "bias" not in name
+        ]
+        params = [
+            # Non-decay parameters.
+            {
+                "params": [
+                    p for n, p in self.model.named_parameters()
+                    if n not in decay_parameters
+                    and p.requires_grad
+                ],
+                "weight_decay": 0.0,
+            },
+            # Decay parameters.
+            {
+                "params": [
+                    p for n, p in self.model.named_parameters()
+                    if n in decay_parameters
+                    and p.requires_grad
+                ],
+                "weight_decay": self.config.optimizer_weight_decay,
+            },
+        ]
+        return params
 
-    def prepare_images(self, batch: Dict[str, torch.Tensor]):
-        images = []
-        img_masks = []
+    def prepare_images(
+        self,
+        batch: Dict[str, torch.Tensor],
+        # observation_is_padded: Dict[str, bool] | None = None
+    ):
+        """
+        NOTE: We have an strong assumption here that the obs step is 1.
+        Prepare the normalized images and masks for the model.
+
+        Args:
+            batch: The batch of data.
+                {"image_key": [bsize, seq_len, C, H, W]}
+        """
+        images = []  # List of [bsize, C, H, W]
+        img_masks = []  # List of [bsize, ]
 
         num_valid_images = 0
         for key in self.config.visual_features:
-            if key in batch:
-                img = batch[key][:, -1, :, :, :] if batch[key].ndim == 5 else batch[key]
-                # # The nromalization and padding is done in the dataset class.
-                # if self.config.resize_imgs_with_padding is not None:
-                #     img = resize_with_pad(img, *self.config.resize_imgs_with_padding, pad_value=0)
+            # if key in batch:
+            img = batch[key][:, -1, :, :, :] if batch[key].ndim == 5 else batch[key]
 
-                # Normalize from range [0,1] to [-1,1] as expacted by siglip
-                # img = img * 2.0 - 1.0
+            bsize = img.shape[0]
+            device = img.device
 
-                bsize = img.shape[0]
-                device = img.device
-                if f"{key}_padding_mask" in batch:
-                    mask = batch[f"{key}_padding_mask"].bool()
-                else:
-                    mask = torch.ones(bsize, dtype=torch.bool, device=device)
-                images.append(img)
-                img_masks.append(mask)
-                num_valid_images += 1
+            if f"padding_mask_{key}" in batch:
+                # NOTE: In model the mask==True means the key is valid,
+                # While in dataset the mask==True means the key is padded.
+                # We need to invert the mask here.
+                # batch[f"{key}_padding_mask"] (bsize, seq_len=1)
+                mask = ~batch[f"padding_mask_{key}"][:, -1].bool()
             else:
-                img = torch.ones_like(img) * -1
-                mask = torch.zeros_like(mask)
-                images.append(img)
-                img_masks.append(mask)
+                # All the images are valid.
+                mask = torch.ones(bsize, dtype=torch.bool, device=device)
+
+            images.append(img)
+            img_masks.append(mask)
+            num_valid_images += 1
         assert num_valid_images > 0, "No valid images found in the batch"
 
         # Create image features not present in the batch
@@ -243,7 +272,9 @@ class SmolVLAModel(nn.Module):
             num_vlm_layers=self.config.num_vlm_layers,
             self_attn_every_n_layers=self.config.self_attn_every_n_layers,
             expert_width_multiplier=self.config.expert_width_multiplier,
+            cast_dtype=self.config.vlm_dtype,
         )
+        # logging.info(f"SmolVLM Model dtype: {next(self.vlm_with_expert.vlm.parameters()).dtype}")
         self.state_proj = nn.Linear(
             self.config.max_state_dim, self.vlm_with_expert.config.text_config.hidden_size
         )
