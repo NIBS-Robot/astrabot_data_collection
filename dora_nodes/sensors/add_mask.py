@@ -84,8 +84,10 @@ def main():
                         # Reset visualization for subsequent points (i > 0)
                         if i > 0:
                             vis_image = image.copy()
-                            mask = np.zeros((image_height, image_width, 3), dtype=np.uint8)
-                            
+                            mask = np.zeros(
+                                (image_height, image_width, 3), dtype=np.uint8
+                            )
+
                         boundaries = None
 
                         if len(point) == 4:  # [action_type, x, y, boundaries]
@@ -130,25 +132,35 @@ def main():
                         # Draw visualization based on action type
                         if action_type is not None:
                             if action_type == "pick":
-                                # Green circles for all four corners of pick action
-                                corners = [
-                                    (cell_left, cell_top),  # Top-left
-                                    (cell_right, cell_top),  # Top-right
-                                    (cell_left, cell_bottom),  # Bottom-left
-                                    (cell_right, cell_bottom),  # Bottom-right
-                                ]
-                                for corner in corners:
-                                    cv2.circle(vis_image, corner, 4, (0, 255, 0), -1)
+                                # Green bounding box rectangle for pick action
+                                cv2.rectangle(
+                                    vis_image,
+                                    (cell_left, cell_top),
+                                    (cell_right, cell_bottom),
+                                    (0, 255, 0),
+                                    2,
+                                )
+                                # Add center point for reference
+                                center_x = (cell_left + cell_right) // 2
+                                center_y = (cell_top + cell_bottom) // 2
+                                cv2.circle(
+                                    vis_image, (center_x, center_y), 2, (0, 255, 0), -1
+                                )
                             elif action_type == "place":
-                                # Red circles for all four corners of place action
-                                corners = [
-                                    (cell_left, cell_top),  # Top-left
-                                    (cell_right, cell_top),  # Top-right
-                                    (cell_left, cell_bottom),  # Bottom-left
-                                    (cell_right, cell_bottom),  # Bottom-right
-                                ]
-                                for corner in corners:
-                                    cv2.circle(vis_image, corner, 4, (255, 0, 0), -1)
+                                # Red bounding box rectangle for place action
+                                cv2.rectangle(
+                                    vis_image,
+                                    (cell_left, cell_top),
+                                    (cell_right, cell_bottom),
+                                    (255, 0, 0),
+                                    2,
+                                )
+                                # Add center point for reference
+                                center_x = (cell_left + cell_right) // 2
+                                center_y = (cell_top + cell_bottom) // 2
+                                cv2.circle(
+                                    vis_image, (center_x, center_y), 2, (255, 0, 0), -1
+                                )
                         else:
                             if i == 0:
                                 # For points without action type, just draw the mask
@@ -161,7 +173,6 @@ def main():
                                     2,
                                 )
                             else:
-                                
                                 # cv2.circle(vis_image, (px, py), 1, (255, 0, 0), -1)
                                 cv2.rectangle(
                                     vis_image,
@@ -234,60 +245,6 @@ def main():
 
                     except (json.JSONDecodeError, KeyError, ValueError) as e:
                         print(f"[AddMask] Error parsing coordinate data: {e}")
-
-            elif event["id"] == "text_input":
-                if event["value"]:
-                    # Get text input
-                    text_input = event["value"][0].as_py()
-                    print(f"[AddMask] Text input: {text_input}")
-
-                    # Check for special commands
-                    text_lower = text_input.strip().lower()
-                    if text_lower == "clear":
-                        all_points = []
-                        print("[AddMask] Cleared all points")
-                        continue
-                    elif text_lower == "undo" and all_points:
-                        removed_point = all_points.pop()
-                        print(f"[AddMask] Removed last point: {removed_point}")
-                        continue
-
-                    # Parse space-separated coordinates (e.g., "0.5 0.1")
-                    try:
-                        coords = text_input.strip().split()
-                        if len(coords) == 2:
-                            # Parse normalized coordinates (0-1)
-                            x_norm = float(coords[0])
-                            y_norm = float(coords[1])
-
-                            # Convert to image coordinates
-                            x = int(x_norm * image_width)
-                            y = int(y_norm * image_height)
-
-                            # Validate coordinates
-                            if 0 <= x < image_width and 0 <= y < image_height:
-                                point = [x, y]
-
-                                # Only append if point is not already in the list
-                                if point not in all_points:
-                                    all_points.append(point)
-                                    print(
-                                        f"[AddMask] Added text point {len(all_points)}: ({x}, {y}) from normalized ({x_norm}, {y_norm})"
-                                    )
-                                else:
-                                    print(
-                                        f"[AddMask] Text point ({x}, {y}) already exists"
-                                    )
-                            else:
-                                print(f"[AddMask] Invalid text coordinates: ({x}, {y})")
-                        else:
-                            print(
-                                f"[AddMask] Invalid text format: '{text_input}' (expected: 'x y' or 'clear' or 'undo')"
-                            )
-                    except (ValueError, IndexError) as e:
-                        print(
-                            f"[AddMask] Error parsing coordinates from '{text_input}': {e}"
-                        )
 
             elif event["id"] == "reset":
                 all_points = []
