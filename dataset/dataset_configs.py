@@ -74,7 +74,9 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     feature_key_remapping: Dict[str, str] | None = None
     image_stats_preset: ImageStatsPreset | None = None
 
-    positive_example_dis = -1.0  # if you want to use positive example, set this to a positive value, like 0.1.
+    # TODO(Liansong): Think of where to put this.
+    # If you want to use positive example, set this to a positive value, like 0.1.
+    positive_example_dis = -1.0
 
     def build(
         self,
