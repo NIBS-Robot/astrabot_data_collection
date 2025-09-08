@@ -42,6 +42,7 @@ nodes:
         - left_image
         - right_image
         - depth
+        - intrinsics
       envs:
         SERIAL_NUMBER: 37527129  #ZED 2i
         #SERIAL_NUMBER: 14342998  #ZED M
@@ -54,6 +55,7 @@ nodes:
         VISUALIZE_DEPTH: 1
         DEPTH_FILTER: 0
         ENABLE_RECORDING_SVO2: 0
+        ENABLE_INTRINSICS: 1
 
   # ================Keyboard Node===============
   - id: keyboard
@@ -74,6 +76,7 @@ nodes:
         left_image: head_camera/left_image
         right_image: head_camera/right_image
         need_image: keyboard/shift_r
+        intrinsics: head_camera/intrinsics
       outputs:
         - point_cloud
         - disparity
@@ -83,15 +86,15 @@ nodes:
         VISUALIZE: 1
         SCALE: 1
         HIERA: 1
-        Z_FAR: 1
+        Z_FAR: 10
         VALID_ITERS: 32
         GET_PC: 1
         REMOVE_INVISIBLE: 1
-        DENOISE_CLOUD: 1
+        DENOISE_CLOUD: 0
         DENOISE_NB_POINTS: 40
         DENOISE_RADIUS: 3 # In meters
-        NEED_RECTIFICATION: 1
+        NEED_RECTIFICATION: 0
         # baseline in mm
         # 63mm for zed mini and self-made stereo, 120mm for zed 2i
-        BASELINE: 63
-        INTRINSIC_FILE: /home/qtus/rndcode/projects/robot_common/robot_setups/xarm/assets/xarm_dual/xarm_dual_left_zed_mini_right_eye_calibration.json
+        BASELINE: 120
+        # INTRINSIC_FILE: /home/qtus/rndcode/projects/robot_common/robot_setups/xarm/assets/xarm_dual/xarm_dual_left_zed_mini_right_eye_calibration.json

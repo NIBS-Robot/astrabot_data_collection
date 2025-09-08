@@ -74,7 +74,6 @@ class FoundationStereoProcessor:
             ),
             "intrinsic_file": os.getenv(
                 "INTRINSIC_FILE",
-                "/home/qtus/rndcode/projects/robot_common/dora_nodes/sensors/assets/webcam_intrinsic.json",
             ),
             "out_dir": os.getenv(
                 "FOUNDATIONSTEREO_OUT_DIR", "/tmp/foundationstereo_output/"
@@ -118,10 +117,13 @@ class FoundationStereoProcessor:
         self.baseline = float(os.getenv("BASELINE", "63")) / 1000.0
 
         logging.info(f"*** CHECKING INTRINSIC FILE: {self.args['intrinsic_file']} ***")
-        logging.info(
-            f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
-        )
-        if os.path.exists(self.args["intrinsic_file"]):
+        if self.args["intrinsic_file"] is not None:
+            logging.info(
+                f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
+            )
+        if self.args["intrinsic_file"] is not None and os.path.exists(
+            self.args["intrinsic_file"]
+        ):
             try:
                 logging.info("*** CALLING load_camera_config ***")
                 self.intrinsic_matrix, self.dist_coeffs, self.transformation_matrix = (
@@ -132,9 +134,6 @@ class FoundationStereoProcessor:
                     self.intrinsic_matrix = self.intrinsic_matrix.copy()
                     self.intrinsic_matrix[:2] *= self.args["scale"]
 
-                logging.info(
-                    f"Loaded intrinsics - focal length: {self.intrinsic_matrix[0, 0]:.1f}"
-                )
             except Exception as e:
                 logging.warning(f"Failed to load intrinsics: {e}")
                 logging.info("Using fallback intrinsic parameters")
@@ -264,9 +263,18 @@ class FoundationStereoProcessor:
         z = depth
 
         # Filter valid points
-        valid_mask = (depth > 0) & (depth <= self.args.get("z_far", 2.0))
+        z_far = self.args.get("z_far", 2.0)
+        valid_mask = (depth > 0) & (depth <= z_far)
+
+        logging.info(
+            f"Depth range: {depth[depth > 0].min():.3f} to {depth[depth > 0].max():.3f}, z_far: {z_far}"
+        )
+        logging.info(
+            f"Valid points before filtering: {np.sum(depth > 0)}, after z_far filtering: {np.sum(valid_mask)}"
+        )
 
         points_3d = np.stack([x, y, z], axis=-1)[valid_mask]
+        logging.info(f"Final point cloud size: {points_3d.shape[0]} points")
 
         # Create point cloud
         pcd = o3d.geometry.PointCloud()
@@ -320,8 +328,10 @@ class FoundationStereoProcessor:
         # Create visualization
         disp_vis = self._create_disparity_visualization(disparity)
 
+        left_rect_bgr = cv2.cvtColor(left_rect, cv2.COLOR_RGB2BGR)
+        right_rect_bgr = cv2.cvtColor(right_rect, cv2.COLOR_RGB2BGR)
         # Use rectified left image for visualization
-        vis = np.concatenate([left_rect, right_rect, disp_vis], axis=1)
+        vis = np.concatenate([left_rect_bgr, right_rect_bgr, disp_vis], axis=1)
 
         # Generate depth and point cloud if intrinsics available
         depth = None
@@ -337,7 +347,7 @@ class FoundationStereoProcessor:
             )
 
             # Create point cloud using rectified left image
-            pcd = self._create_point_cloud_from_depth(depth, left_rect)
+            pcd = self._create_point_cloud_from_depth(depth, left_rect_bgr)
 
         return disparity, depth, vis, pcd
 
@@ -369,6 +379,18 @@ def main():
             elif event["id"] == "right_image":
                 img_array = event["value"].to_numpy(zero_copy_only=False)
                 right = img_array.reshape(event["metadata"]["shape"])
+
+            elif event["id"] == "intrinsics":
+                intrinsics = event["value"].to_numpy(zero_copy_only=False)
+                intrinsics_json = json.loads(intrinsics[0])
+                fx = intrinsics_json["fx"]
+                fy = intrinsics_json["fy"]
+                ppx = intrinsics_json["ppx"]
+                ppy = intrinsics_json["ppy"]
+                processor.intrinsic_matrix = np.array(
+                    [[fx, 0, ppx], [0, fy, ppy], [0, 0, 1]], dtype=np.float32
+                )
+                logging.info(f"intrinsics matrix: {processor.intrinsic_matrix}")
 
             elif event["id"] == "stop":
                 logging.info("Received stop signal")
@@ -431,10 +453,15 @@ def main():
                             logging.info(
                                 f"Saved disparity: {success2} to disparity.jpg"
                             )
-                            success3 = o3d.io.write_point_cloud("pointcloud.ply", pcd)
-                            logging.info(
-                                f"Saved pointcloud: {success3} to pointcloud.ply"
-                            )
+                            if pcd is not None:
+                                success3 = o3d.io.write_point_cloud(
+                                    "pointcloud.ply", pcd
+                                )
+                                logging.info(
+                                    f"Saved pointcloud: {success3} to pointcloud.ply"
+                                )
+                            else:
+                                logging.info("No point cloud to save (pcd is None)")
 
                         logging.info(
                             f"*** PROCESSED SUCCESSFULLY - disparity range: {disp.min():.2f} to {disp.max():.2f} ***"
