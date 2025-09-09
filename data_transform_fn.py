@@ -11,6 +11,7 @@ Description:
 """
 import copy
 import torch
+import random
 import draccus
 import numpy as np
 from typing import Any
@@ -940,6 +941,40 @@ class ImagePaddingResize(DataTransform):
             padded_img = padded_img.numpy()
         
         return padded_img
+
+
+@DataTransform.register_subclass("image_random_rotation")
+@dataclass(frozen=True)
+class ImageRandomRotation(DataTransform):
+    """
+    Random rotate an image.
+    """
+
+    degrees: tuple[float, float]
+    interpolation: str = "bilinear"
+    fill: float = 0.0
+
+    def __call__(
+        self,
+        img: np.ndarray | torch.Tensor,
+        *,
+        eval_mode: bool = False,
+        **kwargs,
+    ) -> np.ndarray | torch.Tensor:
+        if eval_mode:
+            return img
+        # Randomly sample a float between the two degrees
+        angle = random.uniform(self.degrees[0], self.degrees[1])
+        if abs(angle) > 0.1:
+            return v2.functional.rotate(
+                img,
+                angle,
+                v2.InterpolationMode(self.interpolation),
+                expand=False,
+                fill=self.fill,
+            )
+        else:
+            return img
 
 
 @DataTransform.register_subclass("image_random_crop")
