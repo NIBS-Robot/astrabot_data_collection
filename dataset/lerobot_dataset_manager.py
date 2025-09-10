@@ -720,7 +720,7 @@ class LeRobotDatasetManager(BaseDataset):
         for path in self.root.rglob(f"episode_{episode_str}*"):
             if path.is_file():
                 files_to_upload.append(path)
-
+        print(f"Files to upload: {files_to_upload}")
         # always sync meta folder
         # Add all files in meta folder
         folders_to_upload = [self.root / "meta"]
@@ -759,7 +759,8 @@ class LeRobotDatasetManager(BaseDataset):
                         
                         # Upload file to LakeFS
                         with open(file_path, 'rb') as f:
-                            self.repository.object(remote_path).upload(f)
+                            file_content = f.read()
+                            self.repository.object(remote_path).upload(file_content)
                         logging.debug(f"Uploaded: {remote_path}")
                     else:
                         logging.warning(f"File not found: {file_path}")
@@ -776,7 +777,8 @@ class LeRobotDatasetManager(BaseDataset):
                                 
                                 # Upload file to LakeFS
                                 with open(meta_file, 'rb') as f:
-                                    self.repository.object(remote_path).upload(f)
+                                    file_content = f.read()
+                                    self.repository.object(remote_path).upload(file_content)
                                 logging.debug(f"Uploaded meta file: {remote_path}")
                     else:
                         logging.warning(f"Meta folder not found: {folder_path}")
