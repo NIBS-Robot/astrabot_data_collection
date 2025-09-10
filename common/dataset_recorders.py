@@ -21,7 +21,7 @@ from robot_common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from robot_common.data_transform_utils import convert_feature_meta_to_lerobot_features
 from enum import Enum
-
+import lakefs
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {

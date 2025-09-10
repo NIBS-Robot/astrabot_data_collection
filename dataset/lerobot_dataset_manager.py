@@ -9,6 +9,7 @@ Description:
 2. This class is not intended for training - training methods are removed.
 """
 
+from imp import source_from_cache
 import multiprocessing
 import logging
 from typing import Dict, List
@@ -30,6 +31,7 @@ from botocore.config import Config
 import mimetypes
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from robot_common.dataset.base_dataset import BaseDataset
+import lakefs
 
 # from robot_common.dataset.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
@@ -216,6 +218,13 @@ class LeRobotDatasetManager(BaseDataset):
     def _setup_live_upload(self):
         """Setup live upload process."""
         self.live_upload = True
+        from lakefs.client import Client
+        self.client = Client(
+            username=os.getenv("LAKEFS_ACCESS_KEY_ID"),
+            password=os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
+            host=os.getenv("LAKEFS_ENDPOINT_URL"),
+        )
+        self.repository = lakefs.repository("us-dataset",client=self.client).branch(self.repo_id).create(source_reference="main")
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
             target=self._live_upload_process_main
