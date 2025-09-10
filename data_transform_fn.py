@@ -997,6 +997,7 @@ class ImageRandomCrop(DataTransform):
     # input_shape: tuple[int, int] | None = None
     output_shape: tuple[int, int] | None = None
     crop_square: bool = False
+    random_crop: bool = True
 
     def __call__(
         self, img: np.ndarray | torch.Tensor, *, eval_mode: bool = False, **kwargs
@@ -1008,7 +1009,7 @@ class ImageRandomCrop(DataTransform):
 
         input_shape = tuple(img.shape[-2:])
         # Apply crop based on eval flag
-        if not eval_mode:
+        if not eval_mode and self.random_crop:
             if self.crop_square:
                 # Center crop the image to square.
                 square_side = min(input_shape)

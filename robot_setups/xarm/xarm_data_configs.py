@@ -162,23 +162,16 @@ class XarmDualDataCfg(DataTransformConfig):
                 # Image padding and resizing.
                 # Use Padding to resize the image to the target shape.
                 (
-                    # f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
-                    # f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
                     f"{OBS_IMAGE_PREFIX}_right_eye",
                     f"{OBS_IMAGE_PREFIX}_left_eye",
                     f"{OBS_IMAGE_PREFIX}_chest",
                 ): [
                     ImageRandomCrop(
-                        output_shape=(224, 224),
-                        crop_ratio=0.95,
-                        crop_square=True,
-                    ),
-                    ImageRandomRotation(
-                        degrees=(-5.0, 5.0),
-                        interpolation="bilinear",
-                        fill=0.0,
+                        output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     )
-                ]
+                ],
             },
             tolerant_missing_keys=True,
         )
@@ -212,6 +205,50 @@ class XarmDualDataCfg(DataTransformConfig):
             },
         )
     )
+
+
+@DataTransformConfig.register_subclass("xarm_dual_pi0")
+@dataclass
+class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
+    """Data transform aligned with openpi."""
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (f"{OBS_IMAGE_PREFIX}_right_eye",): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224),
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ImageRandomRotation(
+                        degrees=(-5.0, 5.0),
+                        interpolation="bilinear",
+                        fill=0.0,
+                    )
+                ],
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                ): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224),
+                        pad_value=0,
+                        pad_mode="center",
+                    ),
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+
 
 
 @DataTransformConfig.register_subclass("xarm_dual_points4")
