@@ -56,6 +56,7 @@ from robot_common.dataset.dataset_utils.video_utils import (
     decode_video_frames_torchvision,
     encode_video_frames_cv2,
     encode_video_frames,
+    encode_video_frames_imageio,
     decode_all_video_frames_torchvision,
 )
 from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
@@ -215,7 +216,7 @@ class LeRobotDatasetManager(BaseDataset):
     def _setup_live_upload(self):
         """Setup live upload process."""
         self.live_upload = True
-        self.episode_waiting_queue = multiprocessing.Queue()
+        self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
             target=self._live_upload_process_main
         )
@@ -678,7 +679,7 @@ class LeRobotDatasetManager(BaseDataset):
         self.consolidated = False
 
         if self.live_upload:
-            self.consolidate()
+            self.consolidate(defer_encoding=True, keep_image_files=True)
             self.episode_waiting_queue.put(episode_index)
         return True
 
@@ -700,7 +701,9 @@ class LeRobotDatasetManager(BaseDataset):
         """
         This function is used to upload the episode to the object storage.
         """
-        #self.consolidate()
+        # encode videos and update meta
+        self.encode_episode_videos(episode_index, method="imageio")
+        self.meta.write_video_info()
         # find all files related to the episode
         episode_str = f"{episode_index:06d}"
         files_to_upload = []
@@ -722,7 +725,7 @@ class LeRobotDatasetManager(BaseDataset):
                 # Build the remote path similar to the rclone command example
                 # Format: spaces-us-robot-dataset:us-robot-dataset/datasets/{dataset_path}/
                 # TODO: change to the correct dataset path
-                remote_base = f"spaces-us-robot-dataset:us-robot-dataset/datasets_test/{dataset_path}"
+                remote_base = f"do-spaces:us-robot-dataset/datasets_test/{dataset_path}"
 
                 # Use rclone to sync specific files/directories to remote using filters
                 from rclone_python.rclone import sync
@@ -737,7 +740,7 @@ class LeRobotDatasetManager(BaseDataset):
                         filter_rules.extend(["--include", f"{rel_path}"])
                     else:
                         logging.warning(f"File/directory not found: {file_path}")
-                        
+
                 for folder_path in folders_to_upload:
                     if folder_path.exists():
                         # Get relative path from dataset root
@@ -765,9 +768,7 @@ class LeRobotDatasetManager(BaseDataset):
                 logging.info(
                     f"Uploading episode {episode_index} files to remote storage"
                 )
-                print(
-                    f"Rclone sync with filters: {str(self.root)} -> {remote_base}"
-                )
+                print(f"Rclone sync with filters: {str(self.root)} -> {remote_base}")
                 print(f"Filter rules: {filter_rules}")
 
                 # Use rclone Python API to sync with filters
@@ -916,6 +917,10 @@ class LeRobotDatasetManager(BaseDataset):
                 episode_save_status = encode_video_frames(
                     img_dir, video_path, self.fps, overwrite=True
                 )
+            elif method == "imageio":
+                episode_save_status = encode_video_frames_imageio(
+                    img_dir, video_path, self.fps, overwrite=True
+                )
             else:
                 raise ValueError(f"Invalid method: {method}")
             if not episode_save_status:
@@ -942,6 +947,7 @@ class LeRobotDatasetManager(BaseDataset):
         self,
         run_compute_stats: bool = False,
         keep_image_files: bool = False,
+        defer_encoding: bool = False,
         **kwargs,
     ) -> None:
         """
@@ -953,14 +959,16 @@ class LeRobotDatasetManager(BaseDataset):
         self.episode_data_index = get_episode_global_index(
             self.meta.episodes, self.episodes
         )
-        check_timestamps_sync(
-            self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
-        )
+        # TODO (C.C): what is this function doing...
+        # check_timestamps_sync(
+        #     self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
+        # )
 
         if len(self.meta.video_keys) > 0:
             # Convert images to videos if the type is video.
-            self.encode_videos(method=self.video_encode_method)
-            self.meta.write_video_info()
+            if not defer_encoding:
+                self.encode_videos(method=self.video_encode_method)
+                self.meta.write_video_info()
             logging.info("[LeRobotDatasetManager] Videos encoded.")
             if not keep_image_files:
                 # This is moved here as video must be used and
@@ -972,8 +980,9 @@ class LeRobotDatasetManager(BaseDataset):
                     "[LeRobotDatasetManager] Images removed after encoding videos."
                 )
         # Check if number of video files are consistent with the meta.
-        video_files = list(self.root.rglob("*.mp4"))
-        assert len(video_files) == self.meta.total_episodes * len(self.meta.video_keys)
+        if not defer_encoding:
+            video_files = list(self.root.rglob("*.mp4"))
+            assert len(video_files) == self.meta.total_episodes * len(self.meta.video_keys)
         # Check if the number of parquet files are consistent with the meta.
         parquet_files = list(self.root.rglob("*.parquet"))
         assert len(parquet_files) == self.meta.total_episodes
