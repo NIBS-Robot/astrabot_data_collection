@@ -18,6 +18,7 @@ from robot_common.constants import (
     OBS_STATE_GRIPPER,
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
+    PROMPT_PREFIX
 )
 from robot_common.data_transform_fn import (
     # Outer Wrappers
@@ -581,12 +582,8 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                             "chest_0_rgb": np.True_,
                             "left_eye_0_rgb": np.True_,
                         },
-                        "tokenized_prompt": np.zeros(
-                            (48,), dtype=np.int32
-                        ),  # Default empty prompt
-                        "tokenized_prompt_mask": np.zeros(
-                            (48,), dtype=np.bool_
-                        ),  # Default mask
+                        # Note: tokenized_prompt and tokenized_prompt_mask will be created by tokenizer
+                        # with the correct size based on the model's max_token_len
                     }
                 ),
             ],
@@ -611,8 +608,7 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                     f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                     f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
                 ),
-                "tokenized_prompt": ("tokenized_prompt",),
-                "tokenized_prompt_mask": ("tokenized_prompt_mask",),
+                PROMPT_PREFIX: PROMPT_PREFIX,
                 "actions": ("action_left", "action_right"),
             }
         )
@@ -1088,12 +1084,8 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                             "right_wrist_0_rgb": np.True_,
                             # "chest_0_rgb": np.True_,
                         },
-                        "tokenized_prompt": np.zeros(
-                            (48,), dtype=np.int32
-                        ),  # Default empty prompt
-                        "tokenized_prompt_mask": np.zeros(
-                            (48,), dtype=np.bool_
-                        ),  # Default mask
+                        # Note: tokenized_prompt and tokenized_prompt_mask will be created by tokenizer
+                        # with the correct size based on the model's max_token_len
                     }
                 ),
             ]
@@ -1118,8 +1110,7 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                     f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                     f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
                 ),
-                "tokenized_prompt": "tokenized_prompt",
-                "tokenized_prompt_mask": "tokenized_prompt_mask",
+                PROMPT_PREFIX: PROMPT_PREFIX,
                 "actions": ("action_left", "action_right"),
             }
         )
