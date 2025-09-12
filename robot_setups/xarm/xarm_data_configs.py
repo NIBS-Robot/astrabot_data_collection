@@ -36,6 +36,7 @@ from robot_common.data_transform_fn import (
     MapDictTransform,
     AddFieldsTransform,
     EEFActionOutputTransform,
+    ClipValueTransform,
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr, RotationRepr
@@ -232,7 +233,11 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                         degrees=(-5.0, 5.0),
                         interpolation="bilinear",
                         fill=0.0,
-                    )
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
                 ],
                 (
                     f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
@@ -240,8 +245,12 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                 ): [
                     ImagePaddingResize(
                         target_shape=(224, 224),
-                        pad_value=0,
+                        pad_value=0.0,
                         pad_mode="center",
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
                     ),
                 ],
             },

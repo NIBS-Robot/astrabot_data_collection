@@ -1051,6 +1051,31 @@ class ImageRandomCrop(DataTransform):
         return img
 
 
+@DataTransform.register_subclass("clip_value")
+@dataclass(frozen=True)
+class ClipValueTransform(DataTransform):
+    """
+    Clip the value of the tensor to a given range.
+    """
+    min_value: float
+    max_value: float
+    
+    def __call__(
+        self,
+        data: torch.Tensor | np.ndarray,
+        *,
+        eval_mode: bool = False,
+        **kwargs,
+    ) -> torch.Tensor | np.ndarray:
+        if eval_mode:
+            return data
+        if isinstance(data, torch.Tensor):
+            return torch.clamp(data, self.min_value, self.max_value)
+        elif isinstance(data, np.ndarray):
+            return np.clip(data, self.min_value, self.max_value)
+        else:
+            raise ValueError(f"Unsupported data type: {type(data)}")
+
 # @dataclass(frozen=True)
 # class ImageCroppingResize(DataTransform):
 #     """
