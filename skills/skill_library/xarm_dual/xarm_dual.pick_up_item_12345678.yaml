@@ -1,0 +1,18 @@
+arguments:
+    objects_grounding:
+        orange: the orange on the right side of the head camera
+            frame
+        table: the table in the center of the head camera frame
+grounded: true
+initial_condition: (<orange> is on <table>)
+instruction: Pick up the orange
+metadata:
+    author: Zhexin Shen
+    original_skill_id: xarm_dual.pick_up_item
+    tags:
+    - pick
+    - manipulation
+robot_type: xarm_dual
+skill_description: Pick up the orange
+skill_id: xarm_dual.pick_up_item_12345678
+terminal_conditions_set: (<orange> is in the <right_hand>)

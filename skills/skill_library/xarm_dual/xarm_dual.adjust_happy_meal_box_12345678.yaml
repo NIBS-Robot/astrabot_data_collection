@@ -1,0 +1,18 @@
+arguments:
+    objects_grounding:
+        happy_meal_box: the happy meal box
+        table: the table
+        hang_hook: the wooden hang hook
+grounded: true
+initial_condition: (<happy_meal_box> is on <table>)
+instruction: Adjust the happy meal box on the table
+metadata:
+    author: Zhexin Shen
+    original_skill_id: xarm_dual.adjust_happy_meal_box
+    tags:
+    - adjust
+    - manipulation
+robot_type: xarm_dual
+skill_description: Adjust the happy meal box on the table
+skill_id: xarm_dual.adjust_happy_meal_box_12345678
+terminal_conditions_set: (<happy_meal_box> is on <table>) AND (<happy_meal_box> is facing towards the robot)
