@@ -39,14 +39,15 @@ dependencies = [
     "pyvis>=0.3.2",
     "networkx>=3.4.2",
     "pyyaml>=6.0.2",
+    "aioconsole>=0.8.1",
 ]
 
 [project.optional-dependencies]
 dora = [
     "gym-dora @ git+https://github.com/dora-rs/dora-lerobot.git#subdirectory=gym_dora ; python_version < '4.0'",
-    "dora-rs==0.3.11",
+    "dora-rs==0.3.9",
     "pynput>=1.7.7",
-    "dora-rs-cli==0.3.11",
+    "dora-rs-cli==0.3.9",
     "pyarrow>=20.0.0",
 ]
 lerobot_dataset = [
@@ -169,7 +170,12 @@ simulation = [
 umi = [
     "opencv-contrib-python",
 ]
-cloud_intelligence = ["cloud_intelligence"]
+# cloud_intelligence = ["cloud_intelligence"]
+
+robot_runtime = [
+    "robot_runtime",
+    "livekit_ext_rpc",
+]
 
 # [tool.setuptools.packages.find]
 # where = ["projects"]
@@ -202,18 +208,28 @@ xarm-python-sdk = { git = "https://github.com/xArm-Developer/xArm-Python-SDK" }
 pyzed = { url = "https://download.stereolabs.com/zedsdk/4.2/whl/linux_x86_64/pyzed-4.2-cp310-cp310-linux_x86_64.whl" }
 cutie = { git = "https://github.com/hkchengrex/Cutie.git" }
 
+livekit_ext_rpc = { workspace = true }
+robot_runtime = { workspace = true }
+
+[tool.uv.workspace]
+members = [
+    "projects/robot_runtime/livekit_ext_rpc",
+    "projects/robot_runtime",
+]
+
 [dependency-groups]
 dev = [
     "pre-commit>=4.2.0",
     "python-lsp-server[all]>=1.13.0",
     "ruff>=0.12.4",
+    "ipdb",
 ]
 
 [build-system]
 requires = [
   "hatchling",
-  "cmake>=3.29.0.1", 
-  "ninja; sys_platform != 'win32'",  
+  "cmake>=3.29.0.1",
+  "ninja; sys_platform != 'win32'",
 ]
 build-backend = "hatchling.build"
 
