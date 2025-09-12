@@ -11,8 +11,7 @@ from .skill_proxy import SkillProxy, SkillCallResult
 from .exceptions import ConnectionError, SkillNotFoundError
 
 # Import skill definitions to understand available skills
-from robot_planning.skill.rpc import registry  # noqa: F401
-from robot_planning.skill.rpc import _SkillBase, SkillMeta, SkillType
+from robot_planning.skill.rpc import _SkillBase, SkillMeta, SkillType, robot_skills
 
 
 class CloudIntelligenceClient:

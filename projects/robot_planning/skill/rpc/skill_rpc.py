@@ -68,6 +68,8 @@ class DoraOutput:
 class _SkillBase(metaclass=SkillMeta):
     """Base class for all skills"""
 
+    skill_type: SkillType
+
     class Request(BaseModel):
         """Request for the skill"""
 

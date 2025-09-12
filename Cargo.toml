@@ -1,8 +1,10 @@
 [workspace]
 members = [
     "projects/robot_common/dora_nodes/common/dora-util-nodes",
-    "projects/robot_runtime/dora_nodes/livekit-bridge",
-    "projects/robot_runtime/robot_learning_rust"
+    "projects/robot_runtime/livekit_ext_rpc_rs",
+    "projects/robot_runtime/src/robot_learning_rust",
+    "projects/robot_runtime/src/dora_action",
+    "projects/robot_runtime/src/robotd"
 ]
 resolver = "2"
 
@@ -17,4 +19,6 @@ authors = ["Che Chen <che.chen@quantgroup.com>"]
 # Dora dependencies
 dora-node-api = "0.3.5"
 dora-message = "0.4.4"
-robot_learning_rust = { path = "projects/robot_runtime/robot_learning_rust" }
+robot_learning_rust = { path = "projects/robot_runtime/src/robot_learning_rust" }
+dora_action = { path = "projects/robot_runtime/src/dora_action" }
+livekit-ext-rpc-rs = { path = "projects/robot_runtime/livekit_ext_rpc_rs" }
