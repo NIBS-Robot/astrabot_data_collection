@@ -734,8 +734,7 @@ class LeRobotDatasetManager(BaseDataset):
         """
         # encode videos and update meta
         self.encode_episode_videos(episode_index, method="imageio")
-        self.meta.write_video_info()
-        
+        #self.meta.write_video_info()
         # find all files related to the episode
         episode_str = f"{episode_index:06d}"
         files_to_upload = []
