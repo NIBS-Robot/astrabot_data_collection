@@ -1,0 +1,31 @@
+[package]
+name = "dora_action"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+default = ["trace", "metrics"]
+trace = []
+metrics = []
+
+[[bin]]
+name = "dora_action"
+path = "src/bin/main.rs"
+
+[dependencies]
+# Workspace dependencies
+dora-node-api.workspace = true
+robot_learning_rust.workspace = true
+
+# External dependencies
+anyhow = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+tracing = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+uuid = { version = "1.0", features = ["v4", "serde"] }
+futures = "0.3"
+arrow = "54.3"
+dashmap = "6.1.0"
