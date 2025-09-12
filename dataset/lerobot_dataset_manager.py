@@ -9,6 +9,7 @@ Description:
 2. This class is not intended for training - training methods are removed.
 """
 
+from imp import source_from_cache
 import multiprocessing
 import logging
 from typing import Dict, List
@@ -30,6 +31,7 @@ from botocore.config import Config
 import mimetypes
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from robot_common.dataset.base_dataset import BaseDataset
+import lakefs
 
 # from robot_common.dataset.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
@@ -216,6 +218,13 @@ class LeRobotDatasetManager(BaseDataset):
     def _setup_live_upload(self):
         """Setup live upload process."""
         self.live_upload = True
+        from lakefs.client import Client
+        self.client = Client(
+            username=os.getenv("LAKEFS_ACCESS_KEY_ID"),
+            password=os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
+            host=os.getenv("LAKEFS_ENDPOINT_URL"),
+        )
+        self.repository = lakefs.repository("us-dataset",client=self.client).branch(self.repo_id).create(source_reference="main")
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
             target=self._live_upload_process_main
@@ -699,91 +708,85 @@ class LeRobotDatasetManager(BaseDataset):
 
     def _upload_episode(self, episode_index: int) -> None:
         """
-        This function is used to upload the episode to the object storage.
+        This function is used to upload the episode to LakeFS object storage.
         """
         # encode videos and update meta
         self.encode_episode_videos(episode_index, method="imageio")
         self.meta.write_video_info()
+        
         # find all files related to the episode
         episode_str = f"{episode_index:06d}"
         files_to_upload = []
         for path in self.root.rglob(f"episode_{episode_str}*"):
             if path.is_file():
                 files_to_upload.append(path)
-
+        print(f"Files to upload: {files_to_upload}")
         # always sync meta folder
         # Add all files in meta folder
         folders_to_upload = [self.root / "meta"]
 
-        # upload files to object storage
-        if files_to_upload:
+        # upload files to LakeFS
+        if files_to_upload or folders_to_upload:
             try:
-                # Construct the remote path based on the dataset structure
-                # Extract dataset path components from self.root
-                dataset_path = self.root.name
+                # Construct the dataset path: robot_name/robot_task/dataset_root
+                robot_name = self.meta.robot_type or "unknown_robot"
+                
+                # Get the first task from the dataset to use as robot_task
+                # If no tasks available, use a default name
+                if self.meta.tasks:
+                    first_task = list(self.meta.tasks.values())[0]
+                    robot_task = first_task.replace(" ", "_").replace("/", "_")
+                else:
+                    robot_task = "unknown_task"
+                
+                dataset_root = self.root.name
+                
+                # Construct the full dataset path
+                dataset_path = f"{robot_name}/{robot_task}/{dataset_root}"
+                
+                logging.info(
+                    f"Uploading episode {episode_index} files to LakeFS with path: {dataset_path}"
+                )
+                print(f"LakeFS upload path: {dataset_path}")
 
-                # Build the remote path similar to the rclone command example
-                # Format: spaces-us-robot-dataset:us-robot-dataset/datasets/{dataset_path}/
-                # TODO: change to the correct dataset path
-                remote_base = f"do-spaces:us-robot-dataset/datasets_test/{dataset_path}"
-
-                # Use rclone to sync specific files/directories to remote using filters
-                from rclone_python.rclone import sync
-
-                # Build filter rules for specific files/directories
-                filter_rules = []
+                # Upload episode-specific files
                 for file_path in files_to_upload:
                     if file_path.exists():
                         # Get relative path from dataset root
                         rel_path = file_path.relative_to(self.root)
-                        # Add include filter for this specific path
-                        filter_rules.extend(["--include", f"{rel_path}"])
+                        # Construct the full remote path
+                        remote_path = f"{dataset_path}/{rel_path}"
+                        
+                        # Upload file to LakeFS
+                        with open(file_path, 'rb') as f:
+                            file_content = f.read()
+                            self.repository.object(remote_path).upload(file_content)
+                        logging.debug(f"Uploaded: {remote_path}")
                     else:
-                        logging.warning(f"File/directory not found: {file_path}")
+                        logging.warning(f"File not found: {file_path}")
 
+                # Upload meta folder files
                 for folder_path in folders_to_upload:
                     if folder_path.exists():
-                        # Get relative path from dataset root
-                        rel_path = folder_path.relative_to(self.root)
-                        # Add include filter for this specific path
-                        filter_rules.extend(["--include", f"{rel_path}/**"])
+                        for meta_file in folder_path.rglob("*"):
+                            if meta_file.is_file():
+                                # Get relative path from dataset root
+                                rel_path = meta_file.relative_to(self.root)
+                                # Construct the full remote path
+                                remote_path = f"{dataset_path}/{rel_path}"
+                                
+                                # Upload file to LakeFS
+                                with open(meta_file, 'rb') as f:
+                                    file_content = f.read()
+                                    self.repository.object(remote_path).upload(file_content)
+                                logging.debug(f"Uploaded meta file: {remote_path}")
                     else:
-                        logging.warning(f"File/directory not found: {folder_path}")
+                        logging.warning(f"Meta folder not found: {folder_path}")
 
-                # Configure rclone options as a list of arguments
-                rclone_args = [
-                    "--transfers",
-                    "4",  # Number of parallel transfers
-                    "--checkers",
-                    "8",  # Number of checkers
-                    "--contimeout",
-                    "60s",  # Connection timeout
-                    "--timeout",
-                    "300s",  # Operation timeout
-                    "--retries",
-                    "3",  # Number of retries
-                    "--progress",  # Show progress
-                ] + filter_rules  # Add filter rules for specific files
-
-                logging.info(
-                    f"Uploading episode {episode_index} files to remote storage"
-                )
-                print(f"Rclone sync with filters: {str(self.root)} -> {remote_base}")
-                print(f"Filter rules: {filter_rules}")
-
-                # Use rclone Python API to sync with filters
-                # This will sync only the files/directories specified in include_filters
-                sync(
-                    src_path=str(self.root),  # Source (dataset root directory)
-                    dest_path=remote_base,  # Destination (remote path)
-                    show_progress=True,  # Show progress
-                    args=rclone_args,  # Pass config and filters as args list
-                )
-
-                logging.info(f"Successfully uploaded episode {episode_index} files")
+                logging.info(f"Successfully uploaded episode {episode_index} files to LakeFS")
 
             except Exception as e:
-                logging.error(f"Error uploading episode {episode_index} files: {e}")
+                logging.error(f"Error uploading episode {episode_index} files to LakeFS: {e}")
         else:
             logging.warning(f"No files found for episode {episode_index}")
 
