@@ -1,0 +1,447 @@
+"""
+LakeFS utilities for dataset management and resume functionality.
+
+Author: Assistant
+Date: 2025-01-XX
+Description: Centralized LakeFS functionality for dataset management, including
+path parsing, branch management, file upload/download, and resume capabilities.
+"""
+
+import os
+import logging
+import tempfile
+from pathlib import Path
+from typing import Dict, Any, List, Optional, Tuple
+import lakefs
+from lakefs.client import Client
+
+
+class LakeFSManager:
+    """Manager class for LakeFS operations."""
+    
+    def __init__(self, 
+                 access_key: Optional[str] = None,
+                 secret_key: Optional[str] = None,
+                 endpoint_url: Optional[str] = None):
+        """
+        Initialize LakeFS manager.
+        
+        Args:
+            access_key: LakeFS access key (defaults to env var LAKEFS_ACCESS_KEY_ID)
+            secret_key: LakeFS secret key (defaults to env var LAKEFS_SECRET_ACCESS_KEY)  
+            endpoint_url: LakeFS endpoint URL (defaults to env var LAKEFS_ENDPOINT_URL)
+        """
+        self.access_key = access_key or os.getenv("LAKEFS_ACCESS_KEY_ID")
+        self.secret_key = secret_key or os.getenv("LAKEFS_SECRET_ACCESS_KEY")
+        self.endpoint_url = endpoint_url or os.getenv("LAKEFS_ENDPOINT_URL")
+        
+        if not all([self.access_key, self.secret_key, self.endpoint_url]):
+            raise ValueError(
+                "LakeFS credentials not found. Please set LAKEFS_ACCESS_KEY_ID, "
+                "LAKEFS_SECRET_ACCESS_KEY, and LAKEFS_ENDPOINT_URL environment variables."
+            )
+        
+        self._client = None
+    
+    @property
+    def client(self) -> Client:
+        """Get or create LakeFS client."""
+        if self._client is None:
+            self._client = Client(
+                username=self.access_key,
+                password=self.secret_key,
+                host=self.endpoint_url,
+            )
+        return self._client
+    
+    @staticmethod
+    def is_lakefs_path(path: str | Path) -> bool:
+        """Check if the path is a LakeFS path."""
+        return str(path).startswith('lakefs:/')
+    
+    @staticmethod
+    def parse_lakefs_path(lakefs_path: str) -> Tuple[str, str, str]:
+        """
+        Parse LakeFS path into repository, branch, and path components.
+        
+        Args:
+            lakefs_path: LakeFS path in format lakefs://repository/branch/path
+            
+        Returns:
+            Tuple of (repository, branch, remote_path)
+            
+        Raises:
+            ValueError: If path format is invalid
+        """
+        print(f"DEBUG: parse_lakefs_path - input: '{lakefs_path}'")
+        
+        if not lakefs_path.startswith('lakefs://'):
+            raise ValueError(f"Invalid LakeFS path format: {lakefs_path}")
+        
+        # Remove lakefs:// prefix
+        path_part = lakefs_path[9:]  # len('lakefs://') = 9
+        print(f"DEBUG: parse_lakefs_path - after removing prefix: '{path_part}'")
+        
+        # Split into components
+        parts = path_part.split('/', 2)
+        print(f"DEBUG: parse_lakefs_path - split parts: {parts}")
+        
+        if len(parts) < 2:
+            raise ValueError(f"LakeFS path must include repository and branch: {lakefs_path}")
+        
+        repository = parts[0]
+        branch = parts[1]
+        remote_path = parts[2] if len(parts) > 2 else ""
+        
+        print(f"DEBUG: parse_lakefs_path - repository: '{repository}', branch: '{branch}', remote_path: '{remote_path}'")
+        
+        return repository, branch, remote_path
+    
+    @staticmethod
+    def sanitize_branch_name(name: str) -> str:
+        """
+        Sanitize a string to be a valid LakeFS branch name.
+        Branch names must consist of letters, digits, underscores and dashes,
+        and cannot start with a dash.
+        """
+        import re
+        # Replace invalid characters with underscores
+        sanitized = re.sub(r'[^a-zA-Z0-9_-]', '_', name)
+        # Ensure it doesn't start with a dash
+        if sanitized.startswith('-'):
+            sanitized = 'branch_' + sanitized[1:]
+        # Ensure it's not empty
+        if not sanitized:
+            sanitized = 'default_branch'
+        return sanitized
+    
+    def get_or_create_branch(self, repository: str, branch: str, source_reference: str = "main") -> Any:
+        """
+        Get existing branch or create new one if it doesn't exist.
+        
+        Args:
+            repository: Repository name
+            branch: Branch name  
+            source_reference: Source branch to create from if branch doesn't exist
+            
+        Returns:
+            LakeFS branch object
+        """
+        repo = lakefs.repository(repository, client=self.client)
+        
+        # List all branches to check if the target branch exists
+        try:
+            existing_branches = list(repo.branches())
+            branch_names = [b.id for b in existing_branches]
+            
+            if branch in branch_names:
+                # Branch exists, use it
+                lakefs_branch = repo.branch(branch)
+                logging.info(f"Branch '{branch}' already exists, using existing branch")
+            else:
+                # Branch doesn't exist, create it
+                logging.info(f"Branch '{branch}' doesn't exist, creating new branch")
+                lakefs_branch = repo.branch(branch).create(source_reference=source_reference)
+                logging.info(f"Successfully created branch '{branch}'")
+                
+        except Exception as e:
+            logging.error(f"Error checking/creating branch '{branch}': {e}")
+            # Fallback: try to use the branch anyway (in case it exists but listing failed)
+            try:
+                lakefs_branch = repo.branch(branch)
+                logging.info(f"Fallback: using branch '{branch}' (may or may not exist)")
+            except Exception as fallback_error:
+                logging.error(f"Fallback failed for branch '{branch}': {fallback_error}")
+                raise fallback_error
+        
+        return lakefs_branch
+    
+    def download_files(self, repository: str, branch: str, remote_path: str, local_root: Path, 
+                      filter_prefix: Optional[str] = None, max_files: Optional[int] = None) -> int:
+        """
+        Download files from LakeFS to local directory.
+        
+        Args:
+            repository: Repository name
+            branch: Branch name
+            remote_path: Remote path prefix
+            local_root: Local directory to download to
+            filter_prefix: Optional filter to only download files matching this prefix (e.g., "meta/")
+            max_files: Optional maximum number of files to download
+            
+        Returns:
+            Number of files downloaded
+        """
+        # Ensure local directory exists
+        local_root.mkdir(parents=True, exist_ok=True)
+        
+        logging.info(f"Downloading from LakeFS: {repository}/{branch}/{remote_path} -> {local_root}")
+        
+        try:
+            # Get repository and branch
+            print(f"DEBUG: Connecting to LakeFS repository: {repository}")
+            repo = lakefs.repository(repository, client=self.client)
+            print(f"DEBUG: Getting branch: {branch}")
+            lakefs_branch = repo.branch(branch)
+            
+            # List all objects in the remote path
+            if remote_path:
+                prefix = remote_path.rstrip('/') + '/'
+            else:
+                prefix = ""
+            
+            # Add filter prefix if specified (e.g., for meta/ folder only)
+            if filter_prefix:
+                if prefix:
+                    full_prefix = prefix + filter_prefix
+                else:
+                    full_prefix = filter_prefix
+                logging.info(f"Filtering files with prefix: {filter_prefix}")
+            else:
+                full_prefix = prefix
+            
+            # Download existing files
+            try:
+                print(f"DEBUG: Listing objects with prefix: {full_prefix}")
+                objects = list(lakefs_branch.objects(prefix=full_prefix))
+                print(f"DEBUG: Found {len(objects)} objects")
+                for obj in objects:
+                    print(f"DEBUG: Object path: {obj.path}")
+                
+                if objects:
+                    filter_msg = f" (filtered by '{filter_prefix}')" if filter_prefix else ""
+                    logging.info(f"Found {len(objects)} existing files in LakeFS{filter_msg}, downloading...")
+                    
+                    downloaded_count = 0
+                    for obj in objects:
+                        # Get relative path by removing the original prefix (not the filtered one)
+                        rel_path = obj.path[len(prefix):] if prefix else obj.path
+                        local_file_path = local_root / rel_path
+                        print(f"DEBUG: Downloading {obj.path} -> {local_file_path}")
+                        
+                        # Create directory if needed
+                        local_file_path.parent.mkdir(parents=True, exist_ok=True)
+                        
+                        # Download file
+                        try:
+                            with open(local_file_path, 'wb') as f:
+                                content = lakefs_branch.object(obj.path).reader()
+                                f.write(content.read())
+                            
+                            print(f"DEBUG: Successfully downloaded: {obj.path} -> {local_file_path}")
+                            logging.debug(f"Downloaded: {obj.path} -> {local_file_path}")
+                            downloaded_count += 1
+                        except Exception as e:
+                            print(f"DEBUG: Failed to download {obj.path}: {e}")
+                            logging.warning(f"Failed to download {obj.path}: {e}")
+                    
+                    logging.info(f"Successfully downloaded {downloaded_count} files from LakeFS")
+                    return downloaded_count
+                else:
+                    logging.info("No existing files found in LakeFS, starting fresh")
+                    return 0
+                    
+            except Exception as e:
+                logging.warning(f"Failed to list/download files from LakeFS: {e}")
+                logging.info("Continuing with empty local directory")
+                return 0
+        
+        except Exception as e:
+            logging.error(f"Failed to setup LakeFS client for download: {e}")
+            logging.info("Continuing with empty local directory")
+            return 0
+    
+    def upload_files(self, files_to_upload: List[Path], repository: str, branch: str, 
+                     remote_path: str, local_root: Path) -> int:
+        """
+        Upload files to LakeFS.
+        
+        Args:
+            files_to_upload: List of local file paths to upload
+            repository: Repository name
+            branch: Branch name
+            remote_path: Remote path prefix
+            local_root: Local root directory (for calculating relative paths)
+            
+        Returns:
+            Number of files uploaded successfully
+        """
+        if not files_to_upload:
+            logging.info("No files to upload")
+            return 0
+        
+        try:
+            # Get repository and branch
+            repo = lakefs.repository(repository, client=self.client)
+            lakefs_branch = repo.branch(branch)
+            
+            uploaded_count = 0
+            for file_path in files_to_upload:
+                if file_path.exists():
+                    # Get relative path from local root
+                    rel_path = file_path.relative_to(local_root)
+                    
+                    # Construct the full remote path
+                    if remote_path:
+                        full_remote_path = f"{remote_path.rstrip('/')}/{rel_path}"
+                    else:
+                        full_remote_path = str(rel_path)
+                    
+                    # Upload file to LakeFS
+                    try:
+                        with open(file_path, 'rb') as f:
+                            file_content = f.read()
+                            lakefs_branch.object(full_remote_path).upload(file_content)
+                        
+                        logging.debug(f"Uploaded: {full_remote_path}")
+                        uploaded_count += 1
+                    except Exception as e:
+                        logging.warning(f"Failed to upload {file_path}: {e}")
+                else:
+                    logging.warning(f"File not found: {file_path}")
+            
+            logging.info(f"Successfully uploaded {uploaded_count}/{len(files_to_upload)} files to LakeFS")
+            return uploaded_count
+            
+        except Exception as e:
+            logging.error(f"Error uploading files to LakeFS: {e}")
+            return 0
+    
+    def setup_resume(self, lakefs_path: str, local_root: Path, meta_only: bool = True) -> Dict[str, Any]:
+        """
+        Setup LakeFS resume functionality by downloading existing files from LakeFS
+        to the specified local directory.
+        
+        Args:
+            lakefs_path: LakeFS path in format lakefs://repository/branch/path
+            local_root: Local directory to download to
+            meta_only: If True, only download meta/ folder for resume (default: True)
+            
+        Returns:
+            Dictionary containing LakeFS information for future operations
+        """
+        repository, branch, remote_path = self.parse_lakefs_path(lakefs_path)
+        
+        # Download existing files - only meta folder for resume by default
+        filter_prefix = "meta/" if meta_only else None
+        print(f"DEBUG: LakeFSManager.setup_resume - repository: {repository}, branch: {branch}, remote_path: {remote_path}")
+        print(f"DEBUG: LakeFSManager.setup_resume - local_root: {local_root}, filter_prefix: {filter_prefix}")
+        downloaded_count = self.download_files(repository, branch, remote_path, local_root, filter_prefix)
+        print(f"DEBUG: Downloaded {downloaded_count} files")
+        
+        # Create necessary directory structure for datasets library
+        if meta_only:
+            # Create empty data directory structure so datasets library doesn't complain
+            data_dir = local_root / "data"
+            data_dir.mkdir(exist_ok=True)
+            print(f"DEBUG: Created empty data directory: {data_dir}")
+            
+            # Create a dummy chunk directory to satisfy datasets library structure expectations
+            chunk_dir = data_dir / "chunk-000"
+            chunk_dir.mkdir(exist_ok=True)
+            print(f"DEBUG: Created chunk directory: {chunk_dir}")
+            
+            # Download the first parquet file to satisfy datasets library
+            # We specifically target chunk-000/episode_000000.parquet to make the directory non-empty
+            print(f"DEBUG: Downloading first episode parquet file to satisfy datasets library...")
+            if remote_path:
+                first_episode_prefix = f"{remote_path.rstrip('/')}/data/chunk-000/episode_000000.parquet"
+            else:
+                first_episode_prefix = "data/chunk-000/episode_000000.parquet"
+            minimal_data_count = self.download_files(repository, branch, "", local_root, first_episode_prefix, max_files=1)
+            print(f"DEBUG: Downloaded {minimal_data_count} data files for datasets library compatibility")
+            
+            # The file gets downloaded with the full remote path structure, but we need it in the local data/ directory
+            # Move the file to the correct location for datasets library
+            downloaded_file_path = local_root / first_episode_prefix
+            target_file_path = local_root / "data" / "chunk-000" / "episode_000000.parquet"
+            
+            if downloaded_file_path.exists() and downloaded_file_path != target_file_path:
+                import shutil
+                print(f"DEBUG: Moving parquet file from {downloaded_file_path} to {target_file_path}")
+                target_file_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(downloaded_file_path), str(target_file_path))
+                print(f"DEBUG: Successfully moved parquet file to correct location")
+        
+        # Store LakeFS information for future uploads
+        lakefs_info = {
+            'repository': repository,
+            'branch': branch,
+            'remote_path': remote_path,
+            'original_path': lakefs_path,
+            'downloaded_files': downloaded_count,
+            'meta_only_resume': meta_only,
+        }
+        
+        return lakefs_info
+
+
+# Convenience functions for backward compatibility and ease of use
+def is_lakefs_path(path: str | Path) -> bool:
+    """Check if the path is a LakeFS path."""
+    return LakeFSManager.is_lakefs_path(path)
+
+
+def parse_lakefs_path(lakefs_path: str) -> Tuple[str, str, str]:
+    """Parse LakeFS path into repository, branch, and path components."""
+    return LakeFSManager.parse_lakefs_path(lakefs_path)
+
+
+def sanitize_branch_name(name: str) -> str:
+    """Sanitize a string to be a valid LakeFS branch name."""
+    return LakeFSManager.sanitize_branch_name(name)
+
+
+def setup_lakefs_resume(lakefs_path: str, local_root: Path, meta_only: bool = True) -> Dict[str, Any]:
+    """
+    Setup LakeFS resume functionality.
+    
+    Args:
+        lakefs_path: LakeFS path in format lakefs://repository/branch/path
+        local_root: Local directory to download to
+        meta_only: If True, only download meta/ folder for resume (default: True)
+        
+    Returns:
+        Dictionary containing LakeFS information for future operations
+    """
+    manager = LakeFSManager()
+    return manager.setup_resume(lakefs_path, local_root, meta_only)
+
+
+def get_or_create_branch(repository: str, branch: str, source_reference: str = "main") -> Any:
+    """Get existing branch or create new one if it doesn't exist."""
+    manager = LakeFSManager()
+    return manager.get_or_create_branch(repository, branch, source_reference)
+
+
+def upload_episode_files(files_to_upload: List[Path], folders_to_upload: List[Path],
+                        lakefs_info: Dict[str, Any], local_root: Path) -> int:
+    """
+    Upload episode files to LakeFS using the provided LakeFS info.
+    
+    Args:
+        files_to_upload: List of files to upload
+        folders_to_upload: List of folders to upload (all files in these folders)
+        lakefs_info: LakeFS information dictionary
+        local_root: Local root directory
+        
+    Returns:
+        Number of files uploaded successfully
+    """
+    manager = LakeFSManager()
+    
+    # Collect all files from folders
+    all_files = list(files_to_upload)
+    for folder_path in folders_to_upload:
+        if folder_path.exists():
+            for file_path in folder_path.rglob("*"):
+                if file_path.is_file():
+                    all_files.append(file_path)
+    
+    return manager.upload_files(
+        all_files,
+        lakefs_info['repository'],
+        lakefs_info['branch'], 
+        lakefs_info['remote_path'],
+        local_root
+    )

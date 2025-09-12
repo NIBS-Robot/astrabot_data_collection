@@ -17,6 +17,7 @@ import os
 import shutil
 import json
 import jsonlines
+import tempfile
 from pathlib import Path
 import datasets
 import numpy as np
@@ -32,6 +33,12 @@ import mimetypes
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from robot_common.dataset.base_dataset import BaseDataset
 import lakefs
+from robot_data_collection.lakefs_utils import (
+    is_lakefs_path,
+    sanitize_branch_name,
+    get_or_create_branch,
+    upload_episode_files,
+)
 
 # from robot_common.dataset.dataset_utils.normalize_util import (
 #     calculate_dataset_statistics,
@@ -94,13 +101,18 @@ class LeRobotDatasetManager(BaseDataset):
     ):
         super().__init__()
         self.repo_id = repo_id
-        # self.root = Path(root) if root else LEROBOT_HOME / repo_id
-        self.root = Path(root)
         self.task_id = task_id
         self.episodes = None
         self.tolerance_s = tolerance_s
         self.video_backend = video_backend if video_backend else "pyav"
         self.local_files_only = local_files_only
+        self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
+
+        # Store original root for LakeFS handling
+        self.original_root = root
+        
+        # Temporarily set root for metadata initialization
+        temp_root = Path(root) if root else LEROBOT_HOME / repo_id
 
         # => Added: debug_sampling to return more information in sampled dict.
         self.debug_sampling = debug_sampling
@@ -109,17 +121,30 @@ class LeRobotDatasetManager(BaseDataset):
         # async image writing; otherwise huge lag will be introduced.
         self.image_writer = None
         self.episode_buffer = None
-        self.root.mkdir(exist_ok=True, parents=True)
+        
         # =====Load metadata=====
         self.meta = LeRobotDatasetMetadata(
             self.repo_id,
-            self.root,
+            temp_root,
             self.local_files_only,
             load_skill_metadata=False,  # No need to load the actual skill metadata for data collection.
+            original_root=self.original_root,  # Pass original root for LakeFS handling
         )
+
+        # Use the root from metadata (which may be a temporary directory for LakeFS)
+        self.root = self.meta.root
+        print(f"DEBUG: LeRobotDatasetManager using root: {self.root}")
+        
+        # Ensure the root directory exists (for local paths)
+        if not is_lakefs_path(str(self.original_root)) and self.root:
+            self.root.mkdir(exist_ok=True, parents=True)
 
         # Check frame count and image count.
         self.meta_info_sanity_check()
+
+        # Inherit LakeFS info from metadata if available
+        if hasattr(self.meta, 'lakefs_info') and self.meta.lakefs_info:
+            self.lakefs_info = self.meta.lakefs_info
 
         if skill_sequence is not None and skill_library_path is not None:
             # If meta need to be updated, update it.
@@ -219,62 +244,16 @@ class LeRobotDatasetManager(BaseDataset):
             obj._setup_live_upload()
         return obj
 
-    def _sanitize_branch_name(self, name: str) -> str:
-        """
-        Sanitize a string to be a valid LakeFS branch name.
-        Branch names must consist of letters, digits, underscores and dashes,
-        and cannot start with a dash.
-        """
-        import re
-        # Replace invalid characters with underscores
-        sanitized = re.sub(r'[^a-zA-Z0-9_-]', '_', name)
-        # Ensure it doesn't start with a dash
-        if sanitized.startswith('-'):
-            sanitized = 'branch_' + sanitized[1:]
-        # Ensure it's not empty
-        if not sanitized:
-            sanitized = 'default_branch'
-        return sanitized
 
     def _setup_live_upload(self):
         """Setup live upload process."""
         self.live_upload = True
-        from lakefs.client import Client
-        self.client = Client(
-            username=os.getenv("LAKEFS_ACCESS_KEY_ID"),
-            password=os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
-            host=os.getenv("LAKEFS_ENDPOINT_URL"),
-        )
+        
         # Sanitize repo_id to create a valid branch name
-        branch_name = self._sanitize_branch_name(self.repo_id)
+        branch_name = sanitize_branch_name(self.repo_id)
         
-        # Check if branch exists and create only if it doesn't exist
-        repo = lakefs.repository("us-dataset", client=self.client)
-        
-        # List all branches to check if the target branch exists
-        try:
-            existing_branches = list(repo.branches())
-            branch_names = [branch.id for branch in existing_branches]
-            
-            if branch_name in branch_names:
-                # Branch exists, use it
-                self.repository = repo.branch(branch_name)
-                logging.info(f"Branch '{branch_name}' already exists, using existing branch")
-            else:
-                # Branch doesn't exist, create it
-                logging.info(f"Branch '{branch_name}' doesn't exist, creating new branch")
-                self.repository = repo.branch(branch_name).create(source_reference="main")
-                logging.info(f"Successfully created branch '{branch_name}'")
-                
-        except Exception as e:
-            logging.error(f"Error checking/creating branch '{branch_name}': {e}")
-            # Fallback: try to use the branch anyway (in case it exists but listing failed)
-            try:
-                self.repository = repo.branch(branch_name)
-                logging.info(f"Fallback: using branch '{branch_name}' (may or may not exist)")
-            except Exception as fallback_error:
-                logging.error(f"Fallback failed for branch '{branch_name}': {fallback_error}")
-                raise fallback_error
+        # Use the centralized LakeFS utilities
+        self.repository = get_or_create_branch("us-dataset", branch_name, "main")
         
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
@@ -779,61 +758,35 @@ class LeRobotDatasetManager(BaseDataset):
         # upload files to LakeFS
         if files_to_upload or folders_to_upload:
             try:
-                # Construct the dataset path: robot_name/robot_task/dataset_root
-                robot_name = self.meta.robot_type or "unknown_robot"
-                
-                # Get the first task from the dataset to use as robot_task
-                # If no tasks available, use a default name
-                if self.task_id != "":
-                    robot_task = self.task_id
+                # Determine LakeFS info for upload
+                if self.lakefs_info:
+                    # Use the original LakeFS path structure for resume
+                    upload_lakefs_info = self.lakefs_info
+                    logging.info(f"Using LakeFS resume path: {self.lakefs_info['remote_path']}")
                 else:
-                    robot_task = "unknown_task"
+                    # Construct default path structure
+                    robot_name = self.meta.robot_type or "unknown_robot"
+                    robot_task = self.task_id if self.task_id else "unknown_task"
+                    dataset_root = self.root.name
+                    dataset_path = f"{robot_name}/{robot_task}/{dataset_root}"
+                    
+                    # Create temporary lakefs_info for upload
+                    upload_lakefs_info = {
+                        'repository': 'us-dataset',  # Default repository
+                        'branch': sanitize_branch_name(self.repo_id),
+                        'remote_path': dataset_path,
+                    }
+                    logging.info(f"Using default LakeFS path: {dataset_path}")
                 
-                dataset_root = self.root.name
-                
-                # Construct the full dataset path
-                dataset_path = f"{robot_name}/{robot_task}/{dataset_root}"
-                
-                logging.info(
-                    f"Uploading episode {episode_index} files to LakeFS with path: {dataset_path}"
+                # Use centralized upload function
+                uploaded_count = upload_episode_files(
+                    files_to_upload, 
+                    folders_to_upload, 
+                    upload_lakefs_info, 
+                    self.root
                 )
-                print(f"LakeFS upload path: {dataset_path}")
-
-                # Upload episode-specific files
-                for file_path in files_to_upload:
-                    if file_path.exists():
-                        # Get relative path from dataset root
-                        rel_path = file_path.relative_to(self.root)
-                        # Construct the full remote path
-                        remote_path = f"{dataset_path}/{rel_path}"
-                        
-                        # Upload file to LakeFS
-                        with open(file_path, 'rb') as f:
-                            file_content = f.read()
-                            self.repository.object(remote_path).upload(file_content)
-                        logging.debug(f"Uploaded: {remote_path}")
-                    else:
-                        logging.warning(f"File not found: {file_path}")
-
-                # Upload meta folder files
-                for folder_path in folders_to_upload:
-                    if folder_path.exists():
-                        for meta_file in folder_path.rglob("*"):
-                            if meta_file.is_file():
-                                # Get relative path from dataset root
-                                rel_path = meta_file.relative_to(self.root)
-                                # Construct the full remote path
-                                remote_path = f"{dataset_path}/{rel_path}"
-                                
-                                # Upload file to LakeFS
-                                with open(meta_file, 'rb') as f:
-                                    file_content = f.read()
-                                    self.repository.object(remote_path).upload(file_content)
-                                logging.debug(f"Uploaded meta file: {remote_path}")
-                    else:
-                        logging.warning(f"Meta folder not found: {folder_path}")
-
-                logging.info(f"Successfully uploaded episode {episode_index} files to LakeFS")
+                
+                logging.info(f"Successfully uploaded {uploaded_count} files for episode {episode_index}")
 
             except Exception as e:
                 logging.error(f"Error uploading episode {episode_index} files to LakeFS: {e}")
