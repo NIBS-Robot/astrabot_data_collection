@@ -55,42 +55,16 @@ nodes:
         - Button_B
         - Button_X
         - Button_Y
-        - Button_RJS
-        - Button_LJS
-      # Pressed to switch the gripper pose (true, false)
-        - Button_Trigger_R
-        - Button_Trigger_L
-      # Touch Buttons: Boolean
-        - Button_Touch_A
-        - Button_Touch_B
-        - Button_Touch_X
-        - Button_Touch_Y
-        - Button_Touch_RJS
-        - Button_Touch_LJS
-        - Button_Touch_IndexTrigger_R
-        - Button_Touch_IndexTrigger_L
-      # Axes: Float
-        - Axis_IndexTrigger_R
-        - Axis_IndexTrigger_L
-        - Axis_HandTrigger_R
-        - Axis_HandTrigger_L
-        - Axis_RJS
-        - Axis_LJS
-      # Safety and Status
-        - isSafe_R
-        - isSafe_L
-      # Pose to Calibration Base
-        - Pose_to_CalibrationBase_R
-        - Pose_to_CalibrationBase_L
-        - Pose_to_CalibrationBase_Head
-      # Function States
-        - Function_Calibrate
-        - Function_CurrentMode
-        - Fun_status_corrected
-        - Fun_status_abort
-        - Fun_status_smooth
-        - Fun_status_fail
-        - Fun_exit
+      # for mode two signals
+        - Fun_Button_A
+        - Fun_Button_B
+        - Fun_Button_X
+        - Fun_Button_Y
+
+        - Fun_JS_right_push_up
+        - Fun_JS_right_push_down
+        - Fun_JS_right_push_right
+        - Fun_JS_right_push_left
 
   # ==========Control Node==========
   - id: control_left
@@ -241,27 +215,27 @@ nodes:
         SKILL_CONFIG: ../config/xarm_mobile_dual/xarm_mobile_dual_chess_play.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_mobile_dual
 
-  - id: play_chess_interface
-    custom:
-      source: ../../robot_planning/chess/interface/chess_dora_node.py
-      inputs:
-        image: mask_node/image_vis
-        tick: dora/timer/millis/100
-        stop: keyboard/esc
-      outputs:
-        - uv_data
-        - reset_image
+  # - id: play_chess_interface
+  #   custom:
+  #     source: ../../robot_planning/chess/interface/chess_dora_node.py
+  #     inputs:
+  #       image: mask_node/image_vis
+  #       tick: dora/timer/millis/100
+  #       stop: keyboard/esc
+  #     outputs:
+  #       - uv_data
+  #       - reset_image
 
   - id: mask_node
     custom:
       source: ../../robot_common/dora_nodes/sensors/add_mask.py
       inputs:
         image: head_camera/right_image
-        uv_data: play_chess_interface/uv_data
+        # uv_data: play_chess_interface/uv_data
         stop: keyboard/esc
         reset: teleop/Button_B
         delete_point: teleop/Button_X
-        reset_image: play_chess_interface/reset_image
+        # reset_image: play_chess_interface/reset_image
       outputs:
         - mask
         - image_vis
@@ -310,10 +284,10 @@ nodes:
         # Keyboard control. TODO: use teleop instead.
         record_toggle: teleop/Button_A
         # Save status control.
-        status_abort: teleop/Fun_status_abort
-        status_smooth: teleop/Fun_status_smooth
-        status_fail: teleop/Fun_status_fail
-        status_corrected: teleop/Fun_status_corrected
+        status_abort: teleop/Fun_JS_right_push_right
+        status_smooth: teleop/Fun_JS_right_push_up
+        status_fail: teleop/Fun_JS_right_push_down
+        status_corrected: teleop/Fun_JS_right_push_left
         # status_corrected: keyboard/ctrl_l
         # Terminate the program.
         terminate: keyboard/esc
