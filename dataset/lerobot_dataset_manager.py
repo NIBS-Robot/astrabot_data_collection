@@ -245,7 +245,35 @@ class LeRobotDatasetManager(BaseDataset):
         )
         # Sanitize repo_id to create a valid branch name
         branch_name = self._sanitize_branch_name(self.repo_id)
-        self.repository = lakefs.repository("us-dataset",client=self.client).branch(branch_name).create(source_reference="main")
+        
+        # Check if branch exists and create only if it doesn't exist
+        repo = lakefs.repository("us-dataset", client=self.client)
+        
+        # List all branches to check if the target branch exists
+        try:
+            existing_branches = list(repo.branches())
+            branch_names = [branch.id for branch in existing_branches]
+            
+            if branch_name in branch_names:
+                # Branch exists, use it
+                self.repository = repo.branch(branch_name)
+                logging.info(f"Branch '{branch_name}' already exists, using existing branch")
+            else:
+                # Branch doesn't exist, create it
+                logging.info(f"Branch '{branch_name}' doesn't exist, creating new branch")
+                self.repository = repo.branch(branch_name).create(source_reference="main")
+                logging.info(f"Successfully created branch '{branch_name}'")
+                
+        except Exception as e:
+            logging.error(f"Error checking/creating branch '{branch_name}': {e}")
+            # Fallback: try to use the branch anyway (in case it exists but listing failed)
+            try:
+                self.repository = repo.branch(branch_name)
+                logging.info(f"Fallback: using branch '{branch_name}' (may or may not exist)")
+            except Exception as fallback_error:
+                logging.error(f"Fallback failed for branch '{branch_name}': {fallback_error}")
+                raise fallback_error
+        
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
             target=self._live_upload_process_main
