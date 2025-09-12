@@ -194,6 +194,8 @@ class LeRobotDatasetManager(BaseDataset):
         )
         # Initialize instance variables.
         obj.repo_id = obj.meta.repo_id
+        obj.repo_id.replace("dataset/", "") 
+        print(f"repo_id: {obj.repo_id}")
         obj.root = obj.meta.root
         obj.local_files_only = obj.meta.local_files_only
         obj.tolerance_s = tolerance_s
@@ -215,6 +217,23 @@ class LeRobotDatasetManager(BaseDataset):
             obj._setup_live_upload()
         return obj
 
+    def _sanitize_branch_name(self, name: str) -> str:
+        """
+        Sanitize a string to be a valid LakeFS branch name.
+        Branch names must consist of letters, digits, underscores and dashes,
+        and cannot start with a dash.
+        """
+        import re
+        # Replace invalid characters with underscores
+        sanitized = re.sub(r'[^a-zA-Z0-9_-]', '_', name)
+        # Ensure it doesn't start with a dash
+        if sanitized.startswith('-'):
+            sanitized = 'branch_' + sanitized[1:]
+        # Ensure it's not empty
+        if not sanitized:
+            sanitized = 'default_branch'
+        return sanitized
+
     def _setup_live_upload(self):
         """Setup live upload process."""
         self.live_upload = True
@@ -224,7 +243,9 @@ class LeRobotDatasetManager(BaseDataset):
             password=os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
             host=os.getenv("LAKEFS_ENDPOINT_URL"),
         )
-        self.repository = lakefs.repository("us-dataset",client=self.client).branch(self.repo_id).create(source_reference="main")
+        # Sanitize repo_id to create a valid branch name
+        branch_name = self._sanitize_branch_name(self.repo_id)
+        self.repository = lakefs.repository("us-dataset",client=self.client).branch(branch_name).create(source_reference="main")
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
             target=self._live_upload_process_main
@@ -672,6 +693,7 @@ class LeRobotDatasetManager(BaseDataset):
             env_index=env_index,
             env_metadata=env_metadata,
         )
+        self.meta.save_info()
         # Encode the videos for the current episode.
         if encode_videos and len(self.meta.video_keys) > 0:
             # Normally not recommended to call this function here.

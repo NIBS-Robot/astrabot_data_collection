@@ -159,7 +159,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 8
+        CAMERA_ID: 0
         # NODE_ID: xarm_dual_observation_images_chest
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
@@ -196,7 +196,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 0
+        CAMERA_ID: 4
         VISUALIZE: 1
 
   # ================Planning Node===============
