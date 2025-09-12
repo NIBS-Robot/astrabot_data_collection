@@ -89,13 +89,14 @@ class LeRobotDatasetManager(BaseDataset):
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
         live_upload: bool = True,
+        task_id: str = "",
         # action_compose: list[str] | None = None
     ):
         super().__init__()
         self.repo_id = repo_id
         # self.root = Path(root) if root else LEROBOT_HOME / repo_id
         self.root = Path(root)
-
+        self.task_id = task_id
         self.episodes = None
         self.tolerance_s = tolerance_s
         self.video_backend = video_backend if video_backend else "pyav"
@@ -174,6 +175,7 @@ class LeRobotDatasetManager(BaseDataset):
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
         live_upload: bool = True,
+        task_id: str = "",
         # action_compose: list[str] | None = None
     ) -> "LeRobotDatasetManager":
         # Create empty instance.
@@ -193,9 +195,9 @@ class LeRobotDatasetManager(BaseDataset):
             dora_graph_path=dora_graph_path,
         )
         # Initialize instance variables.
+        obj.task_id = task_id
         obj.repo_id = obj.meta.repo_id
         obj.repo_id.replace("dataset/", "") 
-        print(f"repo_id: {obj.repo_id}")
         obj.root = obj.meta.root
         obj.local_files_only = obj.meta.local_files_only
         obj.tolerance_s = tolerance_s
@@ -782,9 +784,8 @@ class LeRobotDatasetManager(BaseDataset):
                 
                 # Get the first task from the dataset to use as robot_task
                 # If no tasks available, use a default name
-                if self.meta.tasks:
-                    first_task = list(self.meta.tasks.values())[0]
-                    robot_task = first_task.replace(" ", "_").replace("/", "_")
+                if self.task_id != "":
+                    robot_task = self.task_id
                 else:
                     robot_task = "unknown_task"
                 

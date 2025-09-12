@@ -217,6 +217,7 @@ class LeRobotDatasetRecorder:
                 video_encode_method=self.video_encode_method,
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
+                task_id=self.task_id,
                 live_upload=live_upload,
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
@@ -246,6 +247,7 @@ class LeRobotDatasetRecorder:
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
                 dora_graph_path=self.dora_graph_path,  # Udpate: Graph logging.
+                task_id=self.task_id,
                 live_upload=live_upload,
             )
             # - if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
