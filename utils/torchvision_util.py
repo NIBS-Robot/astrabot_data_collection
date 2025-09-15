@@ -251,7 +251,7 @@ class ImageAugmentationsConfig:
     image_shape: tuple[int, int] = IMAGE_DEFAULT_RAW_SHAPE
     # This is the maximum number of transforms (sampled from these below) that will be applied to each frame.
     # It's an integer in the interval [1, number_of_available_transforms].
-    max_num_transforms: int = 3
+    max_num_transforms: int | None = 3
     # By default, transforms are applied in Torchvision's suggested order (shown below).
     # Set this to True to apply them in a random order.
     random_order: bool = False
@@ -265,12 +265,12 @@ class ImageAugmentationsConfig:
             #     kwargs={"scale": (0.9, 0.9)}
             # ),
             # Other image augmentations.
-            "rotation": ImageAugmentationConfig(
-                always_apply=True,
-                weight=1.0,
-                type="RandomRotation",
-                kwargs={"degrees": (-2.0, 2.0), "interpolation": "bilinear"},
-            ),
+            # "rotation": ImageAugmentationConfig(
+            #     always_apply=True,
+            #     weight=1.0,
+            #     type="RandomRotation",
+            #     kwargs={"degrees": (-2.0, 2.0), "interpolation": "bilinear"},
+            # ),
             "brightness": ImageAugmentationConfig(
                 weight=1.0,
                 type="ColorJitter",
@@ -279,23 +279,23 @@ class ImageAugmentationsConfig:
             "contrast": ImageAugmentationConfig(
                 weight=1.0,
                 type="ColorJitter",
-                kwargs={"contrast": (0.7, 1.3)},
+                kwargs={"contrast": (0.6, 1.4)},
             ),
             "saturation": ImageAugmentationConfig(
                 weight=1.0,
                 type="ColorJitter",
-                kwargs={"saturation": (0.7, 1.3)},
+                kwargs={"saturation": (0.5, 1.5)},
             ),
-            "hue": ImageAugmentationConfig(
-                weight=1.0,
-                type="ColorJitter",
-                kwargs={"hue": (-0.03, 0.03)},
-            ),
-            "sharpness": ImageAugmentationConfig(
-                weight=1.0,
-                type="SharpnessJitter",
-                kwargs={"sharpness": (0.9, 1.1)},
-            ),
+            # "hue": ImageAugmentationConfig(
+            #     weight=1.0,
+            #     type="ColorJitter",
+            #     kwargs={"hue": (-0.03, 0.03)},
+            # ),
+            # "sharpness": ImageAugmentationConfig(
+            #     weight=1.0,
+            #     type="SharpnessJitter",
+            #     kwargs={"sharpness": (0.9, 1.1)},
+            # ),
         }
     )
 

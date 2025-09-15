@@ -1,12 +1,13 @@
-'''
+"""
 Author: Adapted from LeRobot
 Date: 2025-01-14 15:47:06
 LastEditors: zhexin.shen jefferyshen1015@gmail.com
 LastEditTime: 2025-05-27 16:07:13
 FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_utils/video_utils.py
-Description: 
+Description:
 
-'''
+"""
+
 import cv2
 import decord
 import importlib
@@ -23,6 +24,7 @@ import torch
 import torchvision
 from datasets.features.features import register_feature
 from PIL import Image
+
 # from threading import Lock
 # import skvideo.io
 from collections import OrderedDict
@@ -71,7 +73,7 @@ def get_frames_by_timestamps(
     """
     if video_backend == "decord":
         vr = decord.VideoReader(video_path, **video_backend_kwargs)
-        
+
         num_frames = len(vr)
         # Retrieve the timestamps for each frame in the video
         frame_ts: np.ndarray = vr.get_frame_timestamp(range(num_frames))
@@ -90,7 +92,9 @@ def get_frames_by_timestamps(
         # Calculate timestamps for each frame
         fps = cap.get(cv2.CAP_PROP_FPS)
         frame_ts = np.arange(num_frames) / fps
-        frame_ts = frame_ts[:, np.newaxis]  # Reshape to (num_frames, 1) for broadcasting
+        frame_ts = frame_ts[
+            :, np.newaxis
+        ]  # Reshape to (num_frames, 1) for broadcasting
         # Map each requested timestamp to the closest frame index
         indices = np.abs(frame_ts - timestamps).argmin(axis=0)
         frames = []
@@ -141,7 +145,7 @@ def decode_all_video_frames_torchvision(
     backend: str = "pyav",
 ):
     """Decodes all video frames from a video file.
-    returns a torch.Tensor of shape (num_frames, height, width, channels) 
+    returns a torch.Tensor of shape (num_frames, height, width, channels)
     in uint8 format [0, 255] - to save memory.
 
     Args:
@@ -173,7 +177,7 @@ def decode_all_video_frames_torchcodec(
     device: str = "cuda",
 ):
     """Decodes all video frames from a video file using torchcodec.
-    returns a torch.Tensor of shape (num_frames, channels, height, width) 
+    returns a torch.Tensor of shape (num_frames, channels, height, width)
     in float32 format [0, 1].
 
     Args:
@@ -190,18 +194,18 @@ def decode_all_video_frames_torchcodec(
 
     # Initialize decoder
     decoder = VideoDecoder(video_path, device=device, seek_mode="approximate")
-    
+
     # Get metadata for frame information
     metadata = decoder.metadata
     num_frames = metadata.num_frames
-    
+
     # Get all frames by index
     frames_batch = decoder.get_frames_at(indices=list(range(num_frames)))
-    
+
     # Stack frames and normalize
     frames = frames_batch.data
     frames = frames.float() / 255.0  # Convert to float32 [0,1] range
-    
+
     return frames
 
 
@@ -210,7 +214,7 @@ def decode_all_video_frames_torchcodec(
 #     grayscale: bool = False,
 # ):
 #     """Decodes all video frames from a video file.
-#     returns a torch.Tensor of shape (num_frames, height, width, channels) 
+#     returns a torch.Tensor of shape (num_frames, height, width, channels)
 #     in uint8 format [0, 255] - to save memory.
 
 #     Args:
@@ -292,7 +296,9 @@ def decode_video_frames_torchvision(
                 break
     except Exception as e:
         print(f"Error loading video frames for {video_path}: {e}")
-        print("Please delete the video file and re-run the dataset.consolidate() function.")
+        print(
+            "Please delete the video file and re-run the dataset.consolidate() function."
+        )
         raise e
 
     if backend == "pyav":
@@ -320,7 +326,9 @@ def decode_video_frames_torchvision(
             f"\nbackend: {backend}"
         )
     except AssertionError as exc:
-        print(f"Video query error: {exc}, query_ts: {query_ts}, loaded_ts: {loaded_ts}, tolerance_s: {tolerance_s}")
+        print(
+            f"Video query error: {exc}, query_ts: {query_ts}, loaded_ts: {loaded_ts}, tolerance_s: {tolerance_s}"
+        )
         # return None
 
     # get closest frames to the query timestamps
@@ -335,6 +343,7 @@ def decode_video_frames_torchvision(
 
     assert len(timestamps) == len(closest_frames)
     return closest_frames
+
 
 def decode_video_frames_decord(
     video_path: Path | str,
@@ -375,14 +384,14 @@ def decode_video_frames_decord(
         vr = VideoReader(str(video_path), ctx=ctx)
     except Exception as e:
         raise RuntimeError(f"Failed to load video {video_path} with error: {str(e)}")
-    
+
     # Get total number of frames
     num_frames = len(vr)
-    
+
     # Get timestamps for all frames - returns (N,2) array of (start_time, end_time)
     frame_ts = vr.get_frame_timestamp(range(num_frames))
     loaded_ts = []
-    
+
     # Find closest frame indices for requested timestamps
     indices = []
     for ts in timestamps:
@@ -392,7 +401,7 @@ def decode_video_frames_decord(
         dist = np.abs(frame_mid_ts - ts)
         idx = int(np.argmin(dist))  # Convert to int for indexing
         min_dist = float(dist[idx])  # Convert to float for comparison
-        
+
         if min_dist > tolerance_s:
             raise ValueError(
                 f"One or several query timestamps unexpectedly violate the tolerance ({min_dist} > {tolerance_s})."
@@ -400,15 +409,17 @@ def decode_video_frames_decord(
                 "This might be due to synchronization issues with timestamps during data collection."
                 "To be safe, we advise to ignore this item during training."
                 f"\nqueried timestamp: {ts}"
-                f"\nclosest frame time range: [{frame_ts[idx,0]:.4f}, {frame_ts[idx,1]:.4f}]"
+                f"\nclosest frame time range: [{frame_ts[idx, 0]:.4f}, {frame_ts[idx, 1]:.4f}]"
                 f"\nvideo: {video_path}"
             )
-            
+
         indices.append(idx)
         loaded_ts.append(frame_mid_ts[idx])
-        
+
         if log_loaded_timestamps:
-            logging.info(f"Frame loaded at timestamp range: [{frame_ts[idx,0]:.4f}, {frame_ts[idx,1]:.4f}]")
+            logging.info(
+                f"Frame loaded at timestamp range: [{frame_ts[idx, 0]:.4f}, {frame_ts[idx, 1]:.4f}]"
+            )
 
     try:
         # Load the frames at selected indices efficiently using get_batch
@@ -422,16 +433,19 @@ def decode_video_frames_decord(
         else:
             frames = torch.from_numpy(frames.asnumpy()).float() / 255.0
             frames = frames.permute(0, 3, 1, 2).contiguous()
-            
+
         return frames
-        
+
     except Exception as e:
         print(f"Error decoding video {video_path}: {e}")
         # Fallback to CPU decoding if GPU fails
         if device.lower() == "gpu":
             print("Falling back to CPU decoding...")
-            return decode_video_frames_decord(video_path, timestamps, tolerance_s, device="cpu")
+            return decode_video_frames_decord(
+                video_path, timestamps, tolerance_s, device="cpu"
+            )
         raise
+
 
 def decode_video_frames_torchcodec(
     video_path: Path | str,
@@ -507,6 +521,7 @@ def decode_video_frames_torchcodec(
     assert len(timestamps) == len(closest_frames)
     return closest_frames
 
+
 def encode_video_frames(
     imgs_dir: Path | str,
     video_path: Path | str,
@@ -562,15 +577,67 @@ def encode_video_frames(
         )
 
 
+def encode_video_frames_imageio(
+    imgs_dir: Path | str,
+    video_path: Path | str,
+    fps: int,
+    overwrite: bool = False,
+) -> bool:
+    """Encodes a sequence of images into a video file using ImageIO.
+
+    Args:
+        imgs_dir: Directory containing the image frames
+        video_path: Output path for the video file
+        fps: Frames per second for the output video
+        overwrite: Whether to overwrite existing video file
+    """
+    import glob
+    import imageio.v3 as iio
+
+    video_path = Path(video_path)
+    imgs_dir = Path(imgs_dir)
+
+    # Create output directory if needed
+    video_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Check if file exists and overwrite flag
+    if video_path.exists() and not overwrite:
+        raise FileExistsError(
+            f"Video file {video_path} already exists and overwrite=False"
+        )
+
+    # Get list of image files
+    image_files = sorted(glob.glob(str(imgs_dir / "frame_*.jpg")))
+    if not image_files:
+        raise ValueError(f"No frame_*.jpg files found in {imgs_dir}")
+
+    # Encode video
+    frames_array = []
+    for image_file in image_files:
+        frame = iio.imread(image_file)
+        frames_array.append(frame)
+
+    iio.imwrite(
+        str(video_path),
+        frames_array,
+        plugin="pyav",
+        fps=fps,
+        codec="libx264",
+    )
+    if not video_path.exists():
+        raise OSError(f"Video encoding did not work. File not found: {video_path}")
+    return True
+
+
 def encode_video_frames_cv2(
     imgs_dir: Path | str,
     video_path: Path | str,
     fps: int,
     overwrite: bool = False,
     **kwargs,
-) -> None:
+) -> bool:
     """Encodes a sequence of images into a video file using OpenCV.
-    
+
     Args:
         imgs_dir: Directory containing the image frames
         video_path: Output path for the video file
@@ -579,37 +646,34 @@ def encode_video_frames_cv2(
     """
     import cv2
     import glob
-    
+
     video_path = Path(video_path)
     imgs_dir = Path(imgs_dir)
-    
+
     # Create output directory if needed
     video_path.parent.mkdir(parents=True, exist_ok=True)
-    
+
     # Check if file exists and overwrite flag
     if video_path.exists() and not overwrite:
-        raise FileExistsError(f"Video file {video_path} already exists and overwrite=False")
-        
+        raise FileExistsError(
+            f"Video file {video_path} already exists and overwrite=False"
+        )
+
     # Get list of image files
     image_files = sorted(glob.glob(str(imgs_dir / "frame_*.jpg")))
     if not image_files:
         raise ValueError(f"No frame_*.jpg files found in {imgs_dir}")
-    
+
     # Read first image to get dimensions
     frame = cv2.imread(image_files[0])
     if frame is None:
         raise ValueError(f"Could not read image file: {image_files[0]}")
     height, width = frame.shape[:2]
-    
+
     # Initialize video writer with H.264 codec
-    fourcc = cv2.VideoWriter_fourcc(*'mp4v')  # MP4 codec
-    out = cv2.VideoWriter(
-        str(video_path),
-        fourcc,
-        fps,
-        (width, height)
-    )
-    
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")  # MP4 codec
+    out = cv2.VideoWriter(str(video_path), fourcc, fps, (width, height))
+
     try:
         # Write frames
         for image_file in image_files:
@@ -617,16 +681,15 @@ def encode_video_frames_cv2(
             if frame is None:
                 raise ValueError(f"Could not read image file: {image_file}")
             out.write(frame)
-            
+
     finally:
         # Make sure to release the VideoWriter
         out.release()
-        
+
     if not video_path.exists():
-        raise OSError(
-            f"Video encoding did not work. File not found: {video_path}"
-        )
+        raise OSError(f"Video encoding did not work. File not found: {video_path}")
     return True
+
 
 @dataclass
 class VideoFrame:
@@ -673,7 +736,9 @@ def get_audio_info(video_path: Path | str) -> dict:
         "json",
         str(video_path),
     ]
-    result = subprocess.run(ffprobe_audio_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = subprocess.run(
+        ffprobe_audio_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     if result.returncode != 0:
         raise RuntimeError(f"Error running ffprobe: {result.stderr}")
 
@@ -687,7 +752,9 @@ def get_audio_info(video_path: Path | str) -> dict:
         "has_audio": True,
         "audio.channels": audio_stream_info.get("channels", None),
         "audio.codec": audio_stream_info.get("codec_name", None),
-        "audio.bit_rate": int(audio_stream_info["bit_rate"]) if audio_stream_info.get("bit_rate") else None,
+        "audio.bit_rate": int(audio_stream_info["bit_rate"])
+        if audio_stream_info.get("bit_rate")
+        else None,
         "audio.sample_rate": int(audio_stream_info["sample_rate"])
         if audio_stream_info.get("sample_rate")
         else None,
@@ -709,7 +776,9 @@ def get_video_info(video_path: Path | str) -> dict:
         "json",
         str(video_path),
     ]
-    result = subprocess.run(ffprobe_video_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    result = subprocess.run(
+        ffprobe_video_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     if result.returncode != 0:
         raise RuntimeError(f"Error running ffprobe: {result.stderr}")
 
