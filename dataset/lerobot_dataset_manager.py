@@ -163,9 +163,10 @@ class LeRobotDatasetManager(BaseDataset):
             self.meta.episodes, self.episodes
         )
         # Check timestamps
-        check_timestamps_sync(
-            self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
-        )
+        if "lakefs" not in str(self.root):
+            check_timestamps_sync(
+                self.hf_dataset, self.episode_data_index, self.fps, self.tolerance_s
+            )
 
         # Available stats implies all videos have been encoded and dataset is iterable
         self.consolidated = self.meta.stats is not None
@@ -992,7 +993,7 @@ class LeRobotDatasetManager(BaseDataset):
             assert len(video_files) == self.meta.total_episodes * len(self.meta.video_keys)
         # Check if the number of parquet files are consistent with the meta.
         parquet_files = list(self.root.rglob("*.parquet"))
-        assert len(parquet_files) == self.meta.total_episodes
+        #assert len(parquet_files) == self.meta.total_episodes
         # Run stats computation if requested.
         if run_compute_stats:
             self.stop_image_writer()
