@@ -621,19 +621,22 @@ class RepackDictTransform(DataTransform):
     def __call__(
         self,
         data: Dict[str, np.ndarray | torch.Tensor],
+        *,
         eval_mode: bool = False,
         **kwargs,
     ) -> Dict[str, Any]:
         output = {}
         popped_data_backup = {}  # In case a key is needed multiple times.
         for output_key, pattern in self.pattern.items():
-            if eval_mode and output_key.startswith(ACTION_PREFIX):
-                # TODO: This is a hack. need to change to using tolerant_missing_keys.
-                continue
             if isinstance(pattern, str):
                 # The case of mapping a single key to a single key.
                 if pattern not in popped_data_backup:
                     # This is a hack to avoid popping the same key multiple times.
+                    if pattern not in data:
+                        if not self.tolerant_missing_keys:
+                            raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
+                        else:
+                            continue
                     popped_data_backup[pattern] = data.pop(pattern)
                 output[output_key] = copy.deepcopy(popped_data_backup[pattern])
                 continue

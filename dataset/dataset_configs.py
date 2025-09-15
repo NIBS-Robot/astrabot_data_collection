@@ -178,9 +178,9 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         # TODO: We should support different postprocess for different datasets.
         datasets_instances = []
         for dataset_config in self.datasets:
-            logging.info(
-                colored(f"Building dataset: {dataset_config.root}", "blue", attrs=["bold"])
-            )
+            # log_on_main_process(
+            #     colored(f"Building dataset: {dataset_config.root}", "blue", attrs=["bold"])
+            # )
             dataset_instance = dataset_config.build(
                 robot_setup_config=robot_setup_config,
                 policy_config=policy_config,
