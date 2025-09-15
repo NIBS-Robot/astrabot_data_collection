@@ -26,9 +26,14 @@ class XarmGripperRobotControl(XarmRobotControl):
         is_gripper_enabled: bool = True
     ):
         super().__init__(xarm_ip, is_radian)
-        self.last_gripper_position = 850.  # Assume the gripper is open.
-        self.max_gripper_position = 850
-        self.is_gripper_enabled = is_gripper_enabled
+        if xarm_ip != "192.168.10.241": # check if the xarm is mounted with the G2 Gripper
+            self.last_gripper_position = 850.  # Assume the gripper is open.
+            self.max_gripper_position = 850
+            self.is_gripper_enabled = is_gripper_enabled
+        else:
+            self.last_gripper_position = 84
+            self.max_gripper_position = 84
+            self.is_gripper_enabled = is_gripper_enabled
     
     def activation(self):
         super().activation()  # Activate xarm.
@@ -73,8 +78,10 @@ class XarmGripperRobotControl(XarmRobotControl):
         super().step(action[:6])
         if self.is_gripper_enabled:
             gripper_position = int(self.max_gripper_position - self.max_gripper_position * action[6])  # The gripper api take in int position in [0, 110].
-            # print("Gripper raw action: {}, {}".format(action[6], gripper_position))
-            self.arm.set_gripper_position(gripper_position)
+            if self.xarm_ip != "192.168.10.241": # check if the xarm is mounted with the G2 Gripper
+                self.arm.set_gripper_position(gripper_position)
+            else:
+                self.arm.set_gripper_g2_position(gripper_position, wait=False, speed=225, force=80)
         # info = self.arm.get_gripper_position()[1]
         # self.last_gripper_position = info # Get the actual gripper position.
 
@@ -87,7 +94,11 @@ class XarmGripperRobotControl(XarmRobotControl):
         """
         state = super().get_state()  # Get xarm state.
         if self.is_gripper_enabled:
-            info = self.arm.get_gripper_position()[1]
+            if self.xarm_ip != "192.168.10.241": # check if the xarm is mounted with the G2 Gripper
+                info = self.arm.get_gripper_position()[1]
+            else:
+                info = self.arm.get_gripper_g2_position()[1]
+                print("Gripper position: ", info)
             self.last_gripper_position = info  # Get the actual gripper position.
             state["gripper_position"] = np.array([self.last_gripper_position])
         return state
