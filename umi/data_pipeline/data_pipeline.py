@@ -47,11 +47,11 @@ class UmiDataPipelineConfig:
         if info.get("post_process", False) and not self.force_reprocess:
             self.if_data_was_processed = True
             raise AssertionError(
-                f"Data was already processed. Use force_reprocess=True to override."
+"Data was already processed. Use force_reprocess=True to override."
             )
         else:
             self.if_data_was_processed = False
-            logging.info(f"Data was not processed.")
+            logging.info("Data was not processed.")
 
         # check if parquet files exist
         if not self.parquet_files:
@@ -169,9 +169,16 @@ class UmiDataPipeline:
                 first_9_elements = [comp[0] for comp in action_components]
                 width_series = pd.Series([comp[1] for comp in action_components])
 
-                # Process 1: Keep first 9 elements unchanged, process width (multiply by 4, clip, denormalize)
-                processed_width_1 = np.clip(width_series * 4, 0, 1)
-                denormalized_width_1 = 87 - processed_width_1 * 87
+                # Process 1: Keep first 9 elements unchanged, process width (normalize from [0.5,1] to [0,1], then denormalize to [0,110])
+                # Assuming width_series is in range [0.5, 1], normalize to [0, 1] then reverse: smaller width = higher value (more gripping)
+                normalized_width_1 = np.clip((width_series - 0.5) * 2, 0, 1)
+                denormalized_width_1 = normalized_width_1 * 110
+                
+                # Debug: Log the observation processing
+                if len(width_series) > 0:
+                    logging.debug(f"Observation processing - Original width (first 5): {width_series.head().tolist()}")
+                    logging.debug(f"Observation processing - Normalized width (first 5): {normalized_width_1.head().tolist()}")
+                    logging.debug(f"Observation processing - Denormalized width (first 5): {denormalized_width_1.head().tolist()}")
 
                 # Combine first 9 elements with processed width for out_column1
                 out_column1_data = []
@@ -227,8 +234,8 @@ class UmiDataPipeline:
                     df[out_column2] = [[0.0] * 9] * n
 
                 # Process 3: Shift entire action_right forward by forward_frames
-                # Binary classification for gripper: >0.1 -> 1.0, else -> 0.0
-                processed_width_3 = (width_series > 0.1).astype(float)
+                # Binary classification for gripper: <=0.75 -> 1.0 (gripping), else -> 0.0 (open)
+                processed_width_3 = (width_series <= 0.75).astype(float)
 
                 # Debug: Log original vs processed width for first few entries
                 if len(processed_width_3) > 0:
@@ -237,7 +244,7 @@ class UmiDataPipeline:
                         f"Original width (first 5): {width_series.head().tolist()}"
                     )
                     logging.debug(
-                        f"Processed width (first 5): {processed_width_3.head().tolist()}"
+                        f"Binary width (first 5): {processed_width_3.head().tolist()}"
                     )
 
                 # Create DataFrame for easier shifting of all components
@@ -287,7 +294,7 @@ class UmiDataPipeline:
             except Exception as e:
                 logging.error(f"Error processing {parquet_file.name}: {e}")
 
-        logging.info(f"Adding post_process key to info.json")
+        logging.info("Adding post_process key to info.json")
 
         # Add feature information to info.json for both output columns
         self._add_feature_to_info(out_column1, shape=[10])
@@ -371,9 +378,9 @@ if __name__ == "__main__":
 
     config = UmiDataPipelineConfig(
         data_path=Path(
-            "/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/UMI_300_2025-08-13-test"
+            "/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/UMI_100_2025-09-08-test"
         ),
-        output_path=Path(""),  # Will use same path as input for in-place processing
+        output_path=Path("/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/UMI_100_2025-09-08-test"),  # Will use same path as input for in-place processing
         force_reprocess=True,
         process_config=process_config,
     )
