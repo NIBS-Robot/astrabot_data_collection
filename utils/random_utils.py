@@ -154,8 +154,13 @@ def set_rng_state(random_state_dict: dict[str, Any]):
         torch.cuda.random.set_rng_state(random_state_dict["torch_cuda_random_state"])
 
 
-def set_seed(seed) -> None:
+def set_seed(seed, local_rank: int = 0) -> None:
     """Set seed for reproducibility."""
+    seed = seed + local_rank
+    if seed < 0 or seed > 2**32 - 1:
+        raise ValueError(
+            f"Seed {seed} is invalid. It must be on [0; 2^32 - 1]"
+        )
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -164,7 +169,7 @@ def set_seed(seed) -> None:
 
 
 @contextmanager
-def seeded_context(seed: int) -> Generator[None, None, None]:
+def seeded_context(seed: int, local_rank: int = 0) -> Generator[None, None, None]:
     """Set the seed when entering a context, and restore the prior random state at exit.
 
     Example usage:
@@ -177,6 +182,6 @@ def seeded_context(seed: int) -> Generator[None, None, None]:
     ```
     """
     random_state_dict = get_rng_state()
-    set_seed(seed)
+    set_seed(seed, local_rank)
     yield None
     set_rng_state(random_state_dict)

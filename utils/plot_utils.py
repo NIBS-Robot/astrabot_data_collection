@@ -72,9 +72,10 @@ def plot_2d_translation(
     axs[2].legend()
     axs[2].set_title("Traj on z-x plane {}".format(step))
     fig.tight_layout()
-    if not os.path.exists(output_dir):
-        os.makedirs(output_dir)
-    fig.savefig(os.path.join(output_dir, "plot_sampled_traj_{}.jpg".format(step)))
+    if output_dir is not None:
+        if not os.path.exists(output_dir):
+            os.makedirs(output_dir)
+        fig.savefig(os.path.join(output_dir, "plot_sampled_traj_{}.jpg".format(step)))
     return fig, axs
 
 

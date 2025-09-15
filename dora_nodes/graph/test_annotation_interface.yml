@@ -89,4 +89,4 @@ nodes:
         - mask
         - image_vis
       envs:
-        PIXEL_SIZE: 20  # Size of the mask square
+        PIXEL_SIZE: 10  # Size of the mask square
