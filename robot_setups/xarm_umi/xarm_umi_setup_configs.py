@@ -29,15 +29,11 @@ CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learn
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiConfig,
-    XarmUmiGripperObsConfig,
-    XarmUmiDualGripperObsConfig,
-    XarmUmiTestConfig,
+    XarmUmiDualConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
-    XarmUmiGripperObsDataCfg,
-    XarmUmiDualGripperObsDataCfg,
-    XarmUmiTestDataCfg,
+    XarmUmiDualDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
@@ -48,45 +44,41 @@ from dataclasses import dataclass, field
 @dataclass
 class XarmUmiSetupConfig(RobotSetupConfig):
     """
-    The task config for UMI collection
+    The task config for UMI collection with single gripper observation.
     """
 
     robot: RobotConfig = field(default_factory=XarmUmiConfig)
     data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
 
 
-@RobotSetupConfig.register_subclass("xarm_umi_gripper_obs")
+@RobotSetupConfig.register_subclass("xarm_umi_dual")
 @dataclass
-class XarmUmiGripperObsSetupConfig(RobotSetupConfig):
-    """
-    The task config for UMI collection with single gripper observation.
-    """
-
-    robot: RobotConfig = field(default_factory=XarmUmiGripperObsConfig)
-    data_transform: DataTransformConfig = field(
-        default_factory=XarmUmiGripperObsDataCfg
-    )
-
-
-@RobotSetupConfig.register_subclass("xarm_umi_dual_gripper_obs")
-@dataclass
-class XarmUmiDualGripperObsSetupConfig(RobotSetupConfig):
+class XarmUmiDualSetupConfig(RobotSetupConfig):
     """
     The task config for UMI collection with dual gripper observation.
     """
 
-    robot: RobotConfig = field(default_factory=XarmUmiDualGripperObsConfig)
-    data_transform: DataTransformConfig = field(
-        default_factory=XarmUmiDualGripperObsDataCfg
-    )
+    robot: RobotConfig = field(default_factory=XarmUmiDualConfig)
+    data_transform: DataTransformConfig = field(default_factory=XarmUmiDualDataCfg)
 
 
-@RobotSetupConfig.register_subclass("xarm_umi_test")
-@dataclass
-class XarmUmiTestSetupConfig(RobotSetupConfig):
-    """
-    The task config for UMI collection with test observation.
-    """
+# @RobotSetupConfig.register_subclass("xarm_umi")
+# @dataclass
+# class XarmUmiSetupConfig(RobotSetupConfig):
+#     """
+#     The task config for UMI collection
+#     """
 
-    robot: RobotConfig = field(default_factory=XarmUmiTestConfig)
-    data_transform: DataTransformConfig = field(default_factory=XarmUmiTestDataCfg)
+#     robot: RobotConfig = field(default_factory=XarmUmiConfig)
+#     data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
+
+
+# @RobotSetupConfig.register_subclass("xarm_umi_test")
+# @dataclass
+# class XarmUmiTestSetupConfig(RobotSetupConfig):
+#     """
+#     The task config for UMI collection with test observation.
+#     """
+
+#     robot: RobotConfig = field(default_factory=XarmUmiTestConfig)
+#     data_transform: DataTransformConfig = field(default_factory=XarmUmiTestDataCfg)

@@ -26,42 +26,6 @@ from robot_common.data_types import ActionType
 @dataclass(frozen=True)
 class XarmUmiConfig(RobotConfig):
     """
-    Single UMI gripper.
-    """
-
-    # UMI has only visual observation.
-    _obs_features: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
-        }
-    )
-
-    # Desired action input to robot.
-    _actions: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
-                dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.QUAT,
-                shape=(8,),
-                fps=200,
-            )
-        }
-    )
-
-    # The mapping of the action to the pose to calculate the relative action.
-    action_relative_to_pose: dict[str, str] = field(
-        default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
-        }
-    )
-
-
-@RobotConfig.register_subclass("xarm_umi_gripper_obs")
-@dataclass(frozen=True)
-class XarmUmiGripperObsConfig(RobotConfig):
-    """
     Single UMI gripper with umi gripper as observation.
     """
 
@@ -100,18 +64,18 @@ class XarmUmiGripperObsConfig(RobotConfig):
     )
 
 
-@RobotConfig.register_subclass("xarm_umi_dual_gripper_obs")
+@RobotConfig.register_subclass("xarm_umi_dual")
 @dataclass(frozen=True)
-class XarmUmiDualGripperObsConfig(RobotConfig):
+class XarmUmiDualConfig(RobotConfig):
     """
     Dual UMI gripper with umi gripper as observation.
     """
 
-    mode: str = field(default="umi")  # ["umi", "robot"]
+    mode: str = field(default="data_collection")  # ["data_collection", "deploy"]
 
     def __post_init__(self):
         # Set _obs_features based on mode
-        if self.mode == "umi":
+        if self.mode == "data_collection":
             obs_features = {
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
                     dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
@@ -120,7 +84,7 @@ class XarmUmiDualGripperObsConfig(RobotConfig):
                     dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
                 ),
             }
-        elif self.mode == "robot":
+        elif self.mode == "deploy":
             obs_features = {
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
                     dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
@@ -136,7 +100,9 @@ class XarmUmiDualGripperObsConfig(RobotConfig):
                 ),
             }
         else:
-            raise ValueError(f"Invalid mode: {self.mode}. Must be 'umi' or 'robot'")
+            raise ValueError(
+                f"Invalid mode: {self.mode}. Must be 'data_collection' or 'deploy'"
+            )
 
         # Use object.__setattr__ to bypass frozen dataclass restriction
         object.__setattr__(self, "_obs_features", obs_features)
@@ -168,37 +134,73 @@ class XarmUmiDualGripperObsConfig(RobotConfig):
     )
 
 
-@RobotConfig.register_subclass("xarm_umi_test")
-@dataclass(frozen=True)
-class XarmUmiTestConfig(RobotConfig):
-    """
-    Single UMI gripper.
-    """
+# @RobotConfig.register_subclass("xarm_umi")
+# @dataclass(frozen=True)
+# class XarmUmiConfig(RobotConfig):
+#     """
+#     Single UMI gripper.
+#     """
 
-    # UMI has only visual observation.
-    _obs_features: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
-                dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
-            ),
-        }
-    )
+#     # UMI has only visual observation.
+#     _obs_features: dict[str, PolicyFeatureMeta] = field(
+#         default_factory=lambda: {
+#             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+#                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+#             ),
+#         }
+#     )
 
-    # Desired action input to robot.
-    _actions: dict[str, PolicyFeatureMeta] = field(
-        default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
-                dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.QUAT,
-                shape=(8,),
-                fps=200,
-            )
-        }
-    )
+#     # Desired action input to robot.
+#     _actions: dict[str, PolicyFeatureMeta] = field(
+#         default_factory=lambda: {
+#             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+#                 dtype=ActionType.POSE_GRIPPER,
+#                 rep=PoseControlRepr.QUAT,
+#                 shape=(8,),
+#                 fps=200,
+#             )
+#         }
+#     )
 
-    # The mapping of the action to the pose to calculate the relative action.
-    action_relative_to_pose: dict[str, str] = field(
-        default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
-        }
-    )
+#     # The mapping of the action to the pose to calculate the relative action.
+#     action_relative_to_pose: dict[str, str] = field(
+#         default_factory=lambda: {
+#             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+#         }
+#     )
+
+
+# @RobotConfig.register_subclass("xarm_umi_test")
+# @dataclass(frozen=True)
+# class XarmUmiTestConfig(RobotConfig):
+#     """
+#     Single UMI gripper.
+#     """
+
+#     # UMI has only visual observation.
+#     _obs_features: dict[str, PolicyFeatureMeta] = field(
+#         default_factory=lambda: {
+#             f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+#                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
+#             ),
+#         }
+#     )
+
+#     # Desired action input to robot.
+#     _actions: dict[str, PolicyFeatureMeta] = field(
+#         default_factory=lambda: {
+#             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+#                 dtype=ActionType.POSE_GRIPPER,
+#                 rep=PoseControlRepr.QUAT,
+#                 shape=(8,),
+#                 fps=200,
+#             )
+#         }
+#     )
+
+#     # The mapping of the action to the pose to calculate the relative action.
+#     action_relative_to_pose: dict[str, str] = field(
+#         default_factory=lambda: {
+#             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+#         }
+#     )
