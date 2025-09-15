@@ -42,7 +42,7 @@ from robot_common.robot_setups.xarm.xarm_setup_configs import (
 
 from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiSetupConfig,
-    XarmUmiGripperObsSetupConfig,
+    # XarmUmiGripperObsSetupConfig,
 )
 
 __all__ = [
@@ -55,5 +55,5 @@ __all__ = [
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
     "XarmUmiSetupConfig",
-    "XarmUmiGripperObsSetupConfig",
+    # "XarmUmiGripperObsSetupConfig",
 ]
