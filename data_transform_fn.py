@@ -11,6 +11,7 @@ Description:
 """
 import copy
 import torch
+import random
 import draccus
 import numpy as np
 from typing import Any
@@ -620,19 +621,22 @@ class RepackDictTransform(DataTransform):
     def __call__(
         self,
         data: Dict[str, np.ndarray | torch.Tensor],
+        *,
         eval_mode: bool = False,
         **kwargs,
     ) -> Dict[str, Any]:
         output = {}
         popped_data_backup = {}  # In case a key is needed multiple times.
         for output_key, pattern in self.pattern.items():
-            if eval_mode and output_key.startswith(ACTION_PREFIX):
-                # TODO: This is a hack. need to change to using tolerant_missing_keys.
-                continue
             if isinstance(pattern, str):
                 # The case of mapping a single key to a single key.
                 if pattern not in popped_data_backup:
                     # This is a hack to avoid popping the same key multiple times.
+                    if pattern not in data:
+                        if not self.tolerant_missing_keys:
+                            raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
+                        else:
+                            continue
                     popped_data_backup[pattern] = data.pop(pattern)
                 output[output_key] = copy.deepcopy(popped_data_backup[pattern])
                 continue
@@ -942,6 +946,40 @@ class ImagePaddingResize(DataTransform):
         return padded_img
 
 
+@DataTransform.register_subclass("image_random_rotation")
+@dataclass(frozen=True)
+class ImageRandomRotation(DataTransform):
+    """
+    Random rotate an image.
+    """
+
+    degrees: tuple[float, float]
+    interpolation: str = "bilinear"
+    fill: float = 0.0
+
+    def __call__(
+        self,
+        img: np.ndarray | torch.Tensor,
+        *,
+        eval_mode: bool = False,
+        **kwargs,
+    ) -> np.ndarray | torch.Tensor:
+        if eval_mode:
+            return img
+        # Randomly sample a float between the two degrees
+        angle = random.uniform(self.degrees[0], self.degrees[1])
+        if abs(angle) > 0.1:
+            return v2.functional.rotate(
+                img,
+                angle,
+                v2.InterpolationMode(self.interpolation),
+                expand=False,
+                fill=self.fill,
+            )
+        else:
+            return img
+
+
 @DataTransform.register_subclass("image_random_crop")
 @dataclass(frozen=True)
 class ImageRandomCrop(DataTransform):
@@ -962,6 +1000,7 @@ class ImageRandomCrop(DataTransform):
     # input_shape: tuple[int, int] | None = None
     output_shape: tuple[int, int] | None = None
     crop_square: bool = False
+    random_crop: bool = True
 
     def __call__(
         self, img: np.ndarray | torch.Tensor, *, eval_mode: bool = False, **kwargs
@@ -973,7 +1012,7 @@ class ImageRandomCrop(DataTransform):
 
         input_shape = tuple(img.shape[-2:])
         # Apply crop based on eval flag
-        if not eval_mode:
+        if not eval_mode and self.random_crop:
             if self.crop_square:
                 # Center crop the image to square.
                 square_side = min(input_shape)
@@ -1014,6 +1053,31 @@ class ImageRandomCrop(DataTransform):
         
         return img
 
+
+@DataTransform.register_subclass("clip_value")
+@dataclass(frozen=True)
+class ClipValueTransform(DataTransform):
+    """
+    Clip the value of the tensor to a given range.
+    """
+    min_value: float
+    max_value: float
+    
+    def __call__(
+        self,
+        data: torch.Tensor | np.ndarray,
+        *,
+        eval_mode: bool = False,
+        **kwargs,
+    ) -> torch.Tensor | np.ndarray:
+        if eval_mode:
+            return data
+        if isinstance(data, torch.Tensor):
+            return torch.clamp(data, self.min_value, self.max_value)
+        elif isinstance(data, np.ndarray):
+            return np.clip(data, self.min_value, self.max_value)
+        else:
+            raise ValueError(f"Unsupported data type: {type(data)}")
 
 # @dataclass(frozen=True)
 # class ImageCroppingResize(DataTransform):

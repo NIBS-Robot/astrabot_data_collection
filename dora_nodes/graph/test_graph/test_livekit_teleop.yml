@@ -136,6 +136,30 @@ nodes:
         - kb_E
         - kb_R
         - kb_F
-
       envs:
         GRIPPER_MODE: 0
+
+
+  # - id: rerun_launcher
+  #   custom:
+  #     source: ../../../../robot_data_collection/node/visualize/rerun_launcher_node.py
+  #     inputs:
+  #       tick: dora/timer/millis/50
+  #     outputs:
+  #       - stop
+  #     envs:
+  #       DASHBOARD_NAME: dora_vis
+  #       RECORDING_ID: dora_vis_id
+
+  # - id: rerun_data_vis
+  #   custom:
+  #     source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
+  #     inputs:
+  #       data: teleop/Action_Head
+  #     envs:
+  #       DASHBOARD_NAME: dora_vis
+  #       RECORDING_ID: dora_vis_id
+  #       DATA_NAME: Action_R
+  #       WITH_GRIPPER: 1
+  #       IS_MM: 0
+  #       IS_BASE: 0
