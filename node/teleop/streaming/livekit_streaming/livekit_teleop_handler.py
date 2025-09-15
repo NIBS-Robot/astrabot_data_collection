@@ -92,8 +92,8 @@ class TeleopFrame:
                 data=data_dict,
             )
         except Exception as e:
+            print(f"Error processing VR data: {e}， using default data")
             print(f"data with error:{data_str}")
-            print(f"Error processing VR data: {e}")
             return cls.default_data(gripper_mode)
 
     @classmethod
@@ -107,8 +107,12 @@ class TeleopFrame:
             if gripper_mode == 0:
                 rjs = np.linalg.norm(data_dict["Axis_RJS"]) > 0.5
                 ljs = np.linalg.norm(data_dict["Axis_LJS"]) > 0.5
-                button_rising_edge_rjs = (rjs != previous_status["Button_RJS"]) and (rjs)
-                button_rising_edge_ljs = (ljs != previous_status["Button_LJS"]) and (ljs)
+                button_rising_edge_rjs = (rjs != previous_status["Button_RJS"]) and (
+                    rjs
+                )
+                button_rising_edge_ljs = (ljs != previous_status["Button_LJS"]) and (
+                    ljs
+                )
 
                 if button_rising_edge_rjs:
                     previous_status["right_gripper_pause_state"] = not previous_status[
@@ -171,7 +175,7 @@ class TeleopFrame:
             sequence=0,
             gripper_mode=gripper_mode,
             data={
-                # Actions: pose + quat + gripper
+                # Actions: pose + quat + gripper (7 + 1 = 8个元素)
                 "Action_R": [
                     0.0,
                     0.0,
@@ -181,7 +185,7 @@ class TeleopFrame:
                     0.0,
                     1.0,
                     0.0,
-                ],  # 3 for pose + 4 for quat + 1 for gripper
+                ],  # 7个pose+quat + 1个gripper
                 "Action_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
                 "Action_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
                 # Buttons: Boolean
@@ -211,22 +215,11 @@ class TeleopFrame:
                 "isSafe_R": False,
                 "isSafe_L": False,
                 "isActive_Head": False,
-                "Pose_to_CalibrationBase_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                "Pose_to_CalibrationBase_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                "Pose_to_CalibrationBase_Head": [
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    0.0,
-                ],
-                # "Function_Calibrate": False,
-                # "Function_CurrentMode": "0",
-                # "Function_EpisodeMarking": "0",
-                # "Function_Exit": False,
+                # Pose_to_CalibrationBase: 7个元素 (从正常数据看是7个)
+                "Pose_to_CalibrationBase_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                "Pose_to_CalibrationBase_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                "Pose_to_CalibrationBase_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                # Function states
                 "Function_JS_DPad_left": 0,
                 "Function_JS_DPad_right": 0,
                 "Signal_Mode": 0,

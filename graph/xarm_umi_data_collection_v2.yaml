@@ -32,8 +32,8 @@ nodes:
   - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: /home/house1/livekit-bridge_v0_0_1
-      # source: /home/qtus-szx/Downloads/livekit-bridge_v0_0_1
+      # source: /home/house1/livekit-bridge_v0_0_1
+      source: /home/qtus-szx/Downloads/livekit-bridge_v0_0_1
       inputs:
         data_boardcast: recorder/data_collection_instruction
       outputs:
@@ -50,7 +50,7 @@ nodes:
 
   - id: teleop
     custom:
-      source: ../node/teleop/teleop_livekit_node.py
+      source: ../node/teleop/teleop_livekit_umi_node.py
       inputs:
         tick: dora/timer/millis/5
         # stop: keyboard/esc
@@ -104,21 +104,21 @@ nodes:
         - Fun_exit
 
 # ================Camera publishers===============
-  - id: left_wrist_camera
-    custom:
-      source: ../../robot_common/dora_nodes/sensors/webcam_node.py
-      inputs:
-        tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
-        # stop: keyboard/esc
-        stop: teleop/Fun_exit
-      outputs:
-        - image
-      envs:
-        CAMERA_ID: 0
-        IMAGE_WIDTH: 640
-        IMAGE_HEIGHT: 480
-        FPS: 60
-        VISUALIZE: 1
+  # - id: left_wrist_camera
+  #   custom:
+  #     source: ../../robot_common/dora_nodes/sensors/webcam_node.py
+  #     inputs:
+  #       tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
+  #       # stop: keyboard/esc
+  #       stop: teleop/Fun_exit
+  #     outputs:
+  #       - image
+  #     envs:
+  #       CAMERA_ID: 0
+  #       IMAGE_WIDTH: 640
+  #       IMAGE_HEIGHT: 480
+  #       FPS: 60
+  #       VISUALIZE: 1
 
   - id: right_wrist_camera
     custom:
@@ -130,7 +130,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 4
+        CAMERA_ID: 0
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -152,7 +152,7 @@ nodes:
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_right
-        GRIPPER_DEBUG_MODE: 1  # Optional: enable for debugging
+        GRIPPER_DEBUG_MODE: 0  # Optional: enable for debugging
 
 # ================Data recorder===============
   - id: data_buffer
