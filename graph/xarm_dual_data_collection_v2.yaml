@@ -296,10 +296,8 @@ nodes:
         USE_DEPTH: 1
         TASK_ID: xarm_dual:restaurant_packing
         FPS: 30
-        # LakeFS configuration
-        LAKEFS_ACCESS_KEY_ID: AKIAJHQUK2SQ6CSZ5HJQ
-        LAKEFS_SECRET_ACCESS_KEY: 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
-        LAKEFS_ENDPOINT_URL: http://lakefs.tail44e147.ts.net:8000
+        # Vault configuration for LakeFS credentials
+        VAULT_ADDR: http://your-vault-server:8200
         LIVE_UPLOAD: 1
 
   - id: keyboard

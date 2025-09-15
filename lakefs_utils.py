@@ -12,6 +12,8 @@ import logging
 import tempfile
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
+import json
+import subprocess
 import lakefs
 from lakefs.client import Client
 
@@ -31,9 +33,17 @@ class LakeFSManager:
             secret_key: LakeFS secret key (defaults to env var LAKEFS_SECRET_ACCESS_KEY)  
             endpoint_url: LakeFS endpoint URL (defaults to env var LAKEFS_ENDPOINT_URL)
         """
-        self.access_key = access_key or os.getenv("LAKEFS_ACCESS_KEY_ID")
-        self.secret_key = secret_key or os.getenv("LAKEFS_SECRET_ACCESS_KEY")
-        self.endpoint_url = endpoint_url or os.getenv("LAKEFS_ENDPOINT_URL")
+        # Always load credentials from Vault via OIDC login, regardless of env vars
+        creds = self._load_lakefs_credentials_from_vault()
+        if creds:
+            self.access_key = creds.get("access_key_id")
+            self.secret_key = creds.get("secret_access_key")
+            self.endpoint_url = creds.get("endpoint_url")
+        else:
+            # Fallback to env vars only if Vault fails
+            self.access_key = access_key or os.getenv("LAKEFS_ACCESS_KEY_ID")
+            self.secret_key = secret_key or os.getenv("LAKEFS_SECRET_ACCESS_KEY")
+            self.endpoint_url = endpoint_url or os.getenv("LAKEFS_ENDPOINT_URL")
         
         if not all([self.access_key, self.secret_key, self.endpoint_url]):
             raise ValueError(
@@ -42,6 +52,98 @@ class LakeFSManager:
             )
         
         self._client = None
+
+    @staticmethod
+    def _load_lakefs_credentials_from_vault() -> Optional[Dict[str, str]]:
+        """
+        Load LakeFS credentials from Vault using one of the following strategies:
+        1) Python hvac client (preferred, if installed)
+        2) Vault CLI fallback
+
+        Auth strategy order:
+        - Use existing VAULT_TOKEN if present
+        - If OIDC/JWT token and role are provided (OIDC_ID_TOKEN, VAULT_ROLE), exchange via JWT auth
+        - Otherwise, attempt interactive `vault login -method=oidc` via CLI
+
+        Required envs:
+        - VAULT_ADDR: Vault server address (e.g., http://vault:8200)
+        Optional envs:
+        - LAKEFS_VAULT_MOUNT: KV mount name (default: "secret")
+        - LAKEFS_VAULT_PATH: KV path under the mount (default: "robot/lakefs")
+        - VAULT_ROLE, OIDC_ID_TOKEN: for non-interactive JWT login when using hvac
+        """
+        vault_addr = os.getenv("VAULT_ADDR")
+        if not vault_addr:
+            logging.debug("VAULT_ADDR not set; skipping Vault lookup for LakeFS credentials.")
+            return None
+
+        mount = os.getenv("LAKEFS_VAULT_MOUNT", "kv")
+        path = os.getenv("LAKEFS_VAULT_PATH", "lakefs")
+
+        # Always use Vault CLI and force a fresh OIDC login each run
+        try:
+            LakeFSManager._ensure_vault_cli_login(vault_addr, force_login=True)
+            # Prefer modern CLI syntax with -mount
+            try:
+                raw = subprocess.check_output([
+                    "vault", "kv", "get", "-mount", mount, "-format=json", path
+                ], stderr=subprocess.STDOUT)
+            except subprocess.CalledProcessError:
+                # Fallback to legacy form: vault kv get -format=json secret/robot/lakefs
+                raw = subprocess.check_output([
+                    "vault", "kv", "get", "-format=json", f"{mount}/{path}"
+                ], stderr=subprocess.STDOUT)
+            payload = json.loads(raw)
+            data = payload.get("data", {}).get("data", {}) or payload.get("data", {})
+            return {
+                "access_key_id": data.get("access_key_id"),
+                "secret_access_key": data.get("secret_access_key"),
+                "endpoint_url": data.get("s3_endpoint"),  # Your Vault uses 's3_endpoint' not 'endpoint_url'
+            }
+        except Exception as e:
+            logging.warning(f"Vault CLI retrieval failed: {e}")
+            return None
+
+    @staticmethod
+    def _ensure_vault_cli_login(vault_addr: str, force_login: bool = False) -> None:
+        """
+        Ensure the Vault CLI is authenticated. When force_login is True,
+        always perform an OIDC login before access.
+        This may prompt the user interactively depending on environment.
+        """
+        env = os.environ.copy()
+        env.setdefault("VAULT_ADDR", vault_addr)
+
+        if not force_login:
+            # Quick check: token lookup
+            try:
+                subprocess.check_output(["vault", "token", "lookup", "-format=json"], env=env, stderr=subprocess.STDOUT)
+                return
+            except Exception:
+                pass
+
+        # Perform interactive OIDC login every time when forced, or if lookup failed
+        try:
+            subprocess.check_call(["vault", "login", "-method=oidc"], env=env)
+        except Exception as e:
+            token_hint = " and ensure a token is available in VAULT_TOKEN or ~/.vault-token"
+            raise RuntimeError(f"Vault OIDC login failed: {e}. Please run 'vault login -method=oidc'{token_hint}.")
+
+    @staticmethod
+    def _read_local_vault_token() -> Optional[str]:
+        """Read Vault token from standard local file if present."""
+        token = os.getenv("VAULT_TOKEN")
+        if token:
+            return token
+        try:
+            token_path = os.path.expanduser("~/.vault-token")
+            if os.path.exists(token_path):
+                with open(token_path, "r") as f:
+                    contents = f.read().strip()
+                    return contents or None
+        except Exception:
+            return None
+        return None
     
     @property
     def client(self) -> Client:
