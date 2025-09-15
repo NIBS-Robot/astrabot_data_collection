@@ -218,7 +218,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_orange.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_hamburger_orange_zebra.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
 
   # ================Data recorder===============
@@ -287,7 +287,7 @@ nodes:
         # Local resume path (commented out when using LakeFS)
         #RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/Packing_stage2_quality
         ROBOT_TYPE: xarm_dual
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_orange.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_hamburger_orange_zebra.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
