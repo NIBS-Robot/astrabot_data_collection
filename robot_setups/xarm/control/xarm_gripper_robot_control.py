@@ -26,12 +26,13 @@ class XarmGripperRobotControl(XarmRobotControl):
         is_gripper_enabled: bool = True
     ):
         super().__init__(xarm_ip, is_radian)
+        self.xarm_ip = xarm_ip
         if xarm_ip != "192.168.10.241": # check if the xarm is mounted with the G2 Gripper
             self.last_gripper_position = 850.  # Assume the gripper is open.
             self.max_gripper_position = 850
             self.is_gripper_enabled = is_gripper_enabled
         else:
-            self.last_gripper_position = 84
+            self.last_gripper_position = 850
             self.max_gripper_position = 84
             self.is_gripper_enabled = is_gripper_enabled
     
@@ -47,7 +48,10 @@ class XarmGripperRobotControl(XarmRobotControl):
     def reset(self):
         super().reset()
         if self.is_gripper_enabled:
-            self.arm.set_gripper_position(self.max_gripper_position)
+            if self.xarm_ip != "192.168.10.241": # check if the xarm is mounted with the G2 Gripper
+                self.arm.set_gripper_position(self.max_gripper_position)
+            else:
+                self.arm.set_gripper_g2_position(self.max_gripper_position, wait=False, speed=225, force=80)
 
     def close(self):
         super().close()
@@ -96,9 +100,11 @@ class XarmGripperRobotControl(XarmRobotControl):
         if self.is_gripper_enabled:
             if self.xarm_ip != "192.168.10.241": # check if the xarm is mounted with the G2 Gripper
                 info = self.arm.get_gripper_position()[1]
+                self.last_gripper_position = info  # Get the actual gripper position.
             else:
                 info = self.arm.get_gripper_g2_position()[1]
-                print("Gripper position: ", info)
-            self.last_gripper_position = info  # Get the actual gripper position.
+                self.last_gripper_position = int(info/self.max_gripper_position * 850)  # Get the actual gripper position.
+                #self.last_gripper_position = int(info*10)
+                print("Gripper position: ", self.last_gripper_position)
             state["gripper_position"] = np.array([self.last_gripper_position])
         return state
