@@ -21,7 +21,8 @@ from robot_common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 from robot_common.data_transform_utils import convert_feature_meta_to_lerobot_features
 from enum import Enum
-
+import lakefs
+from robot_data_collection.lakefs_utils import is_lakefs_path
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {
@@ -205,18 +206,26 @@ class LeRobotDatasetRecorder:
         assert skill_library_path is not None
         self.skill_library_path = skill_library_path
 
-        if root is not None and os.path.exists(root):
+        if root is not None and (os.path.exists(root) or is_lakefs_path(root)):
             # Resuming from a previous dataset.
-            self.root = Path(root)
+            print(f"[{self.robot_type}_recorder] Resuming from: {root}")
+            # Don't convert LakeFS paths to Path objects as it corrupts the URL format
+            if is_lakefs_path(root):
+                self.root = root  # Keep as string for LakeFS paths
+            else:
+                self.root = Path(root)  # Convert to Path for local paths
+            # For LakeFS paths, we need local_files_only=False to enable resume
+            local_files_only = not is_lakefs_path(root)
             self.dataset = LeRobotDatasetManager(
                 repo_id,
                 self.root,
-                local_files_only=True,
+                local_files_only=local_files_only,
                 tolerance_s=1e-3,
                 debug_sampling=True,
                 video_encode_method=self.video_encode_method,
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
+                task_id=self.task_id,
                 live_upload=live_upload,
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
@@ -246,6 +255,7 @@ class LeRobotDatasetRecorder:
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
                 dora_graph_path=self.dora_graph_path,  # Udpate: Graph logging.
+                task_id=self.task_id,
                 live_upload=live_upload,
             )
             # - if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
