@@ -32,41 +32,6 @@ dataset_router = APIRouter(prefix="/api/v1", tags=["Dataset"])
 logger = logging.getLogger(__name__)
 
 
-# DEPRECATED
-# @dataset_router.get("/datasets", response_model=List[str])
-# async def get_available_datasets(
-#     filter_path: str = Query(None, description="Filter datasets by path substring"),
-# ):
-#     """
-#     Get all available dataset paths.
-
-#     Optionally filter results by providing a filter_path parameter.
-#     Returns a list of available dataset paths.
-
-#     Warning: this method is slow and should not be used in production.
-#     """
-#     try:
-#         storage = get_storage()
-#         datasets = storage.list_datasets()
-
-#         # Apply filter if provided
-#         if filter_path:
-#             datasets = [
-#                 path for path in datasets if filter_path.lower() in path.lower()
-#             ]
-
-#         return datasets
-
-#     except S3StorageException as e:
-#         logger.error(f"S3 storage error listing datasets: {str(e)}")
-#         raise HTTPException(status_code=503, detail=f"Storage service error: {str(e)}")
-#     except Exception as e:
-#         logger.error(f"Unexpected error listing datasets: {str(e)}")
-#         raise HTTPException(
-#             status_code=500, detail=f"Error retrieving available datasets: {str(e)}"
-#         )
-
-
 @dataset_router.get(
     "/dataset/{path:path}/episodes/{episode_id}", response_model=EpisodeResponse
 )
@@ -286,8 +251,8 @@ async def bulk_update_episodes(path: str, update_request: BulkUpdateEpisodesRequ
                     updated_episodes.append(EpisodeInfoMeta.model_validate(episode))
 
             # Write back to storage
-            new_content = "\n".join(
-                json.dumps(ep, ensure_ascii=False) for ep in all_episodes
+            new_content = "".join(
+                f"{json.dumps(ep, ensure_ascii=False)}\n" for ep in all_episodes
             )
 
             # Upload to S3

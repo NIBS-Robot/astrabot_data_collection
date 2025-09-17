@@ -10,7 +10,8 @@ import {
   EyeIcon,
   EyeSlashIcon,
   ChartBarIcon,
-  ClockIcon
+  ClockIcon,
+  FolderIcon
 } from '@heroicons/react/24/outline';
 import DatasetIcon from '@/components/icons/DatasetIcon';
 
@@ -83,6 +84,14 @@ export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReview
           <div className="flex items-center gap-4 ml-auto">
             {/* Compact data exploration buttons */}
             <div className="flex items-center gap-1">
+              {/* Raw Files Button */}
+              <Link
+                href={`/dataset/raw/${datasetPath}`}
+                className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+                title="View Raw Files"
+              >
+                <FolderIcon className="w-4 h-4" />
+              </Link>
               {/* Overview Button */}
               <button
                 onClick={onShowOverview}

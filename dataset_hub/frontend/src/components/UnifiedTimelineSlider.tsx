@@ -68,7 +68,6 @@ export default function UnifiedTimelineSlider({
   onFrameChange,
   onRangeChange,
   isReviewMode,
-  episodeId: _episodeId,
   absoluteStartFrame = 0,
   frameLabels,
   effectiveStartFrame = 0,

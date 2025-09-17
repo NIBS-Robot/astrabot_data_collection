@@ -1,19 +1,14 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+// Use system fonts in offline/restricted builds to avoid Google Fonts fetch
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ReviewModeProvider } from "@/contexts/ReviewModeContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// If you want to re-enable Google fonts, import from next/font/google above and
+// restore the variable classes here.
+const geistSans = { variable: "" } as { variable: string };
+const geistMono = { variable: "" } as { variable: string };
 
 export const metadata: Metadata = {
   title: "DatasetHub",

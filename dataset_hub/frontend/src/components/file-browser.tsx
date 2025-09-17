@@ -16,12 +16,15 @@ import {
   Square2StackIcon
 } from '@heroicons/react/24/outline';
 import DatasetIcon from '@/components/icons/DatasetIcon';
+import FilePreviewModal from '@/components/FilePreviewModal';
 
 interface FileBrowserProps {
   initialPath?: string;
+  // Constrain navigation to this absolute prefix if provided
+  basePath?: string;
 }
 
-export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
+export default function FileBrowser({ initialPath = '', basePath }: FileBrowserProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const [currentPath, setCurrentPath] = useState(initialPath);
@@ -33,12 +36,25 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
   const [showBranchDialog, setShowBranchDialog] = useState(false);
   const [selectedBranchForFork, setSelectedBranchForFork] = useState<string>('main');
   const [hoveredBranch, setHoveredBranch] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<FileObject | null>(null);
+
+  const clampToBase = (path: string) => {
+    if (!basePath) return path;
+    return path.startsWith(basePath) ? path : basePath;
+  };
+
+  const relativeFromBase = (path: string) => {
+    if (!basePath) return path;
+    if (path === basePath) return '';
+    return path.startsWith(basePath + '/') ? path.slice(basePath.length + 1) : '';
+  };
 
   const fetchDirectory = async (path: string) => {
     setLoading(true);
     setError(null);
     try {
-      const response: DirectoryListingResponse = await apiClient.listDirectory(path);
+      const safePath = clampToBase(path);
+      const response: DirectoryListingResponse = await apiClient.listDirectory(safePath);
       setFiles(response.objects);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load directory');
@@ -49,11 +65,12 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
   };
 
   const navigateTo = (path: string) => {
-    setCurrentPath(path);
+    const safePath = clampToBase(path);
+    setCurrentPath(safePath);
 
     // Update history
     const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push(path);
+    newHistory.push(safePath);
     setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
   };
@@ -75,7 +92,7 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
   };
 
   const goHome = () => {
-    navigateTo('');
+    navigateTo(basePath ?? '');
   };
 
   const refresh = () => {
@@ -100,9 +117,8 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
       // Navigate to dataset detail page
       router.push(`/dataset/${file.path}`);
     } else {
-      // For files, open in new tab
-      const url = apiClient.getFileStreamUrl(file.path);
-      window.open(url, '_blank');
+      // For files, open preview modal
+      setPreviewFile(file);
     }
   };
 
@@ -126,8 +142,17 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
   };
 
   useEffect(() => {
+    // If constrained, clamp current path on mount/basePath changes
+    if (basePath && !currentPath.startsWith(basePath)) {
+      setCurrentPath(basePath);
+      setHistory([basePath]);
+      setHistoryIndex(0);
+      fetchDirectory(basePath);
+      return;
+    }
     fetchDirectory(currentPath);
-  }, [currentPath]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPath, basePath]);
 
   return (
     <div className="w-full h-full flex flex-col bg-white border border-gray-200 rounded-lg overflow-hidden">
@@ -163,7 +188,14 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
         {/* Path breadcrumb */}
         <div className="flex-1 ml-4">
           <div className="text-sm text-gray-600">
-            /{currentPath}
+            {basePath ? (
+              <>
+                <span className="text-gray-500">/{basePath}</span>
+                {relativeFromBase(currentPath) && <span>/{relativeFromBase(currentPath)}</span>}
+              </>
+            ) : (
+              <>/{currentPath}</>
+            )}
           </div>
         </div>
       </div>
@@ -258,6 +290,13 @@ export default function FileBrowser({ initialPath = '' }: FileBrowserProps) {
         onClose={() => setShowBranchDialog(false)}
         sourceBranch={selectedBranchForFork}
         onBranchCreated={handleBranchCreated}
+      />
+
+      {/* File Preview Modal */}
+      <FilePreviewModal
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+        file={previewFile}
       />
     </div>
   );
