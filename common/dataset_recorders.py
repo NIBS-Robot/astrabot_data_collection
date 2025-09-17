@@ -227,8 +227,7 @@ class LeRobotDatasetRecorder:
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
                 task_id=self.task_id,
-                live_upload=live_upload,
-                bucket_name=bucket_name,
+                live_upload=live_upload
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
             self.episode_saved = self.dataset.meta.info["total_episodes"]

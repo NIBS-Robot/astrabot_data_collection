@@ -38,6 +38,7 @@ from robot_data_collection.lakefs_utils import (
     sanitize_branch_name,
     get_or_create_branch,
     upload_episode_files,
+    parse_lakefs_path,
 )
 
 # from robot_common.dataset.dataset_utils.normalize_util import (
@@ -107,7 +108,7 @@ class LeRobotDatasetManager(BaseDataset):
         self.video_backend = video_backend if video_backend else "pyav"
         self.local_files_only = local_files_only
         self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
-
+        self.bucket_name,_,_ = parse_lakefs_path(root)
         # Store original root for LakeFS handling
         self.original_root = root
         
@@ -219,8 +220,7 @@ class LeRobotDatasetManager(BaseDataset):
             use_depth=use_depth,
             skill_sequence=skill_sequence,
             skill_library_path=skill_library_path,
-            dora_graph_path=dora_graph_path,
-            bucket_name=bucket_name,
+            dora_graph_path=dora_graph_path  
         )
         # Initialize instance variables.
         obj.task_id = task_id
