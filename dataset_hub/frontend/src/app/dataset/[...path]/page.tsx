@@ -18,6 +18,7 @@ import ReviewChangesModal from '@/components/ReviewChangesModal';
 import CustomSelector, { qualityOptions } from '@/components/CustomSelector';
 import UnifiedTimelineSlider from '@/components/UnifiedTimelineSlider';
 import FilterSortPopup, { FilterOptions, SortType } from '@/components/FilterSortPopup';
+import PlaybackSpeedPopup from '@/components/PlaybackSpeedPopup';
 import { FunnelIcon } from '@heroicons/react/24/outline';
 import {
   PlayIcon,
@@ -60,6 +61,14 @@ export default function DatasetPage() {
   const [modifiedEndFrame, setModifiedEndFrame] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoRefs, setVideoRefs] = useState<Record<string, React.RefObject<NextVideoPlayerRef | null>>>({});
+  const [playbackRate, setPlaybackRate] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('dataset-playback-rate');
+      const val = saved ? parseFloat(saved) : 1;
+      return isNaN(val) ? 1 : val;
+    }
+    return 1;
+  });
   const [showOverview, setShowOverview] = useState(false);
   const [showInspect, setShowInspect] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -71,6 +80,8 @@ export default function DatasetPage() {
   const [sortType, setSortType] = useState<SortType>('default');
   const [showFilterPopup, setShowFilterPopup] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const [showSpeedPopup, setShowSpeedPopup] = useState(false);
+  const speedButtonRef = useRef<HTMLButtonElement>(null);
   const [filteredEpisodes, setFilteredEpisodes] = useState<number[]>([]);
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [modifiedSkillQualities, setModifiedSkillQualities] = useState<Record<string, Record<number, EpisodeQuality>>>({});
@@ -347,7 +358,7 @@ export default function DatasetPage() {
     } finally {
       setIsCommitting(false);
     }
-  }, [modifiedEpisodes, datasetPath, user, showToast, isReviewMode, toggleReviewMode]);
+  }, [modifiedEpisodes, datasetPath, user, showToast, isReviewMode, toggleReviewMode, allEpisodesData]);
 
   // Handle discarding all changes
   const handleDiscardChanges = useCallback(() => {
@@ -415,7 +426,7 @@ export default function DatasetPage() {
         5000
       );
     }
-  }, [isReviewMode, selectedEpisode, user, allEpisodesData, episodesMetadata, showToast, filteredEpisodes, setEpisodeLoading, apiClient, datasetPath]);
+  }, [isReviewMode, selectedEpisode, user, allEpisodesData, episodesMetadata, showToast, filteredEpisodes, setEpisodeLoading, datasetPath]);
 
   // Redirect to auth if not authenticated
   useEffect(() => {
@@ -559,6 +570,34 @@ export default function DatasetPage() {
         // console.log(`set frameTime for ${videoRef.current.videoElement?.src}: ${frameTime}`);
         // TODO (C.C): Doing this multiple times without toggle play/pause is not working
         videoRef.current.setCurrentTime(frameTime);
+      }
+    });
+  };
+
+  // Apply playbackRate to all current video elements when it changes or when refs update
+  useEffect(() => {
+    Object.values(videoRefs).forEach(videoRef => {
+      const el = videoRef.current?.videoElement;
+      if (el) {
+        try {
+          el.playbackRate = playbackRate;
+        } catch {
+          // ignore if element not ready yet
+        }
+      }
+    });
+  }, [videoRefs, playbackRate]);
+
+  const handlePlaybackRateChange = (rate: number) => {
+    setPlaybackRate(rate);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('dataset-playback-rate', String(rate));
+    }
+    // Immediate apply to current refs
+    Object.values(videoRefs).forEach(videoRef => {
+      const el = videoRef.current?.videoElement;
+      if (el) {
+        el.playbackRate = rate;
       }
     });
   };
@@ -1354,6 +1393,10 @@ export default function DatasetPage() {
                                           const frameTime = (absoluteFrame / totalFrames) * video.duration;
                                           video.currentTime = frameTime;
                                         }
+                                        // Apply persisted playback speed
+                                        try {
+                                          video.playbackRate = playbackRate;
+                                        } catch {}
                                       }}
                                     />
                                   </div>
@@ -1426,6 +1469,25 @@ export default function DatasetPage() {
                         >
                           <ChevronRightIcon className="w-4 h-4" />
                         </button>
+                        {/* Playback Speed Selector */}
+                        <div className="ml-1">
+                          <button
+                            ref={speedButtonRef}
+                            onClick={() => setShowSpeedPopup(v => !v)}
+                            className="px-2 py-1 rounded border text-xs text-gray-700 bg-white hover:bg-gray-100 border-gray-300"
+                            title="Playback Speed"
+                          >
+                            {playbackRate}x
+                          </button>
+                          <PlaybackSpeedPopup
+                            isOpen={showSpeedPopup}
+                            onClose={() => setShowSpeedPopup(false)}
+                            anchorRef={speedButtonRef}
+                            playbackRate={playbackRate}
+                            onChange={handlePlaybackRateChange}
+                            isReviewMode={isReviewMode}
+                          />
+                        </div>
                       </div>
 
                       <UnifiedTimelineSlider
@@ -1503,6 +1565,8 @@ export default function DatasetPage() {
         isReviewMode={isReviewMode}
         anchorRef={filterButtonRef}
       />
+      {/* Playback Speed Popup (renders near the button) */}
+      {/* Note: The popup itself is anchored and already rendered above with the button */}
     </div>
   );
 }

@@ -60,7 +60,7 @@ const RerunViewer: React.FC<RerunViewerProps> = ({ rrdUrl, height = '600px' }) =
         }
       }
     };
-  }, [rrdUrl]);
+  }, [rrdUrl, height]);
 
   return (
     <div className="relative w-full" style={{ height }}>
