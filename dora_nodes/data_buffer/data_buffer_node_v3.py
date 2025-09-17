@@ -106,7 +106,7 @@ class DataBufferNodeV3(DoraNode):
         frame = self.data_buffer.get_last()  # Flattened data
         this_frame_time_us = int(time.time() * 1e6)
         self.send_output(
-            "obs_dict",
+            "obs_dict_recorder",
             pa.array([frame]),
             metadata={"timestamp_us": this_frame_time_us},
         )
@@ -127,7 +127,7 @@ class DataBufferNodeV3(DoraNode):
         frame = self.data_buffer.get()
         this_frame_time_us = int(time.time() * 1e6)
         self.send_output(
-            "obs_dict",
+            "obs_dict_policy",
             pa.array([frame]),
             metadata={"timestamp_us": this_frame_time_us},
         )
