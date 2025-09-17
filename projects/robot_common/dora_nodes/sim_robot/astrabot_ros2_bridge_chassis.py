@@ -2,7 +2,7 @@
 Author: connor.jiang
 Date: 2024-10-11 10:06:04
 LastEditors: connor.jiang
-LastEditTime: 2025-08-28 20:13:58
+LastEditTime: 2025-09-12 14:43:27
 '''
 #!/usr/bin/env python3
 import rclpy
@@ -11,7 +11,7 @@ import copy
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
-from std_msgs.msg import Float64, String
+from std_msgs.msg import Float64, String, Int32
 # from geometry_msgs.msg import PoseArray
 from geometry_msgs.msg import TransformStamped, PoseArray, Pose, PoseStamped
 from tf2_ros import Buffer, TransformListener
@@ -80,6 +80,8 @@ class BridgeNode(Node):
         self.l_gripper_pos_cmd_pub_ = self.create_publisher(Float64,"/rm_left/rm_driver/teleop_gripper_float",10)
         #create publisher for right gripper postion
         self.r_gripper_pos_cmd_pub_ = self.create_publisher(Float64,"/rm_right/rm_driver/teleop_gripper_float",10)
+        #create publisher for object reset
+        self.object_reset_pub_ = self.create_publisher(Int32, "/sim/object_reset", 10)
 
         self.is_radian = True
         # Initialize arm_origin with identity transform
@@ -569,6 +571,12 @@ class BridgeNode(Node):
         message.data = json.dumps(msg_data)
         print(f"reset message:{message.data}")
         self.ee_pose_cmds_pub_.publish(message)
+
+        # Publish object reset signal
+        reset_msg = Int32()
+        reset_msg.data = 1
+        self.object_reset_pub_.publish(reset_msg)
+        print("Published object reset signal")
         return None        
 
     def close(self):
