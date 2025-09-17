@@ -17,6 +17,11 @@ import subprocess
 import lakefs
 from lakefs.client import Client
 
+# Module-level cache for Vault login state
+_VAULT_LOGIN_DONE = False
+# Module-level singleton for LakeFSManager
+_LAKEFS_MANAGER_INSTANCE = None
+
 
 class LakeFSManager:
     """Manager class for LakeFS operations."""
@@ -80,9 +85,12 @@ class LakeFSManager:
         mount = os.getenv("LAKEFS_VAULT_MOUNT", "kv")
         path = os.getenv("LAKEFS_VAULT_PATH", "lakefs")
 
-        # Always use Vault CLI and force a fresh OIDC login each run
+        # Only force login if we haven't successfully logged in before in this process
+        global _VAULT_LOGIN_DONE
+        force_login = not _VAULT_LOGIN_DONE
+        
         try:
-            LakeFSManager._ensure_vault_cli_login(vault_addr, force_login=True)
+            LakeFSManager._ensure_vault_cli_login(vault_addr, force_login=force_login)
             # Prefer modern CLI syntax with -mount
             try:
                 raw = subprocess.check_output([
@@ -95,6 +103,10 @@ class LakeFSManager:
                 ], stderr=subprocess.STDOUT)
             payload = json.loads(raw)
             data = payload.get("data", {}).get("data", {}) or payload.get("data", {})
+            
+            # Mark login as successful if we got here
+            _VAULT_LOGIN_DONE = True
+            
             return {
                 "access_key_id": data.get("access_key_id"),
                 "secret_access_key": data.get("secret_access_key"),
@@ -497,6 +509,19 @@ def sanitize_branch_name(name: str) -> str:
     return LakeFSManager.sanitize_branch_name(name)
 
 
+def get_lakefs_manager() -> LakeFSManager:
+    """
+    Get singleton LakeFSManager instance to avoid repeated Vault logins.
+    
+    Returns:
+        LakeFSManager instance
+    """
+    global _LAKEFS_MANAGER_INSTANCE
+    if _LAKEFS_MANAGER_INSTANCE is None:
+        _LAKEFS_MANAGER_INSTANCE = LakeFSManager()
+    return _LAKEFS_MANAGER_INSTANCE
+
+
 def setup_lakefs_resume(lakefs_path: str, local_root: Path, meta_only: bool = True) -> Dict[str, Any]:
     """
     Setup LakeFS resume functionality.
@@ -509,13 +534,13 @@ def setup_lakefs_resume(lakefs_path: str, local_root: Path, meta_only: bool = Tr
     Returns:
         Dictionary containing LakeFS information for future operations
     """
-    manager = LakeFSManager()
+    manager = get_lakefs_manager()
     return manager.setup_resume(lakefs_path, local_root, meta_only)
 
 
 def get_or_create_branch(repository: str, branch: str, source_reference: str = "main", create_branch: bool = True) -> Any:
     """Get existing branch or create new one if it doesn't exist."""
-    manager = LakeFSManager()
+    manager = get_lakefs_manager()
     return manager.get_or_create_branch(repository, branch, source_reference, create_branch)
 
 
@@ -533,7 +558,7 @@ def upload_episode_files(files_to_upload: List[Path], folders_to_upload: List[Pa
     Returns:
         Number of files uploaded successfully
     """
-    manager = LakeFSManager()
+    manager = get_lakefs_manager()
     
     # Collect all files from folders
     all_files = list(files_to_upload)
