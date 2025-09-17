@@ -42,6 +42,8 @@ OBS_STATE_POSE = f"{OBS_STATE_PREFIX}_ee_pose"
 OBS_STATE_JOINT = f"{OBS_STATE_PREFIX}_joint_angle"
 OBS_STATE_GRIPPER = f"{OBS_STATE_PREFIX}_gripper_position"
 
+PAD_MASK_PREFIX = "padding_mask"
+
 LEFT_SUFFIX = "left"
 RIGHT_SUFFIX = "right"
 HEAD_SUFFIX = "head"
