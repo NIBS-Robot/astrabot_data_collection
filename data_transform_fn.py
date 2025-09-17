@@ -25,7 +25,7 @@ from robot_common.utils.transform_util import Transform
 from robot_common.data_structs import PoseGripperAction
 
 ArrayType = np.ndarray | torch.Tensor
-
+MaybeDict = Dict | None
 
 # ============================== Base Data Transform Interface ==============================
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ class DataTransform(draccus.ChoiceRegistry):
     """
     # _exclude_from_meta: bool = False
 
-    def __call__(self, data: Dict, **kwargs) -> Dict:
+    def __call__(self, data: Dict, metadata: MaybeDict = None, **kwargs) -> Dict | Tuple[Dict, MaybeDict]:
         raise NotImplementedError("Subclass must implement __call__")
 
 @DataTransform.register_subclass("none")
