@@ -217,7 +217,7 @@ class LakeFSManager:
             sanitized = 'default_branch'
         return sanitized
     
-    def get_or_create_branch(self, repository: str, branch: str, source_reference: str = "main") -> Any:
+    def get_or_create_branch(self, repository: str, branch: str, source_reference: str = "main", create_branch: bool = True) -> Any:
         """
         Get existing branch or create new one if it doesn't exist.
         
@@ -242,9 +242,12 @@ class LakeFSManager:
                 logging.info(f"Branch '{branch}' already exists, using existing branch")
             else:
                 # Branch doesn't exist, create it
-                logging.info(f"Branch '{branch}' doesn't exist, creating new branch")
-                lakefs_branch = repo.branch(branch).create(source_reference=source_reference)
-                logging.info(f"Successfully created branch '{branch}'")
+                if create_branch:
+                    logging.info(f"Branch '{branch}' doesn't exist, creating new branch")
+                    lakefs_branch = repo.branch(branch).create(source_reference=source_reference)
+                    logging.info(f"Successfully created branch '{branch}'")
+                else:
+                    raise ValueError(f"Branch '{branch}' doesn't exist, and create_branch is False")
                 
         except Exception as e:
             logging.error(f"Error checking/creating branch '{branch}': {e}")
@@ -510,10 +513,10 @@ def setup_lakefs_resume(lakefs_path: str, local_root: Path, meta_only: bool = Tr
     return manager.setup_resume(lakefs_path, local_root, meta_only)
 
 
-def get_or_create_branch(repository: str, branch: str, source_reference: str = "main") -> Any:
+def get_or_create_branch(repository: str, branch: str, source_reference: str = "main", create_branch: bool = True) -> Any:
     """Get existing branch or create new one if it doesn't exist."""
     manager = LakeFSManager()
-    return manager.get_or_create_branch(repository, branch, source_reference)
+    return manager.get_or_create_branch(repository, branch, source_reference, create_branch)
 
 
 def upload_episode_files(files_to_upload: List[Path], folders_to_upload: List[Path],
