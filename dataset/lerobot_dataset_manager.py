@@ -179,7 +179,7 @@ class LeRobotDatasetManager(BaseDataset):
         # whether to enable live upload to object storage
         self.live_upload: bool = live_upload
         if live_upload:
-            self._setup_live_upload()
+            self._setup_live_upload(create_branch= False)
 
     @classmethod
     def create(
@@ -247,7 +247,7 @@ class LeRobotDatasetManager(BaseDataset):
         return obj
 
 
-    def _setup_live_upload(self):
+    def _setup_live_upload(self, create_branch: bool = True):
         """Setup live upload process."""
         self.live_upload = True
         
@@ -255,7 +255,7 @@ class LeRobotDatasetManager(BaseDataset):
         branch_name = sanitize_branch_name(self.repo_id)
         
         # Use the centralized LakeFS utilities
-        self.repository = get_or_create_branch("us-dataset", branch_name, "main")
+        self.repository = get_or_create_branch("us-dataset", branch_name, "main",create_branch=create_branch)
         
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
