@@ -202,6 +202,7 @@ class LeRobotDatasetManager(BaseDataset):
         dora_graph_path: str | None = None,
         live_upload: bool = True,
         task_id: str = "",
+        bucket_name: str = "us-dataset",
         # action_compose: list[str] | None = None
     ) -> "LeRobotDatasetManager":
         # Create empty instance.
@@ -219,6 +220,7 @@ class LeRobotDatasetManager(BaseDataset):
             skill_sequence=skill_sequence,
             skill_library_path=skill_library_path,
             dora_graph_path=dora_graph_path,
+            bucket_name=bucket_name,
         )
         # Initialize instance variables.
         obj.task_id = task_id
@@ -241,6 +243,7 @@ class LeRobotDatasetManager(BaseDataset):
         obj.skip_video_frame_query = False
         obj.video_encode_method = video_encode_method
         obj.lakefs_info = None
+        obj.bucket_name = bucket_name
         # whether to enable live upload to object storage
         if live_upload:
             obj._setup_live_upload()
@@ -255,7 +258,7 @@ class LeRobotDatasetManager(BaseDataset):
         branch_name = sanitize_branch_name(self.repo_id)
         
         # Use the centralized LakeFS utilities
-        self.repository = get_or_create_branch("us-dataset", branch_name, "main",create_branch=create_branch)
+        self.repository = get_or_create_branch(self.bucket_name, branch_name, "main",create_branch=create_branch)
         
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
@@ -774,7 +777,7 @@ class LeRobotDatasetManager(BaseDataset):
                     
                     # Create temporary lakefs_info for upload
                     upload_lakefs_info = {
-                        'repository': 'us-dataset',  # Default repository
+                        'repository': self.bucket_name,  # Default repository
                         'branch': sanitize_branch_name(self.repo_id),
                         'remote_path': dataset_path,
                     }

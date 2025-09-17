@@ -110,6 +110,7 @@ class LeRobotDatasetRecorder:
         fps: int = 30,
         repo_id: str = "dataset/unamed_dataset",
         live_upload: bool = True,
+        bucket_name: str = "us-dataset",
     ):
         """Manages the recording logics of a LeRobot dataset during data collection.
 
@@ -227,6 +228,7 @@ class LeRobotDatasetRecorder:
                 skill_library_path=self.skill_library_path,
                 task_id=self.task_id,
                 live_upload=live_upload,
+                bucket_name=bucket_name,
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
             self.episode_saved = self.dataset.meta.info["total_episodes"]
@@ -248,7 +250,7 @@ class LeRobotDatasetRecorder:
                 root=self.root,
                 use_videos=use_videos,
                 robot_type=robot_type,
-                features=dataset_features,  # TODO: Test this.
+                features=dataset_features,
                 use_depth=self.use_depth,
                 image_writer_threads=self.image_writer_threads,
                 video_encode_method=self.video_encode_method,
@@ -257,6 +259,7 @@ class LeRobotDatasetRecorder:
                 dora_graph_path=self.dora_graph_path,  # Udpate: Graph logging.
                 task_id=self.task_id,
                 live_upload=live_upload,
+                bucket_name=bucket_name,
             )
             # - if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
             # - if episode_count = episode_saved, the dataset is ready to be saved.
