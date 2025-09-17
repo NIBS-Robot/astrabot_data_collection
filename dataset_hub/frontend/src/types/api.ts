@@ -20,6 +20,16 @@ export interface ApiError {
   detail: string;
 }
 
+// Repository types
+export interface RepoInfo {
+  id: string;
+}
+
+export interface RepoListResponse {
+  repos: RepoInfo[];
+  total: number;
+}
+
 // Branch management types
 export interface BranchCreateRequest {
   branch_name: string;

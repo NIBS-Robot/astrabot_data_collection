@@ -1,4 +1,4 @@
-import { DirectoryListingResponse, ApiError, DatasetResponse, EpisodeResponse, UpdateEpisodeRequest, UpdateEpisodeResponse, AllEpisodesResponse, BulkUpdateEpisodesRequest, BulkUpdateEpisodesResponse, User, BranchCreateRequest, BranchCreateResponse, BranchListResponse, BranchInfo, CommitHistoryResponse, CommitDetailsResponse } from '@/types/api';
+import { DirectoryListingResponse, ApiError, DatasetResponse, EpisodeResponse, UpdateEpisodeRequest, UpdateEpisodeResponse, AllEpisodesResponse, BulkUpdateEpisodesRequest, BulkUpdateEpisodesResponse, User, BranchCreateRequest, BranchCreateResponse, BranchListResponse, BranchInfo, CommitHistoryResponse, CommitDetailsResponse, RepoListResponse } from '@/types/api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
@@ -35,6 +35,16 @@ class ApiClient {
     }
 
     return headers;
+  }
+
+  async listRepositories(): Promise<RepoListResponse> {
+    const url = new URL('/api/v1/repos/list', this.baseUrl);
+    const response = await fetch(url.toString(), { method: 'GET', headers: this.getHeaders() });
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+    return response.json();
   }
 
   async listDirectory(path: string, recursive: boolean = false): Promise<DirectoryListingResponse> {
@@ -196,8 +206,9 @@ class ApiClient {
   }
 
   // Branch management methods
-  async createBranch(request: BranchCreateRequest): Promise<BranchCreateResponse> {
+  async createBranch(repo: string, request: BranchCreateRequest): Promise<BranchCreateResponse> {
     const url = new URL('/api/v1/branches/create', this.baseUrl);
+    url.searchParams.set('repo', repo);
 
     const response = await fetch(url.toString(), {
       method: 'POST',
@@ -213,8 +224,9 @@ class ApiClient {
     return response.json();
   }
 
-  async listBranches(prefix?: string): Promise<BranchListResponse> {
+  async listBranches(repo: string, prefix?: string): Promise<BranchListResponse> {
     const url = new URL('/api/v1/branches/list', this.baseUrl);
+    url.searchParams.set('repo', repo);
     if (prefix) {
       url.searchParams.set('prefix', prefix);
     }
@@ -232,8 +244,9 @@ class ApiClient {
     return response.json();
   }
 
-  async getBranch(branchName: string): Promise<BranchInfo> {
+  async getBranch(repo: string, branchName: string): Promise<BranchInfo> {
     const url = new URL(`/api/v1/branches/${branchName}`, this.baseUrl);
+    url.searchParams.set('repo', repo);
 
     const response = await fetch(url.toString(), {
       method: 'GET',
@@ -248,8 +261,9 @@ class ApiClient {
     return response.json();
   }
 
-  async getCommitHistory(branchName: string, datasetPath?: string, limit: number = 50): Promise<CommitHistoryResponse> {
+  async getCommitHistory(repo: string, branchName: string, datasetPath?: string, limit: number = 50): Promise<CommitHistoryResponse> {
     const url = new URL(`/api/v1/branches/${branchName}/commits`, this.baseUrl);
+    url.searchParams.set('repo', repo);
     if (datasetPath) {
       url.searchParams.set('dataset_path', datasetPath);
     }
@@ -268,8 +282,9 @@ class ApiClient {
     return response.json();
   }
 
-  async getCommitDetails(branchName: string, commitId: string): Promise<CommitDetailsResponse> {
+  async getCommitDetails(repo: string, branchName: string, commitId: string): Promise<CommitDetailsResponse> {
     const url = new URL(`/api/v1/branches/${branchName}/commits/${commitId}`, this.baseUrl);
+    url.searchParams.set('repo', repo);
 
     const response = await fetch(url.toString(), {
       method: 'GET',

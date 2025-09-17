@@ -15,8 +15,9 @@ export default function HistoryModal({
   onClose,
   datasetPath
 }: HistoryModalProps) {
-  // Extract branch name from dataset path (first directory)
-  const branchName = datasetPath.split('/')[0] || 'main';
+  // Branch is the second element in the dataset path
+  const parts = datasetPath.split('/');
+  const branchName = parts[1] || 'main';
 
   return (
     <AnimatePresence>
@@ -47,9 +48,7 @@ export default function HistoryModal({
                   <ClockIcon className="w-6 h-6 text-blue-600" />
                   <div>
                     <h2 className="text-xl font-bold text-gray-900">Commit History</h2>
-                    <p className="text-sm text-gray-500 mt-0.5">
-                      Branch: {branchName} • Dataset: {datasetPath.split('/').slice(1).join('/')}
-                    </p>
+                    <p className="text-sm text-gray-500 mt-0.5">Branch: {branchName} • Dataset: {datasetPath}</p>
                   </div>
                 </div>
                 <button

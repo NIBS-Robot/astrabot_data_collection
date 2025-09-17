@@ -41,7 +41,10 @@ class BranchListResponse(BaseModel):
 
 
 @branches_router.post("/create", response_model=BranchCreateResponse)
-async def create_branch(request: BranchCreateRequest):
+async def create_branch(
+    request: BranchCreateRequest,
+    repo: str = Query(..., description="LakeFS repository ID"),
+):
     """
     Create a new branch in LakeFS.
 
@@ -59,7 +62,9 @@ async def create_branch(request: BranchCreateRequest):
 
         # Create the branch
         branch_info = lakefs.create_branch(
-            branch_name=request.branch_name, source_branch=request.source_branch
+            repo_name=repo,
+            branch_name=request.branch_name,
+            source_branch=request.source_branch,
         )
 
         return BranchCreateResponse(
@@ -82,7 +87,10 @@ async def create_branch(request: BranchCreateRequest):
 
 
 @branches_router.get("/list", response_model=BranchListResponse)
-async def list_branches(prefix: Optional[str] = None):
+async def list_branches(
+    repo: str = Query(..., description="LakeFS repository ID"),
+    prefix: Optional[str] = None,
+):
     """
     List all branches in the LakeFS repository.
 
@@ -98,7 +106,7 @@ async def list_branches(prefix: Optional[str] = None):
             )
 
         # List branches
-        branches = lakefs.list_branches(prefix=prefix)
+        branches = lakefs.list_branches(repo_name=repo, prefix=prefix)
 
         return BranchListResponse(
             branches=[
@@ -124,7 +132,9 @@ async def list_branches(prefix: Optional[str] = None):
 
 
 @branches_router.get("/{branch_name}", response_model=BranchInfo)
-async def get_branch(branch_name: str):
+async def get_branch(
+    branch_name: str, repo: str = Query(..., description="LakeFS repository ID")
+):
     """
     Get information about a specific branch.
     """
@@ -138,7 +148,7 @@ async def get_branch(branch_name: str):
             )
 
         # Get branch info
-        branch_info = lakefs.get_branch(branch_name)
+        branch_info = lakefs.get_branch(repo_name=repo, branch_name=branch_name)
 
         return BranchInfo(
             id=branch_info["id"],
@@ -188,6 +198,7 @@ class CommitDetailsResponse(BaseModel):
 @branches_router.get("/{branch_name}/commits", response_model=CommitHistoryResponse)
 async def get_commit_history(
     branch_name: str,
+    repo: str = Query(..., description="LakeFS repository ID"),
     dataset_path: Optional[str] = Query(
         None, description="Filter commits by dataset path"
     ),
@@ -208,9 +219,20 @@ async def get_commit_history(
                 detail="LakeFS is not configured. Please set LAKEFS_* environment variables.",
             )
 
+        # Infer branch from dataset path if provided (second segment)
+        effective_branch = branch_name
+        if dataset_path:
+            parts = str(dataset_path).strip("/").split("/")
+            if len(parts) >= 2:
+                # parts[0] is repo, parts[1] is branch
+                effective_branch = parts[1]
+
         # Get commit history
         commits = lakefs.get_commit_history(
-            branch_name=branch_name, path_prefix=dataset_path, limit=limit
+            repo_name=repo,
+            branch_name=effective_branch,
+            path_prefix=dataset_path,
+            limit=limit,
         )
 
         return CommitHistoryResponse(
@@ -225,7 +247,7 @@ async def get_commit_history(
                 for commit in commits
             ],
             total=len(commits),
-            branch=branch_name,
+            branch=effective_branch,
             dataset_path=dataset_path,
         )
 
@@ -243,7 +265,11 @@ async def get_commit_history(
 @branches_router.get(
     "/{branch_name}/commits/{commit_id}", response_model=CommitDetailsResponse
 )
-async def get_commit_details(branch_name: str, commit_id: str):
+async def get_commit_details(
+    branch_name: str,
+    commit_id: str,
+    repo: str = Query(..., description="LakeFS repository ID"),
+):
     """
     Get detailed information about a specific commit.
     """
@@ -257,7 +283,7 @@ async def get_commit_details(branch_name: str, commit_id: str):
             )
 
         # Get commit details
-        commit = lakefs.get_commit_details(branch_name, commit_id)
+        commit = lakefs.get_commit_details(repo, branch_name, commit_id)
 
         return CommitDetailsResponse(
             id=commit["id"],

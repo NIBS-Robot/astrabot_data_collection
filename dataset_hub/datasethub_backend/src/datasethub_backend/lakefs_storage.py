@@ -3,11 +3,12 @@ import lakefs
 from lakefs.client import Client as LakeFSClient
 from loguru import logger
 from datetime import datetime
+from urllib.parse import unquote
 
 
 class LakeFSStorage:
     """
-    LakeFS storage adapter for branch management operations.
+    LakeFS storage adapter for branch and commit operations across repositories.
     Works alongside the existing S3Storage for data operations.
     """
 
@@ -16,7 +17,7 @@ class LakeFSStorage:
         endpoint_url: str,
         access_key_id: str,
         secret_access_key: str,
-        repository_name: str = "datasets",
+        repository_name: Optional[str] = None,
     ):
         """
         Initialize LakeFS client.
@@ -25,9 +26,9 @@ class LakeFSStorage:
             endpoint_url: LakeFS server URL
             access_key_id: LakeFS access key ID
             secret_access_key: LakeFS secret access key
-            repository_name: Name of the LakeFS repository
+            repository_name: Optional default LakeFS repository (unused for routing)
         """
-        self.repository_name = repository_name
+        self.default_repository_name = repository_name
 
         # Configure LakeFS client
         self.client = LakeFSClient(
@@ -36,18 +37,26 @@ class LakeFSStorage:
             password=secret_access_key,
         )
 
-        # Get repository handle
+    def _repo(self, repo_name: str):
         try:
-            self.repo = lakefs.repository(
-                repository_id=repository_name, client=self.client
-            )
-            logger.info(f"Connected to LakeFS repository: {self.repository_name}")
+            return lakefs.repository(repository_id=repo_name, client=self.client)
         except Exception as e:
-            logger.warning(
-                f"Could not connect to LakeFS repository '{self.repository_name}': {str(e)}"
-            )
+            logger.error(f"Failed to open LakeFS repository '{repo_name}': {e}")
+            raise
 
-    def list_branches(self, prefix: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list_repositories(self) -> List[Dict[str, Any]]:
+        try:
+            repos = []
+            for r in lakefs.repositories(client=self.client):
+                repos.append({"id": r.id})
+            return repos
+        except Exception as e:
+            logger.error(f"Failed to list repositories: {e}")
+            raise
+
+    def list_branches(
+        self, repo_name: str, prefix: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         """
         List all branches in the repository.
 
@@ -59,10 +68,11 @@ class LakeFSStorage:
         """
         try:
             branches = []
+            repo = self._repo(repo_name)
             # List branches using the repository
-            for branch_name in self.repo.branches():
+            for branch_name in repo.branches():
                 try:
-                    branch = self.repo.branch(branch_name)
+                    branch = repo.branch(branch_name)
                     # Get commit info
                     commit_id = (
                         branch.get_commit().id
@@ -92,6 +102,7 @@ class LakeFSStorage:
 
     def create_branch(
         self,
+        repo_name: str,
         branch_name: str,
         source_branch: str = "main",
     ) -> Dict[str, Any]:
@@ -107,7 +118,8 @@ class LakeFSStorage:
         """
         try:
             # Create new branch from source branch
-            new_branch = self.repo.branch(branch_name).create(
+            repo = self._repo(repo_name)
+            new_branch = repo.branch(branch_name).create(
                 source_reference=source_branch, exist_ok=False
             )
 
@@ -130,7 +142,7 @@ class LakeFSStorage:
             logger.error(f"Failed to create branch '{branch_name}': {str(e)}")
             raise
 
-    def get_branch(self, branch_name: str) -> Dict[str, Any]:
+    def get_branch(self, repo_name: str, branch_name: str) -> Dict[str, Any]:
         """
         Get information about a specific branch.
 
@@ -141,7 +153,8 @@ class LakeFSStorage:
             Branch information dictionary
         """
         try:
-            branch = self.repo.branch(branch_name)
+            repo = self._repo(repo_name)
+            branch = repo.branch(branch_name)
 
             # Get commit info
             commit_id = (
@@ -158,7 +171,11 @@ class LakeFSStorage:
             raise
 
     def commit_changes(
-        self, branch_name: str, message: str, metadata: Optional[Dict[str, str]] = None
+        self,
+        repo_name: str,
+        branch_name: str,
+        message: str,
+        metadata: Optional[Dict[str, str]] = None,
     ) -> str:
         """
         Commit changes on a branch.
@@ -172,7 +189,8 @@ class LakeFSStorage:
             Commit ID
         """
         try:
-            branch = self.repo.branch(branch_name)
+            repo = self._repo(repo_name)
+            branch = repo.branch(branch_name)
 
             # Commit with message and optional metadata
             commit_result = branch.commit(message=message, metadata=metadata or {})
@@ -190,7 +208,11 @@ class LakeFSStorage:
             raise
 
     def get_commit_history(
-        self, branch_name: str, path_prefix: Optional[str] = None, limit: int = 50
+        self,
+        repo_name: str,
+        branch_name: str,
+        path_prefix: Optional[str] = None,
+        limit: int = 50,
     ) -> List[Dict[str, Any]]:
         """
         Get commit history for a branch, optionally filtered by path.
@@ -204,8 +226,33 @@ class LakeFSStorage:
             List of commit information dictionaries
         """
         try:
-            branch = self.repo.branch(branch_name)
+            repo = self._repo(repo_name)
+            branch = repo.branch(branch_name)
             commits = []
+
+            # Helper to normalize dataset paths for robust matching
+            def _normalize_path(path: Optional[str]) -> str:
+                if path is None:
+                    return ""
+                # Decode URL-encoded characters and normalize slashes
+                p = unquote(str(path)).strip()
+                # Remove leading/trailing slashes for consistent comparison
+                while p.startswith("/"):
+                    p = p[1:]
+                while p.endswith("/"):
+                    p = p[:-1]
+                # Collapse multiple slashes
+                while "//" in p:
+                    p = p.replace("//", "/")
+                return p
+
+            filter_norm = _normalize_path(path_prefix) if path_prefix else ""
+            # Compatibility: also consider filter without leading repo segment
+            filter_candidates = []
+            if filter_norm:
+                filter_candidates.append(filter_norm)
+                if "/" in filter_norm:
+                    filter_candidates.append(filter_norm.split("/", 1)[1])
 
             # Get commit log for the branch
             for commit in branch.log(max_amount=limit):
@@ -263,9 +310,23 @@ class LakeFSStorage:
                 }
 
                 # Filter by path if specified (check metadata for dataset info)
-                if path_prefix:
+                if filter_candidates:
                     dataset_meta = commit_info.get("metadata", {}).get("dataset", "")
-                    if path_prefix in dataset_meta:
+                    meta_norm = _normalize_path(dataset_meta)
+                    meta_candidates = [meta_norm]
+                    if "/" in meta_norm:
+                        meta_candidates.append(meta_norm.split("/", 1)[1])
+
+                    matched = False
+                    for f in filter_candidates:
+                        for m in meta_candidates:
+                            if m == f or m.startswith(f + "/") or f.startswith(m + "/"):
+                                matched = True
+                                break
+                        if matched:
+                            break
+
+                    if matched:
                         commits.append(commit_info)
                 else:
                     commits.append(commit_info)
@@ -277,7 +338,9 @@ class LakeFSStorage:
             )
             return []
 
-    def get_commit_details(self, branch_name: str, commit_id: str) -> Dict[str, Any]:
+    def get_commit_details(
+        self, repo_name: str, branch_name: str, commit_id: str
+    ) -> Dict[str, Any]:
         """
         Get detailed information about a specific commit.
 
@@ -289,7 +352,8 @@ class LakeFSStorage:
             Detailed commit information
         """
         try:
-            branch = self.repo.branch(branch_name)
+            repo = self._repo(repo_name)
+            branch = repo.branch(branch_name)
             commit = branch.get_commit(commit_id)
 
             # Convert creation_date from timestamp to ISO format string

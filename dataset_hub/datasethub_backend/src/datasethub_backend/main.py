@@ -8,6 +8,7 @@ from .auth.router import auth_router
 from .database import create_db_and_tables
 from .inspect import inspect_router
 from .branches.router import branches_router
+from .repos.router import repos_router
 
 
 @asynccontextmanager
@@ -42,6 +43,7 @@ app.include_router(dataset_router)
 app.include_router(files_router)
 app.include_router(inspect_router)
 app.include_router(branches_router)
+app.include_router(repos_router)
 
 
 @app.get("/")
