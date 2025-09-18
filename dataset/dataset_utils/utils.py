@@ -668,6 +668,13 @@ def filter_frame_indices(
         from_idx = episode_global_index["from"][ep_idx_loaded]
         to_idx = episode_global_index["to"][ep_idx_loaded]
 
+        # If the episode has valid range, need to limit the range to this.
+        if "start_end" in episode_dicts[ep_idx]:
+            valid_from_idx = episode_dicts[ep_idx]["start_end"]["start_frame"]
+            valid_to_idx = episode_dicts[ep_idx]["start_end"]["end_frame"]
+            from_idx = from_idx + valid_from_idx
+            to_idx = from_idx + valid_to_idx
+
         # Relief the error of missing skill labels.
         # If the data is not satisfying the data format, we will omit this episode.
         try:
@@ -695,9 +702,14 @@ def filter_frame_indices(
             is_selected_quality = (select_skill_quality is None) or (skill_quality in select_skill_quality)
             is_selected_skill_id = (select_skill_ids is None) or (skill_id in select_skill_ids)
             if is_selected_quality and is_selected_skill_id:
-                frame_indices.extend(list(range(skill_breakpoints[i], skill_breakpoints[i + 1])))
-                # logging.info(f"Adding range from {skill_breakpoints[i]} to {skill_breakpoints[i + 1]}")
-
+                this_skill_start_idx = skill_breakpoints[i]
+                this_skill_end_idx = skill_breakpoints[i + 1]
+                # Check if the skill has overlap with the valid range.
+                if max(this_skill_start_idx, from_idx) < min(this_skill_end_idx, to_idx):
+                    this_skill_start_idx = max(this_skill_start_idx, from_idx)
+                    this_skill_end_idx = min(this_skill_end_idx, to_idx)
+                    frame_indices.extend(list(range(this_skill_start_idx, this_skill_end_idx)))
+                    # logging.info(f"Adding range from {skill_breakpoints[i]} to {skill_breakpoints[i + 1]}")
     return frame_indices
 
 

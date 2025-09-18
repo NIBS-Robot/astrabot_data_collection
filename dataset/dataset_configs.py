@@ -12,6 +12,7 @@ Description:
 import abc
 import draccus
 import logging
+from termcolor import colored
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Tuple, Any
 from robot_common.data_types import ImageStatsPreset
@@ -80,7 +81,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         robot_setup_config: RobotSetupConfig,
         policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
-        ignore_feature_keys: List[str] | None = None,
+        # ignore_feature_keys: List[str] | None = None,
         meta_dict: Dict[str, Any] | None = None,
         filesystem: AbstractFileSystem | None = None,
         bucket_name: str | None = None,
@@ -169,6 +170,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         robot_setup_config: RobotSetupConfig,
         policy_config: PreTrainedConfig,
         long_horizon_training: bool = False,
+        **kwargs,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
         # TODO: We have a strong assumption here that the dataset postprocess is the same for all datasets,
@@ -176,7 +178,9 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         # TODO: We should support different postprocess for different datasets.
         datasets_instances = []
         for dataset_config in self.datasets:
-            logging.info(f"Building dataset: {dataset_config.root}")
+            # log_on_main_process(
+            #     colored(f"Building dataset: {dataset_config.root}", "blue", attrs=["bold"])
+            # )
             dataset_instance = dataset_config.build(
                 robot_setup_config=robot_setup_config,
                 policy_config=policy_config,

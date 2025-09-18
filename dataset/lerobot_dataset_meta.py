@@ -9,6 +9,7 @@ Description:
 
 import logging
 import random
+import tempfile
 from functools import cached_property
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -52,6 +53,7 @@ from robot_common.dataset.dataset_utils.video_utils import (
 )
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 import shutil
+from robot_data_collection.lakefs_utils import is_lakefs_path, setup_lakefs_resume
 
 
 CODEBASE_VERSION = "v2.0"
@@ -71,6 +73,7 @@ class LeRobotDatasetMetadata:
         # skill_library_path: str | None = None,
         load_skill_metadata: bool = False,
         meta_dict: Optional[Dict[str, Any]] = None,
+        original_root: str | Path | None = None,  # For LakeFS handling
     ):
         """Metadata for a LeRobotDataset.
 
@@ -96,11 +99,47 @@ class LeRobotDatasetMetadata:
                     self.skills[skill["skill_id"]] = SkillMetadata.from_dict(skill)
         else:
             self.repo_id = repo_id  # something like "qtus/reach_tape_xarm"
-            self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
+            self.original_root = original_root
             self.local_files_only = local_files_only
+            self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
+            #print(f"original_root: {original_root}")
+            # Handle LakeFS paths
+            if is_lakefs_path(str(original_root)):
+                
+                print(f"Setting up LakeFS resume from: {original_root}")
+                # Create a temporary local directory for LakeFS files
+                import tempfile
+                temp_dir = tempfile.mkdtemp(prefix="lakefs_resume_")
+                local_temp_root = Path(temp_dir)
+                
+                # Download metadata from LakeFS to the temporary directory
+                self.lakefs_info = setup_lakefs_resume(str(original_root), local_temp_root)
+                self.root = local_temp_root  # Use the local temporary directory
+                print(f"Using local temporary directory: {self.root}")
+                
+                # Debug: Check what files were downloaded
+                print(f"DEBUG: Checking contents of {self.root}")
+                if self.root.exists():
+                    print(f"DEBUG: Root directory exists")
+                    for item in self.root.rglob("*"):
+                        print(f"DEBUG: Found file/dir: {item}")
+                else:
+                    print(f"DEBUG: Root directory does not exist!")
+                
+                # Check specifically for meta directory and info.json
+                meta_dir = self.root / "meta"
+                info_file = meta_dir / "info.json"
+                print(f"DEBUG: Meta directory exists: {meta_dir.exists()}")
+                print(f"DEBUG: Info file exists: {info_file.exists()}")
+                if meta_dir.exists():
+                    print(f"DEBUG: Contents of meta directory:")
+                    for item in meta_dir.iterdir():
+                        print(f"DEBUG: Meta file: {item}")
+            else:
+                # Standard local path handling
+                self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
 
-            # Load metadata
-            self.pull_from_repo(allow_patterns="meta/")  # Only get metadata from the repo
+                
             self.info = load_info(self.root)  # Dataset info
             self.stats = load_stats(self.root)  # Data stats for normalization
             self.tasks = load_tasks(self.root)  # Tasks
@@ -123,7 +162,7 @@ class LeRobotDatasetMetadata:
                 # If training involves skills, load the skill metadata from the dataset.
                 # For data collection we don't quite need to load the skill meta, just the skill ids.
                 self.skills = load_skills_metadata(self.root, self.skill_ids)
-            logging.debug(f"[LeRobotDatasetMetadata] Skills loaded: {self.skills}")
+            # logging.debug(f"[LeRobotDatasetMetadata] Skills loaded: {self.skills}")
 
             # Training related metadata
             # TODO: This needs to be refactored.
@@ -131,6 +170,7 @@ class LeRobotDatasetMetadata:
             self.action_stats = load_action_stats(self.root)
             self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
             
+
 
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
@@ -660,7 +700,7 @@ class LeRobotDatasetMetadata:
         obj = cls.__new__(cls)
         obj.repo_id = repo_id
         obj.root = Path(root)
-        obj.root.mkdir(parents=True, exist_ok=False)
+        obj.root.mkdir(parents=True, exist_ok=True)
         obj.local_files_only = True
 
         # Create meta directory
