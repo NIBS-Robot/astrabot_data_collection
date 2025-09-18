@@ -919,7 +919,7 @@ class ImagePaddingResize(DataTransform):
     """
 
     target_shape: tuple[int, int]
-    pad_value: int = 0
+    pad_value: float = 0.0
     # "center", "top", "bottom" position of the image placed in the image.
     pad_mode: str = "top"
 
