@@ -6,13 +6,14 @@
 # @Description:
 
 # NOTE: Start dora up inside of the graph folder due to the relative path we set here.
+# TODO: Test robotd livekit bridge integration.
 nodes:
-  - id: robot_livekit
+  - id: robot_daemon
     custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: ../../../target/release/livekit-bridge
+      build: cargo build -p robot-daemon -r
+      source: ../../../target/release/robot_daemon
       inputs:
-        tick: dora/timer/millis/33
+        # tick: dora/timer/millis/33
         stop: keyboard/esc
         video_images_left_eye: head_camera/left_image
         video_images_right_eye: head_camera/right_image
@@ -20,17 +21,17 @@ nodes:
         video_images_left_wrist: left_wrist_camera/image
         video_images_right_wrist: right_wrist_camera/image
         # # These states are got during action execution.
-        data_states_joint_angle_left: control_left/joint_angle
-        data_states_joint_angle_right: control_right/joint_angle
-        data_states_ee_pose_left: control_left/ee_pose
-        data_states_ee_pose_right: control_right/ee_pose
-        data_states_gripper_position_left: control_left/gripper_position
-        data_states_gripper_position_right: control_right/gripper_position
-        data_obs_buffer: data_buffer/obs_dict_remote
+        data.states_joint_angle_left: control_left/joint_angle
+        data.states_joint_angle_right: control_right/joint_angle
+        data.states_ee_pose_left: control_left/ee_pose
+        data.states_ee_pose_right: control_right/ee_pose
+        data.states_gripper_position_left: control_left/gripper_position
+        data.states_gripper_position_right: control_right/gripper_position
+        data.obs_buffer: data_buffer/obs_dict_remote
         # Action from teleop.
         # data_actions_left: control_left/action
         # data_actions_right: control_right/action
-        data_boardcast: recorder/data_collection_instruction
+        data.boardcast: recorder/data_collection_instruction
         # data_recording_started:
         # publisher
         #publisher_attributes: publisher_converter/publisher_attribute
@@ -45,6 +46,8 @@ nodes:
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: dual-room
         LIVEKIT_IDENTITY: TABLE_XARM
+        LIVEKIT_URL: ws://192.168.10.18:7880
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://192.168.10.13:4317
 
   - id: teleop
     custom:
@@ -52,7 +55,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: robot_livekit/teleop_TABLE_XARM
+        teleop_raw_data: robot_daemon/teleop_TABLE_XARM
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -91,6 +94,7 @@ nodes:
       envs:
         XARM_IP: 192.168.10.241 # TODO: specify the ip address.
         TELEOP_MODE: 1
+        IS_G2_GRIPPER: 1
   - id: control_right
     custom:
       source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
@@ -214,7 +218,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_hamburger_orange_zebra.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
 
   # ================Data recorder===============
@@ -278,17 +282,23 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
-        #RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-08-20_11-12-39
+        # LakeFS resume path - uncomment to resume from existing dataset
+        RESUME_PATH: lakefs://us-dataset/dataset_xarm_dual_restaurant_packing_20250916/xarm_dual/xarm_dual:restaurant_packing/dataset_2025-09-16_11-14-37
+        # Local resume path (commented out when using LakeFS)
+        #RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/Packing_stage2_quality
         ROBOT_TYPE: xarm_dual
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_hamburger_orange_zebra.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 1
-        TASK_ID: xarm_dual:packing
+        TASK_ID: xarm_dual:restaurant_packing
         FPS: 30
+        # Vault configuration for LakeFS credentials
+        VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
+        LIVE_UPLOAD: 1
 
   - id: keyboard
     custom:
