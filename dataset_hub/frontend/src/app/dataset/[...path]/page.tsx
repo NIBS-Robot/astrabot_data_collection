@@ -295,9 +295,8 @@ export default function DatasetPage() {
         return `Review: Updated ${count} episode${count > 1 ? 's' : ''}${changeStr} in ${datasetPath.split('/').pop()}`;
       };
 
-      // Extract current branch from path (first directory is the branch in LakeFS)
-      const pathParts = datasetPath.split('/');
-      const branch = pathParts[0] || 'main';
+      // Branch is second segment in dataset path
+      const branch = datasetPath.split('/')[1] || 'main';
 
       // Call the API with commit message
       const response = await apiClient.bulkUpdateEpisodes(datasetPath, {

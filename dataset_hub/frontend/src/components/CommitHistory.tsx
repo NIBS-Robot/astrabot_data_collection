@@ -13,7 +13,7 @@ import {
 
 interface CommitHistoryProps {
   branchName: string;
-  datasetPath: string;
+  datasetPath: string; // includes repo as first segment
 }
 
 export default function CommitHistory({ branchName, datasetPath }: CommitHistoryProps) {
@@ -26,7 +26,8 @@ export default function CommitHistory({ branchName, datasetPath }: CommitHistory
     setLoading(true);
     setError(null);
     try {
-      const response = await apiClient.getCommitHistory(branchName, datasetPath, 50);
+      const repo = datasetPath.split('/')[0] || '';
+      const response = await apiClient.getCommitHistory(repo, branchName, datasetPath, 50);
       setCommits(response.commits);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load commit history');

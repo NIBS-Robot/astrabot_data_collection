@@ -11,13 +11,15 @@ interface BranchCreateDialogProps {
   onClose: () => void;
   sourceBranch?: string;
   onBranchCreated?: (branch: BranchInfo) => void;
+  repo: string;
 }
 
 export default function BranchCreateDialog({
   isOpen,
   onClose,
   sourceBranch = 'main',
-  onBranchCreated
+  onBranchCreated,
+  repo
 }: BranchCreateDialogProps) {
   const { showToast } = useToast();
   const [branchName, setBranchName] = useState('');
@@ -34,7 +36,7 @@ export default function BranchCreateDialog({
     setError(null);
 
     try {
-      const response = await apiClient.createBranch({
+      const response = await apiClient.createBranch(repo, {
         branch_name: branchName.trim(),
         source_branch: sourceBranch
       });

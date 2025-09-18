@@ -21,6 +21,7 @@ from .models import (
     UpdateEpisodeRequest,
     UpdateEpisodeResponse,
     DirectoryListingResponse,
+    FileObject,
     AllEpisodesResponse,
     BulkUpdateEpisodesRequest,
     BulkUpdateEpisodesResponse,
@@ -267,6 +268,12 @@ async def bulk_update_episodes(path: str, update_request: BulkUpdateEpisodesRequ
                 try:
                     lakefs = get_lakefs_storage()
                     if lakefs:
+                        # Extract repo name from dataset path: repo/rest/of/path
+                        repo_name = (
+                            clean_path.split("/", 1)[0]
+                            if "/" in clean_path
+                            else clean_path
+                        )
                         # Generate default commit message if not provided
                         commit_msg = update_request.commit_message or (
                             f"Updated {len(updated_episodes)} episode(s) metadata "
@@ -275,6 +282,7 @@ async def bulk_update_episodes(path: str, update_request: BulkUpdateEpisodesRequ
 
                         # Commit changes to the specified branch
                         commit_id = lakefs.commit_changes(
+                            repo_name=repo_name,
                             branch_name=update_request.branch or "main",
                             message=commit_msg,
                             metadata={
@@ -501,9 +509,14 @@ async def get_file_stream(path: str, request: Request):
                 # Get partial content from S3
                 try:
                     # Use boto3's get_object with Range parameter
+                    # Determine repo and relative key
+                    repo = (
+                        clean_path.split("/", 1)[0] if "/" in clean_path else clean_path
+                    )
+                    rel_key = clean_path.split("/", 1)[1] if "/" in clean_path else ""
                     s3_response = storage.s3_client.get_object(
-                        Bucket=storage.bucket_name,
-                        Key=storage._get_s3_key(clean_path),
+                        Bucket=repo,
+                        Key=rel_key,
                         Range=f"bytes={start}-{end}",
                     )
 
@@ -658,9 +671,42 @@ async def list_directory_files(
     """
     try:
         storage = get_storage()
+        lakefs = get_lakefs_storage()
         clean_path = path.strip("/")
 
-        # List objects in the directory
+        # Root: synthesize repos as directories if path empty
+        if clean_path == "":
+            repo_objects = []
+            if lakefs:
+                try:
+                    repos = lakefs.list_repositories()
+                    now = datetime.now()
+                    for r in repos:
+                        repo_objects.append(
+                            FileObject(
+                                name=r["id"],
+                                path=r["id"],
+                                size=0,
+                                created_at=now,
+                                modified_at=now,
+                                is_file=False,
+                                is_directory=True,
+                                is_dataset=False,
+                            )
+                        )
+                except Exception as e:
+                    logger.error(f"Failed to list repositories: {e}")
+                    raise HTTPException(
+                        status_code=503, detail="Failed to list repositories"
+                    )
+            return DirectoryListingResponse(
+                path=clean_path,
+                recursive=recursive,
+                total_objects=len(repo_objects),
+                objects=repo_objects,
+            )
+
+        # List objects in the directory for a specific repo/path
         objects = storage.list_objects(clean_path, recursive=recursive)
 
         return DirectoryListingResponse(

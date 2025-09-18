@@ -28,7 +28,6 @@ class S3Storage:
         access_key: Optional[str] = None,
         secret_key: Optional[str] = None,
         endpoint_url: Optional[str] = None,
-        path_prefix: str = "",
     ):
         """
         Initialize S3 storage client.
@@ -38,12 +37,9 @@ class S3Storage:
             access_key: AWS access key ID (optional if using IAM roles/env vars)
             secret_key: AWS secret access key (optional if using IAM roles/env vars)
             endpoint_url: Custom S3 endpoint for S3-compatible services
-            path_prefix: Prefix to prepend to all S3 keys
+            Note: All keys are repo-scoped. No path prefix is used.
         """
         self.bucket_name = bucket_name
-        self.path_prefix = (
-            path_prefix.strip("/") + "/" if path_prefix.strip("/") else ""
-        )
 
         # Configure S3 client
         session_config = {}
@@ -62,10 +58,12 @@ class S3Storage:
         try:
             self.s3_client = boto3.client("s3", **session_config, **client_config)
             self.s3_resource = boto3.resource("s3", **session_config, **client_config)
-            self.bucket = self.s3_resource.Bucket(bucket_name)
 
-            # Verify bucket exists and is accessible
-            self._verify_bucket_access()
+            # Optional: verify the default bucket (may not be used for repo-scoped ops)
+            try:
+                self._verify_bucket_access(bucket_name)
+            except Exception as e:
+                logger.warning(f"Default bucket access check failed: {e}")
 
         except NoCredentialsError:
             raise S3StorageException(
@@ -74,37 +72,51 @@ class S3Storage:
         except Exception as e:
             raise S3StorageException(f"Failed to initialize S3 client: {str(e)}")
 
-    def _verify_bucket_access(self):
-        """Verify that the bucket exists and is accessible"""
+    def _verify_bucket_access(self, bucket: Optional[str] = None):
+        """Verify that a bucket exists and is accessible"""
         try:
-            self.s3_client.head_bucket(Bucket=self.bucket_name)
+            self.s3_client.head_bucket(Bucket=bucket or self.bucket_name)
         except ClientError as e:
             error_code = e.response["Error"]["Code"]
             if error_code == "404":
-                raise S3StorageException(f"Bucket '{self.bucket_name}' not found")
+                raise S3StorageException(
+                    f"Bucket '{bucket or self.bucket_name}' not found"
+                )
             elif error_code == "403":
                 raise S3StorageException(
-                    f"Access denied to bucket '{self.bucket_name}'"
+                    f"Access denied to bucket '{bucket or self.bucket_name}'"
                 )
             else:
                 raise S3StorageException(f"Error accessing bucket: {str(e)}")
 
     def _get_s3_key(self, path: Union[str, Path]) -> str:
-        """Convert a local path to an S3 key with the configured prefix"""
+        """Convert a logical path to an S3 key (identity with repo-scoped paths)."""
         path_str = str(path).strip("/")
-        return f"{self.path_prefix}{path_str}"
+        return path_str
 
     def _parse_s3_key(self, key: str) -> str:
-        """Remove the path prefix from an S3 key to get the logical path"""
-        if self.path_prefix and key.startswith(self.path_prefix):
-            return key[len(self.path_prefix) :]
+        """Return logical path from S3 key (identity)."""
         return key
+
+    def _split_repo_path(self, path: Union[str, Path]) -> tuple[str, str]:
+        """Split a logical path into (repo, relative_path)."""
+        p = str(path).strip("/")
+        if not p:
+            return "", ""
+        if "/" in p:
+            repo, rel = p.split("/", 1)
+        else:
+            repo, rel = p, ""
+        return repo, rel
 
     def object_exists(self, path: Union[str, Path]) -> bool:
         """Check if an object exists in S3"""
         try:
-            key = self._get_s3_key(path)
-            self.s3_client.head_object(Bucket=self.bucket_name, Key=key)
+            repo, rel = self._split_repo_path(path)
+            if not repo:
+                return False
+            key = rel
+            self.s3_client.head_object(Bucket=repo, Key=key)
             return True
         except ClientError as e:
             if e.response["Error"]["Code"] == "404":
@@ -156,8 +168,11 @@ class S3Storage:
     def get_object_metadata(self, path: Union[str, Path]) -> Dict[str, Any]:
         """Get metadata for an S3 object"""
         try:
-            key = self._get_s3_key(path)
-            response = self.s3_client.head_object(Bucket=self.bucket_name, Key=key)
+            repo, rel = self._split_repo_path(path)
+            if not repo:
+                raise S3StorageException("Missing repository in path")
+            key = rel
+            response = self.s3_client.head_object(Bucket=repo, Key=key)
 
             return {
                 "name": Path(path).name,
@@ -187,7 +202,11 @@ class S3Storage:
             List of object metadata dictionaries
         """
         try:
-            prefix = self._get_s3_key(path) if path else self.path_prefix
+            repo, rel = self._split_repo_path(path)
+            if not repo:
+                # Listing root without repo is not supported via S3 (handled at router with LakeFS)
+                return []
+            prefix = rel.strip("/") if path else ""
             if prefix and not prefix.endswith("/"):
                 prefix += "/"
 
@@ -196,7 +215,7 @@ class S3Storage:
 
             paginator = self.s3_client.get_paginator("list_objects_v2")
             page_iterator = paginator.paginate(
-                Bucket=self.bucket_name, Prefix=prefix, Delimiter=delimiter
+                Bucket=repo, Prefix=prefix, Delimiter=delimiter
             )
 
             for page in page_iterator:
@@ -204,10 +223,12 @@ class S3Storage:
                 if "Contents" in page:
                     for obj in page["Contents"]:
                         # Skip the prefix itself if it appears as an object
-                        if obj["Key"] in [prefix.rstrip("/"), self.bucket_name]:
+                        if obj["Key"] == prefix.rstrip("/"):
                             continue
 
-                        logical_path = self._parse_s3_key(obj["Key"])
+                        logical_path = self._parse_s3_key(
+                            f"{repo}/" + obj["Key"]
+                        )  # include repo in returned path
                         objects.append(
                             FileObject(
                                 name=Path(logical_path).name,
@@ -224,7 +245,7 @@ class S3Storage:
                 if "CommonPrefixes" in page:
                     for prefix_info in page["CommonPrefixes"]:
                         dir_key = prefix_info["Prefix"].rstrip("/")
-                        logical_path = self._parse_s3_key(dir_key)
+                        logical_path = self._parse_s3_key(f"{repo}/" + dir_key)
                         objects.append(
                             FileObject(
                                 name=Path(logical_path).name,
@@ -247,8 +268,11 @@ class S3Storage:
     def get_file_stream(self, path: Union[str, Path]) -> StreamingBody:
         """Get a streaming file object from S3"""
         try:
-            key = self._get_s3_key(path)
-            response = self.s3_client.get_object(Bucket=self.bucket_name, Key=key)
+            repo, rel = self._split_repo_path(path)
+            if not repo:
+                raise S3StorageException("Missing repository in path")
+            key = rel
+            response = self.s3_client.get_object(Bucket=repo, Key=key)
             return response["Body"]
         except ClientError as e:
             if e.response["Error"]["Code"] == "NoSuchKey":
@@ -272,11 +296,14 @@ class S3Storage:
             S3StorageException: If the pre-signed URL cannot be generated
         """
         try:
-            key = self._get_s3_key(path)
+            repo, rel = self._split_repo_path(path)
+            if not repo:
+                raise S3StorageException("Missing repository in path")
+            key = rel
 
             # Check if object exists first
             try:
-                self.s3_client.head_object(Bucket=self.bucket_name, Key=key)
+                self.s3_client.head_object(Bucket=repo, Key=key)
             except ClientError as e:
                 if e.response["Error"]["Code"] == "404":
                     raise S3StorageException(f"File not found: {path}")
@@ -284,7 +311,7 @@ class S3Storage:
             # Generate pre-signed URL
             presigned_url = self.s3_client.generate_presigned_url(
                 "get_object",
-                Params={"Bucket": self.bucket_name, "Key": key},
+                Params={"Bucket": repo, "Key": key},
                 ExpiresIn=expiration,
             )
 
@@ -326,15 +353,16 @@ class S3Storage:
     ) -> bool:
         """Upload a local file to S3"""
         try:
-            key = self._get_s3_key(s3_path)
+            repo, rel = self._split_repo_path(s3_path)
+            if not repo:
+                raise S3StorageException("Missing repository in path")
+            key = rel
             extra_args = {}
 
             if content_type:
                 extra_args["ContentType"] = content_type
 
-            self.s3_client.upload_file(
-                str(local_path), self.bucket_name, key, ExtraArgs=extra_args
-            )
+            self.s3_client.upload_file(str(local_path), repo, key, ExtraArgs=extra_args)
             return True
 
         except Exception as e:
@@ -349,15 +377,16 @@ class S3Storage:
     ) -> bool:
         """Upload a file-like object to S3"""
         try:
-            key = self._get_s3_key(s3_path)
+            repo, rel = self._split_repo_path(s3_path)
+            if not repo:
+                raise S3StorageException("Missing repository in path")
+            key = rel
             extra_args = {}
 
             if content_type:
                 extra_args["ContentType"] = content_type
 
-            self.s3_client.upload_fileobj(
-                file_obj, self.bucket_name, key, ExtraArgs=extra_args
-            )
+            self.s3_client.upload_fileobj(file_obj, repo, key, ExtraArgs=extra_args)
             return True
 
         except Exception as e:
@@ -367,8 +396,11 @@ class S3Storage:
     def delete_object(self, path: Union[str, Path]) -> bool:
         """Delete an object from S3"""
         try:
-            key = self._get_s3_key(path)
-            self.s3_client.delete_object(Bucket=self.bucket_name, Key=key)
+            repo, rel = self._split_repo_path(path)
+            if not repo:
+                raise S3StorageException("Missing repository in path")
+            key = rel
+            self.s3_client.delete_object(Bucket=repo, Key=key)
             return True
 
         except Exception as e:

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileObject, DirectoryListingResponse, BranchInfo } from '@/types/api';
+import { FileObject, DirectoryListingResponse, BranchInfo, RepoInfo } from '@/types/api';
 import { apiClient } from '@/lib/api';
 import BranchCreateDialog from './BranchCreateDialog';
 import { useToast } from '@/contexts/ToastContext';
@@ -28,6 +28,8 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
   const router = useRouter();
   const { showToast } = useToast();
   const [currentPath, setCurrentPath] = useState(initialPath);
+  const [repos, setRepos] = useState<RepoInfo[]>([]);
+  const [selectedRepo, setSelectedRepo] = useState<string>('');
   const [files, setFiles] = useState<FileObject[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +94,13 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
   };
 
   const goHome = () => {
-    navigateTo(basePath ?? '');
+    if (basePath) {
+      navigateTo(basePath);
+    } else if (selectedRepo) {
+      navigateTo(selectedRepo);
+    } else {
+      navigateTo('');
+    }
   };
 
   const refresh = () => {
@@ -110,15 +118,38 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
     return new Date(dateString).toLocaleDateString();
   };
 
+  // Helpers to manage repo-aware paths (UI uses repo-relative paths)
+  const effectiveRepo = () => {
+    if (basePath) return basePath.split('/')[0];
+    return selectedRepo;
+  };
+
+  const stripRepo = (p: string) => {
+    const repo = effectiveRepo();
+    if (repo && p.startsWith(repo + '/')) return p.slice(repo.length + 1);
+    if (repo && p === repo) return '';
+    return p;
+  };
+
+  const withRepo = (p: string) => {
+    const repo = effectiveRepo();
+    if (!repo) return p;
+    const rel = p.startsWith(repo + '/') ? p.slice(repo.length + 1) : p;
+    return rel ? `${repo}/${rel}` : repo;
+  };
+
   const handleFileClick = (file: FileObject) => {
     if (file.is_directory && !file.is_dataset) {
       navigateTo(file.path);
     } else if (file.is_dataset) {
-      // Navigate to dataset detail page
-      router.push(`/dataset/${file.path}`);
+      // Navigate to dataset detail page with repo + relative path
+      const repo = effectiveRepo();
+      const rel = stripRepo(file.path);
+      router.push(`/dataset/${repo}/${rel}`);
     } else {
-      // For files, open preview modal
-      setPreviewFile(file);
+      // For files, open preview modal with full repo-scoped path
+      const fullPath = withRepo(file.path);
+      setPreviewFile({ ...file, path: fullPath });
     }
   };
 
@@ -140,6 +171,41 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
       fetchDirectory('');
     }
   };
+
+  useEffect(() => {
+    // Derive repo from constrained basePath
+    if (basePath) {
+      const repo = basePath.split('/')[0];
+      if (repo && selectedRepo !== repo) {
+        setSelectedRepo(repo);
+      }
+    }
+  }, [basePath, selectedRepo]);
+
+  useEffect(() => {
+    // Only enable repo selection when not constrained by basePath
+    if (!basePath) {
+      (async () => {
+        try {
+          const res = await apiClient.listRepositories();
+          setRepos(res.repos);
+          const stored = typeof window !== 'undefined' ? localStorage.getItem('selectedRepo') : null;
+          const initial = stored && res.repos.find(r => r.id === stored) ? stored : (res.repos[0]?.id || '');
+          if (initial && selectedRepo !== initial) {
+            setSelectedRepo(initial);
+            if (!currentPath) {
+              setCurrentPath(initial);
+              setHistory([initial]);
+              setHistoryIndex(0);
+            }
+          }
+        } catch (e) {
+          // non-fatal; file listing may still work without repo API
+        }
+      })();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [basePath]);
 
   useEffect(() => {
     // If constrained, clamp current path on mount/basePath changes
@@ -184,6 +250,30 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
         >
           <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
         </button>
+
+        {/* Repo selector (only when not constrained) */}
+        {!basePath && (
+          <div className="ml-2">
+            <label className="sr-only" htmlFor="repo-select">Repository</label>
+            <select
+              id="repo-select"
+              value={selectedRepo}
+              onChange={(e) => {
+                const repo = e.target.value;
+                setSelectedRepo(repo);
+                if (typeof window !== 'undefined') localStorage.setItem('selectedRepo', repo);
+                setCurrentPath(repo);
+                setHistory([repo]);
+                setHistoryIndex(0);
+              }}
+              className="px-2 py-1 text-sm border border-gray-300 rounded-md bg-white"
+            >
+              {repos.map((r) => (
+                <option key={r.id} value={r.id}>{r.id}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Path breadcrumb */}
         <div className="flex-1 ml-4">
@@ -243,7 +333,7 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
                         Dataset
                       </span>
                     )}
-                    {currentPath === '' && file.is_directory && !file.is_dataset && (
+                    {!basePath && currentPath === selectedRepo && file.is_directory && !file.is_dataset && (
                       <button
                         onClick={(e) => handleForkBranch(file.name, e)}
                         onMouseEnter={() => setHoveredBranch(file.name)}
@@ -289,6 +379,7 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
         isOpen={showBranchDialog}
         onClose={() => setShowBranchDialog(false)}
         sourceBranch={selectedBranchForFork}
+        repo={selectedRepo}
         onBranchCreated={handleBranchCreated}
       />
 

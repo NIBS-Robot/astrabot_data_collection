@@ -32,9 +32,6 @@ class Config(BaseSettings):
     )
 
     # S3 Configuration (credentials from Vault only)
-    s3_path_prefix: str = Field(
-        default="", alias="S3_PATH_PREFIX", description="S3 path prefix"
-    )
     s3_debug: bool = Field(
         default=False, alias="S3_DEBUG", description="Enable S3 debug mode"
     )
@@ -202,7 +199,6 @@ class Config(BaseSettings):
                 access_key=credentials["access_key"],
                 secret_key=credentials["secret_key"],
                 endpoint_url=credentials["endpoint_url"],
-                path_prefix=self.s3_path_prefix,
             )
         except Exception as e:
             raise S3StorageException(f"Failed to create S3 storage: {str(e)}")
@@ -220,9 +216,7 @@ class Config(BaseSettings):
                 endpoint_url=vault_creds["lakefs_endpoint_url"],
                 access_key_id=vault_creds["lakefs_access_key"],
                 secret_access_key=vault_creds["lakefs_secret_key"],
-                repository_name=vault_creds[
-                    "lakefs_repository_name"
-                ],  # Uses bucket_name from Vault
+                repository_name=vault_creds.get("lakefs_repository_name"),
             )
         except Exception as e:
             print(f"Warning: Failed to create LakeFS storage: {str(e)}")
