@@ -102,6 +102,7 @@ class DataBufferNodeV3(DoraNode):
     def on_tick(self, _event: Dict[str, Any]) -> None:
         # Only publish on tick when recording is active and buffer is full
         if not self.data_buffer.is_buffer_full or not self.record_episode_start:
+            print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
             return
         frame = self.data_buffer.get_last()  # Flattened data
         this_frame_time_us = int(time.time() * 1e6)
@@ -121,10 +122,10 @@ class DataBufferNodeV3(DoraNode):
     @register_callback("replan_trigger")
     def on_replan_trigger(self, _event: Dict[str, Any]) -> None:
         # Takes about 0.003s
-        if not self.data_buffer.is_buffer_full:
+        if not self.data_buffer.is_observation_full:
             print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
             return
-        frame = self.data_buffer.get()
+        frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
         self.send_output(
             "obs_dict_policy",

@@ -216,6 +216,13 @@ class MultiDataRingBuffer:
                 [obs_buffer.is_buffer_full for obs_buffer in self.obs_buffers.values()]
             )
         return self._is_buffer_full
+    
+    @property
+    def is_observation_full(self):
+        """
+        Check if all observation buffers are full.
+        """
+        return all([obs_buffer.is_buffer_full for key, obs_buffer in self.obs_buffers.items() if key.startswith(OBS_PREFIX)])
 
     def buffer_warmup(self):
         """
