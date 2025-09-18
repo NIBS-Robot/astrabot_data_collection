@@ -297,6 +297,7 @@ class LeRobotDatasetRecorder:
         """Add a frame to the current episode."""
         if not self.episode_start:
             return
+        print("[dataset_recorder] Adding frame: ", obs_dict.keys())
         for key in obs_dict.keys():
             # Recover to original shape.
             obs_dict[key] = obs_dict[key].reshape(self.raw_features[key].shape)
