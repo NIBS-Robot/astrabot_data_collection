@@ -89,60 +89,60 @@ nodes:
         TELEOP_MODE: 1
 
 
-  # - id: webrtc_data_channel
-  #   custom:
-  #     source: ../../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       stereo_left_image: sim_camera/zed_left_camera
-  #       stereo_right_image: sim_camera/zed_right_camera
-  #       stop: teleop/Fun_exit
-  #     outputs:
-  #       - uv_data
-  #     envs:
-  #       # IMAGE_WIDTH: 640
-  #       # IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50500
-  #       CHANNELS: stereo    
+  - id: webrtc_data_channel
+    custom:
+      source: ../../node/teleop/streaming/webrtc.py
+      inputs:
+        stereo_left_image: sim_camera/zed_left_camera
+        stereo_right_image: sim_camera/zed_right_camera
+        stop: teleop/Fun_exit
+      outputs:
+        - uv_data
+      envs:
+        # IMAGE_WIDTH: 640
+        # IMAGE_HEIGHT: 480
+        HOST: 0.0.0.0
+        PORT: 50500
+        CHANNELS: stereo    
 
-  # - id: webrtc_cam_2
-  #   custom:
-  #     source: ../../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       image: sim_camera/chest_camera
-  #       stop: teleop/Fun_exit
-  #     envs:
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50501
-  #       CHANNELS: video
+  - id: webrtc_cam_2
+    custom:
+      source: ../../node/teleop/streaming/webrtc.py
+      inputs:
+        image: sim_camera/chest_camera
+        stop: teleop/Fun_exit
+      envs:
+        IMAGE_WIDTH: 640
+        IMAGE_HEIGHT: 480
+        HOST: 0.0.0.0
+        PORT: 50501
+        CHANNELS: video
 
-  # - id: webrtc_cam_3
-  #   custom:
-  #     source: ../../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       image: sim_camera/left_wrist_camera
-  #       stop: teleop/Fun_exit
-  #     envs:
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50502
-  #       CHANNELS: video
+  - id: webrtc_cam_3
+    custom:
+      source: ../../node/teleop/streaming/webrtc.py
+      inputs:
+        image: sim_camera/left_wrist_camera
+        stop: teleop/Fun_exit
+      envs:
+        IMAGE_WIDTH: 640
+        IMAGE_HEIGHT: 480
+        HOST: 0.0.0.0
+        PORT: 50502
+        CHANNELS: video
 
-  # - id: webrtc_cam_4
-  #   custom:
-  #     source: ../../node/teleop/streaming/webrtc.py
-  #     inputs:
-  #       image: sim_camera/right_wrist_camera
-  #       stop: teleop/Fun_exit
-  #     envs:
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       HOST: 0.0.0.0
-  #       PORT: 50503
-  #       CHANNELS: video
+  - id: webrtc_cam_4
+    custom:
+      source: ../../node/teleop/streaming/webrtc.py
+      inputs:
+        image: sim_camera/right_wrist_camera
+        stop: teleop/Fun_exit
+      envs:
+        IMAGE_WIDTH: 640
+        IMAGE_HEIGHT: 480
+        HOST: 0.0.0.0
+        PORT: 50503
+        CHANNELS: video
 
   # ==========Control Node==========
   - id: sim_camera

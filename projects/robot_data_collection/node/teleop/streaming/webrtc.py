@@ -5,7 +5,7 @@ import numpy as np
 import asyncio
 from multiprocessing import Process, Queue, Event
 from robot_data_collection.node.teleop.streaming.webrtc_server import WebRTCServer
-from robot_common.dora_nodes.node_struct.dora_node import DoraNode
+# from robot_common.dora_nodes.node_struct.dora_node import DoraNode
 from robot_common.constants import LIB_DIR
 # from robot_data_collection.node.teleop.streaming.webrtc_server import WebRTCServer
 # from webrtc_server import WebRTCServer
@@ -22,7 +22,7 @@ class AstrabotState:
     def get_state_dict(self):
         joints = np.concatenate([self.joint_angle_l, self.gripper_l, self.joint_angle_r, self.gripper_r]).tolist()
         return {"joints": joints}
-class WebRTCServerNode(DoraNode):
+class WebRTCServerNode():
     def __init__(self, server, shared):
         self.node = Node()
         self.shared = shared

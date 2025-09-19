@@ -40,6 +40,7 @@ dependencies = [
     "networkx>=3.4.2",
     "pyyaml>=6.0.2",
     "aioconsole>=0.8.1",
+    "aiortc>=1.10.1",
 ]
 
 [project.optional-dependencies]
