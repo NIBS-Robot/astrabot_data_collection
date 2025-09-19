@@ -94,7 +94,7 @@ def main():
                                 debug=gripper_config.debug_mode,
                             )
                             state[-1] = float(gripper_value)
-                            # print(f"[umi_action_processor_node detect gripper] Confidence: ss{confidence:.2f}, Sending action: {action}")
+                            # print(f"[umi_action_processor_node detect gripper] Confidence: ss{confidence:.2f}, Send ing action: {action}")
                             node.send_output("umi_state", pa.array(state))
                         else:
                             # if detect gripper but no image, use interpolated state from detector
