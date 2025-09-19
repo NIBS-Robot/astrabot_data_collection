@@ -74,6 +74,10 @@ class EpisodeInfoMeta(BaseModel):
     collection_time: str
     frame_labels: FrameLabel
     start_end: StartEnd | None = None
+    segments: dict[str, list[tuple[int, int]]] = Field(
+        default_factory=dict,
+        description="Segments of the episode, keyed by categories, each containing a list of tuples of (start_frame, end_frame)",
+    )
     reviewer: str | None = None
     reviewer_timestamp: str | None = None
 

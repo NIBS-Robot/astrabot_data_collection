@@ -155,6 +155,7 @@ export interface EpisodeInfoMeta {
   collection_time: string;
   frame_labels: FrameLabel;
   start_end?: StartEnd | null;
+  segments?: Record<string, Array<[number, number]>> | null;
   reviewer?: string | null;
   reviewer_timestamp?: string | null;
 }
@@ -177,6 +178,7 @@ export interface EpisodeResponse {
 export interface UpdateEpisodeRequest {
   quality?: EpisodeQuality;
   start_end?: StartEnd;
+  segments?: Record<string, Array<[number, number]>> | null;
 }
 
 export interface UpdateEpisodeResponse {
