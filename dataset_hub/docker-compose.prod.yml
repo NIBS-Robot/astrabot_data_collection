@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  backend:
+    image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/backend:${BACKEND_TAG:-latest}
+    container_name: datasethub-backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Vault Configuration
+      VAULT_URL: ${VAULT_URL}
+      VAULT_TOKEN: ${VAULT_TOKEN}
+      VAULT_SECRET_PATH: ${VAULT_SECRET_PATH}
+
+      # S3 Configuration
+      S3_PATH_PREFIX: ${S3_PATH_PREFIX:-}
+      S3_DEBUG: ${S3_DEBUG:-false}
+
+      # SSO Configuration
+      BACKEND_URL: ${BACKEND_URL}
+      FRONTEND_URL: ${FRONTEND_URL}
+      SSO_ISSUER: ${SSO_ISSUER}
+      SSO_AUTHORIZE_URL: ${SSO_AUTHORIZE_URL}
+      SSO_TOKEN_URL: ${SSO_TOKEN_URL}
+      SSO_USERINFO_URL: ${SSO_USERINFO_URL}
+      SSO_JWKS_URL: ${SSO_JWKS_URL}
+    volumes:
+      - backend-data:/app/data
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/frontend:${FRONTEND_TAG:-latest}
+    container_name: datasethub-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      - backend
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  backend-data:
+    driver: local

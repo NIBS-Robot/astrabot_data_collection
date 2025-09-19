@@ -94,6 +94,7 @@ nodes:
       envs:
         XARM_IP: 192.168.10.241 # TODO: specify the ip address.
         TELEOP_MODE: 1
+        IS_G2_GRIPPER: 1
   - id: control_right
     custom:
       source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
@@ -180,7 +181,7 @@ nodes:
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 30
-        CAMERA_ID: 1
+        CAMERA_ID: 4
         VISUALIZE: 1
 
   - id: right_wrist_camera
@@ -198,6 +199,20 @@ nodes:
         FPS: 30
         CAMERA_ID: 0
         VISUALIZE: 1
+
+  - id: data_collection_helper
+    custom:
+      source: ../../robot_common/dora_nodes/visualize/data_collection_helper_node.py
+      inputs:
+        tick: dora/timer/millis/33
+        image: head_camera/right_image
+        update: keyboard/space
+        stop: keyboard/esc
+      envs:
+        # center and radius are in mm
+        CENTER: "[300, 300]"
+        RADIUS: 100
+        VISUALIZE_POSE: 1
 
   # ================Planning Node===============
   - id: planning
@@ -217,7 +232,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_hamburger_orange_zebra.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
 
   # ================Data recorder===============
@@ -281,17 +296,23 @@ nodes:
         - episode_status
         - data_collection_instruction
       envs:
+        # LakeFS resume path - uncomment to resume from existing dataset
+        RESUME_PATH: lakefs://us-dataset/dataset_xarm_dual_restaurant_packing_20250916/xarm_dual/xarm_dual:restaurant_packing/dataset_2025-09-16_11-14-37
+        # Local resume path (commented out when using LakeFS)
         #RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/Packing_stage2_quality
         ROBOT_TYPE: xarm_dual
-        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_final_packing.yaml
+        SKILL_CONFIG: ../config/xarm_dual/xarm_dual_packing_happy_meal_hamburger_orange_zebra.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_dual
         COLLECTOR_NAME: Yu-chin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 1
-        TASK_ID: xarm_dual:packing
+        TASK_ID: xarm_dual:restaurant_packing
         FPS: 30
+        # Vault configuration for LakeFS credentials
+        VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
+        LIVE_UPLOAD: 1
 
   - id: keyboard
     custom:
