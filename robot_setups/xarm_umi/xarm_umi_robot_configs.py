@@ -36,21 +36,36 @@ class XarmUmiConfig(RobotConfig):
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
             f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(10,), fps=50
+                dtype=FeatureType.STATE, shape=(6,), fps=50
             ),
-            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(9,), fps=50
+            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(1,), fps=50
             ),
         }
     )
 
     # Desired action input to robot.
+    # _actions: dict[str, PolicyFeatureMeta] = field(
+    #     default_factory=lambda: {
+    #         f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+    #             dtype=ActionType.POSE_GRIPPER,
+    #             rep=PoseControlRepr.QUAT,
+    #             shape=(8,),
+    #             fps=200,
+    #         )
+    #     }
+    # )
     _actions: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.QUAT,
-                shape=(8,),
+                rep=PoseControlRepr.EULER,
+                rep_kwargs={
+                    "seq": "ZYX",
+                    "degrees": False,
+                    "euler_in_rpy": True,
+                },
+                shape=(7,),
                 fps=200,
             )
         }
