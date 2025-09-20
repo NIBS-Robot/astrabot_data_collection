@@ -220,7 +220,7 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                 # Use Padding to resize the image to the target shape.
                 (f"{OBS_IMAGE_PREFIX}_right_eye",): [
                     ImagePaddingResize(
-                        target_shape=(224, 224),
+                        pad_square=True,
                         pad_value=0.0,
                         pad_mode="center",
                     ),
