@@ -1,7 +1,20 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
+from enum import Enum
 from datetime import datetime
-from robot_common.data_types import DatasetEpisodeQuality
+
+
+class DatasetEpisodeQuality(str, Enum):
+    """
+    Dataset episode quality enum.
+    need to sync with robot_common.data_types.DatasetEpisodeQuality
+    """
+
+    SMOOTH = "smooth"  # skill is performed smoothly
+    CORRECTED = "corrected"  # skill failed first but was corrected
+    FAILED = "fail"  # skill failed but data is still collected
+    UNLABELLED = "N/A"  # unknown quality
+    ABORT = "abort"  # data is aborted and won't be used
 
 
 class StartEnd(BaseModel):
