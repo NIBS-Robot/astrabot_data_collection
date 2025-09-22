@@ -140,7 +140,10 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
 
   const handleFileClick = (file: FileObject) => {
     if (file.is_directory && !file.is_dataset) {
-      navigateTo(file.path);
+      // When navigating to a subdirectory, construct the full path
+      // file.path might be relative, so we need to combine it with current path
+      const fullPath = currentPath ? `${currentPath}/${file.name}` : file.name;
+      navigateTo(fullPath);
     } else if (file.is_dataset) {
       // Navigate to dataset detail page with repo + relative path
       const repo = effectiveRepo();

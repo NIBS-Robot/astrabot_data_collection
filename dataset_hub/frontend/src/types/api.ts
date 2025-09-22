@@ -129,7 +129,7 @@ export interface DatasetResponse {
   error?: string;
 }
 
-export type EpisodeQuality = "smooth" | "fail" | "corrected" | "unknown";
+export type EpisodeQuality = "smooth" | "corrected" | "fail" | "N/A" | "abort";
 
 export interface StartEnd {
   start_frame: number;

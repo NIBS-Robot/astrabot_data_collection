@@ -29,6 +29,7 @@ dependencies = [
     "rerun-sdk==0.23.1",
     "pyarrow>=14.0.0",
     "numpy>=1.24.0",
+    "opencv-python>=4.8.0",
     "pyyaml>=6.0",
     "lakefs>=0.13.0",
     "fastapi-sso>=0.18.0",

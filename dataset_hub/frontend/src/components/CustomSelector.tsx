@@ -121,20 +121,26 @@ export const qualityOptions: SelectorOption<string>[] = [
     bgColor: 'bg-green-100'
   },
   {
-    value: 'fail',
-    label: 'Failed',
-    color: 'text-red-700',
-    bgColor: 'bg-red-100'
-  },
-  {
     value: 'corrected',
     label: 'Corrected',
     color: 'text-yellow-700',
     bgColor: 'bg-yellow-100'
   },
   {
-    value: 'unknown',
-    label: 'Unknown',
+    value: 'fail',
+    label: 'Failed',
+    color: 'text-red-700',
+    bgColor: 'bg-red-100'
+  },
+  {
+    value: 'abort',
+    label: 'Aborted',
+    color: 'text-purple-700',
+    bgColor: 'bg-purple-100'
+  },
+  {
+    value: 'N/A',
+    label: 'Unlabelled',
     color: 'text-gray-700',
     bgColor: 'bg-gray-100'
   },

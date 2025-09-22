@@ -3,7 +3,7 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FrameLabel, EpisodeQuality } from '@/types/api';
-import { CheckCircleIcon, XCircleIcon, WrenchIcon, QuestionMarkCircleIcon } from '@heroicons/react/24/solid';
+import { CheckCircleIcon, XCircleIcon, WrenchIcon, XMarkIcon, MinusCircleIcon } from '@heroicons/react/24/solid';
 
 interface UnifiedTimelineSliderProps {
   currentFrame: number;
@@ -27,12 +27,13 @@ const getSkillColor = (skillIndex: number, quality: string, prevQuality?: string
   // Base colors for each quality type
   const qualityColors = {
     smooth: { bg: 'bg-green-500', border: 'border-green-700' },
-    fail: { bg: 'bg-red-500', border: 'border-red-700' },
     corrected: { bg: 'bg-amber-500', border: 'border-amber-700' },
-    unknown: { bg: 'bg-gray-500', border: 'border-gray-700' }
+    fail: { bg: 'bg-red-500', border: 'border-red-700' },
+    abort: { bg: 'bg-purple-500', border: 'border-purple-700' },
+    'N/A': { bg: 'bg-gray-400', border: 'border-gray-600' }
   };
 
-  const baseColor = qualityColors[quality as keyof typeof qualityColors] || qualityColors.unknown;
+  const baseColor = qualityColors[quality as keyof typeof qualityColors] || qualityColors['N/A'];
 
   // Alternate opacity for adjacent skills with same quality
   // Use 3 different opacity levels that cycle
@@ -104,8 +105,8 @@ export default function UnifiedTimelineSlider({
     for (let i = 0; i < skill_sequence.length; i++) {
       const endFrame = i < breakpoints.length ? breakpoints[i] : totalFrames - 1;
       // Use modified quality if available, otherwise use original
-      const quality = modifiedSkillQualities[i] || skill_quality[i] || 'unknown';
-      const prevQuality = i > 0 ? (modifiedSkillQualities[i-1] || skill_quality[i-1] || 'unknown') : null;
+      const quality = modifiedSkillQualities[i] || skill_quality[i] || 'N/A';
+      const prevQuality = i > 0 ? (modifiedSkillQualities[i-1] || skill_quality[i-1] || 'N/A') : null;
 
       segments.push({
         skillName: skill_sequence[i],
@@ -606,7 +607,13 @@ export default function UnifiedTimelineSlider({
             className="context-menu fixed z-50 bg-white rounded-lg shadow-2xl border border-gray-200 overflow-hidden"
             style={{
               left: Math.min(contextMenuPosition.x, window.innerWidth - 200),
-              top: Math.min(contextMenuPosition.y, window.innerHeight - 250)
+              top: (() => {
+                // Menu height: header (~60px) + 5 items * ~40px = ~260px
+                const menuHeight = 280;
+                const bottomPadding = 20;
+                const maxTop = window.innerHeight - menuHeight - bottomPadding;
+                return Math.min(contextMenuPosition.y, maxTop);
+              })()
             }}
           >
             {/* Header with skill name */}
@@ -623,9 +630,10 @@ export default function UnifiedTimelineSlider({
             <div className="py-1">
               {[
                 { quality: 'smooth' as EpisodeQuality, icon: CheckCircleIcon, label: 'Smooth', color: 'text-green-600', bgHover: 'hover:bg-green-50' },
-                { quality: 'fail' as EpisodeQuality, icon: XCircleIcon, label: 'Fail', color: 'text-red-600', bgHover: 'hover:bg-red-50' },
                 { quality: 'corrected' as EpisodeQuality, icon: WrenchIcon, label: 'Corrected', color: 'text-amber-600', bgHover: 'hover:bg-amber-50' },
-                { quality: 'unknown' as EpisodeQuality, icon: QuestionMarkCircleIcon, label: 'Unknown', color: 'text-gray-600', bgHover: 'hover:bg-gray-50' }
+                { quality: 'fail' as EpisodeQuality, icon: XCircleIcon, label: 'Failed', color: 'text-red-600', bgHover: 'hover:bg-red-50' },
+                { quality: 'abort' as EpisodeQuality, icon: XMarkIcon, label: 'Aborted', color: 'text-purple-600', bgHover: 'hover:bg-purple-50' },
+                { quality: 'N/A' as EpisodeQuality, icon: MinusCircleIcon, label: 'Unlabelled', color: 'text-gray-600', bgHover: 'hover:bg-gray-50' }
               ].map(({ quality, icon: Icon, label, color, bgHover }) => (
                 <motion.button
                   key={quality}

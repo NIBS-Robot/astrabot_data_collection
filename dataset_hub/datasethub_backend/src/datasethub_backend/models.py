@@ -1,10 +1,7 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional, Literal, Dict, Any
+from typing import List, Optional, Dict, Any
 from datetime import datetime
-from enum import Enum
-
-
-EpisodeQuality = Literal["smooth", "fail", "corrected", "unknown"]
+from robot_common.data_types import DatasetEpisodeQuality
 
 
 class StartEnd(BaseModel):
@@ -70,7 +67,7 @@ class EpisodeInfoMeta(BaseModel):
     tasks: list[str]
     length: int
     collector_name: str
-    quality: EpisodeQuality
+    quality: DatasetEpisodeQuality
     collection_time: str
     frame_labels: FrameLabel
     start_end: StartEnd | None = None
@@ -98,7 +95,7 @@ class EpisodeResponse(BaseModel):
 
 
 class UpdateEpisodeRequest(BaseModel):
-    quality: EpisodeQuality | None = Field(description="Quality of the episode")
+    quality: DatasetEpisodeQuality | None = Field(description="Quality of the episode")
     start_end: StartEnd | None = Field(
         description="Start and end frame of the episode", default=None
     )
@@ -162,82 +159,55 @@ class DirectoryListingResponse(BaseModel):
     objects: List[FileObject]
 
 
-class ComputationStatusEnum(str, Enum):
-    """Status of a computation job"""
-
-    CACHED = "cached"
-    STARTED = "started"
-    ALREADY_RUNNING = "already_running"
-    PENDING = "pending"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
-class ComputeInspectionRequest(BaseModel):
-    """Request model for computing inspection"""
+class InspectionComputeRequest(BaseModel):
+    """Request model for starting inspection computation."""
 
     dataset_path: str
     inspection_type: str
-    force_refresh: bool = False
-    parameters: Dict[str, Any] = Field(default_factory=dict)
+    force_recompute: bool = False
 
 
-class ComputeInspectionResponse(BaseModel):
-    """Response model for compute inspection endpoint"""
+class InspectionComputeResponse(BaseModel):
+    """Response model for compute inspection endpoint."""
 
-    computation_id: Optional[str] = None
-    status: str  # "cached", "started", "already_running"
-    cached_result: Optional[Dict[str, Any]] = None
+    status: str  # "started", "already_running", "cached"
+    progress: Optional[float] = None
     message: Optional[str] = None
+    started_at: Optional[str] = None
 
 
-class InspectionResultRequest(BaseModel):
-    """Request parameters for getting inspection result"""
+class InspectionStatusResponse(BaseModel):
+    """Response model for inspection status."""
 
-    dataset_path: str
-    inspection_type: str
+    status: str  # "idle", "running", "completed", "failed"
+    progress: Optional[float] = None
+    message: Optional[str] = None
+    started_at: Optional[str] = None
+    completed_at: Optional[str] = None
+    elapsed_seconds: Optional[float] = None
 
 
 class InspectionResultResponse(BaseModel):
-    """Response model for inspection result endpoint"""
+    """Response model for inspection result."""
 
-    status: str  # "available", "computing", "not_found"
-    result: Optional[Dict[str, Any]] = None
-    computation_id: Optional[str] = None
+    data: Dict[str, Any]
+    metadata: Dict[str, Any]
 
 
-class ComputationStatusResponse(BaseModel):
-    """Response model for computation status endpoint"""
+class InspectionTypeInfo(BaseModel):
+    """Information about an inspection type."""
 
-    computation_id: str
+    type: str
+    name: str
+    description: str
+
+
+class InspectionListItem(BaseModel):
+    """Item in inspection list response."""
+
+    type: str
+    name: str
+    description: str
     status: str
-    progress: float
-    message: Optional[str] = None
-    dataset_path: str
-    inspection_type: str
-    started_at: datetime
-    completed_at: Optional[datetime] = None
-    result_path: Optional[str] = None
-    error: Optional[str] = None
-
-
-class ComputationListResponse(BaseModel):
-    """Response model for listing computations"""
-
-    computations: List[Dict[str, Any]]
-
-
-class InspectionListResponse(BaseModel):
-    """Response model for listing cached inspections"""
-
-    inspections: List[Dict[str, Any]]
-
-
-class DeleteCacheResponse(BaseModel):
-    """Response model for delete cache endpoint"""
-
-    deleted: bool
-    freed_bytes: int
-    files_deleted: Optional[int] = None
-    error: Optional[str] = None
+    progress: Optional[float] = None
+    last_computed: Optional[str] = None
