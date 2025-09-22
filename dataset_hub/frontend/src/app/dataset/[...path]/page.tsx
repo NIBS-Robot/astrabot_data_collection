@@ -16,16 +16,11 @@ import HistoryModal from '@/components/HistoryModal';
 import DatasetHeader from '@/components/layout/DatasetHeader';
 import ReviewChangesModal from '@/components/ReviewChangesModal';
 import CustomSelector, { qualityOptions } from '@/components/CustomSelector';
-import UnifiedTimelineSlider from '@/components/UnifiedTimelineSlider';
+import UnifiedTimelineControl from '@/components/UnifiedTimelineControl';
 import FilterSortPopup, { FilterOptions, SortType } from '@/components/FilterSortPopup';
-import PlaybackSpeedPopup from '@/components/PlaybackSpeedPopup';
 import { FunnelIcon } from '@heroicons/react/24/outline';
 import {
-  PlayIcon,
   InformationCircleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PauseIcon,
   ArrowLeftIcon,
   CheckCircleIcon,
   ExclamationCircleIcon,
@@ -80,11 +75,10 @@ export default function DatasetPage() {
   const [sortType, setSortType] = useState<SortType>('default');
   const [showFilterPopup, setShowFilterPopup] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
-  const [showSpeedPopup, setShowSpeedPopup] = useState(false);
-  const speedButtonRef = useRef<HTMLButtonElement>(null);
   const [filteredEpisodes, setFilteredEpisodes] = useState<number[]>([]);
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   const [modifiedSkillQualities, setModifiedSkillQualities] = useState<Record<string, Record<number, EpisodeQuality>>>({});
+  const [modifiedSegments, setModifiedSegments] = useState<Record<string, Record<string, Array<[number, number]>>>>({});
 
   // Get the current episode data (modified or original)
   const getCurrentEpisodeData = useCallback((episodeId: string): EpisodeInfoMeta | undefined => {
@@ -243,6 +237,50 @@ export default function DatasetPage() {
     }
   }, [allEpisodesData, episodesMetadata, modifiedEpisodes]);
 
+  // Handle segment changes
+  const handleSegmentsChange = useCallback((episodeId: string, newSegments: Record<string, Array<[number, number]>>) => {
+    const originalData = allEpisodesData.find(ep => ep.episode_index.toString() === episodeId) ||
+                        episodesMetadata[episodeId]?.episode_info?.meta_obj;
+
+    if (!originalData) return;
+
+    // Get existing modified episode or create new one
+    const existingModified = modifiedEpisodes[episodeId];
+    const modifiedEpisode: EpisodeInfoMeta = existingModified ? {
+      ...existingModified,
+      segments: newSegments
+    } : {
+      ...originalData,
+      segments: newSegments
+    };
+
+    // Check if segments are back to original
+    const areSegmentsOriginal = JSON.stringify(newSegments) === JSON.stringify(originalData.segments || {});
+    const isQualityOriginal = modifiedEpisode.quality === originalData.quality;
+    const isStartEndOriginal = !modifiedEpisode.start_end ||
+      (modifiedEpisode.start_end.start_frame === originalData.start_end?.start_frame &&
+       modifiedEpisode.start_end.end_frame === originalData.start_end?.end_frame);
+
+    if (isQualityOriginal && isStartEndOriginal && areSegmentsOriginal) {
+      // Remove from modified if everything is back to original
+      const newModified = { ...modifiedEpisodes };
+      delete newModified[episodeId];
+      setModifiedEpisodes(newModified);
+    } else {
+      // Add to modified episodes
+      setModifiedEpisodes(prev => ({
+        ...prev,
+        [episodeId]: modifiedEpisode
+      }));
+    }
+
+    // Track segment modifications separately for UI state
+    setModifiedSegments(prev => ({
+      ...prev,
+      [episodeId]: newSegments
+    }));
+  }, [allEpisodesData, episodesMetadata, modifiedEpisodes]);
+
   // Handle committing changes
   const handleCommitChanges = useCallback(async () => {
     if (!user?.email) {
@@ -277,18 +315,25 @@ export default function DatasetPage() {
           );
         }).length;
 
+        const segmentChanges = episodesToUpdate.filter(ep => {
+          const original = allEpisodesData.find(orig => orig.episode_index === ep.episode_index);
+          return original && JSON.stringify(original.segments || {}) !== JSON.stringify(ep.segments || {});
+        }).length;
+
         const reviewOnlyChanges = episodesToUpdate.filter(ep => {
           const original = allEpisodesData.find(orig => orig.episode_index === ep.episode_index);
           return original &&
             original.quality === ep.quality &&
             original.start_end?.start_frame === ep.start_end?.start_frame &&
             original.start_end?.end_frame === ep.start_end?.end_frame &&
+            JSON.stringify(original.segments || {}) === JSON.stringify(ep.segments || {}) &&
             !original.reviewer && ep.reviewer;
         }).length;
 
         const changes = [];
         if (qualityChanges > 0) changes.push(`${qualityChanges} quality update${qualityChanges > 1 ? 's' : ''}`);
         if (trimChanges > 0) changes.push(`${trimChanges} trim adjustment${trimChanges > 1 ? 's' : ''}`);
+        if (segmentChanges > 0) changes.push(`${segmentChanges} segment edit${segmentChanges > 1 ? 's' : ''}`);
         if (reviewOnlyChanges > 0) changes.push(`${reviewOnlyChanges} marked as reviewed`);
 
         const changeStr = changes.length > 0 ? ` (${changes.join(', ')})` : '';
@@ -1439,74 +1484,41 @@ export default function DatasetPage() {
                   </div>
                 </div>
 
-                {/* Unified Frame Control Bar with Skill Visualization */}
+                {/* Unified Timeline Control */}
                 {effectiveFrameCount > 0 && (
-                  <div className="bg-gray-50 border-t border-gray-200 p-3">
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={goToPreviousFrame}
-                          disabled={currentFrame === 0}
-                          className="p-2 rounded hover:bg-gray-200 disabled:opacity-50"
-                        >
-                          <ChevronLeftIcon className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={togglePlayPause}
-                          className="p-2 rounded hover:bg-gray-200"
-                        >
-                          {isPlaying ? (
-                            <PauseIcon className="w-4 h-4" />
-                          ) : (
-                            <PlayIcon className="w-4 h-4" />
-                          )}
-                        </button>
-                        <button
-                          onClick={goToNextFrame}
-                          disabled={currentFrame >= effectiveFrameCount - 1}
-                          className="p-2 rounded hover:bg-gray-200 disabled:opacity-50"
-                        >
-                          <ChevronRightIcon className="w-4 h-4" />
-                        </button>
-                        {/* Playback Speed Selector */}
-                        <div className="ml-1">
-                          <button
-                            ref={speedButtonRef}
-                            onClick={() => setShowSpeedPopup(v => !v)}
-                            className="px-2 py-1 rounded border text-xs text-gray-700 bg-white hover:bg-gray-100 border-gray-300"
-                            title="Playback Speed"
-                          >
-                            {playbackRate}x
-                          </button>
-                          <PlaybackSpeedPopup
-                            isOpen={showSpeedPopup}
-                            onClose={() => setShowSpeedPopup(false)}
-                            anchorRef={speedButtonRef}
-                            playbackRate={playbackRate}
-                            onChange={handlePlaybackRateChange}
-                            isReviewMode={isReviewMode}
-                          />
-                        </div>
-                      </div>
+                  <UnifiedTimelineControl
+                    // Playback props
+                    currentFrame={currentFrame}
+                    totalFrames={totalFrames}
+                    effectiveFrameCount={effectiveFrameCount}
+                    isPlaying={isPlaying}
+                    playbackRate={playbackRate}
+                    onPlayPause={togglePlayPause}
+                    onFrameChange={handleFrameChange}
+                    onNextFrame={goToNextFrame}
+                    onPreviousFrame={goToPreviousFrame}
+                    onPlaybackRateChange={handlePlaybackRateChange}
 
-                      <UnifiedTimelineSlider
-                        currentFrame={currentFrame}
-                        totalFrames={isReviewMode ? totalFrames : effectiveFrameCount}
-                        startFrame={modifiedStartFrame ?? effectiveStartFrame}
-                        endFrame={modifiedEndFrame ?? effectiveEndFrame}
-                        onFrameChange={handleFrameChange}
-                        onRangeChange={(start, end) => handleFrameRangeChange(selectedEpisode.episode_id, start, end)}
-                        isReviewMode={isReviewMode}
-                        episodeId={selectedEpisode.episode_id}
-                        absoluteStartFrame={isReviewMode ? 0 : effectiveStartFrame}
-                        frameLabels={getCurrentEpisodeData(selectedEpisode.episode_id)?.frame_labels || selectedEpisode?.episode_info?.meta_obj?.frame_labels}
-                        effectiveStartFrame={effectiveStartFrame}
-                        effectiveEndFrame={effectiveEndFrame}
-                        onSkillQualityChange={(skillIndex, quality) => handleSkillQualityChange(selectedEpisode.episode_id, skillIndex, quality)}
-                        modifiedSkillQualities={modifiedSkillQualities[selectedEpisode.episode_id] || {}}
-                      />
-                    </div>
-                  </div>
+                    // Timeline props
+                    startFrame={modifiedStartFrame ?? effectiveStartFrame}
+                    endFrame={modifiedEndFrame ?? effectiveEndFrame}
+                    effectiveStartFrame={effectiveStartFrame}
+                    effectiveEndFrame={effectiveEndFrame}
+                    onRangeChange={(start, end) => handleFrameRangeChange(selectedEpisode.episode_id, start, end)}
+
+                    // Review mode props
+                    isReviewMode={isReviewMode}
+                    episodeId={selectedEpisode.episode_id}
+
+                    // Skill visualization props
+                    frameLabels={getCurrentEpisodeData(selectedEpisode.episode_id)?.frame_labels || selectedEpisode?.episode_info?.meta_obj?.frame_labels}
+                    onSkillQualityChange={(skillIndex, quality) => handleSkillQualityChange(selectedEpisode.episode_id, skillIndex, quality)}
+                    modifiedSkillQualities={modifiedSkillQualities[selectedEpisode.episode_id] || {}}
+
+                    // Segment props
+                    segments={modifiedSegments[selectedEpisode.episode_id] || getCurrentEpisodeData(selectedEpisode.episode_id)?.segments || {}}
+                    onSegmentsChange={(segments) => handleSegmentsChange(selectedEpisode.episode_id, segments)}
+                  />
                 )}
               </>
             ) : (
@@ -1564,8 +1576,6 @@ export default function DatasetPage() {
         isReviewMode={isReviewMode}
         anchorRef={filterButtonRef}
       />
-      {/* Playback Speed Popup (renders near the button) */}
-      {/* Note: The popup itself is anchored and already rendered above with the button */}
     </div>
   );
 }
