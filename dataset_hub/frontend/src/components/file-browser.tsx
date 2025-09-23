@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { FileObject, DirectoryListingResponse, BranchInfo, RepoInfo } from '@/types/api';
 import { apiClient } from '@/lib/api';
 import BranchCreateDialog from './BranchCreateDialog';
+import RepoInspectionDialog from './RepoInspectionDialog';
 import { useToast } from '@/contexts/ToastContext';
 import {
   FolderIcon,
@@ -13,7 +14,8 @@ import {
   ChevronRightIcon,
   HomeIcon,
   ArrowPathIcon,
-  Square2StackIcon
+  Square2StackIcon,
+  ChartBarIcon
 } from '@heroicons/react/24/outline';
 import DatasetIcon from '@/components/icons/DatasetIcon';
 import FilePreviewModal from '@/components/FilePreviewModal';
@@ -39,6 +41,8 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
   const [selectedBranchForFork, setSelectedBranchForFork] = useState<string>('main');
   const [hoveredBranch, setHoveredBranch] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<FileObject | null>(null);
+  const [showRepoInspection, setShowRepoInspection] = useState(false);
+  const [currentBranch, setCurrentBranch] = useState<string>('main');
 
   const clampToBase = (path: string) => {
     if (!basePath) return path;
@@ -143,6 +147,12 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
       // When navigating to a subdirectory, construct the full path
       // file.path might be relative, so we need to combine it with current path
       const fullPath = currentPath ? `${currentPath}/${file.name}` : file.name;
+
+      // If we're at the repo root level, track the branch we're entering
+      if (currentPath === selectedRepo && file.is_directory) {
+        setCurrentBranch(file.name);
+      }
+
       navigateTo(fullPath);
     } else if (file.is_dataset) {
       // Navigate to dataset detail page with repo + relative path
@@ -178,9 +188,14 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
   useEffect(() => {
     // Derive repo from constrained basePath
     if (basePath) {
-      const repo = basePath.split('/')[0];
+      const parts = basePath.split('/');
+      const repo = parts[0];
       if (repo && selectedRepo !== repo) {
         setSelectedRepo(repo);
+      }
+      // If basePath includes branch, set it
+      if (parts.length > 1) {
+        setCurrentBranch(parts[1]);
       }
     }
   }, [basePath, selectedRepo]);
@@ -202,7 +217,7 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
               setHistoryIndex(0);
             }
           }
-        } catch (e) {
+        } catch {
           // non-fatal; file listing may still work without repo API
         }
       })();
@@ -219,6 +234,16 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
       fetchDirectory(basePath);
       return;
     }
+
+    // Try to extract branch from current path
+    if (selectedRepo && currentPath.startsWith(selectedRepo + '/')) {
+      const relativePath = currentPath.slice(selectedRepo.length + 1);
+      const branch = relativePath.split('/')[0];
+      if (branch && branch !== currentBranch) {
+        setCurrentBranch(branch);
+      }
+    }
+
     fetchDirectory(currentPath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPath, basePath]);
@@ -253,6 +278,17 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
         >
           <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
         </button>
+
+        {/* Repo Inspection Button - only show when we have a repo and branch selected */}
+        {selectedRepo && currentBranch && (
+          <button
+            onClick={() => setShowRepoInspection(true)}
+            className="p-2 rounded-md hover:bg-gray-200 text-blue-600 hover:text-blue-800"
+            title="Repository Inspection"
+          >
+            <ChartBarIcon className="w-5 h-5" />
+          </button>
+        )}
 
         {/* Repo selector (only when not constrained) */}
         {!basePath && (
@@ -392,6 +428,16 @@ export default function FileBrowser({ initialPath = '', basePath }: FileBrowserP
         onClose={() => setPreviewFile(null)}
         file={previewFile}
       />
+
+      {/* Repo Inspection Dialog */}
+      {selectedRepo && currentBranch && (
+        <RepoInspectionDialog
+          isOpen={showRepoInspection}
+          onClose={() => setShowRepoInspection(false)}
+          repo={selectedRepo}
+          branch={currentBranch}
+        />
+      )}
     </div>
   );
 }

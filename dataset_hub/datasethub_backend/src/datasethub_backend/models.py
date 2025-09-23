@@ -224,3 +224,29 @@ class InspectionListItem(BaseModel):
     status: str
     progress: Optional[float] = None
     last_computed: Optional[str] = None
+
+
+class DatasetSummary(BaseModel):
+    """Summary of a dataset."""
+
+    name: str
+    path: str = Field(description="Path to the dataset")
+    total_episodes: int
+    total_frames: int
+    episode_review_percentage: float = Field(
+        description="Percentage of episodes that have been reviewed"
+    )
+    episode_quality_distribution: Dict[DatasetEpisodeQuality, int] = Field(
+        description="Distribution of episode qualities, values are counts"
+    )
+
+
+class DatasetSummaryMeta(BaseModel):
+    """Metadata for a dataset summary."""
+
+    datasets: list[DatasetSummary]
+    repo_name: str = Field(description="Name of the repository")
+    branch: str = Field(description="Name of the branch")
+    commit: str = Field(
+        description="Commit ID of when the dataset summary was calculated"
+    )

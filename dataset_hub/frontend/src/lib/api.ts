@@ -1,4 +1,4 @@
-import { DirectoryListingResponse, ApiError, DatasetResponse, EpisodeResponse, UpdateEpisodeRequest, UpdateEpisodeResponse, AllEpisodesResponse, BulkUpdateEpisodesRequest, BulkUpdateEpisodesResponse, User, BranchCreateRequest, BranchCreateResponse, BranchListResponse, BranchInfo, CommitHistoryResponse, CommitDetailsResponse, RepoListResponse } from '@/types/api';
+import { DirectoryListingResponse, ApiError, DatasetResponse, EpisodeResponse, UpdateEpisodeRequest, UpdateEpisodeResponse, AllEpisodesResponse, BulkUpdateEpisodesRequest, BulkUpdateEpisodesResponse, User, BranchCreateRequest, BranchCreateResponse, BranchListResponse, BranchInfo, CommitHistoryResponse, CommitDetailsResponse, RepoListResponse, RepoInspectionType, RepoComputeRequest, RepoInspectionStatusResponse, RepoInspectionResultResponse, RepoInspectionListItem, DatasetSummaryMeta } from '@/types/api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
@@ -285,6 +285,131 @@ class ApiClient {
   async getCommitDetails(repo: string, branchName: string, commitId: string): Promise<CommitDetailsResponse> {
     const url = new URL(`/api/v1/branches/${branchName}/commits/${commitId}`, this.baseUrl);
     url.searchParams.set('repo', repo);
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  // Repo Inspection API methods
+  async getRepoInspectionTypes(): Promise<RepoInspectionType[]> {
+    const url = new URL('/api/repo_inspection/types', this.baseUrl);
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async computeRepoInspection(request: RepoComputeRequest): Promise<RepoInspectionStatusResponse> {
+    const url = new URL('/api/repo_inspection/compute', this.baseUrl);
+    const response = await fetch(url.toString(), {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async getRepoInspectionStatus(repo: string, branch: string, inspectionType: string): Promise<RepoInspectionStatusResponse> {
+    const url = new URL('/api/repo_inspection/status', this.baseUrl);
+    url.searchParams.set('repo', repo);
+    url.searchParams.set('branch', branch);
+    url.searchParams.set('inspection_type', inspectionType);
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async getRepoInspectionResult(repo: string, branch: string, inspectionType: string): Promise<RepoInspectionResultResponse> {
+    const url = new URL('/api/repo_inspection/result', this.baseUrl);
+    url.searchParams.set('repo', repo);
+    url.searchParams.set('branch', branch);
+    url.searchParams.set('inspection_type', inspectionType);
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async listRepoInspections(repo: string, branch: string): Promise<RepoInspectionListItem[]> {
+    const url = new URL('/api/repo_inspection/list', this.baseUrl);
+    url.searchParams.set('repo', repo);
+    url.searchParams.set('branch', branch);
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async deleteRepoInspectionResult(repo: string, branch: string, inspectionType: string): Promise<{ message: string }> {
+    const url = new URL('/api/repo_inspection/result', this.baseUrl);
+    url.searchParams.set('repo', repo);
+    url.searchParams.set('branch', branch);
+    url.searchParams.set('inspection_type', inspectionType);
+
+    const response = await fetch(url.toString(), {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  async getDatasetSummary(repo: string, branch: string): Promise<DatasetSummaryMeta> {
+    const url = new URL('/api/repo_inspection/dataset_summary', this.baseUrl);
+    url.searchParams.set('repo', repo);
+    url.searchParams.set('branch', branch);
 
     const response = await fetch(url.toString(), {
       method: 'GET',
