@@ -1,8 +1,8 @@
 nodes:
   - id: robot_livekit
     custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: /home/house1/livekit-bridge_v0_0_1
+      build: cargo build -p robot-daemon -r
+      source: ../../../../target/release/robot_daemon
       inputs:
         tick: dora/timer/millis/33
         stop: teleop/Fun_Button_Y
@@ -62,8 +62,8 @@ nodes:
         CAMERA_ID: 2
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        FPS: 60
-        VISUALIZE: 1
+        FPS: 30
+        VISUALIZE: 0
 
   - id: left_eye_camera
     custom:
@@ -78,8 +78,8 @@ nodes:
         CAMERA_ID: 8
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        FPS: 60
-        VISUALIZE: 1
+        FPS: 30
+        VISUALIZE: 0
 
   - id: stereo_head
     custom:
