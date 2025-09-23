@@ -246,3 +246,22 @@ skill_dict:
         variable_names:
         - ?coffee_machine
         - ?table
+    xarm_dual.place_item_on_location:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?item> is in the <?hand>)
+        instruction: Place <?item> <?where>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - place
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Place the item on the location
+        skill_id: xarm_dual.place_item_on_location
+        terminal_conditions_set: (<?item> is on <?where>)
+        variable_names:
+        - ?item
+        - ?where
+        - ?hand
