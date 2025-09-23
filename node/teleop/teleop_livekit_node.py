@@ -100,7 +100,7 @@ class TeleopAllInOneNode:
         self.parse_output_list()
         # from pprint import pprint
         # pprint(self.output_list)
-        self.last_frame_data = TeleopFrame.default_data().data
+        # self.last_frame_data = TeleopFrame.default_data().data
         self.previous_status = {
             "Button_RJS": False,
             "Button_LJS": False,
@@ -284,7 +284,7 @@ class TeleopAllInOneNode:
         if len(self.frame_queue) > 0:
             frame_data = self.frame_queue.popleft()
             # print(f"[Teleop] frame_data: {frame_data}")
-            self.last_frame_data = frame_data
+            # self.last_frame_data = frame_data
             return frame_data
         else:
             return None
