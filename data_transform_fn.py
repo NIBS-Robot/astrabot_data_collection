@@ -11,6 +11,7 @@ Description:
 """
 import copy
 import torch
+import random
 import draccus
 import numpy as np
 from typing import Any
@@ -23,6 +24,8 @@ from robot_common.data_types import RotationRepr
 from robot_common.utils.transform_util import Transform
 from robot_common.data_structs import PoseGripperAction
 
+ArrayType = np.ndarray | torch.Tensor
+MaybeDict = Dict | None
 
 # ============================== Base Data Transform Interface ==============================
 @dataclass(frozen=True)
@@ -34,7 +37,7 @@ class DataTransform(draccus.ChoiceRegistry):
     """
     # _exclude_from_meta: bool = False
 
-    def __call__(self, data: Dict, **kwargs) -> Dict:
+    def __call__(self, data: Dict, metadata: MaybeDict = None, **kwargs) -> Dict | Tuple[Dict, MaybeDict]:
         raise NotImplementedError("Subclass must implement __call__")
 
 @DataTransform.register_subclass("none")
@@ -47,8 +50,8 @@ class EmptyDataTransform(DataTransform):
     """
 
     def __call__(
-        self, data: np.ndarray | torch.Tensor | Dict[str, Any], **kwargs
-    ) -> np.ndarray | torch.Tensor | Dict[str, Any]:
+        self, data: ArrayType | Dict[str, Any], **kwargs
+    ) -> ArrayType | Dict[str, Any]:
         return data
 
 
@@ -181,9 +184,9 @@ class DictModalityTransform(DataTransform):
 
     def __call__(
         self,
-        data: Dict[str, np.ndarray | torch.Tensor],
+        data: Dict[str, ArrayType],
         **kwargs
-    ) -> Dict[str, np.ndarray | torch.Tensor]:
+    ) -> Dict[str, ArrayType]:
         
         for modality, fn_list in self.transform_fn.items():
             for key in data.keys():
@@ -216,7 +219,7 @@ class PoseConversionTransform(DataTransform):
     # Additional kwargs for the conversion.
     kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
 
-    def __call__(self, data: np.ndarray | torch.Tensor, **kwargs):
+    def __call__(self, data: ArrayType, **kwargs):
         to_tensor = isinstance(data, torch.Tensor)
         if not to_tensor:
             data = np.asarray(data)
@@ -288,7 +291,7 @@ class ActionConversionTransform(DataTransform):
     to_kwargs: Dict = field(default_factory=dict)
     kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
 
-    def __call__(self, data: np.ndarray | torch.Tensor, **kwargs):
+    def __call__(self, data: ArrayType, **kwargs):
         to_tensor = isinstance(data, torch.Tensor)
         result = PoseGripperAction.convert(
             data,
@@ -450,6 +453,48 @@ class EEFActionOutputTransform(DataTransform):
                 action_array_processed = action_array_processed[action_slice[0]:action_slice[1]]
 
             data[action_key] = action_array_processed
+        return data
+
+
+def random_masking(
+    data: ArrayType,
+    mask_ratio: float,
+    random_masking_batch: bool = False,
+) -> ArrayType:
+    """
+    Randomly mask the action to 0
+    """
+    # is_tensor = isinstance(data, torch.Tensor)
+    if random_masking_batch:
+        mask = np.random.rand(data.shape[0]) < mask_ratio
+        data[mask] = 0.0
+        return data
+    else:
+        # randomly mask the whole data as 0
+        p = random.random()
+        if p < mask_ratio:
+            data[..., :] = 0.0
+        return data
+
+
+@DataTransform.register_subclass("random_masking")
+@dataclass(frozen=True)
+class RandomMaskingTransform(DataTransform):
+    """
+    Randomly mask the action.
+    """
+    mask_prob: float
+    mask_value: float = 0.0
+
+    def __call__(self, data: ArrayType, eval_mode: bool = False) -> ArrayType:
+        """
+        Randomly mask the action.
+        """
+        if eval_mode:
+            return data
+        mask_data = random.random() < self.mask_prob
+        if mask_data:
+            data[..., :] = self.mask_value
         return data
 
 
@@ -619,20 +664,23 @@ class RepackDictTransform(DataTransform):
 
     def __call__(
         self,
-        data: Dict[str, np.ndarray | torch.Tensor],
+        data: Dict[str, ArrayType],
+        *,
         eval_mode: bool = False,
         **kwargs,
     ) -> Dict[str, Any]:
         output = {}
         popped_data_backup = {}  # In case a key is needed multiple times.
         for output_key, pattern in self.pattern.items():
-            if eval_mode and output_key.startswith(ACTION_PREFIX):
-                # TODO: This is a hack. need to change to using tolerant_missing_keys.
-                continue
             if isinstance(pattern, str):
                 # The case of mapping a single key to a single key.
                 if pattern not in popped_data_backup:
                     # This is a hack to avoid popping the same key multiple times.
+                    if pattern not in data:
+                        if not self.tolerant_missing_keys:
+                            raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
+                        else:
+                            continue
                     popped_data_backup[pattern] = data.pop(pattern)
                 output[output_key] = copy.deepcopy(popped_data_backup[pattern])
                 continue
@@ -720,7 +768,7 @@ class SplitDictTransform(DataTransform):
         return slice(start, end)
 
     def _split_array(
-        self, array: np.ndarray | torch.Tensor, splits: Dict[str, str]
+        self, array: ArrayType, splits: Dict[str, str]
     ) -> Dict:
         result = {}
         for new_key, slice_str in splits.items():
@@ -773,7 +821,7 @@ class SplitArrayTransform(DataTransform):
         return slice(start, end)
 
     def _split_array(
-        self, array: np.ndarray | torch.Tensor, splits: Dict[str, str]
+        self, array: ArrayType, splits: Dict[str, str]
     ) -> Dict:
         result = {}
         for new_key, slice_str in splits.items():
@@ -781,7 +829,7 @@ class SplitArrayTransform(DataTransform):
             result[new_key] = array[..., slice_obj]
         return result
 
-    def __call__(self, data: np.ndarray | torch.Tensor, **kwargs) -> Dict:
+    def __call__(self, data: ArrayType, **kwargs) -> Dict:
         return self._split_array(data, self.pattern)
 
 
@@ -876,18 +924,21 @@ class ImagePaddingResize(DataTransform):
             - "bottom": Image is aligned to the bottom (what pi0 uses)
     """
 
-    target_shape: tuple[int, int]
-    pad_value: int = 0
+    target_shape: tuple[int, int] | None = None
+    pad_square: bool | None = None
+    pad_value: float = 0.0
     # "center", "top", "bottom" position of the image placed in the image.
     pad_mode: str = "top"
 
     def __post_init__(self):
+        assert self.target_shape is not None or self.pad_square is not None, \
+            "Either target_shape or pad_square must be provided"
         if self.pad_mode not in ["top", "center", "bottom"]:
             raise ValueError(
                 f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
             )
 
-    def __call__(self, img: np.ndarray | torch.Tensor, **kwargs) -> np.ndarray | torch.Tensor:
+    def __call__(self, img: ArrayType, **kwargs) -> ArrayType:
         # Convert numpy array to torch tensor if needed
         is_numpy = isinstance(img, np.ndarray)
         if is_numpy:
@@ -902,15 +953,26 @@ class ImagePaddingResize(DataTransform):
             print(f"img.shape: {img.shape}")
             raise e
         # Calculate resize dimensions maintaining aspect ratio
-        ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
-        resized_height = int(cur_height / ratio)
-        resized_width = int(cur_width / ratio)
-        # Resize image
-        resized_img = v2.functional.resize(img, size=(resized_height, resized_width))
+        if self.target_shape is not None:
+            target_shape = self.target_shape
+            ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
+            resized_height = int(cur_height / ratio)
+            resized_width = int(cur_width / ratio)
+            if resized_height != cur_height or resized_width != cur_width:
+                resized_img = v2.functional.resize(
+                    img, size=(resized_height, resized_width)
+                )
+            else:
+                resized_img = img
+        elif self.pad_square:
+            target_shape = (max(cur_height, cur_width), max(cur_height, cur_width))
+            resized_height = cur_height
+            resized_width = cur_width
+            resized_img = img
 
         # Calculate total padding needed
-        pad_height = max(0, int(self.target_shape[0] - resized_height))
-        pad_width = max(0, int(self.target_shape[1] - resized_width))
+        pad_height = max(0, int(target_shape[0] - resized_height))
+        pad_width = max(0, int(target_shape[1] - resized_width))
 
         # Calculate padding for each side based on pad_mode
         pad_left = pad_width // 2
@@ -934,12 +996,45 @@ class ImagePaddingResize(DataTransform):
         )
         # assert padded_img.shape[-2:] == self.target_shape, \
         #     f"Padded image shape {padded_img.shape[-2:]} does not match target shape {self.target_shape}"
-        
         # Convert back to numpy if input was numpy
         if is_numpy:
             padded_img = padded_img.numpy()
         
         return padded_img
+
+
+@DataTransform.register_subclass("image_random_rotation")
+@dataclass(frozen=True)
+class ImageRandomRotation(DataTransform):
+    """
+    Random rotate an image.
+    """
+
+    degrees: tuple[float, float]
+    interpolation: str = "bilinear"
+    fill: float = 0.0
+
+    def __call__(
+        self,
+        img: ArrayType,
+        *,
+        eval_mode: bool = False,
+        **kwargs,
+    ) -> ArrayType:
+        if eval_mode:
+            return img
+        # Randomly sample a float between the two degrees
+        angle = random.uniform(self.degrees[0], self.degrees[1])
+        if abs(angle) > 0.1:
+            return v2.functional.rotate(
+                img,
+                angle,
+                v2.InterpolationMode(self.interpolation),
+                expand=False,
+                fill=self.fill,
+            )
+        else:
+            return img
 
 
 @DataTransform.register_subclass("image_random_crop")
@@ -962,10 +1057,11 @@ class ImageRandomCrop(DataTransform):
     # input_shape: tuple[int, int] | None = None
     output_shape: tuple[int, int] | None = None
     crop_square: bool = False
+    random_crop: bool = True
 
     def __call__(
-        self, img: np.ndarray | torch.Tensor, *, eval_mode: bool = False, **kwargs
-    ) -> np.ndarray | torch.Tensor:
+        self, img: ArrayType, *, eval_mode: bool = False, **kwargs
+    ) -> ArrayType:
         # Convert numpy array to torch tensor if needed
         is_numpy = isinstance(img, np.ndarray)
         if is_numpy:
@@ -973,7 +1069,7 @@ class ImageRandomCrop(DataTransform):
 
         input_shape = tuple(img.shape[-2:])
         # Apply crop based on eval flag
-        if not eval_mode:
+        if not eval_mode and self.random_crop:
             if self.crop_square:
                 # Center crop the image to square.
                 square_side = min(input_shape)
@@ -987,8 +1083,8 @@ class ImageRandomCrop(DataTransform):
             # Use functional interface instead of creating transform objects
             img = v2.functional.crop(
                 img,
-                top=torch.randint(0, img.shape[-2] - crop_shape[0] + 1, (1,)).item(),
-                left=torch.randint(0, img.shape[-1] - crop_shape[1] + 1, (1,)).item(),
+                top=random.randint(0, img.shape[-2] - crop_shape[0] + 1),
+                left=random.randint(0, img.shape[-1] - crop_shape[1] + 1),
                 height=crop_shape[0],
                 width=crop_shape[1],
             )
@@ -1014,6 +1110,31 @@ class ImageRandomCrop(DataTransform):
         
         return img
 
+
+@DataTransform.register_subclass("clip_value")
+@dataclass(frozen=True)
+class ClipValueTransform(DataTransform):
+    """
+    Clip the value of the tensor to a given range.
+    """
+    min_value: float
+    max_value: float
+    
+    def __call__(
+        self,
+        data: torch.Tensor | np.ndarray,
+        *,
+        eval_mode: bool = False,
+        **kwargs,
+    ) -> torch.Tensor | np.ndarray:
+        if eval_mode:
+            return data
+        if isinstance(data, torch.Tensor):
+            return torch.clamp(data, self.min_value, self.max_value)
+        elif isinstance(data, np.ndarray):
+            return np.clip(data, self.min_value, self.max_value)
+        else:
+            raise ValueError(f"Unsupported data type: {type(data)}")
 
 # @dataclass(frozen=True)
 # class ImageCroppingResize(DataTransform):
@@ -1155,5 +1276,3 @@ class OverrideDataTransformConfig(DataTransformConfig):
     dataset_postprocessor: DataTransform | None = None
     model_preprocessor: DataTransform | None = None
     output_processor: DataTransform | None = None
-    
-
