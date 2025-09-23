@@ -483,12 +483,18 @@ class RandomMaskingTransform(DataTransform):
     """
     Randomly mask the action.
     """
-    mask_ratio: float
+    mask_prob: float
+    mask_value: float = 0.0
 
-    def __call__(self, data: Dict) -> Dict:
+    def __call__(self, data: ArrayType, eval_mode: bool = False) -> ArrayType:
         """
         Randomly mask the action.
         """
+        if eval_mode:
+            return data
+        mask_data = random.random() < self.mask_prob
+        if mask_data:
+            data[..., :] = self.mask_value
         return data
 
 
@@ -990,7 +996,6 @@ class ImagePaddingResize(DataTransform):
         )
         # assert padded_img.shape[-2:] == self.target_shape, \
         #     f"Padded image shape {padded_img.shape[-2:]} does not match target shape {self.target_shape}"
-        
         # Convert back to numpy if input was numpy
         if is_numpy:
             padded_img = padded_img.numpy()
