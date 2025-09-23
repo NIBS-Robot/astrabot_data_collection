@@ -141,6 +141,7 @@ skill_dict:
         grounded: false
         initial_condition: (<?happy_meal_box> is on <?table>)
         instruction: Adjust <?happy_meal_box> on <?table>
+        mapping: {}
         metadata:
             author: Zhexin Shen
             original_skill_id: xarm_dual.adjust_happy_meal_box
@@ -238,3 +239,10 @@ skill_dict:
             tags:
             - close
             - manipulation
+        robot_type: xarm_dual
+        skill_description: Close the coffee machine
+        skill_id: xarm_dual.close_coffee_machine
+        terminal_conditions_set: (<?coffee_machine> is closed)
+        variable_names:
+        - ?coffee_machine
+        - ?table
