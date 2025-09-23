@@ -59,7 +59,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 4
+        CAMERA_ID: 2
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -75,7 +75,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: 8
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
