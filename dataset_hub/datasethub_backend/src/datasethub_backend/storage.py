@@ -145,25 +145,41 @@ class S3Storage:
         Warning: this method is slow and should not be used in production.
         """
 
-        def _list_datasets_under_prefix(prefix: str) -> list[str]:
+        def _list_datasets_under_prefix(prefix: str, bucket: str) -> list[str]:
             datasets = []
             paginator = self.s3_client.get_paginator("list_objects_v2")
-            pages = paginator.paginate(
-                Bucket=self.bucket_name, Prefix=prefix, Delimiter="/"
-            )
+            pages = paginator.paginate(Bucket=bucket, Prefix=prefix, Delimiter="/")
             for page in pages:
                 if not page.get("CommonPrefixes"):
                     continue
                 for obj in page["CommonPrefixes"]:
-                    if self.is_dataset_path(obj["Prefix"]):
-                        print(f"found dataset: {obj['Prefix']}")
-                        datasets.append(obj["Prefix"])
+                    full_path = f"{bucket}/{obj['Prefix'].rstrip('/')}"
+                    if self.is_dataset_path(full_path):
+                        logger.debug(f"Found dataset: {full_path}")
+                        datasets.append(full_path)
                     else:
-                        # determine if directory
-                        datasets.extend(_list_datasets_under_prefix(obj["Prefix"]))
+                        # Recursively search subdirectories
+                        datasets.extend(
+                            _list_datasets_under_prefix(obj["Prefix"], bucket)
+                        )
             return datasets
 
-        return _list_datasets_under_prefix("datasets")
+        # Parse the path to get repo and branch
+        path_str = str(path).strip("/")
+        if not path_str:
+            # If no path provided, use default
+            return _list_datasets_under_prefix("datasets", self.bucket_name)
+
+        # Split repo/branch path
+        parts = path_str.split("/", 1)
+        if len(parts) >= 1:
+            repo = parts[0]
+            prefix = parts[1] if len(parts) > 1 else ""
+
+            # Use the repo as bucket and search from the branch prefix
+            return _list_datasets_under_prefix(prefix, repo)
+
+        return []
 
     def get_object_metadata(self, path: Union[str, Path]) -> Dict[str, Any]:
         """Get metadata for an S3 object"""

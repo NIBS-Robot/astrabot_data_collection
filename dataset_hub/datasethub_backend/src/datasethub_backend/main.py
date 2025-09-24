@@ -9,6 +9,7 @@ from .database import create_db_and_tables
 from .branches.router import branches_router
 from .repos.router import repos_router
 from .inspection import inspection_router
+from .repo_inspection import repo_inspection_router
 
 
 @asynccontextmanager
@@ -44,6 +45,7 @@ app.include_router(files_router)
 app.include_router(branches_router)
 app.include_router(repos_router)
 app.include_router(inspection_router)
+app.include_router(repo_inspection_router)
 
 
 @app.get("/")
