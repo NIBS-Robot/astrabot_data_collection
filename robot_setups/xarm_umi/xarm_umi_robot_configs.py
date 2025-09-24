@@ -16,7 +16,7 @@ from robot_common.constants import (
     LEFT_SUFFIX,
 )
 from dataclasses import dataclass, field
-from robot_common.data_types import PoseControlRepr, FeatureType
+from robot_common.data_types import PoseControlRepr, FeatureType, RotationRepr
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.data_types import ActionType
@@ -36,10 +36,20 @@ class XarmUmiConfig(RobotConfig):
                 dtype=FeatureType.VISUAL, shape=(480, 640, 3), fps=30
             ),
             f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(6,), fps=50
+                dtype=FeatureType.STATE, 
+                rep=RotationRepr.EULER,
+                rep_kwargs={
+                    "seq": "ZYX",
+                    "degrees": False,
+                    "euler_in_rpy": True,
+                },
+                shape=(6,), fps=50
             ),
             f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
+            ),
+            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(6,), fps=50
             ),
         }
     )
