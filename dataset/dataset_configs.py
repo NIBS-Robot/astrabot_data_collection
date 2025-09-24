@@ -156,7 +156,6 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     dataset_sampling_weights: List[float] | None = None
     balance_dataset_weights: bool = False
     image_stats_preset: ImageStatsPreset | None = None
-
     seed: int = 42
 
     # TODO(deprecated): Left here for backward compatibility.
