@@ -79,9 +79,6 @@ __all__ = [
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
     "XarmUmiSetupConfig",
-<<<<<<< HEAD
-    # "XarmUmiGripperObsSetupConfig",
-=======
     "XarmUmiGripperObsSetupConfig",
     "AstrabotTaskConfig",
     "AstrabotArmConfig",
@@ -89,5 +86,4 @@ __all__ = [
     "SimAstrabotTaskConfig",
     "SimAstrabotConfig",
     "SimAstrabotDataCfg",
->>>>>>> origin/main
 ]
