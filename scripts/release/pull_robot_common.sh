@@ -16,7 +16,8 @@ if ! git remote get-url robot_common >/dev/null 2>&1; then
     echo "robot_common remote added successfully."
 else
     echo "robot_common remote already exists, skipping..."
-
+fi
 git fetch robot_common main
 
 git subtree pull --prefix=projects/robot_common robot_common main
+
