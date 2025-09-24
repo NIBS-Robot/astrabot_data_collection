@@ -29,6 +29,7 @@ function CallbackContent() {
       // Function to process auth data
       const processAuthData = () => {
         const hash = window.location.hash;
+
         if (hash && hash.startsWith('#auth=')) {
           try {
             // Extract the base64 encoded auth data
@@ -50,8 +51,10 @@ function CallbackContent() {
               // Clear the hash from URL for security
               window.history.replaceState(null, '', window.location.pathname);
 
-              // Redirect to home or dashboard
-              router.push('/');
+              // Small delay to ensure state is updated before redirect
+              setTimeout(() => {
+                router.push('/');
+              }, 100);
               return true;
             } else {
               throw new Error('Invalid authentication data received');
@@ -82,7 +85,7 @@ function CallbackContent() {
       setTimeout(() => {
         clearInterval(checkInterval);
         if (!authProcessed) {
-          setError('No authentication data received');
+          setError('No authentication data received. Please try logging in again.');
           setLoading(false);
           setAuthProcessed(true);
         }

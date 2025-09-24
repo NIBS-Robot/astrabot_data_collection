@@ -5,13 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import SegmentEditor from './SegmentEditor';
 import { FrameLabel, EpisodeQuality } from '@/types/api';
 import {
-  PlusIcon,
   TrashIcon,
-  PencilIcon,
-  LockClosedIcon,
-  LockOpenIcon,
-  EyeIcon,
-  EyeSlashIcon
+  PencilIcon
 } from '@heroicons/react/24/outline';
 
 interface Segment {
@@ -74,18 +69,19 @@ const DEFAULT_TRACK_COLORS = [
 const getSkillColor = (skillIndex: number, quality: string): { bg: string; border: string } => {
   const qualityColors = {
     smooth: { bg: 'bg-green-500', border: 'border-green-700' },
-    fail: { bg: 'bg-red-500', border: 'border-red-700' },
     corrected: { bg: 'bg-amber-500', border: 'border-amber-700' },
-    unknown: { bg: 'bg-gray-500', border: 'border-gray-700' }
+    fail: { bg: 'bg-red-500', border: 'border-red-700' },
+    abort: { bg: 'bg-purple-500', border: 'border-purple-700' },
+    'N/A': { bg: 'bg-gray-400', border: 'border-gray-600' }
   };
-  return qualityColors[quality as keyof typeof qualityColors] || qualityColors.unknown;
+  return qualityColors[quality as keyof typeof qualityColors] || qualityColors['N/A'];
 };
 
 export default function IntegratedTimeline({
   currentFrame,
   totalFrames,
   effectiveStartFrame,
-  effectiveEndFrame,
+  effectiveEndFrame: _effectiveEndFrame,
   effectiveFrameCount,
   onFrameChange,
   isReviewMode,
@@ -311,7 +307,7 @@ export default function IntegratedTimeline({
 
     for (let i = 0; i < skill_sequence.length; i++) {
       const endFrame = i < breakpoints.length ? breakpoints[i] : totalFrames - 1;
-      const quality = modifiedSkillQualities[i] || skill_quality[i] || 'unknown';
+      const quality = modifiedSkillQualities[i] || skill_quality[i] || 'N/A';
 
       segments.push({
         skillName: skill_sequence[i],
@@ -572,12 +568,13 @@ export default function IntegratedTimeline({
           style={{
             left: contextMenu.x,
             top: (() => {
-              // Calculate menu height (3 items * ~40px + padding)
-              const menuHeight = 130;
+              // Calculate menu height (5 items * ~40px + padding)
+              const menuHeight = 210;
               const viewportHeight = window.innerHeight;
+              const bottomPadding = 20; // Keep menu at least 20px from bottom
 
               // If menu would go below viewport, position it above the cursor
-              if (contextMenu.y + menuHeight > viewportHeight) {
+              if (contextMenu.y + menuHeight + bottomPadding > viewportHeight) {
                 return Math.max(10, contextMenu.y - menuHeight); // Keep 10px from top edge
               }
               return contextMenu.y;
@@ -597,22 +594,42 @@ export default function IntegratedTimeline({
           <button
             className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
             onClick={() => {
-              onSkillQualityChange(contextMenu.skillIndex, 'fail' as EpisodeQuality);
-              setContextMenu(null);
-            }}
-          >
-            <span className="inline-block w-3 h-3 bg-red-500 rounded-full mr-2" />
-            Fail
-          </button>
-          <button
-            className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
-            onClick={() => {
               onSkillQualityChange(contextMenu.skillIndex, 'corrected' as EpisodeQuality);
               setContextMenu(null);
             }}
           >
             <span className="inline-block w-3 h-3 bg-amber-500 rounded-full mr-2" />
             Corrected
+          </button>
+          <button
+            className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
+            onClick={() => {
+              onSkillQualityChange(contextMenu.skillIndex, 'fail' as EpisodeQuality);
+              setContextMenu(null);
+            }}
+          >
+            <span className="inline-block w-3 h-3 bg-red-500 rounded-full mr-2" />
+            Failed
+          </button>
+          <button
+            className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
+            onClick={() => {
+              onSkillQualityChange(contextMenu.skillIndex, 'abort' as EpisodeQuality);
+              setContextMenu(null);
+            }}
+          >
+            <span className="inline-block w-3 h-3 bg-purple-500 rounded-full mr-2" />
+            Aborted
+          </button>
+          <button
+            className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
+            onClick={() => {
+              onSkillQualityChange(contextMenu.skillIndex, 'N/A' as EpisodeQuality);
+              setContextMenu(null);
+            }}
+          >
+            <span className="inline-block w-3 h-3 bg-gray-400 rounded-full mr-2" />
+            Unlabelled
           </button>
         </div>
       )}
