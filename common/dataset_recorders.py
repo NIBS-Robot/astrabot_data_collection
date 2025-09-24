@@ -478,6 +478,7 @@ class LeRobotDatasetRecorder:
                         "skill": self.episode_skill_labels,
                     },
                 }
+                self.additional_metadata = additional_metadata
 
                 # Save the episode.
                 save_status = self.dataset.save_episode(
