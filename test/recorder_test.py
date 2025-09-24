@@ -9,7 +9,7 @@ This test suite covers:
 5. Resume from existing dataset functionality
 6. Cleanup of test datasets
 
-Author: Test Suite
+Author: Zhexin Shen jefferyshen1015@gmail.com
 Date: 2025-09-23
 """
 
