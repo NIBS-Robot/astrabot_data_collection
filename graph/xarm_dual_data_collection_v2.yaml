@@ -200,20 +200,6 @@ nodes:
         CAMERA_ID: 0
         VISUALIZE: 1
 
-  - id: data_collection_helper
-    custom:
-      source: ../../robot_common/dora_nodes/visualize/data_collection_helper_node.py
-      inputs:
-        tick: dora/timer/millis/33
-        image: head_camera/right_image
-        update: keyboard/space
-        stop: keyboard/esc
-      envs:
-        # center and radius are in mm
-        CENTER: "[300, 300]"
-        RADIUS: 100
-        VISUALIZE_POSE: 1
-
   # ================Planning Node===============
   - id: planning
     custom:
