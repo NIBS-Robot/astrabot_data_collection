@@ -11,8 +11,8 @@ import { apiClient } from '@/lib/api';
 import NextVideoPlayer, { NextVideoPlayerRef } from '@/components/NextVideoPlayer';
 import ParquetDataVisualization from '@/components/ParquetDataVisualization';
 import DatasetOverviewOverlay from '@/components/DatasetOverviewOverlay';
-import InspectModal from '@/components/InspectModal';
 import HistoryModal from '@/components/HistoryModal';
+import InspectionPanel from '@/components/InspectionPanel';
 import DatasetHeader from '@/components/layout/DatasetHeader';
 import ReviewChangesModal from '@/components/ReviewChangesModal';
 import CustomSelector, { qualityOptions } from '@/components/CustomSelector';
@@ -65,8 +65,8 @@ export default function DatasetPage() {
     return 1;
   });
   const [showOverview, setShowOverview] = useState(false);
-  const [showInspect, setShowInspect] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showInspection, setShowInspection] = useState(false);
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     qualities: [],
     skills: [],
@@ -743,7 +743,7 @@ export default function DatasetPage() {
     if (filterOptions.qualities.length > 0) {
       filtered = filtered.filter(episodeId => {
         const episodeData = getCurrentEpisodeData(episodeId.toString());
-        const quality = episodeData?.quality || 'unknown';
+        const quality = episodeData?.quality || 'N/A';
         return filterOptions.qualities.includes(quality);
       });
     }
@@ -874,7 +874,7 @@ export default function DatasetPage() {
         onReviewChanges={() => setShowReviewModal(true)}
         onShowOverview={() => setShowOverview(true)}
         onShowHistory={() => setShowHistory(true)}
-        onShowInspect={() => setShowInspect(true)}
+        onShowInspection={() => setShowInspection(true)}
       />
 
       {/* Review Mode Indicator */}
@@ -974,15 +974,17 @@ export default function DatasetPage() {
                     const currentEpisodeData = getCurrentEpisodeData(episodeId.toString());
                     const isReviewed = allEpisodeData?.reviewer || episodeData?.episode_info?.meta_obj?.reviewer;
                     const isModified = !!modifiedEpisodes[episodeId.toString()];
-                    const quality = currentEpisodeData?.quality || allEpisodeData?.quality || 'unknown';
+                    const quality = currentEpisodeData?.quality || allEpisodeData?.quality || 'N/A';
 
                     // Get quality abbreviation and color
                     const getQualityInfo = (q: string) => {
                       switch (q) {
                         case 'smooth': return { abbr: 'S', color: 'bg-green-100 text-green-700', tooltip: 'Smooth' };
-                        case 'fail': return { abbr: 'F', color: 'bg-red-100 text-red-700', tooltip: 'Failed' };
                         case 'corrected': return { abbr: 'C', color: 'bg-yellow-100 text-yellow-700', tooltip: 'Corrected' };
-                        default: return { abbr: 'U', color: 'bg-gray-100 text-gray-600', tooltip: 'Unknown' };
+                        case 'fail': return { abbr: 'F', color: 'bg-red-100 text-red-700', tooltip: 'Failed' };
+                        case 'abort': return { abbr: 'A', color: 'bg-purple-100 text-purple-700', tooltip: 'Aborted' };
+                        case 'N/A':
+                        default: return { abbr: 'U', color: 'bg-gray-100 text-gray-600', tooltip: 'Unlabelled' };
                       }
                     };
 
@@ -1069,7 +1071,7 @@ export default function DatasetPage() {
                             {/* Quality Selector in Review Mode, otherwise just display */}
                             {isReviewMode ? (
                               <CustomSelector
-                                value={getCurrentEpisodeData(selectedEpisode.episode_id)?.quality || selectedEpisode.episode_info.meta_obj.quality || 'unknown'}
+                                value={getCurrentEpisodeData(selectedEpisode.episode_id)?.quality || selectedEpisode.episode_info.meta_obj.quality || 'N/A'}
                                 onChange={(value) => handleQualityChange(selectedEpisode.episode_id, value as EpisodeQuality)}
                                 options={qualityOptions}
                                 label="Quality"
@@ -1540,17 +1542,18 @@ export default function DatasetPage() {
         />
       )}
 
-      {/* Inspect Modal */}
-      <InspectModal
-        isOpen={showInspect}
-        onClose={() => setShowInspect(false)}
-        datasetPath={datasetPath}
-      />
 
       {/* History Modal */}
       <HistoryModal
         isOpen={showHistory}
         onClose={() => setShowHistory(false)}
+        datasetPath={datasetPath}
+      />
+
+      {/* Inspection Panel */}
+      <InspectionPanel
+        isOpen={showInspection}
+        onClose={() => setShowInspection(false)}
         datasetPath={datasetPath}
       />
 

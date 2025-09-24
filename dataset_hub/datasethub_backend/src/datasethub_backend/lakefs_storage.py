@@ -70,19 +70,30 @@ class LakeFSStorage:
             branches = []
             repo = self._repo(repo_name)
             # List branches using the repository
-            for branch_name in repo.branches():
+            for branch_obj in repo.branches():
                 try:
+                    # Extract the branch name from the Branch object
+                    if hasattr(branch_obj, "id"):
+                        branch_name = branch_obj.id
+                    else:
+                        branch_name = str(branch_obj)
+
                     branch = repo.branch(branch_name)
-                    # Get commit info
-                    commit_id = (
-                        branch.get_commit().id
-                        if hasattr(branch, "get_commit")
-                        else None
-                    )
+                    # Get commit info safely
+                    commit_id = "unknown"
+                    try:
+                        if hasattr(branch, "get_commit"):
+                            commit = branch.get_commit()
+                            if commit and hasattr(commit, "id"):
+                                commit_id = str(commit.id) if commit.id else "unknown"
+                    except Exception:
+                        # If we can't get the commit, use unknown
+                        pass
+
                     branches.append(
                         {
                             "id": branch_name,
-                            "commit_id": commit_id or "unknown",
+                            "commit_id": commit_id,
                             "creation_date": None,  # Not directly available in high-level API
                         }
                     )

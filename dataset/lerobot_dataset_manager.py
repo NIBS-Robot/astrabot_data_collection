@@ -243,7 +243,7 @@ class LeRobotDatasetManager(BaseDataset):
         obj.skip_video_frame_query = False
         obj.video_encode_method = video_encode_method
         obj.lakefs_info = None
-        obj.bucket_name = bucket_name
+        obj.live_upload = live_upload
         # whether to enable live upload to object storage
         if live_upload:
             obj._setup_live_upload()

@@ -42,11 +42,13 @@ export default function ReviewChangesModal({
     switch (quality) {
       case 'smooth':
         return 'bg-green-100 text-green-800';
-      case 'fail':
-        return 'bg-red-100 text-red-800';
       case 'corrected':
         return 'bg-yellow-100 text-yellow-800';
-      case 'unknown':
+      case 'fail':
+        return 'bg-red-100 text-red-800';
+      case 'abort':
+        return 'bg-purple-100 text-purple-800';
+      case 'N/A':
       default:
         return 'bg-gray-100 text-gray-800';
     }
