@@ -27,7 +27,7 @@ nodes:
           # publisher
           # publisher_attributes: publisher_converter/publisher_attribute
         outputs:
-          - teleop_MOBILE_XARM
+          - teleop_stereo_head
         envs:
           RUST_LOG: info
           FPS: 30
@@ -44,7 +44,7 @@ nodes:
         inputs:
           tick: dora/timer/millis/5
           stop: keyboard/esc
-          teleop_raw_data: robot_livekit/teleop_MOBILE_XARM
+          teleop_raw_data: robot_livekit/teleop_stereo_head
         outputs:
         # Actions: pose + quat + gripper =  3 + 4 + 1
           - Action_R
