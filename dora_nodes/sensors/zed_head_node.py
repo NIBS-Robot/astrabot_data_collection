@@ -43,7 +43,7 @@ class ZedHeadNode:
                         tf_rotation = Rotation.from_quat(action[3:7]).as_euler(
                             "ZYX", degrees=False
                         )
-                        target_pose = tf_rotation[:2]
+                        target_pose = -tf_rotation[:2]
                         self.agent._robot.command_joint_state(target_pose)
                     else:
                         self.agent._robot.command_joint_state(target_pose)
