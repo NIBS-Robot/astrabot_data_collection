@@ -44,6 +44,7 @@ Skill Metadata Format Rules:
 import yaml
 import os
 import re
+import logging
 import hashlib
 from pathlib import Path
 from dataclasses import dataclass, field
@@ -107,33 +108,64 @@ class SkillMetadata:
     - All fields should be descriptive and use consistent terminology
     """
 
-    skill_id: str  # Format: "{robot_type}.{skill_name}"
-    robot_type: str  # Must match robot configuration
-    skill_description: str  # Start with action verb
-    instruction: (
-        List[str] | str
-    )  # Natural language instructions for the skill, also act as instruction augmentation languages
-    # example:
-    # Put <?object1> on <?object2> for ungrounded skill
-    # Put <green_bowl> on <green_plate> for grounded skill
-    initial_condition: str  # Observable preconditions
-    # example:
-    # (<?object1> is on <?object2>) AND (<?object3> is on <?object2>) for ungrounded skill
-    # (<green_bowl> is on <green_plate>) AND (<green_plate> is on <table>) for grounded skill
-    terminal_conditions_set: str  # Terminal conditions separated by OR operator
-    # The combination of different conditions split by OR operator
-    # example:
-    # (<?object1> is on <?object2>) OR (<?object3> is on <?object2>) for ungrounded skill
-    # (<green_bowl> is on <green_plate>) OR (<red_bowl> is on <red_plate>) for grounded skill
-    arguments: Dict[str, Any] = field(default_factory=dict)  # Skill parameters
-    metadata: Dict[str, Any] = field(default_factory=dict)  # Additional metadata
+    skill_id: str
+    """Format: "{robot_type}.{skill_name}"""
+
+    robot_type: str
+    """Must match robot configuration"""
+
+    skill_description: str
+    """Start with action verb"""
+
+    instruction: str
+    """Default instruction for the skill
+
+    example:
+        Put <?object1> on <?object2> for ungrounded skill
+        Put <green_bowl> on <green_plate> for grounded skill
+    """
+
+    initial_condition: str
+    """Observable preconditions
+
+    example:
+        (<?object1> is on <?object2>) AND (<?object3> is on <?object2>) for ungrounded skill
+        (<green_bowl> is on <green_plate>) AND (<green_plate> is on <table>) for grounded skill
+    """
+
+    terminal_conditions_set: str
+    """
+    Terminal conditions separated by OR operator
+    The combination of different conditions split by OR operator
+
+    example:
+        (<?object1> is on <?object2>) OR (<?object3> is on <?object2>) for ungrounded skill
+        (<green_bowl> is on <green_plate>) OR (<red_bowl> is on <red_plate>) for grounded skill
+    """
+
+    arguments: Dict[str, Any] = field(default_factory=dict)
+
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    """Additional metadata"""
+
+    prompt_augmentations: List[str] | None = None
+    """Prompt augmentations for the skill used in training"""
+
     grounded: bool = False
     variable_names: List[str] = field(
         default_factory=list, repr=False
-    )  # Will store all variable names found in the skill, but not saved to YAML
+    )
+    """Will store all variable names found in the skill, but not saved to YAML"""
+
     mapping: Dict[str, Any] = field(
         default_factory=dict, repr=False
-    )  # Will not be serialized to YAML
+    )
+    """Will not be serialized to YAML"""
+
+    instruction_choices: List[str] = field(
+        default_factory=list, repr=False
+    )
+    """List of instruction choices for the skill used in training"""
 
     def __post_init__(self):
         # Validate skill_id format
@@ -175,6 +207,10 @@ class SkillMetadata:
 
         # Remove duplicates and keep only unique variable names
         self.variable_names = list(variable_names)
+
+        self.instruction_choices.append(self.instruction)
+        if self.prompt_augmentations is not None:
+            self.instruction_choices.extend(self.prompt_augmentations)
 
         return True
 
@@ -349,9 +385,7 @@ class SkillMetadata:
         with open(yaml_path, "r", encoding="utf-8") as f:
             # with draccus.config_type("yaml"):
             #     loaded_data = draccus.load(dict, f)
-            loaded_data = yaml.safe_load(
-                f,
-            )
+            loaded_data: Dict[str, Any] = yaml.safe_load(f)
 
         # Create a new SkillMetadata instance from the loaded data
         skill = cls(
@@ -363,6 +397,7 @@ class SkillMetadata:
             terminal_conditions_set=loaded_data["terminal_conditions_set"],
             arguments=loaded_data.get("arguments", {}),
             metadata=loaded_data.get("metadata", {}),
+            prompt_augmentations=loaded_data.get("prompt_augmentations", None),
         )
 
         # Set grounded status
@@ -413,7 +448,8 @@ class SkillMetadata:
         """
         Get minimal natural language instructions for the skill.
         """
-        instruction = select_description(self.instruction, random_choice)
+        # logging.info(f"@=> Selecting prompts from {self.instruction_choices}")
+        instruction = select_description(self.instruction_choices, random_choice)
         instruction = instruction.replace("<", "").replace(">", "").replace("_", " ")
         return instruction
 
@@ -515,13 +551,3 @@ class MultiSkillWrapper:
         """Load a SkillMetadata instance from a dictionary.
         """
         return cls(**data)
-
-if __name__ == "__main__":
-    skill_meta = SkillMetadata.from_yaml(
-        "/scratch/hsy/code/projects/robot_learning/robot_learning/planning/skill/skill_library/xarm_dual/xarm_dual.package_glasses_into_box_9d86d635.yaml"
-    )
-    # skill_meta.ground()
-    print(skill_meta)
-    prompt = skill_meta.get_prompt()
-    for _ in range(10):
-        print(skill_meta.get_prompt())

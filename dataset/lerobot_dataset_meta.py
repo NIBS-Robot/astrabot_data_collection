@@ -169,8 +169,6 @@ class LeRobotDatasetMetadata:
             self.task_augmentations = load_prompt_augmentations(self.root)
             self.action_stats = load_action_stats(self.root)
             self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
-            
-
 
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
@@ -472,13 +470,29 @@ class LeRobotDatasetMetadata:
         else:
             return self.tasks[task_index]
 
+    def get_task_from_episode_metadata(
+        self,
+        ep_index: int,
+        # use_augmentation: bool = True,
+        # load_from_episodes: bool = False,
+    ) -> str:
+        """
+        Get task description from the episode metadata's task field.
+        
+        Args:
+            ep_index (int): The (real) index of the episode to get the task description for.
+        Returns:
+            str: The task description.
+        """
+        return self.episodes[ep_index]["tasks"][0]
+
     def get_skill_description(
         self,
         skill_id: str,
+        use_augmentation: bool = False,
     ) -> str:
         """Get the skill description for a given skill ID."""
-        skill_meta = self.skills[skill_id]
-        return skill_meta.get_minimal_prompt()
+        return self.skills[skill_id].get_minimal_prompt(random_choice=use_augmentation)
 
     # def get_prompts_from_skill_sequence(
     #     self,

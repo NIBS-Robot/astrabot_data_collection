@@ -60,11 +60,10 @@ class ImageStatsPreset(str, Enum):
     """
     Image stats preset enum.
     """
-
     DEFAULT = "default"
     IMAGENET = "imagenet"
     CLIP = "clip"
-
+    
 
 # ================================ Action Types =================================
 # Rotation representation enum.

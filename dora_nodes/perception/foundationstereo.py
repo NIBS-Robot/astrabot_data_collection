@@ -92,7 +92,6 @@ class FoundationStereoProcessor:
         # Override with config parameter if provided
         if config:
             self.args.update(config)
-
         # Provide default values for height and width
         self.HEIGHT = 480
         self.WIDTH = 640
