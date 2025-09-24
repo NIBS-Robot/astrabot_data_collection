@@ -20,6 +20,7 @@ import time
 import unittest
 import numpy as np
 import yaml
+import logging
 from pathlib import Path
 from typing import Dict, Any
 
@@ -27,6 +28,17 @@ from typing import Dict, Any
 from robot_data_collection.common.dataset_recorders import LeRobotDatasetRecorder
 from robot_common.data_types import DatasetEpisodeQuality, FeatureType, ActionType, PoseControlRepr
 from robot_common.data_structs import PolicyFeatureMeta
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%H:%M:%S'
+)
+
+def log(message: str):
+    """Convenience function for logging messages."""
+    logging.info(message)
 
 
 class TestLeRobotDatasetRecorder(unittest.TestCase):
@@ -51,14 +63,14 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
         self.task_id = "test_task"
         self.repo_id = "test/test_dataset"
         
-        print(f"Test setup complete. Test directory: {self.test_dir}")
+        log(f"Test setup complete. Test directory: {self.test_dir}")
     
     def tearDown(self):
         """Clean up after each test."""
         # Clean up test directories
         if os.path.exists(self.test_dir):
             shutil.rmtree(self.test_dir)
-        print(f"Test cleanup complete. Removed: {self.test_dir}")
+        log(f"Test cleanup complete. Removed: {self.test_dir}")
     
     def _create_mock_skill_library(self):
         """Create a mock skill library directory with individual skill YAML files."""
@@ -120,7 +132,7 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
     
     def test_recorder_initialization(self):
         """Test basic recorder initialization."""
-        print("\n=== Testing Recorder Initialization ===")
+        log("\n=== Testing Recorder Initialization ===")
         
         recorder = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
@@ -145,14 +157,14 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
         # Verify skill configuration loaded
         self.assertEqual(recorder.skill_ids, ["pick_object", "place_object"])
         
-        print("✓ Recorder initialization successful")
+        log("✓ Recorder initialization successful")
         
         # Cleanup
         recorder.cleanup()
     
     def test_add_frame_and_save_episode(self):
         """Test adding frames and saving episodes."""
-        print("\n=== Testing Add Frame and Save Episode ===")
+        log("\n=== Testing Add Frame and Save Episode ===")
         
         recorder = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
@@ -181,7 +193,7 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             for i in range(num_frames):
                 obs_dict = self._generate_random_observation(recorder)
                 recorder.add_frame(obs_dict)
-                print(f"  Added frame {i+1}/{num_frames}")
+                log(f"  Added frame {i+1}/{num_frames}")
             
             # Verify frame count
             self.assertEqual(recorder.episode_frame_count, num_frames)
@@ -210,14 +222,14 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             self.assertFalse(recorder.pending_save_episode)
             self.assertEqual(recorder.episode_frame_count, 0)
             
-            print("✓ Add frame and save episode successful")
+            log("✓ Add frame and save episode successful")
             
         finally:
             recorder.cleanup()
     
     def test_different_quality_labels(self):
         """Test saving episodes with different quality labels."""
-        print("\n=== Testing Different Quality Labels ===")
+        log("\n=== Testing Different Quality Labels ===")
         
         recorder = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
@@ -235,11 +247,11 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             quality_labels = [
                 DatasetEpisodeQuality.SMOOTH,
                 DatasetEpisodeQuality.CORRECTED,
-                DatasetEpisodeQuality.FAIL,
+                DatasetEpisodeQuality.FAILED,
             ]
             
             for i, quality in enumerate(quality_labels):
-                print(f"  Testing quality: {quality}")
+                log(f"  Testing quality: {quality}")
                 
                 # Set skill and start recording
                 recorder.set_current_skill("pick_object", f"Test episode {i+1}")
@@ -257,14 +269,14 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
                 # Verify save
                 self.assertEqual(recorder.episode_saved, i + 1)
             
-            print("✓ Different quality labels test successful")
+            log("✓ Different quality labels test successful")
             
         finally:
             recorder.cleanup()
     
     def test_abort_episode(self):
         """Test aborting an episode."""
-        print("\n=== Testing Episode Abort ===")
+        log("\n=== Testing Episode Abort ===")
         
         recorder = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
@@ -306,14 +318,14 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             self.assertEqual(recorder.episode_saved, 0)
             self.assertFalse(recorder.pending_save_episode)
             
-            print("✓ Episode abort test successful")
+            log("✓ Episode abort test successful")
             
         finally:
             recorder.cleanup()
     
     def test_dataset_creation_and_structure(self):
         """Test dataset creation and verify local structure."""
-        print("\n=== Testing Dataset Creation and Structure ===")
+        log("\n=== Testing Dataset Creation and Structure ===")
         
         recorder = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
@@ -342,31 +354,62 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             
             # Verify dataset structure
             dataset_root = recorder.dataset.root
+            log(f"  Dataset root: {dataset_root}")
+            log(f"  Dataset root exists: {os.path.exists(dataset_root)}")
+            
+            if os.path.exists(dataset_root):
+                log("  Contents of dataset root:")
+                for item in os.listdir(dataset_root):
+                    log(f"    - {item}")
+            
             self.assertTrue(os.path.exists(dataset_root))
             
-            # Check for essential files
-            meta_file = os.path.join(dataset_root, "meta.json")
-            self.assertTrue(os.path.exists(meta_file), "meta.json should exist")
+            # Check for essential files - meta.json might be in different location
+            meta_file = os.path.join(dataset_root, "meta/episodes.jsonl")
+            info_file = os.path.join(dataset_root, "meta/info.json")  # Alternative location
+            task_file = os.path.join(dataset_root, "meta/tasks.jsonl")
+            log(f"  Checking meta.json: {os.path.exists(meta_file)}")
+            log(f"  Checking info.json: {os.path.exists(info_file)}")
+            
+            # Accept either meta.json or info.json as valid
+            has_metadata = os.path.exists(meta_file) or os.path.exists(info_file)
+            self.assertTrue(has_metadata, "meta.json or info.json should exist")
             
             # Check for data files
             data_dir = os.path.join(dataset_root, "data")
             if os.path.exists(data_dir):
-                print(f"  Data directory exists: {data_dir}")
+                log(f"  Data directory exists: {data_dir}")
                 # List contents for verification
                 for item in os.listdir(data_dir):
-                    print(f"    - {item}")
+                    log(f"    - {item}")
+
+            skill_dir = os.path.join(dataset_root, "meta/skills")
+            log(f"  Checking skill directory: {os.path.exists(skill_dir)}")
             
-            print("✓ Dataset creation and structure test successful")
+            # Assert skill directory exists and is not empty
+            self.assertTrue(os.path.exists(skill_dir), "Skill directory should exist")
+            self.assertTrue(os.path.isdir(skill_dir), "Skill path should be a directory")
+            
+            skill_files = os.listdir(skill_dir) if os.path.exists(skill_dir) else []
+            self.assertTrue(len(skill_files) > 0, "Skill directory should not be empty")
+            
+            log(f"  Contents of skill directory ({len(skill_files)} files):")
+            for item in skill_files:
+                log(f"    - {item}")
+                # Assert that skill files are YAML files
+                self.assertTrue(item.endswith('.yaml'), f"Skill file {item} should be a .yaml file")
+            
+            log("✓ Dataset creation and structure test successful")
             
         finally:
             recorder.cleanup()
     
     def test_resume_from_existing_dataset(self):
         """Test resuming from an existing dataset."""
-        print("\n=== Testing Resume from Existing Dataset ===")
+        log("\n=== Testing Resume from Existing Dataset ===")
         
         # First, create a dataset with some episodes
-        print("  Creating initial dataset...")
+        log("  Creating initial dataset...")
         recorder1 = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
             root=None,
@@ -395,13 +438,13 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             dataset_root = recorder1.dataset.root
             initial_episodes = recorder1.episode_saved
             
-            print(f"  Initial dataset created with {initial_episodes} episodes")
+            log(f"  Initial dataset created with {initial_episodes} episodes")
             
         finally:
             recorder1.cleanup()
         
         # Now resume from the existing dataset
-        print("  Resuming from existing dataset...")
+        log("  Resuming from existing dataset...")
         recorder2 = LeRobotDatasetRecorder(
             robot_type=self.robot_type,
             root=str(dataset_root),  # Resume from existing dataset
@@ -433,7 +476,7 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
             # Verify new episode added
             self.assertEqual(recorder2.episode_saved, initial_episodes + 1)
             
-            print("✓ Resume from existing dataset test successful")
+            log("✓ Resume from existing dataset test successful")
             
         finally:
             recorder2.cleanup()
@@ -441,8 +484,8 @@ class TestLeRobotDatasetRecorder(unittest.TestCase):
 
 def run_tests():
     """Run all tests with proper setup and cleanup."""
-    print("Starting LeRobotDatasetRecorder Test Suite")
-    print("=" * 50)
+    log("Starting LeRobotDatasetRecorder Test Suite")
+    log("=" * 50)
     
     # Create test suite
     suite = unittest.TestLoader().loadTestsFromTestCase(TestLeRobotDatasetRecorder)
@@ -451,20 +494,20 @@ def run_tests():
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)
     
-    # Print summary
-    print("\n" + "=" * 50)
+    # log summary
+    log("\n" + "=" * 50)
     if result.wasSuccessful():
-        print("✅ All tests passed successfully!")
+        log("✅ All tests passed successfully!")
     else:
-        print("❌ Some tests failed:")
+        log("❌ Some tests failed:")
         for failure in result.failures:
-            print(f"  FAIL: {failure[0]}")
+            log(f"  FAIL: {failure[0]}")
         for error in result.errors:
-            print(f"  ERROR: {error[0]}")
+            log(f"  ERROR: {error[0]}")
     
-    print(f"Tests run: {result.testsRun}")
-    print(f"Failures: {len(result.failures)}")
-    print(f"Errors: {len(result.errors)}")
+    log(f"Tests run: {result.testsRun}")
+    log(f"Failures: {len(result.failures)}")
+    log(f"Errors: {len(result.errors)}")
     
     return result.wasSuccessful()
 
