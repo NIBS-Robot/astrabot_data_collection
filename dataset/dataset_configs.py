@@ -11,8 +11,6 @@ Description:
 
 import abc
 import draccus
-import logging
-from termcolor import colored
 from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Tuple, Any
 from robot_common.data_types import ImageStatsPreset
@@ -55,7 +53,9 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     repo_id: str = "lerobot_dataset"
     root: Optional[str] = None
     episodes: Optional[List[int] | str] = None
-    quality_filter: List[str] = field(default_factory=lambda: ["smooth", "corrected"])
+    quality_filter: List[str] = field(
+        default_factory=lambda: ["smooth", "corrected"],
+    )
     skill_id_filter: List[str] | None = None
     # Image augmentation config.
     image_transforms: ImageAugmentationsConfig = field(
@@ -66,14 +66,16 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     cache_frame_size: Optional[Tuple[int, int]] = None  # TODO: Make it a ratio.
     cache_video_workers: int = 16
     normalize_images: bool = True
-    # === Do not change. ===
+    # === Loading behavior. ===
     load_additional_info: bool = False
     load_prompt: bool = False
-    local_files_only: bool = True
-    download_videos: bool = False
-    use_imagenet_stats: bool = False  # TODO: Remove this.
+    task_skill_prompt_ratio: float | None = None
     feature_key_remapping: Dict[str, str] | None = None
     image_stats_preset: ImageStatsPreset | None = None
+    # === Do not change. ===
+    local_files_only: bool = True
+    download_videos: bool = False
+    use_imagenet_stats: bool = False  # TODO(Deprecated): Remove this.
 
     def build(
         self,
@@ -103,6 +105,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             image_augmentation=image_augmentation,
             load_additional_info=self.load_additional_info,
             load_prompt=self.load_prompt,
+            task_skill_prompt_ratio=self.task_skill_prompt_ratio,
             video_backend=self.video_backend,
             cache_frame_size=self.cache_frame_size,
             cache_video_workers=self.cache_video_workers,
@@ -122,29 +125,43 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
 @BaseDatasetConfig.register_subclass("lerobot_multi")
 @dataclass
 class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
-    # TODO: refact this to per-single-dataset config with overrides.
+
     datasets: List[TrainLeRobotDatasetConfig]
-    select_stats_from_datasets: List[int] | None = None
+
+    # Single dataset settings that will be shared across all datasets.
     load_additional_info: bool = False
-    load_padding_mask: bool = False
-    load_prompt: bool = True
+    """Load metadata from the dataset. Override the single dataset setting."""
+    load_prompt: bool | None = None
+    """Load prompt from the dataset. Override the single dataset setting."""
+    
+    task_skill_prompt_ratio: float | None = None
+    """
+    The ratio of using task description over skill description.
+    Override the single dataset setting if unset in single dataset config.
+    """
+
     image_transforms: ImageAugmentationsConfig = field(
         default_factory=ImageAugmentationsConfig
     )
-    # load_action_keys: List[str] | None = None,  # TODO: Remove this.
     video_backend: str | None = "decord"
     cache_frame_size: tuple[int, int] | None = None
     cache_video_workers: int | None = None
-    quality_filter: List[str] = field(default_factory=lambda: ["smooth", "corrected"])
-    skill_id_filter: List[str] | None = None
     normalize_images: bool = True  # Whether to normalize the images from 0-255 to 0-1.
 
-    uncommon_feature_handling: str | None = "fill"
-    percentile_mixing_method: str | None = "min_max"
+    # Multi-dataset settings.
+    load_padding_mask: bool | None = None  # If set to None, will be determined by the dataset.
+    select_stats_from_datasets: List[int] | None = None
+    uncommon_feature_handling: str  = "fill"
+    percentile_mixing_method: str = "min_max"
     dataset_sampling_weights: List[float] | None = None
     balance_dataset_weights: bool = False
     image_stats_preset: ImageStatsPreset | None = None
+
     seed: int = 42
+
+    # TODO(deprecated): Left here for backward compatibility.
+    quality_filter: List[str] = field(default_factory=lambda: ["smooth", "corrected"])
+    skill_id_filter: List[str] | None = None
 
     def __post_init__(self):
         # Override the configs.
@@ -160,10 +177,16 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             dataset_config.video_backend = self.video_backend
             dataset_config.cache_frame_size = self.cache_frame_size
             dataset_config.cache_video_workers = self.cache_video_workers
-            dataset_config.quality_filter = self.quality_filter
-            dataset_config.skill_id_filter = self.skill_id_filter
+            # dataset_config.quality_filter = self.quality_filter
+            # dataset_config.skill_id_filter = self.skill_id_filter
             dataset_config.normalize_images = self.normalize_images
             dataset_config.image_stats_preset = self.image_stats_preset
+            # Override the task_skill_prompt_ratio if dataset does not have it.
+            dataset_config.task_skill_prompt_ratio = (
+                self.task_skill_prompt_ratio
+                if dataset_config.task_skill_prompt_ratio is None
+                else dataset_config.task_skill_prompt_ratio
+            )
 
     def build(
         self,
