@@ -38,6 +38,7 @@ from robot_common.data_transform_fn import (
     AddFieldsTransform,
     EEFActionOutputTransform,
     ClipValueTransform,
+    RandomMaskingTransform,
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr, RotationRepr
@@ -254,6 +255,15 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                         max_value=1.0,
                     ),
                 ],
+                (
+                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                ): [
+                    RandomMaskingTransform(
+                        mask_prob=0.2,
+                        mask_value=0.0,
+                    ),
+                ]
             },
             tolerant_missing_keys=True,
         )
