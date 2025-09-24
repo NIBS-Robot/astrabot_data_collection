@@ -69,6 +69,8 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     # === Loading behavior. ===
     load_additional_info: bool = False
     load_prompt: bool = False
+    use_prompt_augmentation: bool | None = None
+
     task_skill_prompt_ratio: float | None = None
     feature_key_remapping: Dict[str, str] | None = None
     image_stats_preset: ImageStatsPreset | None = None
@@ -105,6 +107,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             image_augmentation=image_augmentation,
             load_additional_info=self.load_additional_info,
             load_prompt=self.load_prompt,
+            use_prompt_augmentation=self.use_prompt_augmentation,
             task_skill_prompt_ratio=self.task_skill_prompt_ratio,
             video_backend=self.video_backend,
             cache_frame_size=self.cache_frame_size,
@@ -133,6 +136,9 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     """Load metadata from the dataset. Override the single dataset setting."""
     load_prompt: bool | None = None
     """Load prompt from the dataset. Override the single dataset setting."""
+    
+    use_prompt_augmentation: bool = False
+    """Use prompt augmentation."""
     
     task_skill_prompt_ratio: float | None = None
     """
@@ -185,6 +191,11 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
                 self.task_skill_prompt_ratio
                 if dataset_config.task_skill_prompt_ratio is None
                 else dataset_config.task_skill_prompt_ratio
+            )
+            dataset_config.use_prompt_augmentation = (
+                self.use_prompt_augmentation
+                if dataset_config.use_prompt_augmentation is None
+                else dataset_config.use_prompt_augmentation
             )
 
     def build(
