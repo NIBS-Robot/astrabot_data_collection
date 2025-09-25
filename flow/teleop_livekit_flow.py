@@ -25,7 +25,7 @@ class TeleopLivekitInput:
     """Input fields for the teleop livekit flow."""
 
     teleop_raw_data: Field = create_field(
-        type_=str, description="Raw teleop data from VR", required=False
+        type_=str, description="Raw teleop data from VR", required=True
     )
     keyboard_event: Field = create_field(
         type_=str, description="Keyboard event", required=False
@@ -236,7 +236,7 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
         super().__init__()
         self.frame_queue = deque(maxlen=2)
         self.output_list = None
-        self.last_frame_data = TeleopFrame.default_data().data
+        self.last_frame_data = None
         self.previous_status = {
             "Button_RJS": False,
             "Button_LJS": False,
