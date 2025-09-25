@@ -1,0 +1,726 @@
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse, RedirectResponse
+from pydantic import ValidationError
+from pathlib import Path
+import json
+import mimetypes
+import io
+import threading
+from datetime import datetime
+import logging
+from typing import Dict, Optional, Tuple
+import re
+from .models import (
+    SkillMeta,
+    DatasetResponse,
+    DatasetInfo,
+    EpisodeInfoMeta,
+    EpisodeResponse,
+    EpisodeInfo,
+    InfoMeta,
+    UpdateEpisodeRequest,
+    UpdateEpisodeResponse,
+    DirectoryListingResponse,
+    FileObject,
+    AllEpisodesResponse,
+    BulkUpdateEpisodesRequest,
+    BulkUpdateEpisodesResponse,
+)
+from .config import get_storage, get_lakefs_storage
+from .storage import S3StorageException
+
+dataset_router = APIRouter(prefix="/api/v1", tags=["Dataset"])
+logger = logging.getLogger(__name__)
+
+
+@dataset_router.get(
+    "/dataset/{path:path}/episodes/{episode_id}", response_model=EpisodeResponse
+)
+async def get_episode_status(path: str, episode_id: str):
+    """
+    Get episode status for a specific dataset and episode ID.
+
+    The path parameter captures the full dataset path, and episode_id identifies
+    the specific episode within that dataset.
+
+    HACK: must be placed before get_dataset for correct routing.
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+        dataset: DatasetResponse = await get_dataset(clean_path)
+        if not dataset.exists:
+            return EpisodeResponse(
+                episode_id=episode_id,
+                dataset_path=path,
+                exists=False,
+                error=f"Dataset {clean_path} not found",
+            )
+
+        info_meta = dataset.dataset_info.info_meta
+        video_path_fmt = info_meta["video_path"]
+        parquet_path_fmt = info_meta["data_path"]
+        video_keys = [
+            key for key, val in info_meta["features"].items() if val["dtype"] == "video"
+        ]
+        # NOTE: we don't have multiple chunks yet?
+        episode_chunk = 0
+        parquet_path = parquet_path_fmt.format(
+            episode_chunk=episode_chunk, episode_index=int(episode_id)
+        )
+        video_paths = {
+            video_key: video_path_fmt.format(
+                episode_chunk=episode_chunk,
+                episode_index=int(episode_id),
+                video_key=video_key,
+            )
+            for video_key in video_keys
+        }
+
+        episodes_meta_stream = storage.get_file_stream(
+            f"{clean_path}/meta/episodes.jsonl"
+        )
+        # skip the first n lines
+        for i in range(int(episode_id)):
+            _ = episodes_meta_stream.readline()
+
+        episode_meta = json.loads(episodes_meta_stream.readline())
+
+        return EpisodeResponse(
+            episode_id=episode_id,
+            dataset_path=path,
+            exists=True,
+            episode_info=EpisodeInfo(
+                meta=episode_meta,
+                meta_obj=EpisodeInfoMeta.model_validate(episode_meta),
+                videos_path=video_paths,
+                parquet_path=parquet_path,
+            ),
+        )
+
+    except Exception as e:
+        return EpisodeResponse(
+            episode_id=episode_id,
+            dataset_path=path,
+            exists=False,
+            error=f"Error retrieving episode status: {str(e)}",
+        )
+
+
+@dataset_router.get("/dataset/{path:path}/episodes", response_model=AllEpisodesResponse)
+async def get_all_episodes(path: str):
+    """
+    Get all episode metadata for a specific dataset.
+
+    Reads the entire episodes.jsonl file and returns metadata for all episodes.
+    The path parameter captures the full dataset path.
+
+    For example: GET /api/v1/dataset/path/to/dataset/episodes
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        # First verify the dataset exists
+        dataset: DatasetResponse = await get_dataset(clean_path)
+        if not dataset.exists:
+            return AllEpisodesResponse(
+                dataset_path=path,
+                total_episodes=0,
+                episodes=[],
+                error=f"Dataset {clean_path} not found",
+            )
+
+        # Read the episodes.jsonl file
+        try:
+            episodes_content = storage.read_file_content(
+                f"{clean_path}/meta/episodes.jsonl"
+            )
+            if isinstance(episodes_content, bytes):
+                episodes_content = episodes_content.decode("utf-8")
+
+            # Parse each line as a separate JSON object
+            episodes = []
+            for line in episodes_content.strip().split("\n"):
+                if line:  # Skip empty lines
+                    episode_meta = json.loads(line)
+                    # Validate and add to list
+                    try:
+                        episode_obj = EpisodeInfoMeta.model_validate(episode_meta)
+                        episodes.append(episode_obj)
+                    except ValidationError as e:
+                        logger.warning(f"Skipping invalid episode metadata: {str(e)}")
+                        # Still include the raw data but log the validation error
+                        episodes.append(EpisodeInfoMeta.model_validate(episode_meta))
+
+            return AllEpisodesResponse(
+                dataset_path=clean_path,
+                total_episodes=len(episodes),
+                episodes=episodes,
+                error=None,
+            )
+
+        except S3StorageException as e:
+            logger.error(f"Error reading episodes.jsonl for dataset {path}: {str(e)}")
+            return AllEpisodesResponse(
+                dataset_path=path,
+                total_episodes=0,
+                episodes=[],
+                error=f"Error reading episodes metadata: {str(e)}",
+            )
+
+    except Exception as e:
+        logger.error(
+            f"Unexpected error fetching all episodes for dataset {path}: {str(e)}"
+        )
+        return AllEpisodesResponse(
+            dataset_path=path,
+            total_episodes=0,
+            episodes=[],
+            error=f"Error fetching episodes: {str(e)}",
+        )
+
+
+# Create a lock dictionary for dataset-level locking
+dataset_locks: Dict[str, threading.Lock] = {}
+lock_manager = threading.Lock()
+
+
+def get_dataset_lock(dataset_path: str) -> threading.Lock:
+    """Get or create a lock for a specific dataset"""
+    with lock_manager:
+        if dataset_path not in dataset_locks:
+            dataset_locks[dataset_path] = threading.Lock()
+        return dataset_locks[dataset_path]
+
+
+@dataset_router.put(
+    "/dataset/{path:path}/episodes/bulk", response_model=BulkUpdateEpisodesResponse
+)
+async def bulk_update_episodes(path: str, update_request: BulkUpdateEpisodesRequest):
+    """
+    Bulk update multiple episode metadata with proper locking.
+
+    Updates the episodes.jsonl file with new metadata, automatically setting
+    reviewer and review timestamp fields.
+    """
+    clean_path = path.strip("/")
+    dataset_lock = get_dataset_lock(clean_path)
+
+    try:
+        # Acquire lock for this dataset
+        with dataset_lock:
+            storage = get_storage()
+
+            # Read current episodes.jsonl
+            episodes_content = storage.read_file_content(
+                f"{clean_path}/meta/episodes.jsonl"
+            )
+            if isinstance(episodes_content, bytes):
+                episodes_content = episodes_content.decode("utf-8")
+
+            # Parse all episodes
+            episode_lines = episodes_content.strip().split("\n")
+            all_episodes = []
+            for line in episode_lines:
+                if line:
+                    all_episodes.append(json.loads(line))
+
+            # Create a map of episode updates
+            updates_map = {ep.episode_index: ep for ep in update_request.episodes}
+
+            # Apply updates and track what was updated
+            updated_episodes = []
+            current_timestamp = datetime.now().isoformat()
+
+            for i, episode in enumerate(all_episodes):
+                episode_index = episode.get("episode_index", i)
+
+                if episode_index in updates_map:
+                    # Update the episode with new data
+                    updated_data = updates_map[episode_index].model_dump()
+
+                    # Set reviewer and timestamp
+                    updated_data["reviewer"] = update_request.reviewer_email
+                    updated_data["reviewer_timestamp"] = current_timestamp
+
+                    # Merge with existing data (in case there are fields we don't update)
+                    episode.update(updated_data)
+                    all_episodes[i] = episode
+
+                    # Track what was updated for response
+                    updated_episodes.append(EpisodeInfoMeta.model_validate(episode))
+
+            # Write back to storage
+            new_content = "".join(
+                f"{json.dumps(ep, ensure_ascii=False)}\n" for ep in all_episodes
+            )
+
+            # Upload to S3
+            storage.upload_fileobj(
+                io.BytesIO(new_content.encode("utf-8")),
+                f"{clean_path}/meta/episodes.jsonl",
+            )
+
+            # Commit to LakeFS if configured
+            commit_id = None
+            if update_request.commit_message:
+                try:
+                    lakefs = get_lakefs_storage()
+                    if lakefs:
+                        # Extract repo name from dataset path: repo/rest/of/path
+                        repo_name = (
+                            clean_path.split("/", 1)[0]
+                            if "/" in clean_path
+                            else clean_path
+                        )
+                        # Generate default commit message if not provided
+                        commit_msg = update_request.commit_message or (
+                            f"Updated {len(updated_episodes)} episode(s) metadata "
+                            f"by {update_request.reviewer_email}"
+                        )
+
+                        # Commit changes to the specified branch
+                        commit_id = lakefs.commit_changes(
+                            repo_name=repo_name,
+                            branch_name=update_request.branch or "main",
+                            message=commit_msg,
+                            metadata={
+                                "reviewer": update_request.reviewer_email,
+                                "updated_episodes": str(len(updated_episodes)),
+                                "dataset": clean_path,
+                            },
+                        )
+                        logger.info(f"Committed changes to LakeFS: {commit_id}")
+                except Exception as e:
+                    logger.warning(f"Failed to commit to LakeFS: {str(e)}")
+                    # Don't fail the operation if LakeFS commit fails
+
+            return BulkUpdateEpisodesResponse(
+                dataset_path=clean_path,
+                updated_count=len(updated_episodes),
+                updated_episodes=updated_episodes,
+                success=True,
+                commit_id=commit_id,
+            )
+
+    except Exception as e:
+        logger.error(f"Error bulk updating episodes for dataset {path}: {str(e)}")
+        return BulkUpdateEpisodesResponse(
+            dataset_path=clean_path,
+            updated_count=0,
+            updated_episodes=[],
+            success=False,
+            error=f"Error updating episodes: {str(e)}",
+        )
+
+
+@dataset_router.put(
+    "/dataset/{path:path}/episodes/{episode_id}", response_model=UpdateEpisodeResponse
+)
+async def update_episode_metadata(
+    path: str, episode_id: str, update_request: UpdateEpisodeRequest
+):
+    """
+    Update episode metadata including status, progress, error messages, and required files.
+
+    The path parameter captures the full dataset path, and episode_id identifies
+    the specific episode to update.
+    For example: PUT /api/v1/dataset/home/user/datasets/my_data/episodes/episode_001
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+        episode_id: int = int(episode_id)
+        episode_meta_str = storage.read_file_content(
+            f"{clean_path}/meta/episodes.jsonl"
+        )
+        if isinstance(episode_meta_str, bytes):
+            raise ValueError("Episode metadata is not a string")
+        episode_meta_list: list[str] = episode_meta_str.split("\n")
+        episode_meta = json.loads(episode_meta_list[episode_id])
+        # purge all None values
+        episode_meta.update(update_request.model_dump(exclude_none=True))
+        episode_meta_list[episode_id] = json.dumps(episode_meta)
+        episode_meta_str = "\n".join(episode_meta_list)
+        # TODO Remove after fully tested
+        # storage.upload_fileobj(io.BytesIO(episode_meta_str.encode("utf-8")), f"{clean_path}/meta/episodes.jsonl")
+        return UpdateEpisodeResponse(
+            episode_id=str(episode_id),
+            dataset_path=path,
+            success=True,
+        )
+    except Exception as e:
+        return UpdateEpisodeResponse(
+            episode_id=str(episode_id),
+            dataset_path=path,
+            success=False,
+            error=f"Error updating episode metadata: {str(e)}",
+        )
+
+
+@dataset_router.get("/dataset/{path:path}", response_model=DatasetResponse)
+async def get_dataset(path: str) -> DatasetResponse:
+    """
+    Get dataset information for a given path.
+
+    The path parameter captures the full suffix path after 'dataset/'.
+    For example: GET /api/v1/dataset/path/to/dataset
+    """
+    import yaml
+
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        # Check if this is a dataset path (contains meta/info.json)
+        is_dataset = storage.is_dataset_path(clean_path)
+
+        if not is_dataset:
+            return DatasetResponse(
+                path=clean_path, exists=False, error=f"Not a dataset: {clean_path}"
+            )
+
+        info_key = f"{clean_path}/meta/info.json"
+        info_meta = json.loads(storage.read_file_content(info_key))
+
+        skill_meta: dict[str, SkillMeta] = {}
+        skill_meta_files = storage.list_objects(f"{clean_path}/meta/skills")
+        for skill_meta_file in skill_meta_files:
+            if skill_meta_file.is_file:
+                skill_meta[skill_meta_file.name.rsplit(".", 1)[0]] = (
+                    SkillMeta.model_validate(
+                        yaml.safe_load(storage.read_file_content(skill_meta_file.path))
+                    )
+                )
+
+        try:
+            info_meta_obj = InfoMeta.model_validate(info_meta)
+        except ValidationError as e:
+            logger.error(f"Error validating info_meta: {str(e)}")
+            info_meta_obj = None
+
+        return DatasetResponse(
+            path=clean_path,
+            exists=True,
+            dataset_info=DatasetInfo(
+                info_meta=info_meta,
+                info_meta_obj=info_meta_obj,
+                skill_meta=skill_meta,
+            ),
+        )
+
+    except S3StorageException as e:
+        logger.error(f"S3 storage error accessing dataset {path}: {str(e)}")
+        return DatasetResponse(
+            path=path, exists=False, error=f"Storage service error: {str(e)}"
+        )
+    except Exception as e:
+        logger.error(f"Unexpected error accessing dataset {path}: {str(e)}")
+        return DatasetResponse(
+            path=path, exists=False, error=f"Error accessing dataset: {str(e)}"
+        )
+
+
+# Files router for serving file streams
+files_router = APIRouter(prefix="/api/v1", tags=["Files"])
+
+
+def parse_range_header(range_header: str, file_size: int) -> Optional[Tuple[int, int]]:
+    """
+    Parse Range header and return start and end byte positions.
+
+    Args:
+        range_header: Range header value (e.g., "bytes=0-1023")
+        file_size: Total size of the file
+
+    Returns:
+        Tuple of (start, end) byte positions, or None if invalid
+    """
+    if not range_header:
+        return None
+
+    try:
+        # Parse "bytes=start-end" format
+        match = re.match(r"bytes=(\d+)-(\d*)", range_header)
+        if not match:
+            return None
+
+        start = int(match.group(1))
+        end_str = match.group(2)
+
+        if end_str:
+            end = min(int(end_str), file_size - 1)
+        else:
+            # If no end specified, use a reasonable chunk size (1MB)
+            end = min(start + 1024 * 1024 - 1, file_size - 1)
+
+        if start >= file_size or start > end:
+            return None
+
+        return start, end
+    except (ValueError, AttributeError):
+        return None
+
+
+@files_router.get("/files/{path:path}/stream")
+async def get_file_stream(path: str, request: Request):
+    """
+    Serve a file stream for the given path from S3 with range request support.
+
+    The path parameter captures the full file path after 'files/'.
+    For example: GET /api/v1/files/path/to/file.txt
+
+    Supports HTTP Range requests for video seeking and partial content delivery.
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        # Check if the object exists
+        if not storage.object_exists(clean_path):
+            raise HTTPException(status_code=404, detail=f"File not found: {path}")
+
+        # Get file metadata for content type, size and filename
+        try:
+            metadata = storage.get_object_metadata(clean_path)
+            content_type = metadata.get("content_type", "application/octet-stream")
+            filename = metadata["name"]
+            file_size = metadata["size"]
+        except S3StorageException:
+            # Fallback if metadata fails
+            content_type, _ = mimetypes.guess_type(path)
+            if content_type is None:
+                content_type = "application/octet-stream"
+            filename = Path(path).name
+            file_size = 0  # Will need to handle this case
+
+        # Check for Range header
+        range_header = request.headers.get("range")
+
+        # Parse range request if present
+        if range_header and file_size > 0:
+            range_spec = parse_range_header(range_header, file_size)
+
+            if range_spec:
+                start, end = range_spec
+                content_length = end - start + 1
+
+                # Get partial content from S3
+                try:
+                    # Use boto3's get_object with Range parameter
+                    # Determine repo and relative key
+                    repo = (
+                        clean_path.split("/", 1)[0] if "/" in clean_path else clean_path
+                    )
+                    rel_key = clean_path.split("/", 1)[1] if "/" in clean_path else ""
+                    s3_response = storage.s3_client.get_object(
+                        Bucket=repo,
+                        Key=rel_key,
+                        Range=f"bytes={start}-{end}",
+                    )
+
+                    # Create a generator for streaming the partial content
+                    def generate_partial_content():
+                        body = s3_response["Body"]
+                        while True:
+                            chunk = body.read(8192)
+                            if not chunk:
+                                break
+                            yield chunk
+
+                    # Create streaming response for partial content
+                    return StreamingResponse(
+                        generate_partial_content(),
+                        status_code=206,  # Partial Content
+                        media_type=content_type,
+                        headers={
+                            "Content-Range": f"bytes {start}-{end}/{file_size}",
+                            "Accept-Ranges": "bytes",
+                            "Content-Length": str(content_length),
+                            "Content-Disposition": f"inline; filename={filename}",
+                            "Cache-Control": "public, max-age=3600",  # Cache for 1 hour
+                            "Access-Control-Allow-Origin": "*",  # Allow CORS for video streaming
+                        },
+                    )
+                except Exception as e:
+                    logger.error(f"Error getting partial content: {str(e)}")
+                    # Fall through to full content if partial fails
+
+        # Get the full file stream from S3 (no range request or range parsing failed)
+        try:
+            file_stream = storage.get_file_stream(clean_path)
+
+            # Create headers for full content
+            headers = {
+                "Content-Disposition": f"inline; filename={filename}",
+                "Accept-Ranges": "bytes",
+                "Cache-Control": "public, max-age=3600",  # Cache for 1 hour
+                "Access-Control-Allow-Origin": "*",  # Allow CORS for video streaming
+            }
+
+            if file_size > 0:
+                headers["Content-Length"] = str(file_size)
+
+            # Create a streaming response
+            return StreamingResponse(
+                file_stream.iter_chunks(chunk_size=8192),
+                media_type=content_type,
+                headers=headers,
+            )
+
+        except S3StorageException as e:
+            if "not found" in str(e).lower():
+                raise HTTPException(status_code=404, detail=f"File not found: {path}")
+            else:
+                raise HTTPException(
+                    status_code=500, detail=f"Error accessing file: {str(e)}"
+                )
+
+    except HTTPException:
+        # Re-raise HTTP exceptions as-is
+        raise
+    except S3StorageException as e:
+        logger.error(f"S3 storage error serving file {path}: {str(e)}")
+        raise HTTPException(status_code=503, detail=f"Storage service error: {str(e)}")
+    except Exception as e:
+        logger.error(f"Unexpected error serving file {path}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error serving file: {str(e)}")
+
+
+@files_router.get("/files/{path:path}/stream-presigned")
+async def get_file_stream_presigned(
+    path: str,
+    redirect: bool = Query(
+        True,
+        description="If true, returns 307 redirect. If false, returns URL in JSON response",
+    ),
+):
+    """
+    Get a pre-signed URL for direct S3 file access.
+    By default returns a 307 redirect to the pre-signed S3 URL.
+    Can optionally return the URL in a JSON response for CORS-sensitive contexts.
+
+    The path parameter captures the full file path after 'files/'.
+    For example: GET /api/v1/files/path/to/file.txt/stream-presigned
+
+    Benefits:
+    - Reduces backend load by avoiding data proxying
+    - Better performance for large files
+    - Direct streaming from S3 to client
+    - Temporary access with 1-hour expiration
+
+    Args:
+        path: Path to the file in the S3 bucket
+        redirect: If true (default), returns 307 redirect. If false, returns JSON with URL.
+
+    Returns:
+        Either 307 Temporary Redirect or JSON response with pre-signed URL
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        # Generate pre-signed URL with fixed 1-hour expiration (this also checks if file exists)
+        try:
+            presigned_url = storage.get_file_stream_presigned(
+                clean_path, expiration=3600
+            )
+
+            if redirect:
+                # Return a redirect response to the pre-signed URL
+                # Using 307 to preserve the original HTTP method
+                return RedirectResponse(url=presigned_url, status_code=307)
+            else:
+                # Return the URL in a JSON response for CORS-sensitive contexts
+                return {"url": presigned_url, "expiration": 3600}
+
+        except S3StorageException as e:
+            if "not found" in str(e).lower():
+                raise HTTPException(status_code=404, detail=f"File not found: {path}")
+            else:
+                raise HTTPException(
+                    status_code=500, detail=f"Error generating pre-signed URL: {str(e)}"
+                )
+
+    except HTTPException:
+        # Re-raise HTTP exceptions as-is
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error generating pre-signed URL for {path}: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error generating pre-signed URL: {str(e)}"
+        )
+
+
+@files_router.get("/files/{path:path}", response_model=DirectoryListingResponse)
+async def list_directory_files(
+    path: str,
+    recursive: bool = Query(
+        False, description="List files recursively in subdirectories"
+    ),
+):
+    """
+    List all files and directories in a given directory path from S3.
+
+    The path parameter captures the full directory path after 'files/'.
+    For example: GET /api/v1/files/path/to/directory/list
+    Optional query parameter 'recursive' to list files in subdirectories.
+
+    Returns a list of file and directory objects with metadata.
+    """
+    try:
+        storage = get_storage()
+        lakefs = get_lakefs_storage()
+        clean_path = path.strip("/")
+
+        # Root: synthesize repos as directories if path empty
+        if clean_path == "":
+            repo_objects = []
+            if lakefs:
+                try:
+                    repos = lakefs.list_repositories()
+                    now = datetime.now()
+                    for r in repos:
+                        repo_objects.append(
+                            FileObject(
+                                name=r["id"],
+                                path=r["id"],
+                                size=0,
+                                created_at=now,
+                                modified_at=now,
+                                is_file=False,
+                                is_directory=True,
+                                is_dataset=False,
+                            )
+                        )
+                except Exception as e:
+                    logger.error(f"Failed to list repositories: {e}")
+                    raise HTTPException(
+                        status_code=503, detail="Failed to list repositories"
+                    )
+            return DirectoryListingResponse(
+                path=clean_path,
+                recursive=recursive,
+                total_objects=len(repo_objects),
+                objects=repo_objects,
+            )
+
+        # List objects in the directory for a specific repo/path
+        objects = storage.list_objects(clean_path, recursive=recursive)
+
+        return DirectoryListingResponse(
+            path=clean_path,
+            recursive=recursive,
+            total_objects=len(objects),
+            objects=objects,
+        )
+
+    except S3StorageException as e:
+        logger.error(f"S3 storage error listing directory {path}: {str(e)}")
+        raise HTTPException(status_code=503, detail=f"Storage service error: {str(e)}")
+    except Exception as e:
+        logger.error(f"Unexpected error listing directory {path}: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error listing directory: {str(e)}"
+        )

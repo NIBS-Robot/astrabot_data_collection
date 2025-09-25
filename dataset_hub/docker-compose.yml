@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ../..  # Set context to projects directory
+      dockerfile: robot_data_collection/dataset_hub/datasethub_backend/Dockerfile
+    container_name: datasethub-backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Vault Configuration
+      VAULT_URL: ${VAULT_URL:-https://vault.tail44e147.ts.net:8200}
+      VAULT_TOKEN: ${VAULT_TOKEN}
+      VAULT_SECRET_PATH: ${VAULT_SECRET_PATH:-kv/DatasetHub}
+
+      # S3 Configuration
+      S3_PATH_PREFIX: ${S3_PATH_PREFIX:-}
+      S3_DEBUG: ${S3_DEBUG:-false}
+
+      # SSO Configuration
+      BACKEND_URL: ${BACKEND_URL:-http://localhost:8000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      # SSO_CLIENT_ID: ${SSO_CLIENT_ID}
+      # SSO_CLIENT_SECRET: ${SSO_CLIENT_SECRET}
+      SSO_ISSUER: ${SSO_ISSUER:-https://auth.astrabot.com/application/o/data-management/}
+      SSO_AUTHORIZE_URL: ${SSO_AUTHORIZE_URL:-https://auth.astrabot.com/application/o/authorize/}
+      SSO_TOKEN_URL: ${SSO_TOKEN_URL:-https://auth.astrabot.com/application/o/token/}
+      SSO_USERINFO_URL: ${SSO_USERINFO_URL:-https://auth.astrabot.com/application/o/userinfo/}
+      SSO_JWKS_URL: ${SSO_JWKS_URL:-https://auth.astrabot.com/application/o/data-management/jwks/}
+
+    volumes:
+      - backend-data:/app/data
+    networks:
+      - datasethub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+    container_name: datasethub-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - datasethub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  backend-data:
+    driver: local
+
+networks:
+  datasethub-network:
+    driver: bridge

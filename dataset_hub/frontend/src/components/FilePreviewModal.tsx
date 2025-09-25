@@ -1,0 +1,273 @@
+'use client';
+
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Dialog, Transition } from '@headlessui/react';
+import { XMarkIcon, ArrowTopRightOnSquareIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline';
+import { FileObject } from '@/types/api';
+import { apiClient } from '@/lib/api';
+import { useParquetData } from '@/hooks/useParquetData';
+import { Highlight, themes } from 'prism-react-renderer';
+import type { PrismTheme, Language } from 'prism-react-renderer';
+
+interface FilePreviewModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  file: FileObject | null;
+}
+
+const TEXT_EXTS = [
+  'txt','md','json','jsonl','yml','yaml','csv','log','xml','html','css','scss','toml','ini','cfg','conf',
+  'ts','tsx','js','jsx','py','sh','rs','go'
+];
+const VIDEO_EXTS = ['mp4','webm','mov','avi','mkv'];
+
+function getExt(path: string): string {
+  const i = path.lastIndexOf('.');
+  return i >= 0 ? path.slice(i + 1).toLowerCase() : '';
+}
+
+function detectType(path: string): 'text' | 'video' | 'parquet' | 'other' {
+  const ext = getExt(path);
+  if (ext === 'parquet') return 'parquet';
+  if (VIDEO_EXTS.includes(ext)) return 'video';
+  if (TEXT_EXTS.includes(ext)) return 'text';
+  return 'other';
+}
+
+function TextViewer({ path }: { path: string }) {
+  const [text, setText] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [truncated, setTruncated] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      setTruncated(false);
+      try {
+        const url = apiClient.getFileStreamUrl(path);
+        // Try partial fetch (1MB)
+        const max = 1024 * 1024;
+        const res = await fetch(url, { headers: { Range: `bytes=0-${max - 1}` } });
+        if (!res.ok && res.status !== 206) {
+          // Fallback to full fetch
+          const full = await fetch(url);
+          if (!full.ok) throw new Error(`HTTP ${full.status}`);
+          const t = await full.text();
+          if (!cancelled) setText(t);
+        } else {
+          const t = await res.text();
+          if (!cancelled) {
+            setText(t);
+            // If we received partial content, mark truncated
+            setTruncated(res.status === 206);
+          }
+        }
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load file');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [path]);
+
+  const ext = getExt(path);
+  const lang: Language = useMemo(() => {
+    if (['ts', 'tsx'].includes(ext)) return 'tsx';
+    if (['js', 'jsx'].includes(ext)) return 'jsx';
+    if (['json', 'jsonl'].includes(ext)) return 'json';
+    if (['yml', 'yaml'].includes(ext)) return 'yaml';
+    if (['sh'].includes(ext)) return 'bash';
+    if (['py'].includes(ext)) return 'python';
+    if (['rs'].includes(ext)) return 'rust';
+    if (['go'].includes(ext)) return 'go';
+    if (['css'].includes(ext)) return 'css';
+    if (['html', 'xml'].includes(ext)) return 'markup';
+    if (['md'].includes(ext)) return 'markdown';
+    if (['toml'].includes(ext)) return 'toml';
+    if (['ini'].includes(ext)) return 'ini';
+    // Fallback to markup for unknown/plain text formats
+    return 'markup';
+  }, [ext]);
+
+  return (
+    <div className="flex flex-col h-[70vh]">
+      <div className="flex items-center justify-between border-b px-3 py-2 bg-gray-50 text-xs text-gray-600">
+        <div className="flex items-center gap-3">
+          <span>{lang.toUpperCase()} file</span>
+          {truncated && <span className="text-amber-700">Showing first 1MB</span>}
+        </div>
+        <div className="flex items-center gap-3">
+          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+             href={apiClient.getFileStreamUrl(path)} target="_blank" rel="noreferrer">
+            <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open
+          </a>
+          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+             href={apiClient.getFileStreamUrl(path)} download>
+            <DocumentArrowDownIcon className="w-4 h-4" /> Download
+          </a>
+        </div>
+      </div>
+      <div className="flex-1 overflow-auto">
+        {loading ? (
+          <div className="p-4 text-gray-500">Loading...</div>
+        ) : error ? (
+          <div className="p-4 text-red-600">Error: {error}</div>
+        ) : (
+          <div className="text-sm">
+            <Highlight theme={themes.github as PrismTheme} code={text} language={lang}>
+              {({ className, style, tokens, getLineProps, getTokenProps }) => (
+                <pre className={className + ' p-3 overflow-auto'} style={style}>
+                  {tokens.map((line, i) => (
+                    <div key={i} {...getLineProps({ line })}>
+                      {line.map((token, key) => (
+                        <span key={key} {...getTokenProps({ token })} />
+                      ))}
+                    </div>
+                  ))}
+                </pre>
+              )}
+            </Highlight>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VideoViewer({ path }: { path: string }) {
+  const url = apiClient.getFileStreamUrl(path);
+  return (
+    <div className="w-full bg-black" style={{ height: '80vh' }}>
+      <div className="h-full w-full flex items-center justify-center">
+        <video
+          src={url}
+          controls
+          controlsList="nodownload"
+          className="h-full w-auto max-w-full object-contain"
+          preload="metadata"
+        />
+      </div>
+    </div>
+  );
+}
+
+function ParquetViewer({ path }: { path: string }) {
+  const url = apiClient.getParquetStreamUrl(path);
+  const { data, metadata, loading, error } = useParquetData({ url, maxRows: 500 });
+
+  const columns = useMemo(() => {
+    if (!data || data.length === 0) return [] as string[];
+    const keys = new Set<string>();
+    data.forEach(row => Object.keys(row).forEach(k => keys.add(k)));
+    return Array.from(keys);
+  }, [data]);
+
+  return (
+    <div className="flex flex-col h-[70vh]">
+      <div className="flex items-center justify-between border-b px-3 py-2 bg-gray-50 text-xs text-gray-600">
+        <div className="flex items-center gap-3">
+          <span>Rows: {metadata?.numRows ?? 0}</span>
+          <span>Row groups: {metadata?.rowGroups ?? 0}</span>
+          <span>Showing up to 500 rows</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+             href={url} target="_blank" rel="noreferrer">
+            <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open
+          </a>
+        </div>
+      </div>
+      <div className="flex-1 overflow-auto">
+        {loading ? (
+          <div className="p-4 text-gray-500">Loading parquet…</div>
+        ) : error ? (
+          <div className="p-4 text-red-600">Error: {error}</div>
+        ) : data && data.length > 0 ? (
+          <div className="overflow-auto">
+            <table className="min-w-full text-xs">
+              <thead className="sticky top-0 bg-gray-100">
+                <tr>
+                  {columns.map(col => (
+                    <th key={col} className="px-2 py-1 text-left font-semibold text-gray-700 border-b">{col}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((row: Record<string, unknown>, idx) => (
+                  <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    {columns.map(col => (
+                      <td key={col} className="px-2 py-1 border-b align-top">
+                        {String((row as Record<string, unknown>)[col] ?? '')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-4 text-gray-500">No data</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function FilePreviewModal({ isOpen, onClose, file }: FilePreviewModalProps) {
+  const type = useMemo(() => (file ? detectType(file.path) : 'other'), [file]);
+
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      <Dialog as="div" className="relative z-50" onClose={onClose}>
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100"
+          leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black/30" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4 text-center">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-200" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100"
+              leave="ease-in duration-150" leaveFrom="opacity-100 scale-100" leaveTo="opacity-0 scale-95"
+            >
+              <Dialog.Panel className="w-full max-w-6xl transform overflow-hidden rounded-lg text-left align-middle shadow-xl transition-all" style={{ backgroundColor: type === 'video' ? '#000' : '#fff' }}>
+                <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: type === 'video' ? '#111' : '#e5e7eb' }}>
+                  <Dialog.Title className="text-sm font-semibold text-gray-900 truncate pr-4">
+                    {file?.name}
+                  </Dialog.Title>
+                  <button onClick={onClose} className="p-2 rounded hover:bg-gray-100">
+                    <XMarkIcon className="w-5 h-5 text-gray-600" />
+                  </button>
+                </div>
+
+                {file && type === 'text' && <TextViewer path={file.path} />}
+                {file && type === 'video' && <VideoViewer path={file.path} />}
+                {file && type === 'parquet' && <ParquetViewer path={file.path} />}
+                {file && type === 'other' && (
+                  <div className="p-6">
+                    <div className="text-sm text-gray-700">No inline preview for this file type.</div>
+                    <div className="mt-3">
+                      <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+                         href={apiClient.getFileStreamUrl(file.path)} target="_blank" rel="noreferrer">
+                        <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open in new tab
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </Dialog.Panel>
+            </Transition.Child>
+          </div>
+        </div>
+      </Dialog>
+    </Transition>
+  );
+}
