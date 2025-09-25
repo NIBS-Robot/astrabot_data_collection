@@ -17,22 +17,30 @@ RUN apt-get update && apt-get install -y \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy pyproject.toml and README.md for dependency installation
-COPY pyproject.toml README.md ./
+# Copy robot_common module first (as a dependency)
+# Note: Build context must be set to /home/cc/codes/code/projects
+# Build command: docker build -f robot_data_collection/dataset_hub/datasethub_backend/Dockerfile .
+COPY robot_common /app/robot_common
 
-# Install Python dependencies using pip
+# Copy application files
+COPY robot_data_collection/dataset_hub/datasethub_backend/pyproject.toml robot_data_collection/dataset_hub/datasethub_backend/README.md ./
+
+# Install robot_common first as a regular package, then the application dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -e .
+    cd /app/robot_common && pip install --no-cache-dir . && \
+    cd /app && pip install --no-cache-dir -e . && \
+    python -c "from robot_common.data_types import DatasetEpisodeQuality; print('✓ robot_common installed successfully')"
 
 # Copy application code
-COPY src ./src
+COPY robot_data_collection/dataset_hub/datasethub_backend/src ./src
 
 # Create data directory for SQLite database
 RUN mkdir -p /app/data
 
-# Create non-root user
+# Create non-root user and ensure they own all app files including robot_common
 RUN useradd -m -u 1000 appuser && \
-    chown -R appuser:appuser /app
+    chown -R appuser:appuser /app && \
+    chmod -R 755 /app/robot_common
 
 # Switch to non-root user
 USER appuser

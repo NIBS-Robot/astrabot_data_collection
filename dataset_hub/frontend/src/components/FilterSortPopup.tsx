@@ -138,7 +138,7 @@ export default function FilterSortPopup({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: -10 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className={`w-80 max-h-[600px] overflow-auto ${isReviewMode ? 'bg-orange-25 border-orange-200' : 'bg-white border-gray-200'} border rounded-lg shadow-xl`}
+          className={`w-80 max-h-[600px] overflow-auto ${isReviewMode ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-200'} border rounded-lg shadow-xl`}
         >
           <div className="p-4 space-y-4">
             {/* Header */}
