@@ -136,3 +136,132 @@ skill_dict:
         - ?rice
         - ?cup
         - ?measuring_cup
+    xarm_dual.adjust_happy_meal_box:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?happy_meal_box> is on <?table>)
+        instruction: Adjust <?happy_meal_box> on <?table>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            original_skill_id: xarm_dual.adjust_happy_meal_box
+            tags:
+            - adjust
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Adjust the happy meal box on the table
+        skill_id: xarm_dual.adjust_happy_meal_box
+        terminal_conditions_set: (<?happy_meal_box> is on <?table>) AND (<?happy_meal_box> is facing towards the robot)
+        variable_names:
+        - ?happy_meal_box
+        - ?table
+    xarm_dual.put_item_into_container:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?item> is on <?table>)
+        instruction: Put <?item> into <?container>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - place
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Put item into container
+        skill_id: xarm_dual.put_item_into_container
+        terminal_conditions_set: (<?item> is in <?container>)
+        variable_names:
+        - ?item
+        - ?container
+        - ?table
+    xarm_dual.lift_package:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?package> is on <?table>)
+        instruction: Lift <?package>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - lift
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Lift the happy meal box
+        skill_id: xarm_dual.lift_package
+        terminal_conditions_set: (<?package> is lifted) AND (<?package> is in the right hand of the robot)
+        variable_names:
+        - ?package
+        - ?table
+    xarm_dual.pick_up_item:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?item> is on <?table>)
+        instruction: Pick up <?item>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - pick
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Pick up the item
+        skill_id: xarm_dual.pick_up_item
+        terminal_conditions_set: (<?item> is in the robot hand)
+        variable_names:
+        - ?item
+        - ?table
+    xarm_dual.open_coffee_machine:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?coffee_machine> is on <?table>)
+        instruction: Open <?coffee_machine>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - open
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Open the coffee machine
+        skill_id: xarm_dual.open_coffee_machine
+        terminal_conditions_set: (<?coffee_machine> is open)
+        variable_names:
+        - ?coffee_machine
+        - ?table
+    xarm_dual.close_coffee_machine:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?coffee_machine> is open)
+        instruction: Close <?coffee_machine>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - close
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Close the coffee machine
+        skill_id: xarm_dual.close_coffee_machine
+        terminal_conditions_set: (<?coffee_machine> is closed)
+        variable_names:
+        - ?coffee_machine
+        - ?table
+    xarm_dual.place_item_on_location:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?item> is in the <?hand>)
+        instruction: Place <?item> <?where>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - place
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Place the item on the location
+        skill_id: xarm_dual.place_item_on_location
+        terminal_conditions_set: (<?item> is on <?where>)
+        variable_names:
+        - ?item
+        - ?where
+        - ?hand

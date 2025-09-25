@@ -57,6 +57,7 @@ class XArmDualControlNodeConfig(DoraNodeChild):
     xarm_ip: str = Field(description="The IP address of the XArm")
     teleop_mode: bool = Field(description="Whether in teleop mode", default=True)
     is_gripper_enabled: bool = Field(description="Whether to use gripper", default=True)
+    is_g2_gripper: bool = Field(description="Whether to use G2 Gripper", default=False)
 
 
 def main():
@@ -76,8 +77,11 @@ def main():
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
     print("[xarm_wsg_control] Gripper enabled: ", is_gripper_enabled)
+    is_g2_gripper = bool(int(os.getenv("IS_G2_GRIPPER", 0)))
+    print("[xarm_wsg_control] G2 Gripper: ", is_g2_gripper)
     robot = XarmGripperRobotControl(
         xarm_ip=xarm_ip,
+        is_g2_gripper=is_g2_gripper,
         is_radian=True,  # Everything is in radian.
         is_gripper_enabled=is_gripper_enabled,
     )
