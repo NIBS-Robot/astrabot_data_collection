@@ -69,7 +69,7 @@ export default function PlaybackSpeedPopup({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: -6 }}
           transition={{ duration: 0.15, ease: 'easeOut' }}
-          className={`w-36 ${isReviewMode ? 'bg-orange-25 border-orange-200' : 'bg-white border-gray-200'} border rounded-md shadow-xl overflow-hidden`}
+          className={`w-36 ${isReviewMode ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-200'} border rounded-md shadow-xl overflow-hidden`}
         >
           <div className="py-1">
             {SPEED_OPTIONS.map((rate) => (
