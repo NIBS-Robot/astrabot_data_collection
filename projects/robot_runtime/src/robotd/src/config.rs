@@ -14,8 +14,10 @@ pub struct RobotDaemonConfig {
     pub livekit_url: String,
     // Authentication configuration
     pub auth_config: AuthConfig,
-    // Skill Registry (method_name : node_id)
-    pub skill_map: HashMap<String, String>,
+    // Actions handled by this daemon - routes to remote agent
+    pub action_handle: HashMap<String, String>,
+    // Actions requested by this daemon - forwards to local node
+    pub action_request: HashMap<String, String>,
 }
 
 impl RobotDaemonConfig {
@@ -42,10 +44,23 @@ impl RobotDaemonConfig {
             .with_context(|| "LIVEKIT_URL or (LIVEKIT_SERVER_IP and LIVEKIT_SERVER_PORT) environment variables not set")?;
 
         let auth_config = AuthConfig::from_env().with_context(|| "Failed to load auth config")?;
+
+        // Parse ACTION_HANDLE and ACTION_REQUEST from environment
+        let action_handle = std::env::var("ACTION_HANDLE")
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+
+        let action_request = std::env::var("ACTION_REQUEST")
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+
         Ok(Self {
             livekit_url,
             auth_config,
-            skill_map: HashMap::new(),
+            action_handle,
+            action_request,
         })
     }
 
@@ -82,7 +97,9 @@ mod tests {
                     "identity": "robot-001",
                     "room_name": "main-room"
                 }
-            }
+            },
+            "action_handle": {},
+            "action_request": {}
         }
         "#;
 
@@ -115,7 +132,9 @@ mod tests {
                     "fleet_id": "fleet-123",
                     "robot_id": "robot-456"
                 }
-            }
+            },
+            "action_handle": {},
+            "action_request": {}
         }
         "#;
 
@@ -150,6 +169,8 @@ mod tests {
                     room_name: "test-room".to_string(),
                 }),
             },
+            action_handle: HashMap::new(),
+            action_request: HashMap::new(),
         };
 
         let json = serde_json::to_string_pretty(&config).unwrap();
@@ -183,12 +204,20 @@ mod tests {
                     "fleet_id": "value-fleet",
                     "robot_id": "value-robot"
                 }
+            },
+            "action_handle": {
+                "__main__.TestAction": "TestAction"
+            },
+            "action_request": {
+                "__main__.RequestAction": "RequestAction"
             }
         });
 
         let config = RobotDaemonConfig::from_json_value(json_value).unwrap();
 
         assert_eq!(config.livekit_url, "ws://json-value.test");
+        assert_eq!(config.action_handle.len(), 1);
+        assert_eq!(config.action_request.len(), 1);
 
         match config.auth_config.provider {
             AuthProvider::Mothership(mothership_provider) => {
@@ -218,7 +247,11 @@ mod tests {
                     "identity": "file-test-robot",
                     "room_name": "file-test-room"
                 }
-            }
+            },
+            "action_handle": {
+                "__main__.FileTestAction": "FileTestAction"
+            },
+            "action_request": {}
         }
         "#;
 
@@ -229,6 +262,9 @@ mod tests {
         let config = RobotDaemonConfig::from_json_file(temp_file.path().to_str().unwrap())?;
 
         assert_eq!(config.livekit_url, "ws://file-test.livekit.io");
+        assert_eq!(config.action_handle.len(), 1);
+        assert!(config.action_handle.contains_key("__main__.FileTestAction"));
+        assert_eq!(config.action_request.len(), 0);
 
         match config.auth_config.provider {
             AuthProvider::TokenServer(token_provider) => {
@@ -327,7 +363,9 @@ mod tests {
                         "identity": "test-robot",
                         "room_name": "test-room"
                     }}
-                }}
+                }},
+                "action_handle": {{}},
+                "action_request": {{}}
             }}
             "#,
                 url
@@ -346,12 +384,27 @@ mod tests {
         std::env::set_var("LIVEKIT_TOKEN_PORT", "5000");
         std::env::set_var("LIVEKIT_ROOM_NAME", "dual-room");
         std::env::set_var("LIVEKIT_IDENTITY", "test-robot-name");
+        std::env::set_var("ACTION_HANDLE", r#"{"__main__.AddTwoInts": "AddTwoInts"}"#);
+        std::env::set_var(
+            "ACTION_REQUEST",
+            r#"{"__main__.NavigateToPose": "NavigateToPose"}"#,
+        );
 
         #[allow(deprecated)]
         let config = RobotDaemonConfig::from_env().unwrap();
 
         // Verify the URL was constructed correctly
         assert_eq!(config.livekit_url, "ws://192.168.10.18:7880");
+
+        // Verify action maps
+        assert_eq!(
+            config.action_handle.get("__main__.AddTwoInts"),
+            Some(&"AddTwoInts".to_string())
+        );
+        assert_eq!(
+            config.action_request.get("__main__.NavigateToPose"),
+            Some(&"NavigateToPose".to_string())
+        );
 
         // Verify auth config
         match config.auth_config.provider {
@@ -377,6 +430,8 @@ mod tests {
                     room_name: "integration-room".to_string(),
                 }),
             },
+            action_handle: HashMap::new(),
+            action_request: HashMap::new(),
         };
 
         // Test that we can call the auth config methods

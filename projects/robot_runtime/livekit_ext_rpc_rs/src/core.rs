@@ -721,7 +721,7 @@ impl ExtRpcService {
     }
 
     pub async fn perform_rpc(
-        &mut self,
+        &self,
         identity: String,
         method: String,
         payload: Vec<u8>,
@@ -785,7 +785,7 @@ impl ExtRpcService {
     }
 
     async fn perform_rpc_process(
-        &mut self,
+        &self,
         request_id: String,
         identity: String,
         payload: Vec<u8>,
@@ -858,7 +858,7 @@ impl ExtRpcService {
     }
 
     async fn process_via_bytestream(
-        &mut self,
+        &self,
         request_id: String,
         identity: String,
         payload: Vec<u8>,
@@ -934,6 +934,7 @@ mod tests {
     }
 
     // Mock handler that returns None
+    #[allow(dead_code)]
     fn mock_handler_none(
         _data: ExtRpcInvocationData,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, ExtRpcError>> + Send>> {
@@ -941,6 +942,7 @@ mod tests {
     }
 
     // Mock handler that returns an error
+    #[allow(dead_code)]
     fn mock_handler_error(
         _data: ExtRpcInvocationData,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, ExtRpcError>> + Send>> {
@@ -953,6 +955,7 @@ mod tests {
     }
 
     // Mock handler for large payload
+    #[allow(dead_code)]
     fn mock_large_handler(
         data: ExtRpcInvocationData,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, ExtRpcError>> + Send>> {
@@ -1269,7 +1272,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_ext_rpc_service_perform_rpc_no_room() {
-        let mut service = ExtRpcService::new();
+        let service = ExtRpcService::new();
 
         let result = service
             .perform_rpc(

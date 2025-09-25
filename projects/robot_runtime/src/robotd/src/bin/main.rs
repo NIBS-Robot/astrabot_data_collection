@@ -1,9 +1,17 @@
 use anyhow::{Context, Result};
+use clap::Parser;
+use dora_node_api::dora_core::config::NodeId;
 use dora_node_api::DoraNode;
 use robot_daemon::{config::RobotDaemonConfig, robotd::RobotDaemon};
 use robot_learning_rust::otel;
 use std::sync::Arc;
 use tracing::info;
+
+#[derive(Parser, Debug)]
+struct Args {
+    #[arg(long = "dora-node-id")]
+    dora_node_id: Option<String>,
+}
 
 /// Load configuration with a clear priority order:
 /// 1. JSON file (if DORA_GRAPH_CONFIG_PATH and DORA_NODE_ID are set)
@@ -36,6 +44,9 @@ fn load_config() -> Result<RobotDaemonConfig> {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() -> Result<()> {
+    // Parse command line arguments
+    let args = Args::parse();
+
     // Load configuration
     let config = load_config()?;
 
@@ -56,9 +67,18 @@ async fn main() -> Result<()> {
     info!("   LiveKit URL: {}", config.livekit_url);
     info!("   Auth Provider: {:?}", config.auth_config.provider);
 
-    // Initialize Dora node
-    let (dora_node, dora_events) = DoraNode::init_from_env()
-        .map_err(|e| anyhow::anyhow!("Failed to initialize Dora node: {}", e))?;
+    // Initialize Dora node - use command line node_id if provided, otherwise use env
+    let (dora_node, dora_events) = if let Some(node_id) = args.dora_node_id {
+        info!(
+            "Initializing Dora node with ID from command line: {}",
+            node_id
+        );
+        DoraNode::init_from_node_id(NodeId::from(node_id))
+    } else {
+        info!("Initializing Dora node from environment variables");
+        DoraNode::init_from_env()
+    }
+    .map_err(|e| anyhow::anyhow!("Failed to initialize Dora node: {}", e))?;
 
     // Create and initialize the robot daemon with the Dora node
     let mut daemon =

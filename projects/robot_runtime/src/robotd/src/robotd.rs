@@ -1,12 +1,14 @@
-use crate::{config::RobotDaemonConfig, processors, utils::FpsTracker};
+use crate::{
+    action::{ActionMeta, ActionSync},
+    config::RobotDaemonConfig,
+    processors,
+    utils::FpsTracker,
+};
 use anyhow::{Context, Result};
 use dashmap::{DashMap, DashSet};
-use dora_action::action_router::ActionRouter;
 use dora_message::uhlc;
 use dora_node_api::{
-    arrow::array::{
-        Array, ArrayRef, Float64Array, Int64Array, StringArray, StructArray, UInt8Array,
-    },
+    arrow::array::{Array, ArrayRef, Float64Array, Int64Array, StringArray, StructArray},
     dora_core::config::DataId,
     ArrowData, DoraNode, Event, EventStream, Metadata, MetadataParameters, Parameter,
 };
@@ -33,6 +35,7 @@ use opentelemetry::metrics::Meter;
 use opentelemetry::trace::{self, TraceContextExt, Tracer};
 #[cfg(any(feature = "trace", feature = "metrics"))]
 use opentelemetry::{InstrumentationScope, KeyValue};
+// use reqwest::Response;
 #[cfg(feature = "metrics")]
 use robot_learning_rust::otel::metrics::NetworkMetricsReporter;
 use rxing::common::HybridBinarizer;
@@ -47,6 +50,7 @@ use std::{any::Any, sync::Arc};
 use tokio::sync::{broadcast, mpsc::UnboundedReceiver};
 use tokio::sync::{Mutex, RwLock};
 use tracing::{debug, error, info, warn};
+use uuid::Uuid;
 use yuv::{
     rgb_to_yuv420, YuvChromaSubsampling, YuvConversionMode, YuvPlanarImageMut, YuvRange,
     YuvStandardMatrix,
@@ -122,8 +126,8 @@ pub struct RobotDaemon {
     // dora
     dora_node: Arc<Mutex<DoraNode>>,
 
-    // Action router
-    action_router: Arc<ActionRouter>,
+    // Action Sync
+    action_sync: ActionSync<ArrowData>,
 
     // Extended RPC service
     rpc_service: ExtRpcService,
@@ -173,20 +177,11 @@ impl RobotDaemon {
         let requested_outputs =
             Arc::new(RequestedOutputs::new(&dora_node).context("Could not get requested outputs")?);
 
-        let dora_node_arc = Arc::new(Mutex::new(dora_node));
-        let mut action_router =
-            ActionRouter::new(dora_node_arc.clone()).context("Could not create action router")?;
-
-        // Populate action router with skill mappings from config
-        for (method_name, node_id) in &config.skill_map {
-            action_router.register_method_handler(method_name.clone(), node_id.clone());
-        }
-
         Ok(Self {
             config,
             shutdown_tx,
-            dora_node: dora_node_arc,
-            action_router: Arc::new(action_router),
+            dora_node: Arc::new(Mutex::new(dora_node)),
+            action_sync: ActionSync::new(),
             rpc_service: ExtRpcService::new(),
             livekit_room: None,
             video_sources: Arc::new(DashMap::new()),
@@ -195,7 +190,7 @@ impl RobotDaemon {
             processed_data: Arc::new(DashSet::new()),
             current_owner: Arc::new(Mutex::new(None)),
             last_activity: Arc::new(Mutex::new(None)),
-            lease_timeout: Duration::from_secs(30),
+            lease_timeout: Duration::from_secs(3600),
             media_server_time: Arc::new(RwLock::new(None)),
             fps_trackers: Arc::new(DashMap::new()),
             #[cfg(feature = "trace")]
@@ -407,48 +402,48 @@ impl RobotDaemon {
         info!("Registering skill RPC handlers");
 
         // Iterate through known_nodes in action router
-        for method_name in self.action_router.known_nodes.keys() {
-            // Only register methods that start with "robot."
-            if method_name.starts_with("robot.") {
-                let method_name_clone = method_name.clone();
-                let action_router = self.action_router.clone();
-                let dora_node = self.dora_node.clone();
+        for (action_id, rpc_name) in &self.config.action_request {
+            let action_sync_clone = self.action_sync.clone();
+            let dora_node_clone = self.dora_node.clone();
+            let action_id_clone = action_id.clone();
+            let rpc_name_clone = rpc_name.clone();
 
-                self.rpc_service.register_method(
-                    method_name_clone.clone(),
-                    move |data: ExtRpcInvocationData| {
-                        let method_name = method_name_clone.clone();
-                        let action_router = action_router.clone();
-                        let dora_node = dora_node.clone();
+            self.rpc_service.register_method(
+                rpc_name_clone.clone(),
+                move |data: ExtRpcInvocationData| {
+                    let rpc_name = rpc_name_clone.clone();
+                    let action_id = action_id_clone.clone();
 
-                        Box::pin(async move {
-                            info!(
-                                "RPC method '{}' called by: {}",
-                                method_name, data.caller_identity
-                            );
+                    let action_sync = action_sync_clone.clone();
+                    let dora_node = dora_node_clone.clone();
 
-                            Self::handle_skill_rpc_call(
-                                method_name,
-                                data.payload,
-                                action_router,
-                                dora_node,
-                                data.timeout_ms,
-                            )
-                            .await
-                            .map_err(|e| {
-                                error!("Skill RPC call failed: {}", e);
-                                ExtRpcError::_built_in(
-                                    ErrorCode::MethodException,
-                                    Some(e.to_string()),
-                                )
-                            })
+                    Box::pin(async move {
+                        info!(
+                            "RPC method '{}' called by: {}",
+                            rpc_name, data.caller_identity
+                        );
+
+                        Self::handle_skill_rpc_call(
+                            action_id,
+                            data.payload,
+                            action_sync,
+                            dora_node,
+                            data.timeout_ms,
+                        )
+                        .await
+                        .map_err(|e| {
+                            error!("Skill RPC call failed: {}", e);
+                            ExtRpcError::_built_in(ErrorCode::MethodException, Some(e.to_string()))
                         })
-                    },
-                    false,
-                );
+                    })
+                },
+                false,
+            );
 
-                info!("Registered RPC handler for method: {}", method_name);
-            }
+            info!(
+                "Registered RPC method {} for action id: {}",
+                rpc_name, action_id
+            );
         }
 
         self.rpc_service
@@ -460,79 +455,56 @@ impl RobotDaemon {
 
     /// Handle skill RPC call through action router
     async fn handle_skill_rpc_call(
-        method_name: String,
+        action_id: String,
         payload: Vec<u8>,
-        action_router: Arc<ActionRouter>,
+        action_sync: ActionSync<ArrowData>,
         dora_node: Arc<Mutex<DoraNode>>,
         timeout: u32,
     ) -> Result<Vec<u8>> {
-        use dora_node_api::{MetadataParameters, Parameter};
-        use std::time::Duration;
-        use uuid::Uuid;
-
         // Generate UUID for this action request
         let uuid = Uuid::new_v4();
 
         // Get receiver for response
-        let receiver = action_router.get_receiver(uuid);
+        let receiver = action_sync.create_request(uuid);
+
+        // Convert string payload
+        let payload = String::from_utf8(payload).expect("Invalid UTF-8 payload");
 
         // Get arrow data from payload
-        let arrow_data: Arc<dyn Array> = Arc::new(UInt8Array::from(payload));
+        let arrow_data: Arc<dyn Array> = Arc::new(StringArray::from(vec![payload]));
 
         // Create action metadata
-        let mut metadata_params = MetadataParameters::new();
-        metadata_params.insert(
-            "action_type".to_string(),
-            Parameter::String("REQUEST".to_string()),
-        );
-        metadata_params.insert("uuid".to_string(), Parameter::String(uuid.to_string()));
-        metadata_params.insert(
-            "caller_id".to_string(),
-            Parameter::String("RPC".to_string()),
-        );
-        metadata_params.insert(
-            "method_name".to_string(),
-            Parameter::String(method_name.clone()),
-        );
-        metadata_params.insert(
-            "payload_type".to_string(),
-            Parameter::String("array".to_string()),
-        );
-
-        // Discover receiver node for the method
-        let receiver_node = match action_router.discover_receiver_for_method(&method_name) {
-            Some(node) => node,
-            None => {
-                return Err(anyhow::anyhow!(
-                    "No receiver found for method: {}",
-                    method_name
-                ))
-            }
-        };
+        let action_meta = ActionMeta { uuid, action_id };
 
         // Send action request directly through dora node
-        let output_port = DataId::from(format!("_action.{receiver_node}"));
         let mut node_guard = dora_node.lock().await;
         node_guard
-            .send_output(output_port, metadata_params, arrow_data)
+            .send_output(
+                DataId::from("_request_out".to_string()),
+                action_meta.to_parameters(),
+                arrow_data,
+            )
             .map_err(|e| anyhow::anyhow!("Failed to send RPC action request: {}", e))?;
         drop(node_guard);
 
-        // Wait for response with timeout
-        match tokio::time::timeout(Duration::from_millis(timeout as u64), receiver).await {
-            Ok(Ok(response_data)) => {
+        // Wait for response with timeout using ActionSync
+        match action_sync
+            .wait_for_response(receiver, uuid, Duration::from_millis(timeout as u64))
+            .await
+        {
+            Ok(response_payload) => {
                 // Convert Arrow data back to Vec<u8>
-                let u8_array = response_data
+                Ok(response_payload
                     .as_any()
-                    .downcast_ref::<UInt8Array>()
+                    .downcast_ref::<StringArray>()
                     .ok_or_else(|| {
-                        anyhow::anyhow!("Expected ArrowData to be a UInt8Array for RPC response")
-                    })?;
-
-                Ok((0..u8_array.len()).map(|i| u8_array.value(i)).collect())
+                        anyhow::anyhow!("Expected RPC action response to be a StringArray")
+                    })?
+                    .value(0)
+                    .to_string()
+                    .into_bytes())
             }
-            Ok(Err(e)) => Err(anyhow::anyhow!("RPC receiver error: {}", e)),
-            Err(_) => Err(anyhow::anyhow!("RPC response timeout")),
+            Err(e) => Err(e),
         }
     }
 
@@ -710,34 +682,37 @@ impl RobotDaemon {
             //     self.publish_timestamp_qrcode(metadata).await?;
             //     Ok(())
             // }
-            _ if self.is_video_topic(&id, &metadata) => {
+            _ if id.starts_with("image/") => {
                 debug!("Processing image for topic: {}", id);
                 self.publish_dora_image(&id, metadata, data).await?;
                 Ok(())
             }
-            _ if id.contains("robot-status") => {
-                debug!("Processing robot status for topic: {}", id);
-                self.publish_robot_status(&id, metadata, data).await?;
-                Ok(())
-            }
-            _ if id.starts_with("data.") => {
+            _ if id.starts_with("data/") => {
                 debug!("Processing data for topic: {}", id);
                 self.publish_dora_data(&id, metadata, data).await?;
                 Ok(())
             }
-            _ if id.starts_with("_action.") => {
-                debug!("Processing action for topic: {}", id);
-                self.action_router
-                    .handle_action_message(&id, data, metadata.parameters)
-                    .await?;
+            _ if id.starts_with("status/") => {
+                debug!("Processing status for topic: {}", id);
+                self.publish_robot_status(&id, metadata, data).await?;
                 Ok(())
             }
-            _ if id.starts_with("file.") => {
+            _ if id.starts_with("file/") => {
                 #[cfg(feature = "trace")]
                 trace::get_active_span(|span| {
                     span.set_attribute(KeyValue::new("event.input.type", "file"));
                 });
                 // File processing not implemented yet
+                Ok(())
+            }
+            _ if id.starts_with("_request_in/") => {
+                debug!("Processing action request for topic: {}", id);
+                self.handle_action_request(&id, metadata, data).await?;
+                Ok(())
+            }
+            _ if id.starts_with("_response_in/") => {
+                debug!("Processing action response for topic: {}", id);
+                self.handle_action_response(&id, metadata, data).await?;
                 Ok(())
             }
             _ => {
@@ -771,7 +746,7 @@ impl RobotDaemon {
         let mut node_guard = self.dora_node.lock().await;
         debug!("Sending data to topic {}: {:?}", topic, &data);
         node_guard
-            .send_output(DataId::from(topic.to_string()), parameters, data)
+            .send_output(DataId::from(format!("data/{topic}")), parameters, data)
             .map_err(|e| anyhow::anyhow!("Failed to send output: {}", e))?;
 
         Ok(())
@@ -855,12 +830,6 @@ impl RobotDaemon {
             .await
             .context("Failed to set publisher attributes")?;
         Ok(())
-    }
-
-    /// Check if topic is a video topic
-    fn is_video_topic(&self, id: &DataId, _metadata: &Metadata) -> bool {
-        // TODO: Implement proper video topic detection logic
-        id.as_str().contains("image") || id.as_str().contains("video")
     }
 
     /// Process dora image data
@@ -1302,6 +1271,110 @@ impl RobotDaemon {
         Ok(())
     }
 
+    /// Handle action request
+    async fn handle_action_request(
+        &self,
+        id: &DataId,
+        metadata: Metadata,
+        data: ArrowData,
+    ) -> Result<()> {
+        debug!("Handling action request for: {}", id);
+
+        // Parse action metadata from parameters
+        let action_meta = match ActionMeta::from_parameters(&metadata.parameters) {
+            Some(meta) => meta,
+            None => {
+                warn!("Failed to parse action metadata from request parameters");
+                return Ok(());
+            }
+        };
+
+        // Check if action_id exists in action_map
+        if !self
+            .config
+            .action_handle
+            .contains_key(&action_meta.action_id)
+        {
+            debug!("Skipped local action request: {}", action_meta.action_id);
+            return Ok(());
+        }
+
+        // Extract request payload as String
+        let request_payload: String = data
+            .as_any()
+            .downcast_ref::<StringArray>()
+            .ok_or_else(|| anyhow::anyhow!("Expected RPC action request to be a StringArray"))?
+            .value(0)
+            .to_string();
+
+        match self
+            .rpc_service
+            .perform_rpc(
+                "agent".to_string(), // FIXME: hardcode identity
+                self.config
+                    .action_handle
+                    .get(&action_meta.action_id)
+                    .unwrap()
+                    .clone(),
+                request_payload.into_bytes(),
+                None,
+            )
+            .await
+        {
+            Ok(response) => {
+                debug!(
+                    "RPC call succeed for action {}: {} bytes",
+                    action_meta.action_id,
+                    response.len()
+                );
+
+                // Convert response payload back to ArrowData and broadcast
+                let response_data = String::from_utf8(response).expect("Invalid UTF-8 payload");
+                let response_data: Arc<dyn Array> =
+                    Arc::new(StringArray::from(vec![response_data]));
+                let response_parameters = action_meta.to_parameters();
+                let mut node_guard = self.dora_node.lock().await;
+                node_guard
+                    .send_output(
+                        DataId::from("_response_out".to_string()),
+                        response_parameters,
+                        response_data,
+                    )
+                    .map_err(|e| anyhow::anyhow!("Failed to send RPC action response: {}", e))?;
+            }
+            Err(e) => {
+                warn!(
+                    "RPC call failed for action {}: {}",
+                    action_meta.action_id, e
+                );
+                // TODO: Error response follow retriever action interface
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Handle action response
+    async fn handle_action_response(
+        &self,
+        id: &DataId,
+        metadata: Metadata,
+        data: ArrowData,
+    ) -> Result<()> {
+        debug!("Handling action response for: {}", id);
+
+        // Parse action metadata from parameters
+        let action_meta = match ActionMeta::from_parameters(&metadata.parameters) {
+            Some(meta) => meta,
+            None => {
+                warn!("Failed to parse action metadata from request parameters");
+                return Ok(());
+            }
+        };
+
+        self.action_sync.resolve_request(action_meta.uuid, data)
+    }
+
     /// Initialize the daemon components (run with &mut self)
     pub async fn initialize(&mut self) -> Result<UnboundedReceiver<RoomEvent>> {
         self.init_components()
@@ -1318,7 +1391,7 @@ impl RobotDaemon {
         mut dora_events: EventStream,
     ) -> Result<()> {
         let mut shutdown_rx = self.shutdown_tx.subscribe();
-        let mut lease_interval = tokio::time::interval(Duration::from_secs(5));
+        let mut lease_interval = tokio::time::interval(Duration::from_secs(60));
 
         loop {
             tokio::select! {
