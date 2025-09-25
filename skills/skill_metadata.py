@@ -423,6 +423,12 @@ class SkillMetadata:
         """
         return self.terminal_conditions_set.replace("<", "").replace(">", "")
 
+    def get_objects_grounding(self):
+        """
+        Get the objects grounding of the skill.
+        """
+        return self.arguments.get("objects_grounding", {})
+
     # def get_prompts_list(self):
     #     return
 
