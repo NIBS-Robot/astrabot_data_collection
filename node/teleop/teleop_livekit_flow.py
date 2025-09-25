@@ -107,21 +107,125 @@ class TeleopLivekitOutput:
         type_=np.ndarray, description="Head pose to calibration base"
     )
 
-    # Function States
-    Function_Calibrate: Field = create_field(
-        type_=bool, description="Calibration function"
-    )
-    Function_CurrentMode: Field = create_field(type_=int, description="Current mode")
-    Fun_status_corrected: Field = create_field(
-        type_=bool, description="Corrected status"
-    )
-    Fun_status_abort: Field = create_field(type_=bool, description="Abort status")
-    Fun_status_smooth: Field = create_field(type_=bool, description="Smooth status")
-    Fun_status_fail: Field = create_field(type_=bool, description="Fail status")
-    Fun_exit: Field = create_field(type_=bool, description="Exit function")
-
     # Dynamic outputs for joystick dpad and keyboard events
     # These will be created dynamically as needed
+
+    JS_right_push_up: Field = create_field(
+        type_=bool, description="Right joystick push up"
+    )
+    JS_right_push_down: Field = create_field(
+        type_=bool, description="Right joystick push down"
+    )
+    JS_right_push_right: Field = create_field(
+        type_=bool, description="Right joystick push right"
+    )
+    JS_right_push_left: Field = create_field(
+        type_=bool, description="Right joystick push left"
+    )
+    JS_left_push_up: Field = create_field(
+        type_=bool, description="Left joystick push up"
+    )
+    JS_left_push_down: Field = create_field(
+        type_=bool, description="Left joystick push down"
+    )
+    JS_left_push_right: Field = create_field(
+        type_=bool, description="Left joystick push right"
+    )
+    JS_left_push_left: Field = create_field(
+        type_=bool, description="Left joystick push left"
+    )
+
+    Fun_Action_R: Field = create_field(type_=np.ndarray, description="Right arm action")
+    Fun_Action_L: Field = create_field(type_=np.ndarray, description="Left arm action")
+    Fun_Action_Head: Field = create_field(type_=np.ndarray, description="Head action")
+
+    Fun_Button_A: Field = create_field(type_=bool, description="Function button A")
+    Fun_Button_B: Field = create_field(type_=bool, description="Function button B")
+    Fun_Button_X: Field = create_field(type_=bool, description="Function button X")
+    Fun_Button_Y: Field = create_field(type_=bool, description="Function button Y")
+    Fun_Button_RJS: Field = create_field(
+        type_=bool, description="Function right joystick button"
+    )
+    Fun_Button_LJS: Field = create_field(
+        type_=bool, description="Function left joystick button"
+    )
+
+    Fun_Button_Trigger_R: Field = create_field(
+        type_=bool, description="Function right trigger button"
+    )
+    Fun_Button_Trigger_L: Field = create_field(
+        type_=bool, description="Function left trigger button"
+    )
+
+    Fun_Button_Touch_A: Field = create_field(
+        type_=bool, description="Function touch button A"
+    )
+    Fun_Button_Touch_B: Field = create_field(
+        type_=bool, description="Function touch button B"
+    )
+    Fun_Button_Touch_X: Field = create_field(
+        type_=bool, description="Function touch button X"
+    )
+    Fun_Button_Touch_Y: Field = create_field(
+        type_=bool, description="Function touch button Y"
+    )
+    Fun_Button_Touch_RJS: Field = create_field(
+        type_=bool, description="Function touch right joystick button"
+    )
+    Fun_Button_Touch_LJS: Field = create_field(
+        type_=bool, description="Function touch left joystick button"
+    )
+    Fun_Button_Touch_IndexTrigger_R: Field = create_field(
+        type_=bool, description="Function touch right index trigger button"
+    )
+    Fun_Button_Touch_IndexTrigger_L: Field = create_field(
+        type_=bool, description="Function touch left index trigger button"
+    )
+
+    Fun_Axis_IndexTrigger_R: Field = create_field(
+        type_=float, description="Function right index trigger axis"
+    )
+    Fun_Axis_IndexTrigger_L: Field = create_field(
+        type_=float, description="Function left index trigger axis"
+    )
+
+    Fun_Axis_HandTrigger_R: Field = create_field(
+        type_=float, description="Function right hand trigger axis"
+    )
+    Fun_Axis_HandTrigger_L: Field = create_field(
+        type_=float, description="Function left hand trigger axis"
+    )
+    Fun_Axis_RJS: Field = create_field(
+        type_=np.ndarray, description="Function right joystick axis"
+    )
+    Fun_Axis_LJS: Field = create_field(
+        type_=np.ndarray, description="Function left joystick axis"
+    )
+
+    Fun_JS_right_push_up: Field = create_field(
+        type_=bool, description="Function right joystick push up"
+    )
+    Fun_JS_right_push_down: Field = create_field(
+        type_=bool, description="Function right joystick push down"
+    )
+    Fun_JS_right_push_right: Field = create_field(
+        type_=bool, description="Function right joystick push right"
+    )
+    Fun_JS_right_push_left: Field = create_field(
+        type_=bool, description="Function right joystick push left"
+    )
+    Fun_JS_left_push_up: Field = create_field(
+        type_=bool, description="Function left joystick push up"
+    )
+    Fun_JS_left_push_down: Field = create_field(
+        type_=bool, description="Function left joystick push down"
+    )
+    Fun_JS_left_push_right: Field = create_field(
+        type_=bool, description="Function left joystick push right"
+    )
+    Fun_JS_left_push_left: Field = create_field(
+        type_=bool, description="Function left joystick push left"
+    )
 
 
 @trigger(Rate(200))  # 200Hz tick rate (5ms interval)
@@ -322,7 +426,9 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
     async def _handle_keyboard_event(self):
         """Handle keyboard event input."""
         keyboard_event = self.get_input(self.inputs.keyboard_event)
-        self.send_output(f"kb_{keyboard_event}", pa.array([0]))
+        # self.send_output(f"kb_{keyboard_event}", pa.array([0]))
+        # Quest keyboard string relay. process by some other flow (e.g. keyboard_flow.py).
+        self.send_output(f"kb_string", pa.array([keyboard_event]))
 
     async def _handle_stop(self):
         """Handle stop signal."""
@@ -354,7 +460,8 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
                 return
 
         # Handle dynamic field creation for outputs not in the dataclass
-        if topic.startswith("kb_") or topic.startswith("JS_"):
+        # if topic.startswith("kb_") or topic.startswith("JS_"):
+        if topic.startswith("kb_"):
             # For dynamic outputs, we need to handle them differently
             # The Flow framework doesn't support dynamic fields, so we'll use
             # the existing output fields or log a warning
