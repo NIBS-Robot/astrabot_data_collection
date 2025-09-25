@@ -1,5 +1,4 @@
 import time
-import pyarrow as pa
 from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import (
     XarmGripperRobotControl,
 )
@@ -37,6 +36,7 @@ class XArmDualControlOutput:
 @trigger(Rate(30))
 class XArmDualControlFlow(Flow[XArmDualControlInput, XArmDualControlOutput]):
     def __init__(self, arm_ip: str, teleop_mode: bool, gripper_enabled: bool = True):
+        super().__init__()
         self.arm_ip: str = arm_ip
         self.teleop_mode: bool = teleop_mode
         self.gripper_enabled: bool = gripper_enabled
@@ -58,7 +58,7 @@ class XArmDualControlFlow(Flow[XArmDualControlInput, XArmDualControlOutput]):
         time.sleep(2.0)
         self.logger.info("Spinning...")
 
-    def __call__(self, triggered_by: Field | None = None):
+    async def __call__(self, triggered_by: Field | None = None):
         if triggered_by is None:
             self._handle_tick()
             return
@@ -72,25 +72,28 @@ class XArmDualControlFlow(Flow[XArmDualControlInput, XArmDualControlOutput]):
                 # self.robot.reset()
 
     def _handle_tick(self):
-        # This is an optional way to update the state at a fixed frequency.
+        """Handle tick event to update the state of the robot."""
+
         # Enabling updating state at a lower rate like 50Hz, even though xarm can update state at 2000hz.
         # TODO(siyuan): Maybe use a new thread for this? We shuold avoid blocking the main thread.
         # start_ts = time.time()
-        states = self.robot.get_state()
-        # print(f"[xarm_wsg_control] States: {states}")
-        for key in ("joint_angle", "ee_pose", "gripper_position"):
-            self.set_output(self.outputs[key], pa.array(states[key]))
+        # states = self.robot.get_state()
+        # for key in ("joint_angle", "ee_pose", "gripper_position"):
+        #     self.set_output(getattr(self.outputs, key), pa.array(states[key]))
         # end_ts = time.time()
         # print("[xarm_wsg_control] State update time: ", end_ts - start_ts)
 
     def _handle_action(self):
         # End effector pose control.
-        # to_numpy() uses zero-copy, so avoid modifying orginal data in-place.
-        action = self.get_input(
-            self.inputs.action
-        ).to_numpy()  # In case of modifying original data.
-        # print("!!Action: ", action)
+        action = self.get_input(self.inputs.action)
+        if action is None or len(action) == 1:
+            if self.teleop_mode:
+                self.robot.set_new_origin()
+
+            return
+
         if self.teleop_mode:
             action = self.robot.teleop_convert(action)
-            self.set_output(self.outputs.action, action)
+            # self.set_output(self.outputs.action, action)
+        # print(f"!!Action: {action}")
         self.robot.step(action)
