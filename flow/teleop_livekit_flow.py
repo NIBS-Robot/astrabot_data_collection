@@ -377,15 +377,10 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
         self.is_valid["Action_L"] = data.get(
             "Axis_HandTrigger_L", 0.0
         ) >= 0.5 and data.get("isSafe_L", False)
-        self.send_output(
-            data_name,
-            pa.array(data[data_name]),
-            metadata={
-                "is_valid": self.is_valid["Action_L"],
-                "is_relative": True,
-                "is_valid_action": True,
-            },
-        )
+        if self.is_valid["Action_L"]:
+            self.set_output(self.outputs.Action_L, np.array(data[data_name]))
+        else:
+            self.set_output(self.outputs.Action_L, np.array([0.0]))
 
     async def _handle_action_head(self, data_name: str, data: dict):
         """Handle head action."""
