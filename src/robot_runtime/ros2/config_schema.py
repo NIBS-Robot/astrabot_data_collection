@@ -48,9 +48,11 @@ class ROSTypeBase(BaseModel):
             logger.debug(f"Successfully resolved: {self.type} -> {self._type_class}")
             return self._type_class
 
-        except (ImportError, AttributeError, ValueError) as e:
+        except ImportError as e:
             logger.error(f"Failed to import type {self.type}: {e}")
-            raise ValueError(f"Cannot import type: {self.type}")
+            raise
+        except Exception as e:
+            raise ValueError(f"Cannot resolve type {self.type}: {e}")
 
     @property
     def type_class(self) -> Any:

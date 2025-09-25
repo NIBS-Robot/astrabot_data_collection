@@ -6,6 +6,7 @@ authors = [{ name = "Che Chen", email = "che.chen@astrabot.com" }]
 requires-python = ">=3.10.13,<3.11"
 readme = "README.md"
 dependencies = [
+    "lark>=1.2.2",
     "pydantic>=2.10.4",
     "pydantic-settings>=2.10.1",
 ]

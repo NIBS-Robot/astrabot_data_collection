@@ -125,7 +125,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let greet_task: tokio::task::JoinHandle<Result<Vec<u8>, ExtRpcError>> =
             tokio::spawn(async move {
                 let start_time = std::time::Instant::now();
-                let mut rpc_guard = rpc_bob_clone.lock().await;
+                let rpc_guard = rpc_bob_clone.lock().await;
                 let result = rpc_guard
                     .perform_rpc(
                         "alice".to_string(),
@@ -147,7 +147,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let long_task: tokio::task::JoinHandle<Result<Vec<u8>, ExtRpcError>> =
             tokio::spawn(async move {
                 let start_time = std::time::Instant::now();
-                let mut rpc_guard = rpc_bob_clone.lock().await;
+                let rpc_guard = rpc_bob_clone.lock().await;
                 let result = rpc_guard
                     .perform_rpc("alice".to_string(), "long".to_string(), Vec::new(), None)
                     .await;
@@ -168,7 +168,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let large_task: tokio::task::JoinHandle<Result<Vec<u8>, ExtRpcError>> =
             tokio::spawn(async move {
                 let start_time = std::time::Instant::now();
-                let mut rpc_guard = rpc_bob_clone.lock().await;
+                let rpc_guard = rpc_bob_clone.lock().await;
                 let result = rpc_guard
                     .perform_rpc("alice".to_string(), "large".to_string(), img, None)
                     .await;
@@ -184,7 +184,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let rpc_bob_clone = rpc_bob.clone();
         let timeout_task: tokio::task::JoinHandle<Result<Vec<u8>, ExtRpcError>> =
             tokio::spawn(async move {
-                let mut rpc_guard = rpc_bob_clone.lock().await;
+                let rpc_guard = rpc_bob_clone.lock().await;
                 rpc_guard
                     .perform_rpc(
                         "alice".to_string(),
