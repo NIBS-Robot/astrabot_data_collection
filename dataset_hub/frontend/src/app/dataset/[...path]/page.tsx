@@ -11,13 +11,15 @@ import { apiClient } from '@/lib/api';
 import NextVideoPlayer, { NextVideoPlayerRef } from '@/components/NextVideoPlayer';
 import ParquetDataVisualization from '@/components/ParquetDataVisualization';
 import DatasetOverviewOverlay from '@/components/DatasetOverviewOverlay';
-import InspectModal from '@/components/InspectModal';
 import HistoryModal from '@/components/HistoryModal';
+import InspectionPanel from '@/components/InspectionPanel';
 import DatasetHeader from '@/components/layout/DatasetHeader';
 import ReviewChangesModal from '@/components/ReviewChangesModal';
 import CustomSelector, { qualityOptions } from '@/components/CustomSelector';
 import UnifiedTimelineControl from '@/components/UnifiedTimelineControl';
 import FilterSortPopup, { FilterOptions, SortType } from '@/components/FilterSortPopup';
+import KeyboardShortcutsBar from '@/components/KeyboardShortcutsBar';
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { FunnelIcon } from '@heroicons/react/24/outline';
 import {
   InformationCircleIcon,
@@ -65,11 +67,12 @@ export default function DatasetPage() {
     return 1;
   });
   const [showOverview, setShowOverview] = useState(false);
-  const [showInspect, setShowInspect] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showInspection, setShowInspection] = useState(false);
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     qualities: [],
     skills: [],
+    models: [],
     showReviewed: null
   });
   const [sortType, setSortType] = useState<SortType>('default');
@@ -646,21 +649,24 @@ export default function DatasetPage() {
     });
   };
 
-  const togglePlayPause = () => {
-    const newPlayingState = !isPlaying;
-    setIsPlaying(newPlayingState);
+  const togglePlayPause = useCallback(() => {
+    setIsPlaying(prevIsPlaying => {
+      const newPlayingState = !prevIsPlaying;
 
-    // Directly play/pause all video elements
-    Object.values(videoRefs).forEach(videoRef => {
-      if (videoRef.current) {
-        if (newPlayingState) {
-          videoRef.current.play().catch(console.error);
-        } else {
-          videoRef.current.pause();
+      // Directly play/pause all video elements
+      Object.values(videoRefs).forEach(videoRef => {
+        if (videoRef.current) {
+          if (newPlayingState) {
+            videoRef.current.play().catch(console.error);
+          } else {
+            videoRef.current.pause();
+          }
         }
-      }
+      });
+
+      return newPlayingState;
     });
-  };
+  }, [videoRefs]);
 
   const goToNextFrame = () => {
     if (currentFrame < effectiveFrameCount - 1) {
@@ -735,6 +741,22 @@ export default function DatasetPage() {
     return Array.from(skills).sort();
   }, [allEpisodesData]);
 
+  // Extract unique models from all episodes
+  const availableModels = useCallback(() => {
+    const models = new Set<string>();
+    allEpisodesData.forEach(episode => {
+      // Add empty string for episodes without model_name (will show as "Unspecified")
+      const modelName = episode.model_name || '';
+      models.add(modelName);
+    });
+    return Array.from(models).sort((a, b) => {
+      // Sort with empty string (unspecified) first
+      if (a === '' && b !== '') return -1;
+      if (a !== '' && b === '') return 1;
+      return a.localeCompare(b);
+    });
+  }, [allEpisodesData]);
+
   // Filter and sort episodes
   useEffect(() => {
     let filtered = [...episodeList];
@@ -743,7 +765,7 @@ export default function DatasetPage() {
     if (filterOptions.qualities.length > 0) {
       filtered = filtered.filter(episodeId => {
         const episodeData = getCurrentEpisodeData(episodeId.toString());
-        const quality = episodeData?.quality || 'unknown';
+        const quality = episodeData?.quality || 'N/A';
         return filterOptions.qualities.includes(quality);
       });
     }
@@ -759,6 +781,15 @@ export default function DatasetPage() {
           );
         }
         return false;
+      });
+    }
+
+    // Apply model filter
+    if (filterOptions.models && filterOptions.models.length > 0) {
+      filtered = filtered.filter(episodeId => {
+        const episodeData = getCurrentEpisodeData(episodeId.toString());
+        const modelName = episodeData?.model_name || '';
+        return filterOptions.models.includes(modelName);
       });
     }
 
@@ -813,6 +844,174 @@ export default function DatasetPage() {
       }
     }
   }, [isReviewMode, selectedEpisode, totalFrames, effectiveStartFrame, effectiveEndFrame]);
+
+  // Keyboard shortcuts implementation
+  const navigateToEpisode = useCallback((episodeIndex: number) => {
+    if (episodeIndex >= 0 && episodeIndex < filteredEpisodes.length) {
+      const episodeId = filteredEpisodes[episodeIndex];
+      setEpisodeLoading(true);
+
+      // If we have the metadata, use it
+      if (episodesMetadata[episodeId.toString()]) {
+        setSelectedEpisode(episodesMetadata[episodeId.toString()]);
+        setEpisodeLoading(false);
+      } else {
+        // Otherwise fetch it
+        apiClient.getEpisode(datasetPath || '', episodeId.toString())
+          .then(response => {
+            setSelectedEpisode(response);
+            // Store in metadata cache
+            setEpisodesMetadata(prev => ({
+              ...prev,
+              [episodeId.toString()]: response
+            }));
+            setEpisodeLoading(false);
+          })
+          .catch(() => {
+            showToast('error', 'Failed to load episode');
+            setEpisodeLoading(false);
+          });
+      }
+    }
+  }, [filteredEpisodes, episodesMetadata, datasetPath, showToast]);
+
+  const handleNextEpisode = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      if (currentIndex < filteredEpisodes.length - 1) {
+        navigateToEpisode(currentIndex + 1);
+      }
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handlePreviousEpisode = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      if (currentIndex > 0) {
+        navigateToEpisode(currentIndex - 1);
+      }
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handleJumpForward = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      navigateToEpisode(Math.min(currentIndex + 5, filteredEpisodes.length - 1));
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handleJumpBackward = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      navigateToEpisode(Math.max(currentIndex - 5, 0));
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handleFirstEpisode = useCallback(() => {
+    if (filteredEpisodes.length > 0) {
+      navigateToEpisode(0);
+    }
+  }, [filteredEpisodes, navigateToEpisode]);
+
+  const handleLastEpisode = useCallback(() => {
+    if (filteredEpisodes.length > 0) {
+      navigateToEpisode(filteredEpisodes.length - 1);
+    }
+  }, [filteredEpisodes, navigateToEpisode]);
+
+  const handleNextUnreviewed = useCallback(() => {
+    // Find next unreviewed episode
+    const currentIndex = selectedEpisode ? filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id)) : -1;
+
+    for (let i = currentIndex + 1; i < filteredEpisodes.length; i++) {
+      const episodeId = filteredEpisodes[i].toString();
+      const episodeData = allEpisodesData.find(ep => ep.episode_index.toString() === episodeId);
+
+      // Check if episode has no modifications (unreviewed)
+      if (episodeData && !modifiedEpisodes[episodeId]) {
+        navigateToEpisode(i);
+        return;
+      }
+    }
+
+    showToast('info', 'No more unreviewed episodes');
+  }, [selectedEpisode, filteredEpisodes, allEpisodesData, modifiedEpisodes, navigateToEpisode, showToast]);
+
+  const handleSetQualityShortcut = useCallback((quality: EpisodeQuality) => {
+    if (selectedEpisode) {
+      handleQualityChange(selectedEpisode.episode_id, quality);
+      showToast('success', `Episode marked as ${quality}`);
+    }
+  }, [selectedEpisode, handleQualityChange, showToast]);
+
+  const handlePlayPause = useCallback(() => {
+    // Use the existing togglePlayPause function that syncs with UI
+    togglePlayPause();
+  }, [togglePlayPause]);
+
+  const handleSeekForward = useCallback(() => {
+    // Seek forward 1 second in the video
+    Object.values(videoRefs).forEach(videoRef => {
+      if (videoRef.current?.videoElement) {
+        const video = videoRef.current.videoElement;
+        video.currentTime = Math.min(video.currentTime + 1, video.duration);
+      }
+    });
+
+    // Update frame position
+    if (totalFrames > 0) {
+      const newFrame = Math.min(currentFrame + Math.floor(totalFrames / 10), totalFrames - 1);
+      setCurrentFrame(newFrame);
+    }
+  }, [videoRefs, currentFrame, totalFrames]);
+
+  const handleSeekBackward = useCallback(() => {
+    // Seek backward 1 second in the video
+    Object.values(videoRefs).forEach(videoRef => {
+      if (videoRef.current?.videoElement) {
+        const video = videoRef.current.videoElement;
+        video.currentTime = Math.max(video.currentTime - 1, 0);
+      }
+    });
+
+    // Update frame position
+    if (totalFrames > 0) {
+      const newFrame = Math.max(currentFrame - Math.floor(totalFrames / 10), 0);
+      setCurrentFrame(newFrame);
+    }
+  }, [videoRefs, currentFrame, totalFrames]);
+
+  const handleMarkReviewedAndNext = useCallback(() => {
+    // Mark current episode as reviewed (by committing any changes)
+    if (selectedEpisode) {
+      // If there are modifications, commit them
+      if (Object.keys(modifiedEpisodes).length > 0) {
+        handleCommitChanges();
+      }
+
+      // Show feedback
+      showToast('success', `Episode ${selectedEpisode.episode_id} marked as reviewed`);
+
+      // Navigate to next episode after a short delay
+      setTimeout(() => {
+        handleNextEpisode();
+      }, 300);
+    }
+  }, [selectedEpisode, modifiedEpisodes, handleCommitChanges, handleNextEpisode, showToast]);
+
+  const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
+
+  // Use the keyboard shortcuts hook
+  const { shortcuts } = useKeyboardShortcuts({
+    onSetQuality: handleSetQualityShortcut,
+    onPlayPause: handlePlayPause,
+    onSeekForward: handleSeekForward,
+    onSeekBackward: handleSeekBackward,
+    onToggleReviewMode: toggleReviewMode,
+    onOpenFilter: () => setShowFilterPopup(true),
+    onShowHelp: () => setShowKeyboardHelp(true),
+    enabled: !showReviewModal && !showKeyboardHelp && !showFilterPopup
+  });
 
   // Show loading state while checking authentication
   if (authLoading) {
@@ -874,7 +1073,7 @@ export default function DatasetPage() {
         onReviewChanges={() => setShowReviewModal(true)}
         onShowOverview={() => setShowOverview(true)}
         onShowHistory={() => setShowHistory(true)}
-        onShowInspect={() => setShowInspect(true)}
+        onShowInspection={() => setShowInspection(true)}
       />
 
       {/* Review Mode Indicator */}
@@ -893,7 +1092,7 @@ export default function DatasetPage() {
       <div className="max-w-full mx-auto p-2">
         <div className="flex gap-3 h-[calc(100vh-140px)]">
           {/* Side Panel */}
-          <div className={`w-72 ${isReviewMode ? 'bg-orange-25 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-hidden flex flex-col`}>
+          <div className={`w-72 ${isReviewMode ? 'bg-orange-50 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-hidden flex flex-col`}>
             {/* Dataset Metadata */}
             <div className="p-3 border-b border-gray-200">
               <div className="flex items-center gap-2 mb-2">
@@ -959,7 +1158,7 @@ export default function DatasetPage() {
                       <p>No episodes match the current filters</p>
                       <button
                         onClick={() => {
-                          setFilterOptions({ qualities: [], skills: [], showReviewed: null });
+                          setFilterOptions({ qualities: [], skills: [], models: [], showReviewed: null });
                           setSortType('default');
                         }}
                         className="mt-2 text-blue-600 hover:text-blue-800 text-xs"
@@ -974,15 +1173,17 @@ export default function DatasetPage() {
                     const currentEpisodeData = getCurrentEpisodeData(episodeId.toString());
                     const isReviewed = allEpisodeData?.reviewer || episodeData?.episode_info?.meta_obj?.reviewer;
                     const isModified = !!modifiedEpisodes[episodeId.toString()];
-                    const quality = currentEpisodeData?.quality || allEpisodeData?.quality || 'unknown';
+                    const quality = currentEpisodeData?.quality || allEpisodeData?.quality || 'N/A';
 
                     // Get quality abbreviation and color
                     const getQualityInfo = (q: string) => {
                       switch (q) {
                         case 'smooth': return { abbr: 'S', color: 'bg-green-100 text-green-700', tooltip: 'Smooth' };
-                        case 'fail': return { abbr: 'F', color: 'bg-red-100 text-red-700', tooltip: 'Failed' };
                         case 'corrected': return { abbr: 'C', color: 'bg-yellow-100 text-yellow-700', tooltip: 'Corrected' };
-                        default: return { abbr: 'U', color: 'bg-gray-100 text-gray-600', tooltip: 'Unknown' };
+                        case 'fail': return { abbr: 'F', color: 'bg-red-100 text-red-700', tooltip: 'Failed' };
+                        case 'abort': return { abbr: 'A', color: 'bg-purple-100 text-purple-700', tooltip: 'Aborted' };
+                        case 'N/A':
+                        default: return { abbr: 'U', color: 'bg-gray-100 text-gray-600', tooltip: 'Unlabelled' };
                       }
                     };
 
@@ -1047,7 +1248,7 @@ export default function DatasetPage() {
           </div>
 
           {/* Main Content */}
-          <div className={`flex-1 ${isReviewMode ? 'bg-orange-25 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-auto flex flex-col`}>
+          <div className={`flex-1 ${isReviewMode ? 'bg-orange-50 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-auto flex flex-col`}>
             {episodeLoading ? (
               <div className="flex items-center justify-center h-32">
                 <div className="text-gray-500 text-sm">Loading episode...</div>
@@ -1069,7 +1270,7 @@ export default function DatasetPage() {
                             {/* Quality Selector in Review Mode, otherwise just display */}
                             {isReviewMode ? (
                               <CustomSelector
-                                value={getCurrentEpisodeData(selectedEpisode.episode_id)?.quality || selectedEpisode.episode_info.meta_obj.quality || 'unknown'}
+                                value={getCurrentEpisodeData(selectedEpisode.episode_id)?.quality || selectedEpisode.episode_info.meta_obj.quality || 'N/A'}
                                 onChange={(value) => handleQualityChange(selectedEpisode.episode_id, value as EpisodeQuality)}
                                 options={qualityOptions}
                                 label="Quality"
@@ -1540,17 +1741,18 @@ export default function DatasetPage() {
         />
       )}
 
-      {/* Inspect Modal */}
-      <InspectModal
-        isOpen={showInspect}
-        onClose={() => setShowInspect(false)}
-        datasetPath={datasetPath}
-      />
 
       {/* History Modal */}
       <HistoryModal
         isOpen={showHistory}
         onClose={() => setShowHistory(false)}
+        datasetPath={datasetPath}
+      />
+
+      {/* Inspection Panel */}
+      <InspectionPanel
+        isOpen={showInspection}
+        onClose={() => setShowInspection(false)}
         datasetPath={datasetPath}
       />
 
@@ -1573,9 +1775,35 @@ export default function DatasetPage() {
         onFilterChange={setFilterOptions}
         onSortChange={setSortType}
         availableSkills={availableSkills()}
+        availableModels={availableModels()}
         isReviewMode={isReviewMode}
         anchorRef={filterButtonRef}
       />
+
+      {/* Keyboard Shortcuts Bar */}
+      <KeyboardShortcutsBar
+        shortcuts={shortcuts}
+        isReviewMode={isReviewMode}
+      />
+
+      {/* Keyboard Help Dialog */}
+      {showKeyboardHelp && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center"
+          onClick={() => setShowKeyboardHelp(false)}
+        >
+          <div className="bg-white rounded-lg p-6 max-w-2xl max-h-[80vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-xl font-semibold mb-4">Keyboard Shortcuts</h2>
+            <button
+              onClick={() => setShowKeyboardHelp(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+            >
+              ✕
+            </button>
+            {/* Help content will be handled by KeyboardShortcutsBar component */}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

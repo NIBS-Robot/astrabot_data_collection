@@ -95,12 +95,12 @@ GRIPPER_MODE = int(os.getenv("GRIPPER_MODE", "0"))
 class TeleopAllInOneNode:
     def __init__(self) -> None:
         self.node = Node()
-        self.frame_queue = deque(maxlen=2)
+        self.frame_queue = deque(maxlen=1)
         self.output_list = None
         self.parse_output_list()
         # from pprint import pprint
         # pprint(self.output_list)
-        self.last_frame_data = TeleopFrame.default_data().data
+        # self.last_frame_data = TeleopFrame.default_data().data
         self.previous_status = {
             "Button_RJS": False,
             "Button_LJS": False,
@@ -284,10 +284,10 @@ class TeleopAllInOneNode:
         if len(self.frame_queue) > 0:
             frame_data = self.frame_queue.popleft()
             # print(f"[Teleop] frame_data: {frame_data}")
-            self.last_frame_data = frame_data
+            # self.last_frame_data = frame_data
             return frame_data
         else:
-            return self.last_frame_data
+            return None
 
     def send_js_dpad(self, data, data_name):
         current_data = data.get(data_name, 0)
@@ -323,7 +323,10 @@ class TeleopAllInOneNode:
 
     def process_raw_data(self, raw_data: str):
         frame = TeleopFrame.from_vr_data(raw_data, GRIPPER_MODE, self.previous_status)
-        self.frame_queue.append(frame.data.copy())
+        if frame is not None:
+            self.frame_queue.append(frame.data.copy())
+        # else:
+        #     print(f"[Teleop] Parsed string error, return None frame.")
 
     def parse_output_list(self):
         try:

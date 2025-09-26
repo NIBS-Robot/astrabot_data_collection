@@ -9,9 +9,9 @@ import {
   ArrowLeftIcon,
   EyeIcon,
   EyeSlashIcon,
-  ChartBarIcon,
   ClockIcon,
-  FolderIcon
+  FolderIcon,
+  BeakerIcon
 } from '@heroicons/react/24/outline';
 import DatasetIcon from '@/components/icons/DatasetIcon';
 
@@ -21,10 +21,10 @@ interface DatasetHeaderProps {
   onReviewChanges?: () => void;
   onShowOverview?: () => void;
   onShowHistory?: () => void;
-  onShowInspect?: () => void;
+  onShowInspection?: () => void;
 }
 
-export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReviewChanges, onShowOverview, onShowHistory, onShowInspect }: DatasetHeaderProps) {
+export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReviewChanges, onShowOverview, onShowHistory, onShowInspection }: DatasetHeaderProps) {
   const { isAuthenticated, loading } = useAuth();
   const { isReviewMode, toggleReviewMode } = useReviewMode();
   const router = useRouter();
@@ -101,13 +101,13 @@ export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReview
                 <DatasetIcon size={16} />
               </button>
 
-              {/* Inspect Button */}
+              {/* Inspection Button */}
               <button
-                onClick={onShowInspect}
+                onClick={onShowInspection}
                 className="p-2 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded-md transition-colors"
-                title="Inspect & Visualize"
+                title="Dataset Inspection"
               >
-                <ChartBarIcon className="w-4 h-4" />
+                <BeakerIcon className="w-4 h-4" />
               </button>
 
               {/* History Button */}

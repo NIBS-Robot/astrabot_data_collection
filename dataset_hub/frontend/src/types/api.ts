@@ -49,6 +49,69 @@ export interface BranchCreateResponse {
   error?: string;
 }
 
+// Repo Inspection types
+export interface RepoInspectionType {
+  type: string;
+  name: string;
+  description: string;
+}
+
+export interface RepoComputeRequest {
+  repo: string;
+  branch: string;
+  inspection_type: string;
+  force_recompute?: boolean;
+  dataset_filter?: string;
+}
+
+export interface RepoInspectionStatusResponse {
+  status: string;
+  progress?: number;
+  message?: string;
+  started_at?: string;
+  completed_at?: string;
+  elapsed_seconds?: number;
+  total_datasets?: number;
+  completed_datasets?: number;
+  failed_datasets?: number;
+}
+
+export interface RepoInspectionResultResponse {
+  data: DatasetSummaryMeta | Record<string, unknown>;
+  metadata: {
+    computed_at?: string;
+    computation_time?: number;
+    repo: string;
+    branch: string;
+    inspection_type: string;
+  };
+}
+
+export interface RepoInspectionListItem {
+  type: string;
+  name: string;
+  description: string;
+  status: string;
+  last_computed?: string;
+}
+
+// Dataset Summary types
+export interface DatasetSummary {
+  name: string;
+  path: string;
+  total_episodes: number;
+  total_frames: number;
+  episode_review_percentage: number;
+  episode_quality_distribution: Record<string, number>;
+}
+
+export interface DatasetSummaryMeta {
+  datasets: DatasetSummary[];
+  repo_name: string;
+  branch: string;
+  commit: string;
+}
+
 export interface BranchListResponse {
   branches: BranchInfo[];
   total: number;
@@ -129,7 +192,7 @@ export interface DatasetResponse {
   error?: string;
 }
 
-export type EpisodeQuality = "smooth" | "fail" | "corrected" | "unknown";
+export type EpisodeQuality = "smooth" | "corrected" | "fail" | "N/A" | "abort";
 
 export interface StartEnd {
   start_frame: number;
@@ -158,6 +221,7 @@ export interface EpisodeInfoMeta {
   segments?: Record<string, Array<[number, number]>> | null;
   reviewer?: string | null;
   reviewer_timestamp?: string | null;
+  model_name?: string | null;
 }
 
 export interface EpisodeInfo {
