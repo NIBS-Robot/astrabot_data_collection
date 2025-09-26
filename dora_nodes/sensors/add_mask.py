@@ -138,7 +138,7 @@ def main():
                                     (cell_left, cell_top),
                                     (cell_right, cell_bottom),
                                     (0, 255, 0),
-                                    2,
+                                    1,
                                 )
                                 # Add center point for reference
                                 center_x = (cell_left + cell_right) // 2
@@ -153,7 +153,7 @@ def main():
                                     (cell_left, cell_top),
                                     (cell_right, cell_bottom),
                                     (255, 0, 0),
-                                    2,
+                                    1,
                                 )
                                 # Add center point for reference
                                 center_x = (cell_left + cell_right) // 2

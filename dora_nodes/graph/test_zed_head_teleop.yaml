@@ -1,13 +1,35 @@
 nodes:
+  - id: robot_livekit
+    custom:
+      build: cargo build -p robot-daemon -r
+      source: ../../../../target/release/robot_daemon
+      inputs:
+        tick: dora/timer/millis/33
+        stop: teleop/Fun_Button_Y
+        video_images_left_eye: left_eye_camera/image
+        video_images_right_eye: right_eye_camera/image
+      outputs:
+        - teleop_stereo_head
+      envs:
+        RUST_LOG: info
+        FPS: 30
+        TOKIO_WORKER_THREADS: 5
+        LIVEKIT_SERVER_IP: 192.168.10.18
+        LIVEKIT_SERVER_PORT: 7880
+        LIVEKIT_TOKEN_PORT: 5000
+        LIVEKIT_ROOM_NAME: stereo-room  # stereo-room
+        LIVEKIT_IDENTITY: stereo_head
+
   - id: teleop
     custom:
-      source: ../../data_collection_dora/node/teleop/teleop_all_in_one_node.py
+      source: ../../../robot_data_collection/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
-        stop: keyboard/esc
+        stop: teleop/Fun_Button_Y
+        teleop_raw_data: robot_livekit/teleop_stereo_head
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
-        - Action_R 
+        - Action_R
         - Action_L
         - Action_Head
       # Buttons: Boolean
@@ -15,81 +37,58 @@ nodes:
         - Button_B
         - Button_X
         - Button_Y
-        - Button_RJS
-        - Button_LJS
-      # Axes: Float
-        - Axis_Trigger_R
-        - Axis_Trigger_L
-        - Axis_Gripper_R
-        - Axis_Gripper_L
-        - Axis_RJS
-        - Axis_LJS
-      envs:
-        SERVER_CONFIG: ../../data_collection_dora/node/teleop/config/server_config_new.yaml
-        TELEOP_CONFIG: ../../data_collection_dora/node/teleop/config/teleop_config.yaml
-        NODE_NAME: teleop
+      # for mode two signals
+        - Fun_Button_A
+        - Fun_Button_B
+        - Fun_Button_X
+        - Fun_Button_Y
 
-  - id: zed
+        - Fun_JS_right_push_up
+        - Fun_JS_right_push_down
+        - Fun_JS_right_push_right
+        - Fun_JS_right_push_left
+
+
+  - id: right_eye_camera
     custom:
-      source: ../sensors/single_zed_node.py
+      source: ../../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
-        stop: keyboard/esc  
+        # stop: keyboard/esc
+        stop: teleop/Fun_Button_Y
       outputs:
-        - left_image
-        - right_image
-        - depth
+        - image
       envs:
-        # SERIAL_NUMBER: 37527129  #ZED 2i
-        SERIAL_NUMBER: 14342998  #ZED M
+        CAMERA_ID: 2
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        ZED_RESOLUTION: HD720
-        FPS: 60 # Hardware update rate.
-        VISUALIZE: 1
-        ENABLE_DEPTH: 1
-        VISUALIZE_DEPTH: 1
-        DEPTH_FILTER: 1
+        FPS: 30
+        VISUALIZE: 0
 
-  - id: webrtc_data_channel
+  - id: left_eye_camera
     custom:
-      source: ../../data_collection_dora/node/teleop/streaming/webrtc.py
+      source: ../../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
-        stereo_left_image: zed/left_image
-        stereo_right_image: zed/right_image
-        # depth: zed/depth
-        # image: zed/left_image
-        stop: keyboard/esc
+        tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
+        # stop: keyboard/esc
+        stop: teleop/Fun_Button_Y
       outputs:
-        - uv_data
+        - image
       envs:
-        # IMAGE_WIDTH: 640
-        # IMAGE_HEIGHT: 480
-        HOST: 0.0.0.0
-        PORT: 50100
-        CHANNELS: stereo
+        CAMERA_ID: 8
+        IMAGE_WIDTH: 640
+        IMAGE_HEIGHT: 480
+        FPS: 30
+        VISUALIZE: 0
 
-  - id: zed_head
+  - id: stereo_head
     custom:
-      source: ../sensors/zed_head_node.py
+      source: ../../../robot_common/dora_nodes/sensors/zed_head_node.py
       inputs:
         action: teleop/Action_Head
         state_tick: dora/timer/millis/5
-        stop: keyboard/esc
+        stop: teleop/Fun_Button_Y
       outputs:
         - head_pos
       envs:
         MOTOR_PORT: /dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTA2U0WN-if00-port0
-
-  - id: keyboard
-    custom:
-      source: ../keyboard/keyboard_node.py
-      inputs:
-        tick: dora/timer/millis/33
-      outputs:
-        - backspace
-        - space
-        - ctrl_l
-        - esc
-        - shift_l
-        - letter_l
