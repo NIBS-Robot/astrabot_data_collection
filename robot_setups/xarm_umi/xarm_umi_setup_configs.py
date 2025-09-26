@@ -30,10 +30,12 @@ from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiConfig,
     XarmUmiDualConfig,
+    XarmUmiDeployConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
     XarmUmiDualDataCfg,
+    XarmUmiDeployDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
@@ -49,6 +51,17 @@ class XarmUmiSetupConfig(RobotSetupConfig):
 
     robot: RobotConfig = field(default_factory=XarmUmiConfig)
     data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_deploy")
+@dataclass
+class XarmUmiDeploySetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with single gripper observation.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiDeployConfig)
+    data_transform: DataTransformConfig = field(default_factory=XarmUmiDeployDataCfg)
 
 
 @RobotSetupConfig.register_subclass("xarm_umi_dual")

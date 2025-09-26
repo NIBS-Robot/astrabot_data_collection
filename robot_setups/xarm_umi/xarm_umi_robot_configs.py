@@ -14,9 +14,11 @@ from robot_common.constants import (
     RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
     LEFT_SUFFIX,
+    OBS_STATE_POSE,
+    OBS_STATE_GRIPPER,
 )
 from dataclasses import dataclass, field
-from robot_common.data_types import PoseControlRepr, FeatureType
+from robot_common.data_types import PoseControlRepr, FeatureType, RotationRepr
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.data_types import ActionType
@@ -75,6 +77,58 @@ class XarmUmiConfig(RobotConfig):
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+        }
+    )
+
+
+@RobotConfig.register_subclass("xarm_umi_deploy")
+@dataclass(frozen=True)
+class XarmUmiDeployConfig(RobotConfig):
+    """
+    Single UMI gripper with umi gripper as observation for deployment.
+    """
+    _obs_features: dict[str, PolicyFeatureMeta] = field(
+        default_factory=lambda: {
+            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL,shape=(480, 640, 3), fps=30
+            ),
+            f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+                dtype=FeatureType.STATE,
+                rep=RotationRepr.EULER,
+                rep_kwargs={
+                    "seq": "ZYX",
+                    "degrees": False,
+                    "euler_in_rpy": True,
+                },
+                shape=(6,),
+                fps=50,
+            ),
+            f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(1,), fps=50
+            ),
+        }
+    )
+
+    _actions: dict[str, PolicyFeatureMeta] = field(
+        default_factory=lambda: {
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+                dtype=ActionType.POSE_GRIPPER,
+                rep=PoseControlRepr.EULER,
+                rep_kwargs={
+                    "seq": "ZYX",
+                    "degrees": False,
+                    "euler_in_rpy": True,
+                },
+                shape=(7,),
+                fps=200,
+            )
+        }
+    )
+
+    # The mapping of the action to the pose to calculate the relative action.
+    action_relative_to_pose: dict[str, str] = field(
+        default_factory=lambda: {
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
         }
     )
 

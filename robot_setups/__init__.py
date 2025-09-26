@@ -80,6 +80,7 @@ __all__ = [
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
     "XarmUmiSetupConfig",
+    "XarmUmiDeploySetupConfig",
     # "XarmUmiGripperObsSetupConfig",
     "AstrabotTaskConfig",
     "AstrabotArmConfig",

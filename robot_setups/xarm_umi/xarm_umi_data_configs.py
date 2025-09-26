@@ -14,6 +14,8 @@ from robot_common.constants import (
     ACTION,
     OBS_STATE_PREFIX,
     LEFT_SUFFIX,
+    OBS_STATE_POSE,
+    OBS_STATE_GRIPPER,
 )
 from robot_common.data_transform_fn import (
     # Outer Wrappers
@@ -25,9 +27,11 @@ from robot_common.data_transform_fn import (
     RepackDictTransform,
     ImageRandomCrop,
     DictSharedTransform,
+    PoseConversionTransform,
+    EEFActionOutputTransform,
 )
 from dataclasses import dataclass, field
-from robot_common.data_types import PoseControlRepr
+from robot_common.data_types import PoseControlRepr, RotationRepr
 
 
 @DataTransformConfig.register_subclass("xarm_umi")
@@ -71,6 +75,74 @@ class XarmUmiDataCfg(DataTransformConfig):
                     -1,
                 ),
             }
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_umi_deploy")
+@dataclass
+class XarmUmiDeployDataCfg(DataTransformConfig):
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # TODO(Refactor): how to avoid hard-coding the keys? need a factory.
+                (
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                ): [
+                    PoseConversionTransform(
+                        from_repr=RotationRepr.EULER,
+                        to_repr=RotationRepr.ROTATION_6D,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
+            }
+        )
+    )
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
+                    ImagePaddingResize(
+                        target_shape=(224, 224),
+                        pad_value=0,
+                        pad_mode="bottom",
+                    )
+                ],
+            }
+        )
+    )
+
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
+                    -1,
+                ),
+            }
+        )
+    )
+    output_processor: DataTransform = field(
+        default_factory=lambda: EEFActionOutputTransform(
+            from_repr=PoseControlRepr.ROTATION_6D,
+            to_repr=PoseControlRepr.EULER,
+            to_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+            split_pattern={
+                ACTION: {
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": (0, 10),
+                }
+            },
         )
     )
 
