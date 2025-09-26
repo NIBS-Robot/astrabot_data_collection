@@ -19,23 +19,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    checkAuthStatus();
+    // Skip auth check if we're on the callback page (it will handle auth itself)
+    if (typeof window !== 'undefined' && window.location.pathname === '/auth/callback') {
+      setLoading(false);
+      return;
+    }
+
+    // Ensure ApiClient has the latest token from localStorage
+    const token = localStorage.getItem('auth_token');
+
+    if (token) {
+      apiClient.setToken(token);
+      // Add a small delay to ensure token is set before verification
+      setTimeout(() => {
+        checkAuthStatus();
+      }, 100);
+    } else {
+      checkAuthStatus();
+    }
   }, []);
 
   const checkAuthStatus = async () => {
     try {
       const tokenValid = await apiClient.verifyToken();
+
       if (tokenValid.valid) {
         const profile = await apiClient.getProfile();
         setUser(profile);
       } else {
         setUser(null);
-        apiClient.logout();
       }
     } catch (error) {
       console.error('Auth check failed:', error);
       setUser(null);
-      apiClient.logout();
     } finally {
       setLoading(false);
     }
@@ -49,12 +65,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setAuthFromSSO = (user: User, token: string) => {
-    // Set the token in localStorage
-    localStorage.setItem('token', token);
+    // Set the token in localStorage with correct key for ApiClient
+    localStorage.setItem('auth_token', token);
     localStorage.setItem('user', JSON.stringify(user));
+
+    // Update the ApiClient with the new token
+    apiClient.setToken(token);
 
     // Update the user state
     setUser(user);
+    setLoading(false); // Mark loading as complete since we have the user
   };
 
   const value: AuthContextType = {

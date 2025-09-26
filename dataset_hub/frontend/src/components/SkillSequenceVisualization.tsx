@@ -37,11 +37,12 @@ const getSkillColor = (skillIndex: number, quality: string): { bg: string; borde
     smooth: { bg: baseColor.bg, border: baseColor.border },
     fail: { bg: 'bg-red-500', border: 'border-red-600' },
     corrected: { bg: 'bg-amber-500', border: 'border-amber-600' },
-    unknown: { bg: 'bg-gray-500', border: 'border-gray-600' }
+    abort: { bg: 'bg-purple-500', border: 'border-purple-600' },
+    'N/A': { bg: 'bg-gray-500', border: 'border-gray-600' }
   };
 
-  // For failed and corrected, use specific colors; otherwise use palette color
-  if (quality === 'fail' || quality === 'corrected' || quality === 'unknown') {
+  // For specific qualities, use their designated colors; otherwise use palette color
+  if (quality === 'fail' || quality === 'corrected' || quality === 'abort' || quality === 'N/A') {
     return qualityModifier[quality as keyof typeof qualityModifier];
   }
 
@@ -78,7 +79,7 @@ export default function SkillSequenceVisualization({
 
     for (let i = 0; i < skill_sequence.length; i++) {
       const endFrame = i < breakpoints.length ? breakpoints[i] : totalFrames - 1;
-      const quality = skill_quality[i] || 'unknown';
+      const quality = skill_quality[i] || 'N/A';
 
       segments.push({
         skillName: skill_sequence[i],
@@ -138,6 +139,7 @@ export default function SkillSequenceVisualization({
               currentSkill.quality === 'smooth' ? 'text-green-600' :
               currentSkill.quality === 'fail' ? 'text-red-600' :
               currentSkill.quality === 'corrected' ? 'text-amber-600' :
+              currentSkill.quality === 'abort' ? 'text-purple-600' :
               'text-gray-600'
             }`}>
               {currentSkill.quality}

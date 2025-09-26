@@ -30,9 +30,10 @@ export type SortType = 'default' | 'random';
 
 const qualityOptions: { value: EpisodeQuality; label: string; color: string }[] = [
   { value: 'smooth', label: 'Smooth', color: 'bg-green-100 text-green-700' },
-  { value: 'fail', label: 'Failed', color: 'bg-red-100 text-red-700' },
   { value: 'corrected', label: 'Corrected', color: 'bg-yellow-100 text-yellow-700' },
-  { value: 'unknown', label: 'Unknown', color: 'bg-gray-100 text-gray-600' }
+  { value: 'fail', label: 'Failed', color: 'bg-red-100 text-red-700' },
+  { value: 'abort', label: 'Aborted', color: 'bg-purple-100 text-purple-700' },
+  { value: 'N/A', label: 'Unlabelled', color: 'bg-gray-100 text-gray-600' }
 ];
 
 export default function FilterSortPopup({
@@ -137,7 +138,7 @@ export default function FilterSortPopup({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: -10 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className={`w-80 max-h-[600px] overflow-auto ${isReviewMode ? 'bg-orange-25 border-orange-200' : 'bg-white border-gray-200'} border rounded-lg shadow-xl`}
+          className={`w-80 max-h-[600px] overflow-auto ${isReviewMode ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-200'} border rounded-lg shadow-xl`}
         >
           <div className="p-4 space-y-4">
             {/* Header */}

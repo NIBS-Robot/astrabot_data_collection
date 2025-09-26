@@ -4,11 +4,18 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from fastapi import HTTPException, status
 import uuid
+import secrets
 from .models import TokenData
 
-SECRET_KEY = "your-secret-key-here"  # In production, use environment variable
+# Generate a random secret key on startup
+# This means all tokens become invalid when the server restarts
+# This is acceptable for single-instance deployments with infrequent restarts
+SECRET_KEY = secrets.token_urlsafe(64)
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30 * 24  # 30 days
+ACCESS_TOKEN_EXPIRE_MINUTES = 30 * 24 * 60  # 30 days
+
+print(f"[AUTH] Generated new JWT secret key (length: {len(SECRET_KEY)})")
+print("[AUTH] Note: All existing tokens are now invalid after restart")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
