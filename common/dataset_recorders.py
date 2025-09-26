@@ -444,7 +444,7 @@ class LeRobotDatasetRecorder:
             "breakpoints": [],
         }
 
-    def save_episode(self, quality: str, add_meta: Dict[str, Any] = None):
+    def save_episode(self, quality: str, add_meta: Dict[str, any] = None):
         assert quality in DatasetEpisodeQuality._value2member_map_, (
             f"Invalid quality: {quality}. Valid qualities: {DatasetEpisodeQuality._value2member_map_.keys()}"
         )
