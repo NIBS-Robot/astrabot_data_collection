@@ -12,12 +12,5 @@ class LeRobotEvalDatasetRecorder(LeRobotDatasetRecorder):
         self.data_collection_instruction = f"Model name updated to {model_name}"
 
     def save_episode(self, quality: str):
-        # Add model_name to additional_metadata before calling parent save_episode
-        if hasattr(self.dataset, 'additional_metadata'):
-            self.dataset.additional_metadata["model_name"] = self.model_name
-        else:
-            # This shouldn't happen, but let's be safe
-            print("Warning: additional_metadata not found, creating new dict")
-        
         # Call parent save_episode which will use the updated additional_metadata
-        super().save_episode(quality)
+        super().save_episode(quality,add_meta={"model_name": self.model_name})

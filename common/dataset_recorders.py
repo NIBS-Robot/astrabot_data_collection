@@ -444,7 +444,7 @@ class LeRobotDatasetRecorder:
             "breakpoints": [],
         }
 
-    def save_episode(self, quality: str,):
+    def save_episode(self, quality: str, add_meta: Dict[str, Any] = None):
         assert quality in DatasetEpisodeQuality._value2member_map_, (
             f"Invalid quality: {quality}. Valid qualities: {DatasetEpisodeQuality._value2member_map_.keys()}"
         )
@@ -478,6 +478,8 @@ class LeRobotDatasetRecorder:
                         "skill": self.episode_skill_labels,
                     },
                 }
+                if add_meta is not None:
+                    additional_metadata.update(add_meta)
                 self.additional_metadata = additional_metadata
 
                 # Save the episode.
