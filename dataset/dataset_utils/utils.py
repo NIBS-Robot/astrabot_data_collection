@@ -47,10 +47,6 @@ from robot_common.constants import (
     CLIP_IMAGE_STATS,
 )
 from robot_common.utils.pytorch_util import dict_apply
-import ray.data
-import pyarrow.fs as pfs
-import boto3
-from fsspec.implementations.arrow import ArrowFSWrapper
 
 
 DEFAULT_CHUNK_SIZE = 1000  # Max number of episodes per chunk
@@ -669,7 +665,13 @@ def filter_frame_indices(
         to_idx = episode_global_index["to"][ep_idx_loaded]
 
         # If the episode has valid range, need to limit the range to this.
-        if "start_end" in episode_dicts[ep_idx]:
+        # TODO: this is too many checks here and I think this should not be done in this level.
+        if (
+            "start_end" in episode_dicts[ep_idx]
+            and episode_dicts[ep_idx]["start_end"] is not None
+            and "start_frame" in episode_dicts[ep_idx]["start_end"]
+            and "end_frame" in episode_dicts[ep_idx]["start_end"]
+        ):
             valid_from_idx = episode_dicts[ep_idx]["start_end"]["start_frame"]
             valid_to_idx = episode_dicts[ep_idx]["start_end"]["end_frame"]
             from_idx = from_idx + valid_from_idx
@@ -1045,146 +1047,3 @@ def init_logging(
         file_handler.setFormatter(formatter)
         file_handler.setLevel(file_level.upper())
         logger.addHandler(file_handler)
-
-def get_s3_filesystem(profile_name: str | None = None):
-    """Get a PyArrow S3 filesystem for DigitalOcean Spaces"""
-    if profile_name is None:
-        # Use default profile
-        session = boto3.session.Session()
-    else:
-        session = boto3.session.Session(profile_name=profile_name)
-    
-    credentials = session.get_credentials()
-    endpoint_url = f"{session.region_name}.digitaloceanspaces.com"
-    fs = pfs.S3FileSystem(
-        access_key=credentials.access_key,
-        secret_key=credentials.secret_key,
-        region=session.region_name,
-        endpoint_override=endpoint_url
-    )
-
-    # Wrap S3 filesystem with Fsspec
-    s3_fsspec = ArrowFSWrapper(fs, 
-        storage_options={
-            "key": credentials.access_key,
-            "secret": credentials.secret_key,
-            "endpoint_url": f"https://{endpoint_url}"
-        }
-    )
-    return fs, s3_fsspec
-
-def read_metadata_from_s3fs(path: str, fs: pfs.S3FileSystem,) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
-    """Read a metadata files from S3 (json, jsonl, yaml)"""
-    if path.endswith(".json"):
-        file_type = "json"
-    elif path.endswith(".jsonl"):
-        file_type = "jsonl"
-    elif path.endswith(".yaml"):
-        file_type = "yaml"
-    else:
-        raise ValueError(f"Unsupported metadata file type: {path}")
-
-    try:
-        print(f"Reading file: {path}")
-        with fs.open_input_stream(path) as f:
-            content = f.read().decode("utf-8")
-            if file_type == "json":
-                return json.loads(content)
-            elif file_type == "jsonl":
-                lines = content.splitlines()
-                return [json.loads(line) for line in lines if line.strip()]
-            elif file_type == "yaml":
-                return yaml.safe_load(content)
-    except FileNotFoundError:
-        print(f"File not found: {path}")
-        return None
-    except Exception as e:
-        print(f"Error reading file: {path}: {e}")
-        return None
-
-
-def load_ray_data_from_s3(
-    root: str,
-    bucket_name: str,
-    nfs_dir: str,
-    profile_name: str | None = None,
-    filesystem: pfs.S3FileSystem | None = None
-) -> Tuple[Dict[str,ray.data.Dataset], Dict[str, Union[Dict, List]]]:
-    """Load data from DigitalOcean to Ray dataset"""
-    print(f"Creating Ray dataset from cloud storage: {bucket_name}/{root}")
-
-    # Connect to DigitalOcean Spaces using credentials saved on Ray Cluster
-    if filesystem is None and profile_name is not None:
-        fs, _ = get_s3_filesystem(profile_name)
-    else:
-        fs = filesystem
-
-    s3_root = f"{bucket_name}/{root}"
-    episodes = ray.data.read_json(f"{s3_root}/{EPISODES_PATH}", filesystem=fs)
-    meta = {
-        "episodes": episodes.take_all(),
-        "info": read_metadata_from_s3fs(f"{s3_root}/{INFO_PATH}", fs),
-        "stats": read_metadata_from_s3fs(f"{s3_root}/{STATS_PATH}", fs),
-        "tasks": read_metadata_from_s3fs(f"{s3_root}/{TASKS_PATH}", fs),
-        "action_stats": read_metadata_from_s3fs(f"{s3_root}/{ACTION_STATS_PATH}", fs),
-        "env_meta": read_metadata_from_s3fs(f"{s3_root}/{ENV_METADATA_PATH}", fs),
-        "prompt_augmentations": read_metadata_from_s3fs(f"{s3_root}/{PROMPT_AUGMENTATIONS_PATH}", fs),
-    }
-
-    # Ensure that the stats are in the correct format
-    if meta["stats"] is not None:
-        meta["stats"] = unflatten_dict({key: torch.tensor(value) for key, value in flatten_dict(meta["stats"]).items()})
-
-    if meta["info"] is not None:
-        for ft in meta["info"]["features"].values():
-            ft["shape"] = tuple(ft["shape"])
-
-    if meta["tasks"] is not None:
-        meta["tasks"] = {
-            item["task_index"]: item["task"]
-            for item in sorted(meta["tasks"], key=lambda x: x["task_index"])
-        }
-
-    if meta["env_meta"] is not None:
-        meta["env_meta"] = {
-            item["env_index"]: item["env_args"]
-            for item in sorted(meta["env_meta"], key=lambda x: x["env_index"])
-        }
-
-    # Get feature names to load skill json files
-    skill_selector = pfs.FileSelector(f"{s3_root}/{SKILLS_PATH}", allow_not_found=True)
-    filepaths = [file_info.path for file_info in fs.get_file_info(skill_selector)]
-    print(f"Found {len(filepaths)} skill files: {filepaths}")
-    meta["skills"] = [read_metadata_from_s3fs(filepath, fs) for filepath in filepaths]
-
-    # Copy videos to NFS directory and validate
-    dest_root = Path(f"{nfs_dir}/{root}/videos")
-
-    dest_root.mkdir(parents=True, exist_ok=True)
-
-    
-    print(f"Copying videos to NFS directory: {dest_root}")
-    pfs.copy_files(
-        f"{s3_root}/videos",
-        f"file://{dest_root}",
-        source_filesystem=fs,
-    )
-
-    # Validate all MP4s with ffprobe via helper util
-    # from robot_common.dataset.dataset_utils.video_utils import get_video_info
-
-    # bad_files: list[str] = []
-    # for mp4_path in dest_root.rglob("*.mp4"):
-    #     try:
-    #         _ = get_video_info(mp4_path)
-    #     except Exception as e:
-    #         print(f"ffprobe validation failed for {mp4_path}: {e}")
-    #         bad_files.append(str(mp4_path))
-
-    # if bad_files:
-    #     raise RuntimeError(
-    #         f"Video validation failed for {len(bad_files)} files. Example: {bad_files[:3]}"
-    #     )
-
-
-    return episodes, meta

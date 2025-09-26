@@ -483,12 +483,18 @@ class RandomMaskingTransform(DataTransform):
     """
     Randomly mask the action.
     """
-    mask_ratio: float
+    mask_prob: float
+    mask_value: float = 0.0
 
-    def __call__(self, data: Dict) -> Dict:
+    def __call__(self, data: ArrayType, eval_mode: bool = False) -> ArrayType:
         """
         Randomly mask the action.
         """
+        if eval_mode:
+            return data
+        mask_data = random.random() < self.mask_prob
+        if mask_data:
+            data[..., :] = self.mask_value
         return data
 
 
@@ -918,12 +924,15 @@ class ImagePaddingResize(DataTransform):
             - "bottom": Image is aligned to the bottom (what pi0 uses)
     """
 
-    target_shape: tuple[int, int]
-    pad_value: int = 0
+    target_shape: tuple[int, int] | None = None
+    pad_square: bool | None = None
+    pad_value: float = 0.0
     # "center", "top", "bottom" position of the image placed in the image.
     pad_mode: str = "top"
 
     def __post_init__(self):
+        assert self.target_shape is not None or self.pad_square is not None, \
+            "Either target_shape or pad_square must be provided"
         if self.pad_mode not in ["top", "center", "bottom"]:
             raise ValueError(
                 f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
@@ -944,15 +953,26 @@ class ImagePaddingResize(DataTransform):
             print(f"img.shape: {img.shape}")
             raise e
         # Calculate resize dimensions maintaining aspect ratio
-        ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
-        resized_height = int(cur_height / ratio)
-        resized_width = int(cur_width / ratio)
-        # Resize image
-        resized_img = v2.functional.resize(img, size=(resized_height, resized_width))
+        if self.target_shape is not None:
+            target_shape = self.target_shape
+            ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
+            resized_height = int(cur_height / ratio)
+            resized_width = int(cur_width / ratio)
+            if resized_height != cur_height or resized_width != cur_width:
+                resized_img = v2.functional.resize(
+                    img, size=(resized_height, resized_width)
+                )
+            else:
+                resized_img = img
+        elif self.pad_square:
+            target_shape = (max(cur_height, cur_width), max(cur_height, cur_width))
+            resized_height = cur_height
+            resized_width = cur_width
+            resized_img = img
 
         # Calculate total padding needed
-        pad_height = max(0, int(self.target_shape[0] - resized_height))
-        pad_width = max(0, int(self.target_shape[1] - resized_width))
+        pad_height = max(0, int(target_shape[0] - resized_height))
+        pad_width = max(0, int(target_shape[1] - resized_width))
 
         # Calculate padding for each side based on pad_mode
         pad_left = pad_width // 2
@@ -976,7 +996,6 @@ class ImagePaddingResize(DataTransform):
         )
         # assert padded_img.shape[-2:] == self.target_shape, \
         #     f"Padded image shape {padded_img.shape[-2:]} does not match target shape {self.target_shape}"
-        
         # Convert back to numpy if input was numpy
         if is_numpy:
             padded_img = padded_img.numpy()
@@ -1064,8 +1083,8 @@ class ImageRandomCrop(DataTransform):
             # Use functional interface instead of creating transform objects
             img = v2.functional.crop(
                 img,
-                top=torch.randint(0, img.shape[-2] - crop_shape[0] + 1, (1,)).item(),
-                left=torch.randint(0, img.shape[-1] - crop_shape[1] + 1, (1,)).item(),
+                top=random.randint(0, img.shape[-2] - crop_shape[0] + 1),
+                left=random.randint(0, img.shape[-1] - crop_shape[1] + 1),
                 height=crop_shape[0],
                 width=crop_shape[1],
             )
