@@ -18,6 +18,8 @@ import ReviewChangesModal from '@/components/ReviewChangesModal';
 import CustomSelector, { qualityOptions } from '@/components/CustomSelector';
 import UnifiedTimelineControl from '@/components/UnifiedTimelineControl';
 import FilterSortPopup, { FilterOptions, SortType } from '@/components/FilterSortPopup';
+import KeyboardShortcutsBar from '@/components/KeyboardShortcutsBar';
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { FunnelIcon } from '@heroicons/react/24/outline';
 import {
   InformationCircleIcon,
@@ -646,21 +648,24 @@ export default function DatasetPage() {
     });
   };
 
-  const togglePlayPause = () => {
-    const newPlayingState = !isPlaying;
-    setIsPlaying(newPlayingState);
+  const togglePlayPause = useCallback(() => {
+    setIsPlaying(prevIsPlaying => {
+      const newPlayingState = !prevIsPlaying;
 
-    // Directly play/pause all video elements
-    Object.values(videoRefs).forEach(videoRef => {
-      if (videoRef.current) {
-        if (newPlayingState) {
-          videoRef.current.play().catch(console.error);
-        } else {
-          videoRef.current.pause();
+      // Directly play/pause all video elements
+      Object.values(videoRefs).forEach(videoRef => {
+        if (videoRef.current) {
+          if (newPlayingState) {
+            videoRef.current.play().catch(console.error);
+          } else {
+            videoRef.current.pause();
+          }
         }
-      }
+      });
+
+      return newPlayingState;
     });
-  };
+  }, [videoRefs]);
 
   const goToNextFrame = () => {
     if (currentFrame < effectiveFrameCount - 1) {
@@ -814,6 +819,174 @@ export default function DatasetPage() {
     }
   }, [isReviewMode, selectedEpisode, totalFrames, effectiveStartFrame, effectiveEndFrame]);
 
+  // Keyboard shortcuts implementation
+  const navigateToEpisode = useCallback((episodeIndex: number) => {
+    if (episodeIndex >= 0 && episodeIndex < filteredEpisodes.length) {
+      const episodeId = filteredEpisodes[episodeIndex];
+      setEpisodeLoading(true);
+
+      // If we have the metadata, use it
+      if (episodesMetadata[episodeId.toString()]) {
+        setSelectedEpisode(episodesMetadata[episodeId.toString()]);
+        setEpisodeLoading(false);
+      } else {
+        // Otherwise fetch it
+        apiClient.getEpisode(datasetPath || '', episodeId.toString())
+          .then(response => {
+            setSelectedEpisode(response);
+            // Store in metadata cache
+            setEpisodesMetadata(prev => ({
+              ...prev,
+              [episodeId.toString()]: response
+            }));
+            setEpisodeLoading(false);
+          })
+          .catch(() => {
+            showToast('error', 'Failed to load episode');
+            setEpisodeLoading(false);
+          });
+      }
+    }
+  }, [filteredEpisodes, episodesMetadata, datasetPath, showToast]);
+
+  const handleNextEpisode = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      if (currentIndex < filteredEpisodes.length - 1) {
+        navigateToEpisode(currentIndex + 1);
+      }
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handlePreviousEpisode = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      if (currentIndex > 0) {
+        navigateToEpisode(currentIndex - 1);
+      }
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handleJumpForward = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      navigateToEpisode(Math.min(currentIndex + 5, filteredEpisodes.length - 1));
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handleJumpBackward = useCallback(() => {
+    if (selectedEpisode) {
+      const currentIndex = filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id));
+      navigateToEpisode(Math.max(currentIndex - 5, 0));
+    }
+  }, [selectedEpisode, filteredEpisodes, navigateToEpisode]);
+
+  const handleFirstEpisode = useCallback(() => {
+    if (filteredEpisodes.length > 0) {
+      navigateToEpisode(0);
+    }
+  }, [filteredEpisodes, navigateToEpisode]);
+
+  const handleLastEpisode = useCallback(() => {
+    if (filteredEpisodes.length > 0) {
+      navigateToEpisode(filteredEpisodes.length - 1);
+    }
+  }, [filteredEpisodes, navigateToEpisode]);
+
+  const handleNextUnreviewed = useCallback(() => {
+    // Find next unreviewed episode
+    const currentIndex = selectedEpisode ? filteredEpisodes.indexOf(parseInt(selectedEpisode.episode_id)) : -1;
+
+    for (let i = currentIndex + 1; i < filteredEpisodes.length; i++) {
+      const episodeId = filteredEpisodes[i].toString();
+      const episodeData = allEpisodesData.find(ep => ep.episode_index.toString() === episodeId);
+
+      // Check if episode has no modifications (unreviewed)
+      if (episodeData && !modifiedEpisodes[episodeId]) {
+        navigateToEpisode(i);
+        return;
+      }
+    }
+
+    showToast('info', 'No more unreviewed episodes');
+  }, [selectedEpisode, filteredEpisodes, allEpisodesData, modifiedEpisodes, navigateToEpisode, showToast]);
+
+  const handleSetQualityShortcut = useCallback((quality: EpisodeQuality) => {
+    if (selectedEpisode) {
+      handleQualityChange(selectedEpisode.episode_id, quality);
+      showToast('success', `Episode marked as ${quality}`);
+    }
+  }, [selectedEpisode, handleQualityChange, showToast]);
+
+  const handlePlayPause = useCallback(() => {
+    // Use the existing togglePlayPause function that syncs with UI
+    togglePlayPause();
+  }, [togglePlayPause]);
+
+  const handleSeekForward = useCallback(() => {
+    // Seek forward 1 second in the video
+    Object.values(videoRefs).forEach(videoRef => {
+      if (videoRef.current?.videoElement) {
+        const video = videoRef.current.videoElement;
+        video.currentTime = Math.min(video.currentTime + 1, video.duration);
+      }
+    });
+
+    // Update frame position
+    if (totalFrames > 0) {
+      const newFrame = Math.min(currentFrame + Math.floor(totalFrames / 10), totalFrames - 1);
+      setCurrentFrame(newFrame);
+    }
+  }, [videoRefs, currentFrame, totalFrames]);
+
+  const handleSeekBackward = useCallback(() => {
+    // Seek backward 1 second in the video
+    Object.values(videoRefs).forEach(videoRef => {
+      if (videoRef.current?.videoElement) {
+        const video = videoRef.current.videoElement;
+        video.currentTime = Math.max(video.currentTime - 1, 0);
+      }
+    });
+
+    // Update frame position
+    if (totalFrames > 0) {
+      const newFrame = Math.max(currentFrame - Math.floor(totalFrames / 10), 0);
+      setCurrentFrame(newFrame);
+    }
+  }, [videoRefs, currentFrame, totalFrames]);
+
+  const handleMarkReviewedAndNext = useCallback(() => {
+    // Mark current episode as reviewed (by committing any changes)
+    if (selectedEpisode) {
+      // If there are modifications, commit them
+      if (Object.keys(modifiedEpisodes).length > 0) {
+        handleCommitChanges();
+      }
+
+      // Show feedback
+      showToast('success', `Episode ${selectedEpisode.episode_id} marked as reviewed`);
+
+      // Navigate to next episode after a short delay
+      setTimeout(() => {
+        handleNextEpisode();
+      }, 300);
+    }
+  }, [selectedEpisode, modifiedEpisodes, handleCommitChanges, handleNextEpisode, showToast]);
+
+  const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
+
+  // Use the keyboard shortcuts hook
+  const { shortcuts } = useKeyboardShortcuts({
+    onSetQuality: handleSetQualityShortcut,
+    onPlayPause: handlePlayPause,
+    onSeekForward: handleSeekForward,
+    onSeekBackward: handleSeekBackward,
+    onToggleReviewMode: toggleReviewMode,
+    onOpenFilter: () => setShowFilterPopup(true),
+    onShowHelp: () => setShowKeyboardHelp(true),
+    enabled: !showReviewModal && !showKeyboardHelp && !showFilterPopup
+  });
+
   // Show loading state while checking authentication
   if (authLoading) {
     return (
@@ -893,7 +1066,7 @@ export default function DatasetPage() {
       <div className="max-w-full mx-auto p-2">
         <div className="flex gap-3 h-[calc(100vh-140px)]">
           {/* Side Panel */}
-          <div className={`w-72 ${isReviewMode ? 'bg-orange-25 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-hidden flex flex-col`}>
+          <div className={`w-72 ${isReviewMode ? 'bg-orange-50 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-hidden flex flex-col`}>
             {/* Dataset Metadata */}
             <div className="p-3 border-b border-gray-200">
               <div className="flex items-center gap-2 mb-2">
@@ -1049,7 +1222,7 @@ export default function DatasetPage() {
           </div>
 
           {/* Main Content */}
-          <div className={`flex-1 ${isReviewMode ? 'bg-orange-25 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-auto flex flex-col`}>
+          <div className={`flex-1 ${isReviewMode ? 'bg-orange-50 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-auto flex flex-col`}>
             {episodeLoading ? (
               <div className="flex items-center justify-center h-32">
                 <div className="text-gray-500 text-sm">Loading episode...</div>
@@ -1579,6 +1752,31 @@ export default function DatasetPage() {
         isReviewMode={isReviewMode}
         anchorRef={filterButtonRef}
       />
+
+      {/* Keyboard Shortcuts Bar */}
+      <KeyboardShortcutsBar
+        shortcuts={shortcuts}
+        isReviewMode={isReviewMode}
+      />
+
+      {/* Keyboard Help Dialog */}
+      {showKeyboardHelp && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center"
+          onClick={() => setShowKeyboardHelp(false)}
+        >
+          <div className="bg-white rounded-lg p-6 max-w-2xl max-h-[80vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-xl font-semibold mb-4">Keyboard Shortcuts</h2>
+            <button
+              onClick={() => setShowKeyboardHelp(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+            >
+              ✕
+            </button>
+            {/* Help content will be handled by KeyboardShortcutsBar component */}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
