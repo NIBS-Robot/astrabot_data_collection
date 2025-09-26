@@ -77,6 +77,7 @@ class EpisodeInfoMeta(BaseModel):
     )
     reviewer: str | None = None
     reviewer_timestamp: str | None = None
+    model_name: str | None = None
 
 
 class EpisodeInfo(BaseModel):

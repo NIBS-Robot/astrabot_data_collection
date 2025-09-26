@@ -221,6 +221,7 @@ export interface EpisodeInfoMeta {
   segments?: Record<string, Array<[number, number]>> | null;
   reviewer?: string | null;
   reviewer_timestamp?: string | null;
+  model_name?: string | null;
 }
 
 export interface EpisodeInfo {

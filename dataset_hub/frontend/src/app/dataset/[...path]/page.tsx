@@ -72,6 +72,7 @@ export default function DatasetPage() {
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     qualities: [],
     skills: [],
+    models: [],
     showReviewed: null
   });
   const [sortType, setSortType] = useState<SortType>('default');
@@ -740,6 +741,22 @@ export default function DatasetPage() {
     return Array.from(skills).sort();
   }, [allEpisodesData]);
 
+  // Extract unique models from all episodes
+  const availableModels = useCallback(() => {
+    const models = new Set<string>();
+    allEpisodesData.forEach(episode => {
+      // Add empty string for episodes without model_name (will show as "Unspecified")
+      const modelName = episode.model_name || '';
+      models.add(modelName);
+    });
+    return Array.from(models).sort((a, b) => {
+      // Sort with empty string (unspecified) first
+      if (a === '' && b !== '') return -1;
+      if (a !== '' && b === '') return 1;
+      return a.localeCompare(b);
+    });
+  }, [allEpisodesData]);
+
   // Filter and sort episodes
   useEffect(() => {
     let filtered = [...episodeList];
@@ -764,6 +781,15 @@ export default function DatasetPage() {
           );
         }
         return false;
+      });
+    }
+
+    // Apply model filter
+    if (filterOptions.models && filterOptions.models.length > 0) {
+      filtered = filtered.filter(episodeId => {
+        const episodeData = getCurrentEpisodeData(episodeId.toString());
+        const modelName = episodeData?.model_name || '';
+        return filterOptions.models.includes(modelName);
       });
     }
 
@@ -1132,7 +1158,7 @@ export default function DatasetPage() {
                       <p>No episodes match the current filters</p>
                       <button
                         onClick={() => {
-                          setFilterOptions({ qualities: [], skills: [], showReviewed: null });
+                          setFilterOptions({ qualities: [], skills: [], models: [], showReviewed: null });
                           setSortType('default');
                         }}
                         className="mt-2 text-blue-600 hover:text-blue-800 text-xs"
@@ -1749,6 +1775,7 @@ export default function DatasetPage() {
         onFilterChange={setFilterOptions}
         onSortChange={setSortType}
         availableSkills={availableSkills()}
+        availableModels={availableModels()}
         isReviewMode={isReviewMode}
         anchorRef={filterButtonRef}
       />
