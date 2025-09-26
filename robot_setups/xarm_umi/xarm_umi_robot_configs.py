@@ -14,6 +14,7 @@ from robot_common.constants import (
     RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
     LEFT_SUFFIX,
+    OBS_STATE_POSE,
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr, FeatureType, RotationRepr
@@ -48,9 +49,9 @@ class XarmUmiConfig(RobotConfig):
             f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
             ),
-            f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, shape=(6,), fps=50
-            ),
+            # f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start": PolicyFeatureMeta(
+            #     dtype=FeatureType.STATE, shape=(6,), fps=50
+            # ),
         }
     )
 
@@ -84,7 +85,7 @@ class XarmUmiConfig(RobotConfig):
     # The mapping of the action to the pose to calculate the relative action.
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",  
         }
     )
 
@@ -153,8 +154,8 @@ class XarmUmiDualConfig(RobotConfig):
     # The mapping of the action to the pose to calculate the relative action.
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
-            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
         }
     )
 

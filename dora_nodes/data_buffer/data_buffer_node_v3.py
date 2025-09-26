@@ -1,9 +1,9 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-01-18 00:20:08
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 15:00:38
-FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-09-24 17:47:59
+FilePath: /junhao_code/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
 Description:
 1. Multi-observation ring buffer using new DoraNode convention.
 2. Publish the latest frame during recording / latest n steps of frames during policy rollout.
