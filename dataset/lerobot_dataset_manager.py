@@ -244,8 +244,11 @@ class LeRobotDatasetManager(BaseDataset):
         obj.video_encode_method = video_encode_method
         obj.lakefs_info = None
         obj.live_upload = live_upload
+        obj.bucket_name = bucket_name
+        print(f"DEBUG: Setting bucket_name to: {bucket_name}")
         # whether to enable live upload to object storage
         if live_upload:
+            print(f"DEBUG: About to call _setup_live_upload with bucket_name: {obj.bucket_name}")
             obj._setup_live_upload()
         return obj
 
@@ -253,6 +256,7 @@ class LeRobotDatasetManager(BaseDataset):
     def _setup_live_upload(self, create_branch: bool = True):
         """Setup live upload process."""
         self.live_upload = True
+        print(f"DEBUG: _setup_live_upload called with bucket_name: {getattr(self, 'bucket_name', 'NOT_SET')}")
         
         # Sanitize repo_id to create a valid branch name
         branch_name = sanitize_branch_name(self.repo_id)
