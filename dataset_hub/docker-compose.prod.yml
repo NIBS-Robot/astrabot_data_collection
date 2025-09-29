@@ -32,8 +32,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    networks:
-      - app_internal
 
   frontend:
     image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/frontend:${FRONTEND_TAG:-latest}
@@ -50,8 +48,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    networks:
-      - app_internal
 
   caddy:
     image: caddy:2
@@ -69,17 +65,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    networks:
-      - app_internal
-      - public_gateway
 
 volumes:
   backend-data:
     driver: local
-
-networks:
-  app_internal:
-    driver: bridge
-    internal: true
-  public_gateway:
-    driver: bridge
