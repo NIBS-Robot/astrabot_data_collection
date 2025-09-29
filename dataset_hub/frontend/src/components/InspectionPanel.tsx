@@ -10,14 +10,13 @@ import {
   ClockIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  ChevronDoubleLeftIcon,
-  ChevronDoubleRightIcon,
   PlayIcon,
   BeakerIcon,
 } from '@heroicons/react/24/outline';
 import { inspectionApi, InspectionListItem, InspectionResult } from '@/api/inspectionApi';
 import { useToast } from '@/contexts/ToastContext';
 import FirstFrameVarianceDisplay, { type FirstFrameVarianceData } from './inspection/FirstFrameVarianceDisplay';
+import PerformanceAnalysisDisplay, { type PerformanceAnalysisData } from './inspection/PerformanceAnalysisDisplay';
 
 interface InspectionPanelProps {
   isOpen: boolean;
@@ -31,17 +30,31 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
   const [loading, setLoading] = useState(false);
   const [selectedInspection, setSelectedInspection] = useState<string | null>(null);
   const [inspectionResult, setInspectionResult] = useState<InspectionResult | null>(null);
+  const [loadingResult, setLoadingResult] = useState(false);
   const [pollingIntervals, setPollingIntervals] = useState<Map<string, NodeJS.Timeout>>(new Map());
   const [resultsExpanded, setResultsExpanded] = useState(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [autoCollapsed, setAutoCollapsed] = useState(false);
+  const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
 
-  // Load inspection list on mount
+  // Load inspection list on mount - but don't block the UI
   useEffect(() => {
-    if (isOpen && datasetPath) {
-      loadInspections();
+    if (isOpen && datasetPath && !hasLoadedInitial) {
+      // Load inspections after a small delay to allow the panel to open first
+      const timer = setTimeout(() => {
+        loadInspections();
+        setHasLoadedInitial(true);
+      }, 100);
+      return () => clearTimeout(timer);
     }
-  }, [isOpen, datasetPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, datasetPath, hasLoadedInitial]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reset state when panel closes
+  useEffect(() => {
+    if (!isOpen) {
+      setHasLoadedInitial(false);
+      setSelectedInspection(null);
+      setInspectionResult(null);
+    }
+  }, [isOpen]);
 
   // Clean up polling intervals on unmount
   useEffect(() => {
@@ -56,15 +69,10 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
       const list = await inspectionApi.listInspections(datasetPath);
       setInspections(list);
 
-      // Auto-select and collapse sidebar if there's only one inspection
+      // Auto-select if there's only one inspection
       if (list.length === 1) {
         if (list[0].status === 'completed' && !selectedInspection) {
           handleViewResult(list[0].type);
-        }
-        // Auto-collapse sidebar when there's only one inspection
-        if (!autoCollapsed) {
-          setSidebarCollapsed(true);
-          setAutoCollapsed(true);
         }
       }
 
@@ -116,6 +124,11 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
 
           if (status.status === 'completed') {
             showToast('success', 'Inspection Completed', `${inspectionType} analysis finished successfully`);
+
+            // If this is the currently selected inspection, automatically load the results
+            if (selectedInspection === inspectionType) {
+              handleViewResult(inspectionType);
+            }
           } else {
             showToast('error', 'Inspection Failed', `${inspectionType} analysis failed`);
           }
@@ -147,6 +160,10 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
         startPolling(inspectionType);
       } else if (response.status === 'cached') {
         showToast('info', 'Using Cached Result', `${inspectionType} has cached results available`);
+        // If cached, load the results immediately
+        if (selectedInspection === inspectionType) {
+          handleViewResult(inspectionType);
+        }
       }
     } catch (error) {
       console.error('Failed to start inspection:', error);
@@ -155,13 +172,18 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
   };
 
   const handleViewResult = async (inspectionType: string) => {
+    setSelectedInspection(inspectionType);
+    setInspectionResult(null);
+    setLoadingResult(true);
+
     try {
       const result = await inspectionApi.getInspectionResult(datasetPath, inspectionType);
       setInspectionResult(result);
-      setSelectedInspection(inspectionType);
     } catch (error) {
       console.error('Failed to get result:', error);
       showToast('error', 'Failed to load result', error instanceof Error ? error.message : 'Unknown error');
+    } finally {
+      setLoadingResult(false);
     }
   };
 
@@ -183,25 +205,25 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop with blur effect */}
+          {/* Backdrop - appears instantly for immediate visual feedback */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50"
+            transition={{ duration: 0.1 }}
+            className="fixed inset-0 bg-black/20 z-50"
             onClick={onClose}
           />
 
-          {/* Modal */}
+          {/* Modal - quick animation for smooth appearance */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
+            initial={{ opacity: 0, scale: 0.97, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 20 }}
+            transition={{ duration: 0.12, ease: 'easeOut' }}
             className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none"
           >
-            <div className="bg-white rounded-lg shadow-xl w-[90%] max-h-[85vh] m-4 flex flex-col pointer-events-auto">
+            <div className="bg-white rounded-lg shadow-xl w-[1400px] h-[90vh] max-w-[95vw] max-h-[95vh] m-4 flex flex-col pointer-events-auto">
               {/* Fixed Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 flex-shrink-0">
                 <div className="flex items-center gap-3">
@@ -219,42 +241,34 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
               {/* Main Content Area */}
               <div className="flex-1 flex overflow-hidden">
                 {/* Sidebar - Inspection List */}
-                <motion.div
-                  className={`${
-                    sidebarCollapsed ? 'w-16' : 'w-80'
-                  } border-r border-gray-200 bg-gray-50 flex flex-col transition-all duration-300`}
-                >
+                <div className="w-96 border-r border-gray-200 bg-gray-50 flex flex-col">
                   {/* Sidebar Header */}
                   <div className="flex items-center justify-between p-3 border-b border-gray-200 bg-white">
-                    {!sidebarCollapsed && (
-                      <h3 className="text-sm font-semibold text-gray-700">Inspections</h3>
-                    )}
-                    <button
-                      onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                      className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
-                      title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                    >
-                      {sidebarCollapsed ? (
-                        <ChevronDoubleRightIcon className="w-4 h-4 text-gray-600" />
-                      ) : (
-                        <ChevronDoubleLeftIcon className="w-4 h-4 text-gray-600" />
-                      )}
-                    </button>
+                    <h3 className="text-sm font-semibold text-gray-700">Inspections</h3>
                   </div>
 
                   {/* Inspection List */}
                   <div className="flex-1 overflow-y-auto">
 
-                    {loading ? (
-                      <div className="flex items-center justify-center py-8">
-                        <ArrowPathIcon className="w-5 h-5 animate-spin text-gray-400" />
+                    {loading && inspections.length === 0 ? (
+                      /* Skeleton loader for inspections */
+                      <div className="p-3 space-y-2">
+                        {[1, 2].map((i) => (
+                          <div key={i} className="animate-pulse">
+                            <div className="flex items-center gap-3 px-3 py-2.5">
+                              <div className="w-5 h-5 bg-gray-300 rounded-full"></div>
+                              <div className="flex-1 space-y-2">
+                                <div className="h-4 bg-gray-300 rounded w-3/4"></div>
+                                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ) : inspections.length === 0 ? (
+                    ) : inspections.length === 0 && !loading ? (
                       <div className="flex flex-col items-center justify-center py-8 px-4">
                         <BeakerIcon className="w-8 h-8 mb-2 text-gray-400" />
-                        {!sidebarCollapsed && (
-                          <p className="text-xs text-gray-500 text-center">No inspections available</p>
-                        )}
+                        <p className="text-xs text-gray-500 text-center">No inspections available</p>
                       </div>
                     ) : (
                       <div className="space-y-1">
@@ -265,16 +279,13 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                           >
                             <button
                               onClick={() => {
-                                if (inspection.status === 'completed') {
-                                  handleViewResult(inspection.type);
-                                }
+                                handleViewResult(inspection.type);
                               }}
                               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md transition-all ${
                                 selectedInspection === inspection.type
                                   ? 'bg-blue-600 text-white shadow-md'
                                   : 'hover:bg-white hover:shadow-sm text-gray-700'
                               }`}
-                              title={sidebarCollapsed ? inspection.name : undefined}
                             >
                               {/* Status Icon */}
                               <div className="flex-shrink-0">
@@ -297,32 +308,31 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                                 )}
                               </div>
 
-                              {/* Text Content - Hidden when collapsed */}
-                              {!sidebarCollapsed && (
-                                <div className="flex-1 text-left">
-                                  <p className={`font-medium text-sm ${
-                                    selectedInspection === inspection.type ? 'text-white' : 'text-gray-900'
-                                  }`}>
-                                    {inspection.name}
-                                  </p>
-                                  <p className={`text-xs mt-0.5 ${
-                                    selectedInspection === inspection.type ? 'text-blue-100' : 'text-gray-500'
-                                  }`}>
-                                    {inspection.description}
-                                  </p>
-                                </div>
-                              )}
+                              {/* Text Content */}
+                              <div className="flex-1 text-left">
+                                <p className={`font-medium text-sm ${
+                                  selectedInspection === inspection.type ? 'text-white' : 'text-gray-900'
+                                }`}>
+                                  {inspection.name}
+                                </p>
+                                <p className={`text-xs mt-0.5 ${
+                                  selectedInspection === inspection.type ? 'text-blue-100' : 'text-gray-500'
+                                }`}>
+                                  {inspection.description}
+                                </p>
+                              </div>
 
                             </button>
 
-                            {/* Action Buttons - Show on hover when not collapsed */}
-                            {!sidebarCollapsed && inspection.status !== 'running' && (
+                            {/* Action Buttons - Show on hover */}
+                            {inspection.status !== 'running' && (
                               <div className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
                                 {inspection.status === 'idle' && (
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleCompute(inspection.type);
+                                      setSelectedInspection(inspection.type);
                                     }}
                                     className="p-1 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
                                     title="Run inspection"
@@ -358,7 +368,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                             )}
 
                             {/* Progress bar for running inspections */}
-                            {inspection.status === 'running' && inspection.progress !== undefined && !sidebarCollapsed && (
+                            {inspection.status === 'running' && inspection.progress !== undefined && (
                               <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-200 rounded-b-md overflow-hidden">
                                 <motion.div
                                   initial={{ width: 0 }}
@@ -372,7 +382,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                       </div>
                     )}
                   </div>
-                </motion.div>
+                </div>
 
                 {/* Main Content - Inspection Results */}
                 <div className="flex-1 overflow-y-auto bg-white">
@@ -383,11 +393,60 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                       <p className="text-lg font-medium text-gray-600">Select an Inspection</p>
                       <p className="text-sm text-gray-500 mt-1">Choose an inspection from the sidebar to view results</p>
                     </div>
-                  ) : !inspectionResult ? (
-                    /* Loading State */
+                  ) : loadingResult ? (
+                    /* Loading State - Show loading animation while fetching results */
                     <div className="h-full flex flex-col items-center justify-center">
-                      <ArrowPathIcon className="w-8 h-8 animate-spin text-gray-400 mb-3" />
-                      <p className="text-gray-600">Loading inspection results...</p>
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                      >
+                        <ArrowPathIcon className="w-8 h-8 text-blue-500 mb-3" />
+                      </motion.div>
+                      <p className="text-gray-600 font-medium">Loading inspection results...</p>
+                      <p className="text-sm text-gray-500 mt-1">This may take a moment</p>
+                    </div>
+                  ) : !inspectionResult ? (
+                    /* No Results State - Show compute option */
+                    <div className="h-full flex flex-col">
+                      {/* Header with inspection info */}
+                      <div className="p-6 border-b">
+                        <h3 className="text-2xl font-bold text-gray-900">
+                          {inspections.find(i => i.type === selectedInspection)?.name}
+                        </h3>
+                        <p className="text-sm text-gray-600 mt-1">
+                          {inspections.find(i => i.type === selectedInspection)?.description}
+                        </p>
+                      </div>
+
+                      {/* Centered content with compute button */}
+                      <div className="flex-1 flex flex-col items-center justify-center p-6">
+                        <BeakerIcon className="w-20 h-20 text-gray-300 mb-6" />
+                        <h4 className="text-xl font-semibold text-gray-700 mb-2">No Analysis Results Yet</h4>
+                        <p className="text-sm text-gray-500 mb-6 text-center max-w-md">
+                          This inspection hasn&apos;t been run yet. Click the button below to start the analysis.
+                        </p>
+
+                        {inspections.find(i => i.type === selectedInspection)?.status === 'running' ? (
+                          <div className="flex flex-col items-center">
+                            <motion.div
+                              animate={{ rotate: 360 }}
+                              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                            >
+                              <ArrowPathIcon className="w-8 h-8 text-blue-500 mb-3" />
+                            </motion.div>
+                            <p className="text-sm font-medium text-blue-600">Analysis in progress...</p>
+                            <p className="text-xs text-gray-500 mt-1">This may take a few moments</p>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => handleCompute(selectedInspection!)}
+                            className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                          >
+                            <PlayIcon className="w-5 h-5" />
+                            Run Analysis
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     /* Inspection Results Display */
@@ -457,6 +516,13 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                                 Visualization Results
                               </label>
                               <FirstFrameVarianceDisplay data={inspectionResult.data as unknown as FirstFrameVarianceData} />
+                            </div>
+                          ) : selectedInspection === 'performance_analysis' && inspectionResult.data && 'models' in inspectionResult.data ? (
+                            <div>
+                              <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">
+                                Performance Analysis Results
+                              </label>
+                              <PerformanceAnalysisDisplay data={inspectionResult.data as unknown as PerformanceAnalysisData} />
                             </div>
                           ) : (
                             /* Generic Results Data - Collapsible */

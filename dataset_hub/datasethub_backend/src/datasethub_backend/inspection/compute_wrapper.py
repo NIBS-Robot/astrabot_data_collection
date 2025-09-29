@@ -47,9 +47,48 @@ def run_first_frame_variance(
         loop.close()
 
 
+def run_performance_analysis(
+    dataset_path: str,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """
+    Wrapper to run performance_analysis computation in a separate process.
+
+    Returns:
+        Tuple of (result_data, progress_updates)
+    """
+    # Import here to avoid circular imports and ensure fresh import in process
+    from .performance_analysis import compute_performance_analysis
+
+    # Track progress updates for reporting
+    progress_updates = []
+
+    def update_progress(progress: float, message: str = ""):
+        progress_updates.append({"progress": progress, "message": message})
+
+    # Run the async function in a new event loop
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
+    try:
+        result = loop.run_until_complete(
+            compute_performance_analysis(dataset_path, update_progress)
+        )
+
+        # Extract episodes processed for metadata
+        episodes_processed = result.get("summary", {}).get("total_episodes", 0)
+
+        return result, {
+            "episodes_processed": episodes_processed,
+            "progress_updates": progress_updates,
+        }
+    finally:
+        loop.close()
+
+
 # Registry of inspection handlers that can run in processes
 PROCESS_HANDLERS = {
     "first_frame_variance": run_first_frame_variance,
+    "performance_analysis": run_performance_analysis,
 }
 
 

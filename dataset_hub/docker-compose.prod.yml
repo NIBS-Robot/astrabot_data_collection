@@ -1,11 +1,11 @@
-version: '3.8'
+version: "3.8"
 
 services:
   backend:
     image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/backend:${BACKEND_TAG:-latest}
     container_name: datasethub-backend
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     environment:
       # Vault Configuration
       VAULT_URL: ${VAULT_URL}
@@ -32,12 +32,14 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    networks:
+      - app_internal
 
   frontend:
     image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/frontend:${FRONTEND_TAG:-latest}
     container_name: datasethub-frontend
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     environment:
       NODE_ENV: production
     depends_on:
@@ -48,7 +50,36 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    networks:
+      - app_internal
+
+  caddy:
+    image: caddy:2
+    container_name: datasethub-caddy
+    depends_on:
+      - backend
+      - frontend
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - app_internal
+      - public_gateway
 
 volumes:
   backend-data:
     driver: local
+
+networks:
+  app_internal:
+    driver: bridge
+    internal: true
+  public_gateway:
+    driver: bridge
