@@ -358,19 +358,13 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
 
     async def _handle_action_r(self, data_name: str, data: dict):
         """Handle right arm action."""
-        new_is_valid = data.get("Axis_HandTrigger_R", 0.0) >= 0.5 and data.get(
-            "isSafe_R", False
-        )
-        self.is_valid["Action_R"] = new_is_valid
-        self.send_output(
-            data_name,
-            pa.array(data[data_name]),
-            metadata={
-                "is_valid": self.is_valid["Action_R"],
-                "is_relative": True,
-                "is_valid_action": True,
-            },
-        )
+        self.is_valid["Action_R"] = data.get(
+            "Axis_HandTrigger_R", 0.0
+        ) >= 0.5 and data.get("isSafe_R", False)
+        if self.is_valid["Action_R"]:
+            self.set_output(self.outputs.Action_R, np.array(data[data_name]))
+        else:
+            self.set_output(self.outputs.Action_R, np.array([0.0]))
 
     async def _handle_action_l(self, data_name: str, data: dict):
         """Handle left arm action."""
@@ -384,15 +378,10 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
 
     async def _handle_action_head(self, data_name: str, data: dict):
         """Handle head action."""
-        self.send_output(
-            data_name,
-            pa.array(data[data_name]),
-            metadata={
-                "is_valid": self.is_valid["Action_Head"],
-                "is_relative": True,
-                "is_valid_action": True,
-            },
-        )
+        if self.is_valid["Action_Head"]:
+            self.set_output(self.outputs.Action_Head, np.array(data[data_name]))
+        else:
+            self.set_output(self.outputs.Action_Head, np.array([0.0]))
 
     async def _handle_js_dpad(self, data: dict, data_name: str):
         """Handle joystick dpad events."""
@@ -469,9 +458,50 @@ class TeleopLivekitFlow(Flow[TeleopLivekitInput, TeleopLivekitOutput]):
                 self.outputs, topic, None
             )
             if field:
-                self.set_output(field, data)
+                # Convert data to match field's expected type
+                converted_data = self._convert_data_to_field_type(data, field.type)
+                self.set_output(field, converted_data)
         except AttributeError:
             self.logger.warning(f"Output field not found: {parsed_topic}")
+
+    def _convert_data_to_field_type(self, data, expected_type):
+        """Convert data to match the expected field type."""
+        # Handle PyArrow arrays first
+        if hasattr(data, "to_numpy"):
+            data = data.to_numpy(zero_copy_only=False)
+        elif hasattr(data, "as_py"):
+            data = data.as_py()
+
+        # Convert based on expected type
+        if expected_type == np.ndarray:
+            if isinstance(data, (list, tuple)):
+                return np.array(data)
+            elif isinstance(data, np.ndarray):
+                return data
+            else:
+                # Single value to array
+                return np.array([data])
+        elif expected_type == bool:
+            if isinstance(data, (list, tuple)) and len(data) == 1:
+                return bool(data[0])
+            else:
+                return bool(data)
+        elif expected_type == float:
+            if isinstance(data, (list, tuple)) and len(data) == 1:
+                return float(data[0])
+            else:
+                return float(data)
+        elif expected_type == int:
+            if isinstance(data, (list, tuple)) and len(data) == 1:
+                return int(data[0])
+            else:
+                return int(data)
+        else:
+            # For other types, try to extract single values from lists
+            if isinstance(data, (list, tuple)) and len(data) == 1:
+                return data[0]
+            else:
+                return data
 
     def process_raw_data(self, raw_data: str):
         """Process raw VR data and add to frame queue."""

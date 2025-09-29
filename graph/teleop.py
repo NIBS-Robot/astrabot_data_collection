@@ -37,7 +37,7 @@ def run(
         help="LiveKit server IP address",
     ),
     xarm_ip: str = typer.Option(
-        "192.168.10.238",
+        "192.168.10.239",
         "--xarm-ip",
         "-x",
         help="XArm IP address",
@@ -62,10 +62,12 @@ def run(
 
     robotd_flow.subscribe(teleop_flow, {"teleop_raw_data": "teleop_test-robotd"})
 
-    teleop_flow.O.Action_L >> robot_flow.I.action
-    teleop_flow.O.Button_Y >> robot_flow.I.reset
+    teleop_flow.O.Action_R >> robot_flow.I.action
+    teleop_flow.O.Button_B >> robot_flow.I.reset
 
-    manager = ExecutionManager(teleop_flow, dataflow_name="teleop_robotd")
+    all_flows = [teleop_flow, robotd_flow.get_flow(), robot_flow]
+
+    manager = ExecutionManager(all_flows, dataflow_name="teleop_robotd")
     manager.execute()
 
 
