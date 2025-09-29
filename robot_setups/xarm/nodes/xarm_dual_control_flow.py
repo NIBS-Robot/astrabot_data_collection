@@ -67,9 +67,8 @@ class XArmDualControlFlow(Flow[XArmDualControlInput, XArmDualControlOutput]):
             case self.inputs.action:
                 self._handle_action()
             case self.inputs.reset:
-                pass
                 # TODO: implement this
-                # self.robot.reset()
+                self.robot.reset()
 
     def _handle_tick(self):
         """Handle tick event to update the state of the robot."""
