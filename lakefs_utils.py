@@ -542,36 +542,3 @@ def get_or_create_branch(repository: str, branch: str, source_reference: str = "
     """Get existing branch or create new one if it doesn't exist."""
     manager = get_lakefs_manager()
     return manager.get_or_create_branch(repository, branch, source_reference, create_branch)
-
-
-def upload_episode_files(files_to_upload: List[Path], folders_to_upload: List[Path],
-                        lakefs_info: Dict[str, Any], local_root: Path) -> int:
-    """
-    Upload episode files to LakeFS using the provided LakeFS info.
-    
-    Args:
-        files_to_upload: List of files to upload
-        folders_to_upload: List of folders to upload (all files in these folders)
-        lakefs_info: LakeFS information dictionary
-        local_root: Local root directory
-        
-    Returns:
-        Number of files uploaded successfully
-    """
-    manager = get_lakefs_manager()
-    
-    # Collect all files from folders
-    all_files = list(files_to_upload)
-    for folder_path in folders_to_upload:
-        if folder_path.exists():
-            for file_path in folder_path.rglob("*"):
-                if file_path.is_file():
-                    all_files.append(file_path)
-    
-    return manager.upload_files(
-        all_files,
-        lakefs_info['repository'],
-        lakefs_info['branch'], 
-        lakefs_info['remote_path'],
-        local_root
-    )
