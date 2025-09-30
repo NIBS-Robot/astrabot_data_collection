@@ -38,7 +38,7 @@ class ApiClient {
   }
 
   async listRepositories(): Promise<RepoListResponse> {
-    const url = new URL('/api/v1/repos/list', this.baseUrl);
+    const url = new URL('api/v1/repos/list', this.baseUrl);
     const response = await fetch(url.toString(), { method: 'GET', headers: this.getHeaders() });
     if (!response.ok) {
       const error: ApiError = await response.json();
@@ -48,7 +48,7 @@ class ApiClient {
   }
 
   async listDirectory(path: string, recursive: boolean = false): Promise<DirectoryListingResponse> {
-    const url = new URL(`/api/v1/files/${path}`, this.baseUrl);
+    const url = new URL(`api/v1/files/${path}`, this.baseUrl);
     url.searchParams.set('recursive', recursive.toString());
 
     const response = await fetch(url.toString());
@@ -88,7 +88,7 @@ class ApiClient {
   }
 
   async getDataset(path: string): Promise<DatasetResponse> {
-    const url = new URL(`/api/v1/dataset/${path}`, this.baseUrl);
+    const url = new URL(`api/v1/dataset/${path}`, this.baseUrl);
 
     const response = await fetch(url.toString());
 
@@ -101,7 +101,7 @@ class ApiClient {
   }
 
   async getEpisode(datasetPath: string, episodeId: string): Promise<EpisodeResponse> {
-    const url = new URL(`/api/v1/dataset/${datasetPath}/episodes/${episodeId}`, this.baseUrl);
+    const url = new URL(`api/v1/dataset/${datasetPath}/episodes/${episodeId}`, this.baseUrl);
 
     const response = await fetch(url.toString());
 
@@ -114,7 +114,7 @@ class ApiClient {
   }
 
   async getAllEpisodes(datasetPath: string): Promise<AllEpisodesResponse> {
-    const url = new URL(`/api/v1/dataset/${datasetPath}/episodes`, this.baseUrl);
+    const url = new URL(`api/v1/dataset/${datasetPath}/episodes`, this.baseUrl);
 
     const response = await fetch(url.toString());
 
@@ -127,7 +127,7 @@ class ApiClient {
   }
 
   async updateEpisode(datasetPath: string, episodeId: string, updateData: UpdateEpisodeRequest): Promise<UpdateEpisodeResponse> {
-    const url = new URL(`/api/v1/dataset/${datasetPath}/episodes/${episodeId}`, this.baseUrl);
+    const url = new URL(`api/v1/dataset/${datasetPath}/episodes/${episodeId}`, this.baseUrl);
 
     const response = await fetch(url.toString(), {
       method: 'PUT',
@@ -144,7 +144,7 @@ class ApiClient {
   }
 
   async bulkUpdateEpisodes(datasetPath: string, updateData: BulkUpdateEpisodesRequest): Promise<BulkUpdateEpisodesResponse> {
-    const url = new URL(`/api/v1/dataset/${datasetPath}/episodes/bulk`, this.baseUrl);
+    const url = new URL(`api/v1/dataset/${datasetPath}/episodes/bulk`, this.baseUrl);
 
     const response = await fetch(url.toString(), {
       method: 'PUT',
@@ -163,7 +163,7 @@ class ApiClient {
   // Authentication methods (SSO only)
 
   async getProfile(): Promise<User> {
-    const url = new URL('/api/v1/auth/profile', this.baseUrl);
+    const url = new URL('api/v1/auth/profile', this.baseUrl);
 
     const response = await fetch(url.toString(), {
       method: 'GET',
@@ -183,7 +183,7 @@ class ApiClient {
       return { valid: false };
     }
 
-    const url = new URL('/api/v1/auth/verify', this.baseUrl);
+    const url = new URL('api/v1/auth/verify', this.baseUrl);
 
     try {
       const response = await fetch(url.toString(), {
@@ -207,7 +207,7 @@ class ApiClient {
 
   // Branch management methods
   async createBranch(repo: string, request: BranchCreateRequest): Promise<BranchCreateResponse> {
-    const url = new URL('/api/v1/branches/create', this.baseUrl);
+    const url = new URL('api/v1/branches/create', this.baseUrl);
     url.searchParams.set('repo', repo);
 
     const response = await fetch(url.toString(), {
@@ -225,7 +225,7 @@ class ApiClient {
   }
 
   async listBranches(repo: string, prefix?: string): Promise<BranchListResponse> {
-    const url = new URL('/api/v1/branches/list', this.baseUrl);
+    const url = new URL('api/v1/branches/list', this.baseUrl);
     url.searchParams.set('repo', repo);
     if (prefix) {
       url.searchParams.set('prefix', prefix);
@@ -245,7 +245,7 @@ class ApiClient {
   }
 
   async getBranch(repo: string, branchName: string): Promise<BranchInfo> {
-    const url = new URL(`/api/v1/branches/${branchName}`, this.baseUrl);
+    const url = new URL(`api/v1/branches/${branchName}`, this.baseUrl);
     url.searchParams.set('repo', repo);
 
     const response = await fetch(url.toString(), {
@@ -262,7 +262,7 @@ class ApiClient {
   }
 
   async getCommitHistory(repo: string, branchName: string, datasetPath?: string, limit: number = 50): Promise<CommitHistoryResponse> {
-    const url = new URL(`/api/v1/branches/${branchName}/commits`, this.baseUrl);
+    const url = new URL(`api/v1/branches/${branchName}/commits`, this.baseUrl);
     url.searchParams.set('repo', repo);
     if (datasetPath) {
       url.searchParams.set('dataset_path', datasetPath);
@@ -283,7 +283,7 @@ class ApiClient {
   }
 
   async getCommitDetails(repo: string, branchName: string, commitId: string): Promise<CommitDetailsResponse> {
-    const url = new URL(`/api/v1/branches/${branchName}/commits/${commitId}`, this.baseUrl);
+    const url = new URL(`api/v1/branches/${branchName}/commits/${commitId}`, this.baseUrl);
     url.searchParams.set('repo', repo);
 
     const response = await fetch(url.toString(), {
@@ -301,7 +301,7 @@ class ApiClient {
 
   // Repo Inspection API methods
   async getRepoInspectionTypes(): Promise<RepoInspectionType[]> {
-    const url = new URL('/api/repo_inspection/types', this.baseUrl);
+    const url = new URL('api/repo_inspection/types', this.baseUrl);
     const response = await fetch(url.toString(), {
       method: 'GET',
       headers: this.getHeaders(),
@@ -316,7 +316,7 @@ class ApiClient {
   }
 
   async computeRepoInspection(request: RepoComputeRequest): Promise<RepoInspectionStatusResponse> {
-    const url = new URL('/api/repo_inspection/compute', this.baseUrl);
+    const url = new URL('api/repo_inspection/compute', this.baseUrl);
     const response = await fetch(url.toString(), {
       method: 'POST',
       headers: this.getHeaders(),
@@ -332,7 +332,7 @@ class ApiClient {
   }
 
   async getRepoInspectionStatus(repo: string, branch: string, inspectionType: string): Promise<RepoInspectionStatusResponse> {
-    const url = new URL('/api/repo_inspection/status', this.baseUrl);
+    const url = new URL('api/repo_inspection/status', this.baseUrl);
     url.searchParams.set('repo', repo);
     url.searchParams.set('branch', branch);
     url.searchParams.set('inspection_type', inspectionType);
@@ -351,7 +351,7 @@ class ApiClient {
   }
 
   async getRepoInspectionResult(repo: string, branch: string, inspectionType: string): Promise<RepoInspectionResultResponse> {
-    const url = new URL('/api/repo_inspection/result', this.baseUrl);
+    const url = new URL('api/repo_inspection/result', this.baseUrl);
     url.searchParams.set('repo', repo);
     url.searchParams.set('branch', branch);
     url.searchParams.set('inspection_type', inspectionType);
@@ -370,7 +370,7 @@ class ApiClient {
   }
 
   async listRepoInspections(repo: string, branch: string): Promise<RepoInspectionListItem[]> {
-    const url = new URL('/api/repo_inspection/list', this.baseUrl);
+    const url = new URL('api/repo_inspection/list', this.baseUrl);
     url.searchParams.set('repo', repo);
     url.searchParams.set('branch', branch);
 
@@ -388,7 +388,7 @@ class ApiClient {
   }
 
   async deleteRepoInspectionResult(repo: string, branch: string, inspectionType: string): Promise<{ message: string }> {
-    const url = new URL('/api/repo_inspection/result', this.baseUrl);
+    const url = new URL('api/repo_inspection/result', this.baseUrl);
     url.searchParams.set('repo', repo);
     url.searchParams.set('branch', branch);
     url.searchParams.set('inspection_type', inspectionType);
@@ -407,7 +407,7 @@ class ApiClient {
   }
 
   async getDatasetSummary(repo: string, branch: string): Promise<DatasetSummaryMeta> {
-    const url = new URL('/api/repo_inspection/dataset_summary', this.baseUrl);
+    const url = new URL('api/repo_inspection/dataset_summary', this.baseUrl);
     url.searchParams.set('repo', repo);
     url.searchParams.set('branch', branch);
 
