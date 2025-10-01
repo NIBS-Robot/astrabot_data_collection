@@ -16,6 +16,7 @@ interface FilterSortPopupProps {
   onFilterChange: (filters: FilterOptions) => void;
   onSortChange: (sortType: SortType) => void;
   availableSkills: string[];
+  availableModels: string[];
   isReviewMode: boolean;
   anchorRef?: React.RefObject<HTMLElement | null>;
 }
@@ -23,6 +24,7 @@ interface FilterSortPopupProps {
 export interface FilterOptions {
   qualities: EpisodeQuality[];
   skills: string[];
+  models: string[];
   showReviewed: boolean | null; // null = all, true = only reviewed, false = only unreviewed
 }
 
@@ -42,15 +44,18 @@ export default function FilterSortPopup({
   onFilterChange,
   onSortChange,
   availableSkills,
+  availableModels,
   isReviewMode,
   anchorRef
 }: FilterSortPopupProps) {
   const [selectedQualities, setSelectedQualities] = useState<EpisodeQuality[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [selectedModels, setSelectedModels] = useState<string[]>([]);
   const [showReviewed, setShowReviewed] = useState<boolean | null>(null);
   const [sortType, setSortType] = useState<SortType>('default');
   const [qualityFilterExpanded, setQualityFilterExpanded] = useState(true);
   const [skillFilterExpanded, setSkillFilterExpanded] = useState(true);
+  const [modelFilterExpanded, setModelFilterExpanded] = useState(true);
   const popupRef = useRef<HTMLDivElement>(null);
 
   // Apply filters whenever they change
@@ -58,9 +63,10 @@ export default function FilterSortPopup({
     onFilterChange({
       qualities: selectedQualities,
       skills: selectedSkills,
+      models: selectedModels,
       showReviewed
     });
-  }, [selectedQualities, selectedSkills, showReviewed, onFilterChange]);
+  }, [selectedQualities, selectedSkills, selectedModels, showReviewed, onFilterChange]);
 
   // Apply sort whenever it changes
   useEffect(() => {
@@ -99,14 +105,23 @@ export default function FilterSortPopup({
     );
   };
 
+  const toggleModel = (model: string) => {
+    setSelectedModels(prev =>
+      prev.includes(model)
+        ? prev.filter(m => m !== model)
+        : [...prev, model]
+    );
+  };
+
   const clearAllFilters = () => {
     setSelectedQualities([]);
     setSelectedSkills([]);
+    setSelectedModels([]);
     setShowReviewed(null);
     setSortType('default');
   };
 
-  const hasActiveFilters = selectedQualities.length > 0 || selectedSkills.length > 0 || showReviewed !== null || sortType !== 'default';
+  const hasActiveFilters = selectedQualities.length > 0 || selectedSkills.length > 0 || selectedModels.length > 0 || showReviewed !== null || sortType !== 'default';
 
   // Calculate popup position
   const getPopupStyle = () => {
@@ -357,6 +372,74 @@ export default function FilterSortPopup({
                 </div>
               )}
 
+              {/* Model Filter */}
+              {availableModels.length > 0 && (
+                <div className="space-y-2 mt-4">
+                  <motion.button
+                    whileHover={{ backgroundColor: 'rgba(0,0,0,0.02)' }}
+                    onClick={() => setModelFilterExpanded(!modelFilterExpanded)}
+                    className="flex items-center justify-between w-full text-left p-1 -m-1 rounded"
+                  >
+                    <div className="flex items-center gap-2">
+                      <motion.div
+                        animate={{ rotate: modelFilterExpanded ? 0 : -90 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <ChevronDownIcon className="w-4 h-4 text-gray-500" />
+                      </motion.div>
+                      <span className="text-sm font-medium text-gray-700">Models</span>
+                      <AnimatePresence>
+                        {selectedModels.length > 0 && (
+                          <motion.span
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            exit={{ scale: 0 }}
+                            className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full"
+                          >
+                            {selectedModels.length}
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </motion.button>
+
+                  <AnimatePresence>
+                    {modelFilterExpanded && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="space-y-1 ml-6 max-h-48 overflow-y-auto py-1">
+                          {availableModels.map((model, index) => (
+                            <motion.label
+                              key={model}
+                              initial={{ opacity: 0, x: -10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: Math.min(index * 0.03, 0.3) }}
+                              whileHover={{ x: 2 }}
+                              className="flex items-center gap-2 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedModels.includes(model)}
+                                onChange={() => toggleModel(model)}
+                                className="rounded text-blue-600"
+                              />
+                              <span className="text-xs text-gray-600 truncate" title={model}>
+                                {model || 'Unspecified'}
+                              </span>
+                            </motion.label>
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+
               {/* Review Status Filter */}
               <div className="space-y-2 mt-4">
                 <div className="flex items-center gap-2">
@@ -450,6 +533,25 @@ export default function FilterSortPopup({
                           whileHover={{ scale: 1.2 }}
                           whileTap={{ scale: 0.9 }}
                           onClick={() => toggleSkill(skill)}
+                        >
+                          <XMarkIcon className="w-3 h-3" />
+                        </motion.button>
+                      </motion.span>
+                    ))}
+                    {selectedModels.map(model => (
+                      <motion.span
+                        key={model}
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        exit={{ scale: 0 }}
+                        whileHover={{ scale: 1.05 }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-xs"
+                      >
+                        {(model || 'Unspecified').length > 20 ? `${(model || 'Unspecified').substring(0, 20)}...` : (model || 'Unspecified')}
+                        <motion.button
+                          whileHover={{ scale: 1.2 }}
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => toggleModel(model)}
                         >
                           <XMarkIcon className="w-3 h-3" />
                         </motion.button>

@@ -3,10 +3,12 @@
 from fastapi import APIRouter, Query, HTTPException
 from typing import Optional, List
 from pydantic import BaseModel
+from urllib.parse import unquote
 
 from .job_manager import job_manager, JobStatus
 from .storage import InspectionStorage
 from .first_frame_variance import compute_first_frame_variance
+from .performance_analysis import compute_performance_analysis
 
 
 router = APIRouter(prefix="/api/inspection", tags=["inspection"])
@@ -60,10 +62,16 @@ INSPECTION_TYPES = [
         name="First Frame Variance",
         description="Analyze visual consistency across episode starts for each camera view",
     ),
+    InspectionType(
+        type="performance_analysis",
+        name="Performance Analysis",
+        description="Analyze episode and skill execution quality grouped by model name",
+    ),
 ]
 
-# Register the first frame variance handler
+# Register inspection handlers
 job_manager.register_inspection("first_frame_variance", compute_first_frame_variance)
+job_manager.register_inspection("performance_analysis", compute_performance_analysis)
 
 
 @router.post("/compute")
@@ -77,9 +85,12 @@ async def compute_inspection(request: ComputeRequest):
             detail=f"Invalid inspection type: {request.inspection_type}",
         )
 
+    # Decode the dataset path to handle URL-encoded characters
+    decoded_path = unquote(request.dataset_path)
+
     # Start or get inspection status
     result = job_manager.start_inspection(
-        dataset_path=request.dataset_path,
+        dataset_path=decoded_path,
         inspection_type=request.inspection_type,
         force=request.force_recompute,
     )
@@ -93,11 +104,14 @@ async def get_inspection_status(
     inspection_type: str = Query(..., description="Inspection type"),
 ) -> InspectionStatusResponse:
     """Get status of an inspection job."""
-    job_info = job_manager.get_job_info(dataset_path, inspection_type)
+    # Decode the dataset path to handle URL-encoded characters
+    decoded_path = unquote(dataset_path)
+
+    job_info = job_manager.get_job_info(decoded_path, inspection_type)
 
     if not job_info:
         # Check if there's a cached result
-        cached_result = await storage.get_result(dataset_path, inspection_type)
+        cached_result = await storage.get_result(decoded_path, inspection_type)
         if cached_result:
             return InspectionStatusResponse(
                 status="completed",
@@ -127,13 +141,16 @@ async def get_inspection_result(
     inspection_type: str = Query(..., description="Inspection type"),
 ):
     """Get result of completed inspection."""
+    # Decode the dataset path to handle URL-encoded characters
+    decoded_path = unquote(dataset_path)
+
     # First check if job has result in memory
-    job_info = job_manager.get_job_info(dataset_path, inspection_type)
+    job_info = job_manager.get_job_info(decoded_path, inspection_type)
 
     if job_info and job_info.status == JobStatus.COMPLETED and job_info.result:
         # Save to storage if not already saved
         await storage.save_result(
-            dataset_path=dataset_path,
+            dataset_path=decoded_path,
             inspection_type=inspection_type,
             result=job_info.result,
             computation_time=job_info.elapsed_seconds,
@@ -165,7 +182,7 @@ async def get_inspection_result(
         }
 
     # Check storage for cached result
-    cached_result = await storage.get_result(dataset_path, inspection_type)
+    cached_result = await storage.get_result(decoded_path, inspection_type)
     if cached_result:
         return cached_result
 
@@ -179,11 +196,14 @@ async def list_inspections(
     dataset_path: str = Query(..., description="Dataset path"),
 ) -> List[InspectionListItem]:
     """List all available inspections for a dataset with their status."""
+    # Decode the dataset path to handle URL-encoded characters
+    decoded_path = unquote(dataset_path)
+
     items = []
 
     for inspection_type in INSPECTION_TYPES:
         # Check job status
-        job_info = job_manager.get_job_info(dataset_path, inspection_type.type)
+        job_info = job_manager.get_job_info(decoded_path, inspection_type.type)
 
         if job_info:
             status = job_info.status.value
@@ -195,7 +215,7 @@ async def list_inspections(
             )
         else:
             # Check for cached result
-            cached_result = await storage.get_result(dataset_path, inspection_type.type)
+            cached_result = await storage.get_result(decoded_path, inspection_type.type)
             if cached_result:
                 status = "completed"
                 progress = None

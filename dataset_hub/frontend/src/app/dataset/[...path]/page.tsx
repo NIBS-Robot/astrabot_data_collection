@@ -58,6 +58,7 @@ export default function DatasetPage() {
   const [modifiedEndFrame, setModifiedEndFrame] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoRefs, setVideoRefs] = useState<Record<string, React.RefObject<NextVideoPlayerRef | null>>>({});
+  const [videoUrls, setVideoUrls] = useState<Record<string, string>>({});
   const [playbackRate, setPlaybackRate] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('dataset-playback-rate');
@@ -72,6 +73,7 @@ export default function DatasetPage() {
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     qualities: [],
     skills: [],
+    models: [],
     showReviewed: null
   });
   const [sortType, setSortType] = useState<SortType>('default');
@@ -544,15 +546,30 @@ export default function DatasetPage() {
         [episodeId]: response
       }));
 
-      // Create new video refs for this episode's videos
+      // Create new video refs for this episode's videos and fetch presigned URLs
       if (response.exists && response.episode_info?.videos_path) {
         const newVideoRefs: Record<string, React.RefObject<NextVideoPlayerRef | null>> = {};
-        Object.keys(response.episode_info.videos_path).forEach(key => {
+        const newVideoUrls: Record<string, string> = {};
+
+        // Fetch presigned URLs for all videos in parallel
+        const videoPromises = Object.entries(response.episode_info.videos_path).map(async ([key, path]) => {
           newVideoRefs[key] = createRef<NextVideoPlayerRef | null>();
+          try {
+            const url = await apiClient.getFileStreamUrlWithDataset(datasetPath || '', path);
+            newVideoUrls[key] = url;
+          } catch (err) {
+            console.error(`Failed to fetch video URL for ${key}:`, err);
+            // Fallback to direct stream URL
+            newVideoUrls[key] = apiClient.getDirectStreamUrl(`${datasetPath}/${path}`);
+          }
         });
+
+        await Promise.all(videoPromises);
         setVideoRefs(newVideoRefs);
+        setVideoUrls(newVideoUrls);
       } else {
         setVideoRefs({});
+        setVideoUrls({});
       }
 
       // Extract frame information from episode metadata
@@ -679,8 +696,9 @@ export default function DatasetPage() {
     }
   };
 
-  const getVideoUrl = (path: string) => {
-    return apiClient.getFileStreamUrlWithDataset(datasetPath, path);
+  const getVideoUrl = (key: string) => {
+    // Return presigned URL from state
+    return videoUrls[key] || '';
   };
 
   // Update currentFrame based on video playback
@@ -740,6 +758,22 @@ export default function DatasetPage() {
     return Array.from(skills).sort();
   }, [allEpisodesData]);
 
+  // Extract unique models from all episodes
+  const availableModels = useCallback(() => {
+    const models = new Set<string>();
+    allEpisodesData.forEach(episode => {
+      // Add empty string for episodes without model_name (will show as "Unspecified")
+      const modelName = episode.model_name || '';
+      models.add(modelName);
+    });
+    return Array.from(models).sort((a, b) => {
+      // Sort with empty string (unspecified) first
+      if (a === '' && b !== '') return -1;
+      if (a !== '' && b === '') return 1;
+      return a.localeCompare(b);
+    });
+  }, [allEpisodesData]);
+
   // Filter and sort episodes
   useEffect(() => {
     let filtered = [...episodeList];
@@ -764,6 +798,15 @@ export default function DatasetPage() {
           );
         }
         return false;
+      });
+    }
+
+    // Apply model filter
+    if (filterOptions.models && filterOptions.models.length > 0) {
+      filtered = filtered.filter(episodeId => {
+        const episodeData = getCurrentEpisodeData(episodeId.toString());
+        const modelName = episodeData?.model_name || '';
+        return filterOptions.models.includes(modelName);
       });
     }
 
@@ -1132,7 +1175,7 @@ export default function DatasetPage() {
                       <p>No episodes match the current filters</p>
                       <button
                         onClick={() => {
-                          setFilterOptions({ qualities: [], skills: [], showReviewed: null });
+                          setFilterOptions({ qualities: [], skills: [], models: [], showReviewed: null });
                           setSortType('default');
                         }}
                         className="mt-2 text-blue-600 hover:text-blue-800 text-xs"
@@ -1593,7 +1636,7 @@ export default function DatasetPage() {
                                   <div className="flex items-center justify-between mb-2">
                                     <span className="font-medium text-gray-700 text-xs truncate">{key}</span>
                                     <a
-                                      href={getVideoUrl(path)}
+                                      href={getVideoUrl(key)}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="text-blue-600 hover:text-blue-800 text-xs ml-1"
@@ -1604,7 +1647,7 @@ export default function DatasetPage() {
                                   <div className="relative w-full">
                                     <NextVideoPlayer
                                       ref={videoRefs[key]}
-                                      src={getVideoUrl(path)}
+                                      src={getVideoUrl(key)}
                                       className="w-full h-auto rounded"
                                       onLoadedData={(video) => {
                                         if (video.duration > 0 && totalFrames > 0) {
@@ -1749,6 +1792,7 @@ export default function DatasetPage() {
         onFilterChange={setFilterOptions}
         onSortChange={setSortType}
         availableSkills={availableSkills()}
+        availableModels={availableModels()}
         isReviewMode={isReviewMode}
         anchorRef={filterButtonRef}
       />
