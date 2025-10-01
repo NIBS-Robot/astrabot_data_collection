@@ -47,7 +47,7 @@ class RepoInspectionStorage:
             result_path = f"{inspect_prefix}/result.json"
             result_content = json.dumps(result, indent=2, default=str)
             result_bytes = io.BytesIO(result_content.encode("utf-8"))
-            self.storage.upload_fileobj(
+            await self.storage.upload_fileobj(
                 result_bytes, result_path, content_type="application/json"
             )
 
@@ -55,7 +55,7 @@ class RepoInspectionStorage:
             metadata_path = f"{inspect_prefix}/metadata.json"
             metadata_content = json.dumps(metadata, indent=2)
             metadata_bytes = io.BytesIO(metadata_content.encode("utf-8"))
-            self.storage.upload_fileobj(
+            await self.storage.upload_fileobj(
                 metadata_bytes, metadata_path, content_type="application/json"
             )
 
@@ -77,16 +77,16 @@ class RepoInspectionStorage:
 
             # Load result
             result_path = f"{inspect_prefix}/result.json"
-            if not self.storage.object_exists(result_path):
+            if not await self.storage.object_exists(result_path):
                 return None
 
-            result_content = self.storage.read_file_content(result_path)
+            result_content = await self.storage.read_file_content(result_path)
             result = json.loads(result_content)
 
             # Load metadata
             metadata_path = f"{inspect_prefix}/metadata.json"
-            if self.storage.object_exists(metadata_path):
-                metadata_content = self.storage.read_file_content(metadata_path)
+            if await self.storage.object_exists(metadata_path):
+                metadata_content = await self.storage.read_file_content(metadata_path)
                 metadata = json.loads(metadata_content)
             else:
                 # Fallback metadata if not available
@@ -112,12 +112,12 @@ class RepoInspectionStorage:
             inspect_prefix = f"{repo}/{branch}/_inspect_repo/{inspection_type}"
 
             # List all objects with this prefix
-            objects = self.storage.list_objects(inspect_prefix, recursive=True)
+            objects = await self.storage.list_objects(inspect_prefix, recursive=True)
 
             # Delete all objects
             for obj in objects:
                 if obj.is_file:
-                    self.storage.delete_object(obj.path)
+                    await self.storage.delete_object(obj.path)
 
             logger.info(
                 f"Deleted repo inspection result for {repo}/{branch}:{inspection_type}"
@@ -134,7 +134,7 @@ class RepoInspectionStorage:
             inspect_prefix = f"{repo}/{branch}/_inspect_repo"
 
             # List all inspection type directories
-            objects = self.storage.list_objects(inspect_prefix, recursive=False)
+            objects = await self.storage.list_objects(inspect_prefix, recursive=False)
 
             inspection_types = []
             for obj in objects:

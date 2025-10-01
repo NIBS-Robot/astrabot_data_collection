@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import mimetypes
 import io
-import threading
+import asyncio
 from datetime import datetime
 import logging
 from typing import Dict, Optional, Tuple
@@ -77,14 +77,21 @@ async def get_episode_status(path: str, episode_id: str):
             for video_key in video_keys
         }
 
-        episodes_meta_stream = storage.get_file_stream(
+        # Optimized: read entire episodes file once and index directly
+        episodes_meta_content = await storage.read_file_content(
             f"{clean_path}/meta/episodes.jsonl"
         )
-        # skip the first n lines
-        for i in range(int(episode_id)):
-            _ = episodes_meta_stream.readline()
+        if isinstance(episodes_meta_content, bytes):
+            episodes_meta_content = episodes_meta_content.decode("utf-8")
 
-        episode_meta = json.loads(episodes_meta_stream.readline())
+        episode_lines = episodes_meta_content.rstrip("\n").split("\n")
+        ep_index = int(episode_id)
+        if ep_index < 0 or ep_index >= len(episode_lines):
+            raise ValueError(
+                f"Episode index {ep_index} out of range (total {len(episode_lines)})"
+            )
+
+        episode_meta = json.loads(episode_lines[ep_index])
 
         return EpisodeResponse(
             episode_id=episode_id,
@@ -108,7 +115,7 @@ async def get_episode_status(path: str, episode_id: str):
 
 
 @dataset_router.get("/dataset/{path:path}/episodes", response_model=AllEpisodesResponse)
-async def get_all_episodes(path: str):
+def get_all_episodes(path: str):
     """
     Get all episode metadata for a specific dataset.
 
@@ -122,7 +129,7 @@ async def get_all_episodes(path: str):
         clean_path = path.strip("/")
 
         # First verify the dataset exists
-        dataset: DatasetResponse = await get_dataset(clean_path)
+        dataset: DatasetResponse = asyncio.run(get_dataset(clean_path))
         if not dataset.exists:
             return AllEpisodesResponse(
                 dataset_path=path,
@@ -133,8 +140,8 @@ async def get_all_episodes(path: str):
 
         # Read the episodes.jsonl file
         try:
-            episodes_content = storage.read_file_content(
-                f"{clean_path}/meta/episodes.jsonl"
+            episodes_content = asyncio.run(
+                storage.read_file_content(f"{clean_path}/meta/episodes.jsonl")
             )
             if isinstance(episodes_content, bytes):
                 episodes_content = episodes_content.decode("utf-8")
@@ -181,16 +188,16 @@ async def get_all_episodes(path: str):
         )
 
 
-# Create a lock dictionary for dataset-level locking
-dataset_locks: Dict[str, threading.Lock] = {}
-lock_manager = threading.Lock()
+# Create a lock dictionary for dataset-level locking (async version)
+dataset_locks: Dict[str, asyncio.Lock] = {}
+lock_manager = asyncio.Lock()
 
 
-def get_dataset_lock(dataset_path: str) -> threading.Lock:
+async def get_dataset_lock(dataset_path: str) -> asyncio.Lock:
     """Get or create a lock for a specific dataset"""
-    with lock_manager:
+    async with lock_manager:
         if dataset_path not in dataset_locks:
-            dataset_locks[dataset_path] = threading.Lock()
+            dataset_locks[dataset_path] = asyncio.Lock()
         return dataset_locks[dataset_path]
 
 
@@ -205,15 +212,15 @@ async def bulk_update_episodes(path: str, update_request: BulkUpdateEpisodesRequ
     reviewer and review timestamp fields.
     """
     clean_path = path.strip("/")
-    dataset_lock = get_dataset_lock(clean_path)
+    dataset_lock = await get_dataset_lock(clean_path)
 
     try:
         # Acquire lock for this dataset
-        with dataset_lock:
+        async with dataset_lock:
             storage = get_storage()
 
             # Read current episodes.jsonl
-            episodes_content = storage.read_file_content(
+            episodes_content = await storage.read_file_content(
                 f"{clean_path}/meta/episodes.jsonl"
             )
             if isinstance(episodes_content, bytes):
@@ -257,7 +264,7 @@ async def bulk_update_episodes(path: str, update_request: BulkUpdateEpisodesRequ
             )
 
             # Upload to S3
-            storage.upload_fileobj(
+            await storage.upload_fileobj(
                 io.BytesIO(new_content.encode("utf-8")),
                 f"{clean_path}/meta/episodes.jsonl",
             )
@@ -332,7 +339,7 @@ async def update_episode_metadata(
         storage = get_storage()
         clean_path = path.strip("/")
         episode_id: int = int(episode_id)
-        episode_meta_str = storage.read_file_content(
+        episode_meta_str = await storage.read_file_content(
             f"{clean_path}/meta/episodes.jsonl"
         )
         if isinstance(episode_meta_str, bytes):
@@ -344,7 +351,7 @@ async def update_episode_metadata(
         episode_meta_list[episode_id] = json.dumps(episode_meta)
         episode_meta_str = "\n".join(episode_meta_list)
         # TODO Remove after fully tested
-        # storage.upload_fileobj(io.BytesIO(episode_meta_str.encode("utf-8")), f"{clean_path}/meta/episodes.jsonl")
+        # await storage.upload_fileobj(io.BytesIO(episode_meta_str.encode("utf-8")), f"{clean_path}/meta/episodes.jsonl")
         return UpdateEpisodeResponse(
             episode_id=str(episode_id),
             dataset_path=path,
@@ -374,7 +381,7 @@ async def get_dataset(path: str) -> DatasetResponse:
         clean_path = path.strip("/")
 
         # Check if this is a dataset path (contains meta/info.json)
-        is_dataset = storage.is_dataset_path(clean_path)
+        is_dataset = await storage.is_dataset_path(clean_path)
 
         if not is_dataset:
             return DatasetResponse(
@@ -382,17 +389,32 @@ async def get_dataset(path: str) -> DatasetResponse:
             )
 
         info_key = f"{clean_path}/meta/info.json"
-        info_meta = json.loads(storage.read_file_content(info_key))
+        info_meta = json.loads(await storage.read_file_content(info_key))
 
         skill_meta: dict[str, SkillMeta] = {}
-        skill_meta_files = storage.list_objects(f"{clean_path}/meta/skills")
+        skill_meta_files = await storage.list_objects(f"{clean_path}/meta/skills")
+        # Load all skill meta files concurrently
+        tasks = []
         for skill_meta_file in skill_meta_files:
             if skill_meta_file.is_file:
-                skill_meta[skill_meta_file.name.rsplit(".", 1)[0]] = (
-                    SkillMeta.model_validate(
-                        yaml.safe_load(storage.read_file_content(skill_meta_file.path))
+                key = skill_meta_file.name.rsplit(".", 1)[0]
+                tasks.append(
+                    (
+                        key,
+                        asyncio.create_task(
+                            storage.read_file_content(skill_meta_file.path)
+                        ),
                     )
                 )
+
+        for key, task in tasks:
+            try:
+                content = await task
+                if isinstance(content, bytes):
+                    content = content.decode("utf-8")
+                    skill_meta[key] = SkillMeta.model_validate(yaml.safe_load(content))
+            except Exception as e:
+                logger.warning(f"Failed loading skill meta {key}: {e}")
 
         try:
             info_meta_obj = InfoMeta.model_validate(info_meta)
@@ -478,12 +500,12 @@ async def get_file_stream(path: str, request: Request):
         clean_path = path.strip("/")
 
         # Check if the object exists
-        if not storage.object_exists(clean_path):
+        if not await storage.object_exists(clean_path):
             raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
         # Get file metadata for content type, size and filename
         try:
-            metadata = storage.get_object_metadata(clean_path)
+            metadata = await storage.get_object_metadata(clean_path)
             content_type = metadata.get("content_type", "application/octet-stream")
             filename = metadata["name"]
             file_size = metadata["size"]
@@ -549,7 +571,7 @@ async def get_file_stream(path: str, request: Request):
 
         # Get the full file stream from S3 (no range request or range parsing failed)
         try:
-            file_stream = storage.get_file_stream(clean_path)
+            file_stream = await storage.get_file_stream(clean_path)
 
             # Create headers for full content
             headers = {
@@ -595,36 +617,64 @@ async def get_file_stream_presigned(
         True,
         description="If true, returns 307 redirect. If false, returns URL in JSON response",
     ),
+    branch: str = Query(
+        "main",
+        description="Branch name for LakeFS (default: main)",
+    ),
 ):
     """
-    Get a pre-signed URL for direct S3 file access.
-    By default returns a 307 redirect to the pre-signed S3 URL.
+    Get a pre-signed URL for direct storage access via LakeFS.
+    By default returns a 307 redirect to the pre-signed URL.
     Can optionally return the URL in a JSON response for CORS-sensitive contexts.
 
     The path parameter captures the full file path after 'files/'.
-    For example: GET /api/v1/files/path/to/file.txt/stream-presigned
+    Format: repo_name/branch_name/path/to/file.txt
+    For example: GET /api/v1/files/us-dataset/main/data/file.txt/stream-presigned?redirect=false
 
     Benefits:
     - Reduces backend load by avoiding data proxying
     - Better performance for large files
-    - Direct streaming from S3 to client
+    - Direct streaming from S3 to client via LakeFS presigned URLs
     - Temporary access with 1-hour expiration
 
     Args:
-        path: Path to the file in the S3 bucket
+        path: Path to the file (format: repo_name/branch_name/path/to/file)
         redirect: If true (default), returns 307 redirect. If false, returns JSON with URL.
+        branch: Branch name fallback if not in path (default: "main")
 
     Returns:
         Either 307 Temporary Redirect or JSON response with pre-signed URL
     """
     try:
-        storage = get_storage()
+        lakefs_storage = get_lakefs_storage()
+        if not lakefs_storage:
+            raise HTTPException(status_code=500, detail="LakeFS storage not configured")
+
         clean_path = path.strip("/")
 
-        # Generate pre-signed URL with fixed 1-hour expiration (this also checks if file exists)
+        # Parse path to extract repository, branch, and file path
+        # Expected format: repo_name/branch_name/path/to/file
+        path_parts = clean_path.split("/", 2)
+        if len(path_parts) < 3:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid path format. Expected: repo_name/branch_name/path/to/file",
+            )
+
+        repo_name = path_parts[0]
+        branch_from_path = path_parts[1]
+        file_path = path_parts[2]
+
+        # Use branch from path, fall back to query parameter if not in path
+        effective_branch = branch_from_path if branch_from_path else branch
+
+        # Generate presigned URL using LakeFS API
         try:
-            presigned_url = storage.get_file_stream_presigned(
-                clean_path, expiration=3600
+            presigned_url = lakefs_storage.get_presigned_url(
+                repo_name=repo_name,
+                ref=effective_branch,
+                path=file_path,
+                expiration=3600,
             )
 
             if redirect:
@@ -635,12 +685,13 @@ async def get_file_stream_presigned(
                 # Return the URL in a JSON response for CORS-sensitive contexts
                 return {"url": presigned_url, "expiration": 3600}
 
-        except S3StorageException as e:
-            if "not found" in str(e).lower():
+        except Exception as e:
+            if "not found" in str(e).lower() or "404" in str(e):
                 raise HTTPException(status_code=404, detail=f"File not found: {path}")
             else:
                 raise HTTPException(
-                    status_code=500, detail=f"Error generating pre-signed URL: {str(e)}"
+                    status_code=500,
+                    detail=f"Error generating pre-signed URL: {str(e)}",
                 )
 
     except HTTPException:
@@ -707,7 +758,7 @@ async def list_directory_files(
             )
 
         # List objects in the directory for a specific repo/path
-        objects = storage.list_objects(clean_path, recursive=recursive)
+        objects = await storage.list_objects(clean_path, recursive=recursive)
 
         return DirectoryListingResponse(
             path=clean_path,

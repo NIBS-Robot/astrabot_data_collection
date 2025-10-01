@@ -1,9 +1,8 @@
 from pathlib import Path
 from typing import List, Dict, Any, Union, BinaryIO, Optional
 from datetime import datetime
-import boto3
+import aioboto3
 from botocore.exceptions import ClientError, NoCredentialsError
-from botocore.response import StreamingBody
 from loguru import logger
 from .models import FileObject
 
@@ -14,12 +13,77 @@ class S3StorageException(Exception):
     pass
 
 
+class AsyncStreamingBody:
+    """
+    Wrapper for async streaming body that provides iter_chunks method.
+
+    Manages the lifecycle of the aioboto3 client context to prevent connection leaks.
+    """
+
+    def __init__(self, body, client_ctx=None):
+        self._body = body
+        self._client_ctx = client_ctx  # Keep reference to context manager
+        self._closed = False
+
+    async def read(self, amt=None):
+        """Read from the async streaming body"""
+        if self._closed:
+            raise S3StorageException("Stream already closed")
+        return await self._body.read(amt)
+
+    async def readline(self):
+        """Read a line from the async streaming body"""
+        if self._closed:
+            raise S3StorageException("Stream already closed")
+
+        # Read byte by byte until we hit a newline
+        line = b""
+        while True:
+            byte = await self._body.read(1)
+            if not byte:
+                break
+            line += byte
+            if byte == b"\n":
+                break
+        return line.decode("utf-8") if line else ""
+
+    async def iter_chunks(self, chunk_size=8192):
+        """Iterate over chunks of the streaming body"""
+        if self._closed:
+            raise S3StorageException("Stream already closed")
+
+        try:
+            while True:
+                chunk = await self._body.read(chunk_size)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            await self.close()
+
+    async def close(self):
+        """Close the stream and associated client context"""
+        if not self._closed:
+            self._closed = True
+            if self._client_ctx:
+                await self._client_ctx.__aexit__(None, None, None)
+
+    async def __aenter__(self):
+        """Async context manager entry"""
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        """Async context manager exit"""
+        await self.close()
+
+
 class S3Storage:
     """
-    S3-based storage implementation for dataset and file operations.
+    S3-based storage implementation for dataset and file operations using async operations.
 
     This class provides an interface for interacting with S3 that mirrors
     local filesystem operations, making it easy to migrate from local storage.
+    All operations are async for better performance under load.
     """
 
     def __init__(
@@ -40,8 +104,11 @@ class S3Storage:
             Note: All keys are repo-scoped. No path prefix is used.
         """
         self.bucket_name = bucket_name
+        self.access_key = access_key
+        self.secret_key = secret_key
+        self.endpoint_url = endpoint_url
 
-        # Configure S3 client
+        # Create session for async operations
         session_config = {}
         if access_key and secret_key:
             session_config.update(
@@ -51,20 +118,30 @@ class S3Storage:
                 }
             )
 
-        client_config = {}
+        self.session = aioboto3.Session(**session_config)
+
+        # Configure client with connection pooling
+        from botocore.config import Config
+
+        boto_config = Config(
+            max_pool_connections=50,  # Increase from default 10
+            retries={"max_attempts": 3, "mode": "adaptive"},
+            connect_timeout=5,
+            read_timeout=60,
+        )
+
+        self.client_config = {"config": boto_config}
         if endpoint_url:
-            client_config["endpoint_url"] = endpoint_url
+            self.client_config["endpoint_url"] = endpoint_url
+
+        # Keep a sync boto3 client for non-async operations (like presigned URLs)
+        import boto3
 
         try:
-            self.s3_client = boto3.client("s3", **session_config, **client_config)
-            self.s3_resource = boto3.resource("s3", **session_config, **client_config)
-
-            # Optional: verify the default bucket (may not be used for repo-scoped ops)
-            try:
-                self._verify_bucket_access(bucket_name)
-            except Exception as e:
-                logger.warning(f"Default bucket access check failed: {e}")
-
+            sync_config = {"config": boto_config}
+            if endpoint_url:
+                sync_config["endpoint_url"] = endpoint_url
+            self.s3_client = boto3.client("s3", **session_config, **sync_config)
         except NoCredentialsError:
             raise S3StorageException(
                 "AWS credentials not found. Please configure credentials."
@@ -72,10 +149,58 @@ class S3Storage:
         except Exception as e:
             raise S3StorageException(f"Failed to initialize S3 client: {str(e)}")
 
-    def _verify_bucket_access(self, bucket: Optional[str] = None):
+    async def close(self):
+        """Close all clients and cleanup connections."""
+        try:
+            # Close sync boto3 client
+            if hasattr(self, "s3_client"):
+                if hasattr(self.s3_client, "_endpoint"):
+                    http_session = self.s3_client._endpoint.http_session
+                    if http_session:
+                        http_session.close()
+
+            # Close aioboto3 session's underlying connector
+            # This is needed to prevent semaphore leaks
+            if hasattr(self, "session"):
+                # Create a temporary client just to access the session's resources
+                try:
+                    client_ctx = self.session.client("s3", **self.client_config)
+                    async with client_ctx as client:
+                        # Access the underlying aiohttp session
+                        if hasattr(client, "_client") and hasattr(
+                            client._client, "_endpoint"
+                        ):
+                            endpoint = client._client._endpoint
+                            if hasattr(endpoint, "_aio_session"):
+                                await endpoint._aio_session.close()
+                except Exception:
+                    pass
+
+            logger.debug("Closed S3 storage connections")
+        except Exception as e:
+            logger.warning(f"Error closing S3 storage: {e}")
+
+    def __del__(self):
+        """Cleanup when object is garbage collected."""
+        # Can't call async close() in __del__, but sync client cleanup is handled
+        try:
+            if hasattr(self, "s3_client"):
+                if hasattr(self.s3_client, "_endpoint"):
+                    http_session = self.s3_client._endpoint.http_session
+                    if http_session:
+                        http_session.close()
+        except Exception:
+            pass
+
+    async def _get_client(self):
+        """Get an async S3 client context manager"""
+        return self.session.client("s3", **self.client_config)
+
+    async def _verify_bucket_access(self, bucket: Optional[str] = None):
         """Verify that a bucket exists and is accessible"""
         try:
-            self.s3_client.head_bucket(Bucket=bucket or self.bucket_name)
+            async with await self._get_client() as client:
+                await client.head_bucket(Bucket=bucket or self.bucket_name)
         except ClientError as e:
             error_code = e.response["Error"]["Code"]
             if error_code == "404":
@@ -109,21 +234,22 @@ class S3Storage:
             repo, rel = p, ""
         return repo, rel
 
-    def object_exists(self, path: Union[str, Path]) -> bool:
+    async def object_exists(self, path: Union[str, Path]) -> bool:
         """Check if an object exists in S3"""
         try:
             repo, rel = self._split_repo_path(path)
             if not repo:
                 return False
             key = rel
-            self.s3_client.head_object(Bucket=repo, Key=key)
+            async with await self._get_client() as client:
+                await client.head_object(Bucket=repo, Key=key)
             return True
         except ClientError as e:
             if e.response["Error"]["Code"] == "404":
                 return False
             raise S3StorageException(f"Error checking object existence: {str(e)}")
 
-    def is_dataset_path(self, path: Union[str, Path]) -> bool:
+    async def is_dataset_path(self, path: Union[str, Path]) -> bool:
         """
         Check if a path is a valid dataset path in S3.
 
@@ -131,12 +257,12 @@ class S3Storage:
         """
         try:
             info_key = f"{str(path).strip('/')}/meta/info.json"
-            return self.object_exists(info_key)
+            return await self.object_exists(info_key)
         except Exception as e:
             logger.error(f"Error checking dataset path {path}: {str(e)}")
             return False
 
-    def list_datasets(self, path: Union[str, Path] = "") -> list[str]:
+    async def list_datasets(self, path: Union[str, Path] = "") -> list[str]:
         """
         Find and list all datasets under a given S3 path.
 
@@ -145,30 +271,32 @@ class S3Storage:
         Warning: this method is slow and should not be used in production.
         """
 
-        def _list_datasets_under_prefix(prefix: str, bucket: str) -> list[str]:
+        async def _list_datasets_under_prefix(prefix: str, bucket: str) -> list[str]:
             datasets = []
-            paginator = self.s3_client.get_paginator("list_objects_v2")
-            pages = paginator.paginate(Bucket=bucket, Prefix=prefix, Delimiter="/")
-            for page in pages:
-                if not page.get("CommonPrefixes"):
-                    continue
-                for obj in page["CommonPrefixes"]:
-                    full_path = f"{bucket}/{obj['Prefix'].rstrip('/')}"
-                    if self.is_dataset_path(full_path):
-                        logger.debug(f"Found dataset: {full_path}")
-                        datasets.append(full_path)
-                    else:
-                        # Recursively search subdirectories
-                        datasets.extend(
-                            _list_datasets_under_prefix(obj["Prefix"], bucket)
-                        )
+            async with await self._get_client() as client:
+                paginator = client.get_paginator("list_objects_v2")
+                async for page in paginator.paginate(
+                    Bucket=bucket, Prefix=prefix, Delimiter="/"
+                ):
+                    if not page.get("CommonPrefixes"):
+                        continue
+                    for obj in page["CommonPrefixes"]:
+                        full_path = f"{bucket}/{obj['Prefix'].rstrip('/')}"
+                        if await self.is_dataset_path(full_path):
+                            logger.debug(f"Found dataset: {full_path}")
+                            datasets.append(full_path)
+                        else:
+                            # Recursively search subdirectories
+                            datasets.extend(
+                                await _list_datasets_under_prefix(obj["Prefix"], bucket)
+                            )
             return datasets
 
         # Parse the path to get repo and branch
         path_str = str(path).strip("/")
         if not path_str:
             # If no path provided, use default
-            return _list_datasets_under_prefix("datasets", self.bucket_name)
+            return await _list_datasets_under_prefix("datasets", self.bucket_name)
 
         # Split repo/branch path
         parts = path_str.split("/", 1)
@@ -177,18 +305,19 @@ class S3Storage:
             prefix = parts[1] if len(parts) > 1 else ""
 
             # Use the repo as bucket and search from the branch prefix
-            return _list_datasets_under_prefix(prefix, repo)
+            return await _list_datasets_under_prefix(prefix, repo)
 
         return []
 
-    def get_object_metadata(self, path: Union[str, Path]) -> Dict[str, Any]:
+    async def get_object_metadata(self, path: Union[str, Path]) -> Dict[str, Any]:
         """Get metadata for an S3 object"""
         try:
             repo, rel = self._split_repo_path(path)
             if not repo:
                 raise S3StorageException("Missing repository in path")
             key = rel
-            response = self.s3_client.head_object(Bucket=repo, Key=key)
+            async with await self._get_client() as client:
+                response = await client.head_object(Bucket=repo, Key=key)
 
             return {
                 "name": Path(path).name,
@@ -204,7 +333,7 @@ class S3Storage:
                 raise S3StorageException(f"Object not found: {path}")
             raise S3StorageException(f"Error getting object metadata: {str(e)}")
 
-    def list_objects(
+    async def list_objects(
         self, path: Union[str, Path] = "", recursive: bool = False
     ) -> List[FileObject]:
         """
@@ -229,51 +358,69 @@ class S3Storage:
             objects = []
             delimiter = None if recursive else "/"
 
-            paginator = self.s3_client.get_paginator("list_objects_v2")
-            page_iterator = paginator.paginate(
-                Bucket=repo, Prefix=prefix, Delimiter=delimiter
-            )
+            async with await self._get_client() as client:
+                paginator = client.get_paginator("list_objects_v2")
+                async for page in paginator.paginate(
+                    Bucket=repo, Prefix=prefix, Delimiter=delimiter
+                ):
+                    # Add files
+                    if "Contents" in page:
+                        for obj in page["Contents"]:
+                            # Skip the prefix itself if it appears as an object
+                            if obj["Key"] == prefix.rstrip("/"):
+                                continue
 
-            for page in page_iterator:
-                # Add files
-                if "Contents" in page:
-                    for obj in page["Contents"]:
-                        # Skip the prefix itself if it appears as an object
-                        if obj["Key"] == prefix.rstrip("/"):
-                            continue
-
-                        logical_path = self._parse_s3_key(
-                            f"{repo}/" + obj["Key"]
-                        )  # include repo in returned path
-                        objects.append(
-                            FileObject(
-                                name=Path(logical_path).name,
-                                path=logical_path,
-                                size=obj["Size"],
-                                created_at=obj["LastModified"],
-                                modified_at=obj["LastModified"],
-                                is_file=True,
-                                is_directory=False,
+                            logical_path = self._parse_s3_key(
+                                f"{repo}/" + obj["Key"]
+                            )  # include repo in returned path
+                            objects.append(
+                                FileObject(
+                                    name=Path(logical_path).name,
+                                    path=logical_path,
+                                    size=obj["Size"],
+                                    created_at=obj["LastModified"],
+                                    modified_at=obj["LastModified"],
+                                    is_file=True,
+                                    is_directory=False,
+                                )
                             )
-                        )
 
-                # Add directories (common prefixes)
-                if "CommonPrefixes" in page:
-                    for prefix_info in page["CommonPrefixes"]:
-                        dir_key = prefix_info["Prefix"].rstrip("/")
-                        logical_path = self._parse_s3_key(f"{repo}/" + dir_key)
-                        objects.append(
-                            FileObject(
-                                name=Path(logical_path).name,
-                                path=logical_path,
-                                size=0,
-                                created_at=datetime.now(),
-                                modified_at=datetime.now(),
-                                is_file=False,
-                                is_directory=True,
-                                is_dataset=self.is_dataset_path(logical_path),
+                    # Add directories (common prefixes)
+                    if "CommonPrefixes" in page:
+                        # Batch check for datasets to avoid creating many connections
+                        dir_paths = []
+                        for prefix_info in page["CommonPrefixes"]:
+                            dir_key = prefix_info["Prefix"].rstrip("/")
+                            logical_path = self._parse_s3_key(f"{repo}/" + dir_key)
+                            dir_paths.append(logical_path)
+
+                        # Check which directories are datasets (reuse same client)
+                        for logical_path in dir_paths:
+                            # Check if meta/info.json exists using the same client
+                            info_key = (
+                                f"{logical_path.strip('/')}/meta/info.json".split(
+                                    "/", 1
+                                )[1]
                             )
-                        )
+                            is_dataset = False
+                            try:
+                                await client.head_object(Bucket=repo, Key=info_key)
+                                is_dataset = True
+                            except Exception:
+                                pass
+
+                            objects.append(
+                                FileObject(
+                                    name=Path(logical_path).name,
+                                    path=logical_path,
+                                    size=0,
+                                    created_at=datetime.now(),
+                                    modified_at=datetime.now(),
+                                    is_file=False,
+                                    is_directory=True,
+                                    is_dataset=is_dataset,
+                                )
+                            )
 
             return objects
 
@@ -281,15 +428,32 @@ class S3Storage:
             logger.error(f"Error listing objects in path {path}: {str(e)}")
             raise S3StorageException(f"Failed to list objects: {str(e)}")
 
-    def get_file_stream(self, path: Union[str, Path]) -> StreamingBody:
-        """Get a streaming file object from S3"""
+    async def get_file_stream(self, path: Union[str, Path]) -> AsyncStreamingBody:
+        """
+        Get a streaming file object from S3.
+
+        Note: The client connection is kept open for streaming.
+        The caller should consume the stream promptly or use as async context manager.
+        """
         try:
             repo, rel = self._split_repo_path(path)
             if not repo:
                 raise S3StorageException("Missing repository in path")
             key = rel
-            response = self.s3_client.get_object(Bucket=repo, Key=key)
-            return response["Body"]
+
+            # Create client - need to enter the context manager but keep it alive
+            client_ctx = await self._get_client()
+            client = await client_ctx.__aenter__()
+
+            try:
+                response = await client.get_object(Bucket=repo, Key=key)
+                # Wrap the body with client context for cleanup
+                return AsyncStreamingBody(response["Body"], client_ctx)
+            except Exception:
+                # If get_object fails, cleanup the client
+                await client_ctx.__aexit__(None, None, None)
+                raise
+
         except ClientError as e:
             if e.response["Error"]["Code"] == "NoSuchKey":
                 raise S3StorageException(f"File not found: {path}")
@@ -310,6 +474,8 @@ class S3Storage:
 
         Raises:
             S3StorageException: If the pre-signed URL cannot be generated
+
+        Note: This method is synchronous as presigned URL generation doesn't benefit from async
         """
         try:
             repo, rel = self._split_repo_path(path)
@@ -317,7 +483,7 @@ class S3Storage:
                 raise S3StorageException("Missing repository in path")
             key = rel
 
-            # Check if object exists first
+            # Check if object exists first (sync operation)
             try:
                 self.s3_client.head_object(Bucket=repo, Key=key)
             except ClientError as e:
@@ -340,13 +506,14 @@ class S3Storage:
                 f"Unexpected error generating pre-signed URL: {str(e)}"
             )
 
-    def read_file_content(
+    async def read_file_content(
         self, path: Union[str, Path], encoding: str = "utf-8"
     ) -> Union[str, bytes]:
         """Read the complete content of a file from S3"""
         try:
-            stream = self.get_file_stream(path)
-            content = stream.read()
+            # Use async context manager to ensure proper cleanup
+            async with await self.get_file_stream(path) as stream:
+                content = await stream.read()
 
             if encoding:
                 try:
@@ -361,7 +528,7 @@ class S3Storage:
         except Exception as e:
             raise S3StorageException(f"Error reading file content: {str(e)}")
 
-    def upload_file(
+    async def upload_file(
         self,
         local_path: Union[str, Path],
         s3_path: Union[str, Path],
@@ -378,14 +545,17 @@ class S3Storage:
             if content_type:
                 extra_args["ContentType"] = content_type
 
-            self.s3_client.upload_file(str(local_path), repo, key, ExtraArgs=extra_args)
+            async with await self._get_client() as client:
+                await client.upload_file(
+                    str(local_path), repo, key, ExtraArgs=extra_args
+                )
             return True
 
         except Exception as e:
             logger.error(f"Error uploading file {local_path} to {s3_path}: {str(e)}")
             raise S3StorageException(f"Failed to upload file: {str(e)}")
 
-    def upload_fileobj(
+    async def upload_fileobj(
         self,
         file_obj: BinaryIO,
         s3_path: Union[str, Path],
@@ -402,31 +572,33 @@ class S3Storage:
             if content_type:
                 extra_args["ContentType"] = content_type
 
-            self.s3_client.upload_fileobj(file_obj, repo, key, ExtraArgs=extra_args)
+            async with await self._get_client() as client:
+                await client.upload_fileobj(file_obj, repo, key, ExtraArgs=extra_args)
             return True
 
         except Exception as e:
             logger.error(f"Error uploading file object to {s3_path}: {str(e)}")
             raise S3StorageException(f"Failed to upload file object: {str(e)}")
 
-    def delete_object(self, path: Union[str, Path]) -> bool:
+    async def delete_object(self, path: Union[str, Path]) -> bool:
         """Delete an object from S3"""
         try:
             repo, rel = self._split_repo_path(path)
             if not repo:
                 raise S3StorageException("Missing repository in path")
             key = rel
-            self.s3_client.delete_object(Bucket=repo, Key=key)
+            async with await self._get_client() as client:
+                await client.delete_object(Bucket=repo, Key=key)
             return True
 
         except Exception as e:
             logger.error(f"Error deleting object {path}: {str(e)}")
             raise S3StorageException(f"Failed to delete object: {str(e)}")
 
-    def calculate_directory_size(self, path: Union[str, Path]) -> Dict[str, Any]:
+    async def calculate_directory_size(self, path: Union[str, Path]) -> Dict[str, Any]:
         """Calculate the total size and file count for a directory in S3"""
         try:
-            objects = self.list_objects(path, recursive=True)
+            objects = await self.list_objects(path, recursive=True)
             files = [obj for obj in objects if obj.is_file]
 
             total_size = sum(obj.size for obj in files)

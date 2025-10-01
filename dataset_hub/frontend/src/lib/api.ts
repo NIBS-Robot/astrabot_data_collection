@@ -61,30 +61,42 @@ class ApiClient {
     return response.json();
   }
 
-  getFileStreamUrl(path: string): string {
-    // Use stream endpoint with range request support for videos
-    return `${this.baseUrl}/api/v1/files/${path}/stream`;
+  async getFileStreamUrl(path: string): Promise<string> {
+    // Fetch presigned URL for direct S3 access (better performance for videos)
+    const url = new URL(`api/v1/files/${path}/stream-presigned`, this.baseUrl);
+    url.searchParams.set('redirect', 'false');
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.url;
   }
 
-  getFileStreamUrlWithDataset(datasetPath: string, relativePath: string): string {
-    // Use stream endpoint with range request support for videos
-    return `${this.baseUrl}/api/v1/files/${datasetPath}/${relativePath}/stream`;
+  async getFileStreamUrlWithDataset(datasetPath: string, relativePath: string): Promise<string> {
+    // Fetch presigned URL for direct S3 access (better performance for videos)
+    return this.getFileStreamUrl(`${datasetPath}/${relativePath}`);
   }
 
-  // Special method for parquet files that need forwarding through backend
+  // Parquet files use backend streaming (not presigned URLs due to CORS)
   getParquetStreamUrl(path: string): string {
-    // Use stream endpoint that forwards through backend
     return `${this.baseUrl}/api/v1/files/${path}/stream`;
   }
 
   getParquetStreamUrlWithDataset(datasetPath: string, relativePath: string): string {
-    // Use stream endpoint that forwards through backend
     return `${this.baseUrl}/api/v1/files/${datasetPath}/${relativePath}/stream`;
   }
 
-  // Legacy method for pre-signed URLs if needed
-  getPresignedUrl(path: string): string {
-    return `${this.baseUrl}/api/v1/files/${path}/stream-presigned`;
+  // Legacy method for direct backend streaming if needed
+  getDirectStreamUrl(path: string): string {
+    return `${this.baseUrl}/api/v1/files/${path}/stream`;
   }
 
   async getDataset(path: string): Promise<DatasetResponse> {
