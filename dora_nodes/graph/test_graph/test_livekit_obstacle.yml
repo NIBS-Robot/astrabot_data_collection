@@ -176,5 +176,5 @@ nodes:
         - annotated_image
         - detections_3d
       envs:
-        VISUALIZE: 0
-        CAMERA_CONFIG_PATH: /home/qtus/rndcode/projects/robot_common/robot_setups/xarm/assets/xarm_dual/xarm_dual_right_zed_mini_right_eye_callibration.json
+        VISUALIZE: 1
+        CAMERA_CONFIG_PATH: ../../utils/zed_mini_extrinsic.json
