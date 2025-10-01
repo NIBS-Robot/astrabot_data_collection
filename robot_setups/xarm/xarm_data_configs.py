@@ -210,9 +210,9 @@ class XarmDualDataCfg(DataTransformConfig):
     )
 
 
-@DataTransformConfig.register_subclass("xarm_dual_pi0")
+@DataTransformConfig.register_subclass("xarm_dual_pi0_mask")
 @dataclass
-class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
+class XarmDualPI0TorchMaskDataCfg(XarmDualDataCfg):
     """Data transform aligned with openpi."""
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
@@ -269,6 +269,56 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
         )
     )
 
+
+@DataTransformConfig.register_subclass("xarm_dual_pi0")
+@dataclass
+class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
+    """Data transform aligned with openpi."""
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (f"{OBS_IMAGE_PREFIX}_right_eye",): [
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ImageRandomRotation(
+                        degrees=(-5.0, 5.0),
+                        interpolation="bilinear",
+                        fill=0.0,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                ): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224),
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
 
 
 @DataTransformConfig.register_subclass("xarm_dual_points4")
