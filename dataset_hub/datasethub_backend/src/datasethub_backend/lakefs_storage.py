@@ -1,6 +1,7 @@
 from typing import List, Optional, Dict, Any
 import lakefs
 from lakefs.client import Client as LakeFSClient
+from lakefs_sdk import Configuration, ApiClient, ObjectsApi
 from loguru import logger
 from datetime import datetime
 from urllib.parse import unquote
@@ -29,13 +30,153 @@ class LakeFSStorage:
             repository_name: Optional default LakeFS repository (unused for routing)
         """
         self.default_repository_name = repository_name
+        self.endpoint_url = endpoint_url
+        self.access_key_id = access_key_id
+        self.secret_access_key = secret_access_key
 
-        # Configure LakeFS client
+        # Configure high-level LakeFS client for branch/commit operations
         self.client = LakeFSClient(
             host=endpoint_url,
             username=access_key_id,
             password=secret_access_key,
         )
+
+        # Configure low-level SDK client for objects API (presigned URLs)
+        # LakeFS SDK expects the API endpoint to include /api/v1
+        api_endpoint = endpoint_url.rstrip("/") + "/api/v1"
+        self.sdk_configuration = Configuration(
+            host=api_endpoint,
+            username=access_key_id,
+            password=secret_access_key,
+        )
+        self.sdk_api_client = ApiClient(self.sdk_configuration)
+
+        # Configure the underlying HTTP client for better connection management
+        if hasattr(self.client, "api_client") and hasattr(
+            self.client.api_client, "rest_client"
+        ):
+            # Set connection pool configuration
+            rest_client = self.client.api_client.rest_client
+            if hasattr(rest_client, "pool_manager"):
+                # Configure urllib3 connection pooling for future pools
+                rest_client.pool_manager.connection_pool_kw.update(
+                    {
+                        "maxsize": 10,  # Max connections in pool
+                        "block": False,  # Don't block if pool is full
+                    }
+                )
+
+                # Also configure existing pools to close idle connections
+                # This ensures connections are cleaned up between requests
+                for pool in rest_client.pool_manager.pools.values():
+                    if hasattr(pool, "timeout"):
+                        # Set aggressive timeout for idle connections
+                        pool.timeout = 5.0
+
+    def cleanup_idle_connections(self):
+        """Clean up idle connections from the pool without closing the client.
+
+        This can be called periodically or after requests to ensure connections
+        are properly cleaned up when the frontend refreshes.
+        """
+        try:
+            if hasattr(self, "client") and hasattr(self.client, "api_client"):
+                if hasattr(self.client.api_client, "rest_client"):
+                    rest_client = self.client.api_client.rest_client
+                    if hasattr(rest_client, "pool_manager"):
+                        # Clear idle connections from all pools
+                        if hasattr(rest_client.pool_manager, "pools"):
+                            for pool in rest_client.pool_manager.pools.values():
+                                # Close connections that have been idle
+                                if hasattr(pool, "_get_conn"):
+                                    # This forces the pool to cleanup idle connections
+                                    try:
+                                        pool.pool.clear()
+                                    except Exception:
+                                        pass
+                        logger.debug("Cleaned up idle LakeFS connections")
+        except Exception as e:
+            logger.debug(f"Error cleaning up idle connections: {e}")
+
+    def close(self):
+        """Close the LakeFS clients and cleanup connections."""
+        try:
+            # Close high-level client
+            if hasattr(self, "client"):
+                # Close the underlying REST client if available
+                if hasattr(self.client, "api_client"):
+                    api_client = self.client.api_client
+                    if hasattr(api_client, "rest_client"):
+                        rest_client = api_client.rest_client
+                        if hasattr(rest_client, "pool_manager"):
+                            # Clear the connection pool completely
+                            rest_client.pool_manager.clear()
+
+            # Close SDK client (ApiClient)
+            if hasattr(self, "sdk_api_client"):
+                if hasattr(self.sdk_api_client, "rest_client"):
+                    sdk_rest_client = self.sdk_api_client.rest_client
+                    if hasattr(sdk_rest_client, "pool_manager"):
+                        sdk_rest_client.pool_manager.clear()
+                # Also close the client
+                if hasattr(self.sdk_api_client, "close"):
+                    self.sdk_api_client.close()
+
+            logger.debug("Closed LakeFS client connections")
+        except Exception as e:
+            logger.warning(f"Error closing LakeFS clients: {e}")
+
+    def __del__(self):
+        """Cleanup when object is garbage collected."""
+        self.close()
+
+    def get_presigned_url(
+        self, repo_name: str, ref: str, path: str, expiration: int = 3600
+    ) -> str:
+        """
+        Generate a presigned URL using LakeFS API for direct storage access.
+
+        Args:
+            repo_name: Repository name
+            ref: Branch or commit reference (e.g., "main")
+            path: Path to the file within the repository
+            expiration: Time in seconds for the URL to remain valid (default 1 hour)
+
+        Returns:
+            Presigned URL string for direct access to the underlying storage
+
+        Raises:
+            Exception: If presigned URL cannot be generated
+        """
+        try:
+            # Use LakeFS SDK objects API to get presigned URL
+            # Use stat_object with presign=True to get the physical_address (presigned URL)
+            objects_api = ObjectsApi(self.sdk_api_client)
+
+            # stat_object with presign=True returns ObjectStats with physical_address
+            stats = objects_api.stat_object(
+                repository=repo_name,
+                ref=ref,
+                path=path,
+                presign=True,  # Request presigned URL in physical_address
+            )
+
+            # Extract the physical_address which contains the presigned URL
+            if hasattr(stats, "physical_address") and stats.physical_address:
+                return stats.physical_address
+            else:
+                logger.error(
+                    f"No physical_address in response from LakeFS. Stats: {stats}"
+                )
+                raise Exception(
+                    "Failed to get presigned URL from LakeFS: no physical_address in response"
+                )
+
+        except Exception as e:
+            logger.error(
+                f"Failed to generate presigned URL for {repo_name}/{ref}/{path}: {str(e)}"
+            )
+            raise
 
     def _repo(self, repo_name: str):
         try:
