@@ -14,5 +14,4 @@ metadata:
 robot_type: xarm_dual
 skill_description: Adjust the happy meal box on the table
 skill_id: xarm_dual.adjust_happy_meal_box_281d55e5
-terminal_conditions_set: (<happy_meal_box> is on <table>) AND (<happy_meal_box> is
-    facing towards the robot)
+terminal_conditions_set: (<happy_meal_box> is on <table>) AND (the open side of <happy_meal_box> is facing towards the top)

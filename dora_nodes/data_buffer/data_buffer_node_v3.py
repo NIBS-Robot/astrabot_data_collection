@@ -121,7 +121,18 @@ class DataBufferNodeV3(DoraNode):
         #     "obs_dict_remote",
         #     pa.array([frame_no_image]),
         #     metadata={"timestamp_us": this_frame_time_us},
+        
         # )
+        
+    @register_callback("planning_tick")
+    def on_planning_tick(self, _event: Dict[str, Any]) -> None:
+        frame = self.data_buffer.get_last()
+        this_frame_time_us = int(time.time() * 1e6)
+        self.send_output(
+            "obs_dict_planning",
+            pa.array([frame]),
+            metadata={"timestamp_us": this_frame_time_us},
+        )
 
     @register_callback("replan_trigger")
     def on_replan_trigger(self, _event: Dict[str, Any]) -> None:
