@@ -1,11 +1,23 @@
-from policy_learning.training.train_configs import DataSyncConfig
 import os
 import subprocess
 import threading
 from typing import Optional, Tuple
 import logging
+import shutil
 
 logger = logging.getLogger(__name__)
+
+REQUIRED_ENV_VARS = ["RCLONE_S3_PROVIDER", "RCLONE_S3_ENV_AUTH", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "RCLONE_S3_ENDPOINT"]
+
+def check_environment_variables():
+    """Check if all required environment variables are set."""
+    env = os.environ.copy()
+    missing_env_vars = [env_var for env_var in REQUIRED_ENV_VARS if not env.get(env_var)]
+    if missing_env_vars:
+        logger.error(f"❌ Missing environment variables: {missing_env_vars}")
+        raise RuntimeError(f"Missing environment variables: {missing_env_vars}")
+
+    return env
 
 
 def perform_sync_cycle( 
@@ -18,9 +30,9 @@ def perform_sync_cycle(
     Perform one complete sync cycle (rclone to cloud + rsync to local).
     
     Args:
-        config: DataSyncConfig object
         output_dir: Local output directory to sync
-        submission_id: Job submission ID
+        shared_output_dir: Remote storage directory to sync to
+        local_output_dir: Local directory to sync to
         sync_count: Optional sync count for logging
         
     Returns:
@@ -80,14 +92,14 @@ def perform_sync_cycle(
 
 
 def start_continuous_sync(
-    config: DataSyncConfig, output_dir: str, submission_id: str, sync_interval: int = 60
+    bucket_name: str, local_root: str, output_dir: str, submission_id: str, sync_interval: int = 60
 ):
-    """Start continuous syncing of output directory to DigitalOcean object storage in a background thread."""
-    ray_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
+    """Start continuous syncing of output directory to remote storage in a background thread."""
+    ray_output_dir = f"{local_root}/ray_outputs/{submission_id}"
     os.makedirs(ray_output_dir, exist_ok=True)
 
-    shared_output_dir = f"{config.obj_storage_ssh}:{config.obj_storage_data}/ray_outputs/{submission_id}"
-    local_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
+    shared_output_dir = f":s3:{bucket_name}/ray_outputs/{submission_id}"
+    local_output_dir = f"{local_root}/ray_outputs/{submission_id}"
 
     logger.info(f"🔄 Starting continuous sync: {output_dir} -> {shared_output_dir}")
     logger.info(f"   Local output directory: {local_output_dir}")
@@ -97,7 +109,7 @@ def start_continuous_sync(
     shutdown_event = threading.Event()
 
     def sync_worker():
-        """Background worker that continuously syncs the output directory to DigitalOcean."""
+        """Background worker that continuously syncs the output directory to remote storage."""
         sync_count = 0
         while not shutdown_event.is_set():
             sync_count += 1
@@ -115,7 +127,8 @@ def start_continuous_sync(
 
 
 def perform_final_sync(
-    config: DataSyncConfig, 
+    bucket_name: str,
+    local_root: str,
     output_dir: str, 
     submission_id: str,
     wait_for_sync_thread: Optional[Tuple[threading.Thread, threading.Event]] = None,
@@ -125,8 +138,8 @@ def perform_final_sync(
     Perform a final sync cycle and optionally wait for background sync thread to finish.
     """
     logger.info(f"🔄 Performing final sync for {submission_id}...")
-    shared_output_dir = f"{config.obj_storage_ssh}:{config.obj_storage_data}/ray_outputs/{submission_id}"
-    local_output_dir = f"{config.local_dir}/ray_outputs/{submission_id}"
+    shared_output_dir = f":s3:{bucket_name}/ray_outputs/{submission_id}"
+    local_output_dir = f"{local_root}/ray_outputs/{submission_id}"
     
     # Wait for background sync thread if provided
     if wait_for_sync_thread:
@@ -153,45 +166,36 @@ def perform_final_sync(
     
     return success
 
-def sync_from_cloud(config: DataSyncConfig, data: Optional[list[str]] = None) -> bool:
-    """Sync code and data from DigitalOcean to local SSD."""
-    # Create directories if they don't exist
-    os.makedirs(config.local_dir, exist_ok=True)
+def sync_from_cloud(dataset_root: str, bucket_name: str, data: Optional[list[str]] = None) -> None:
+    """Sync code and data from remote storage to local SSD."""
 
-    # Check if the local directory is writable
-    if not os.access(config.local_dir, os.W_OK):
-        raise RuntimeError(f"Local directory '{config.local_dir}' is not writable")
-
-    logger.info(f"✅ Local data directory '{config.local_dir}' is ready for syncing")
+    if not data:
+        logging.info("Skipping data sync (no --data specified)")
+        return
 
     # Sync code from object storage to local code directory
-    if data:
-        logger.info(f"📋 Data to sync: {data}")
-        logger.info(f"🔗 Object storage: {config.obj_storage_ssh}")
-        logger.info(f"📁 Data path: {config.obj_storage_data}")
-        # Sync each specified data path
-        for data_path in data:
-            source_data = (
-                config.obj_storage_ssh
-                + ":"
-                + os.path.join(config.obj_storage_data, data_path)
-            )
-            local_data = os.path.join(config.local_dir, data_path)
-            rclone_sync_to_local(source_data, local_data)
-    else:
-        logger.info("Skipping data sync (no --data specified)")
 
-    return True
+    logger.info(f"📋 Data to sync: {data}")
+    logger.info(f"📁 Data bucket: {bucket_name}")
+    # Sync each specified data path
+    for data_path in data:
+        source_data = ":s3:" + os.path.join(bucket_name, data_path)
+        local_data = os.path.join(dataset_root, data_path)
+        rclone_sync_to_local(source_data, local_data)
+
 
 def rclone_copy_to_cloud(dest_data: str, local_data: str):
-    """Copy a data path from local SSD to DigitalOcean."""
-    logger.info(f"Copying from local SSD to DigitalOcean: {local_data} -> {dest_data}")
+    """Copy a data path from local directory to remote storage."""
+    env = check_environment_variables()
+
+    logger.info(f"Copying from local directory to remote storage: {local_data} -> {dest_data}")
     try:
         result = subprocess.run(
             ["rclone", "copy", "--progress", local_data, dest_data],
             check=True,
             capture_output=True,
-            text=True
+            text=True,
+            env=env
         )
         return result
     except subprocess.CalledProcessError as e:
@@ -199,9 +203,12 @@ def rclone_copy_to_cloud(dest_data: str, local_data: str):
         raise RuntimeError(f"Data copy failed: {e}")
 
 def rclone_sync_to_local(source_data: str, local_data: str):
-    """Sync a data path from DigitalOcean to local SSD."""
+    """Sync a data path from remote storage to local directory."""
+
+    env = check_environment_variables()
+
     logger.info(
-        f"Syncing from DigitalOcean to local SSD: {source_data} -> {local_data}"
+        f"Syncing from remote source to local directory: {source_data} -> {local_data}"
     )
     # Ensure the local data directory exists
     os.makedirs(local_data, exist_ok=True)
@@ -213,6 +220,7 @@ def rclone_sync_to_local(source_data: str, local_data: str):
             capture_output=True,
             text=True,
             check=True,
+            env=env
         )
         items = result.stdout.splitlines()
         if not items:
@@ -227,8 +235,7 @@ def rclone_sync_to_local(source_data: str, local_data: str):
         logger.error(
             f"❌ Error: Source directory '{source_data}' does not exist or is not accessible"
         )
-        logger.error(f"rclone error: {e.stderr}")
-        raise RuntimeError(f"Data sync failed: {local_data} does not exist")
+        raise RuntimeError(f"rclone error: {e.stderr}")
 
     # Proceed with sync
     logger.info(f"Starting sync for {local_data}...")
@@ -238,6 +245,7 @@ def rclone_sync_to_local(source_data: str, local_data: str):
             capture_output=True,
             text=True,
             check=True,
+            env=env
         )
         logger.info(f"✅ Successfully synced {local_data}")
 
@@ -255,3 +263,84 @@ def rclone_sync_to_local(source_data: str, local_data: str):
         logger.error(f"rclone stdout: {e.stdout}")
         logger.error(f"rclone stderr: {e.stderr}")
         raise RuntimeError(f"Data sync failed for {local_data}: {e}")
+
+class DataSyncManager:
+    """
+    Simple utility class for data synchronization operations.
+    Sync data to local directory and sync outputs to remote and local.
+    A deterministic temporary directory is created with the predefined path: {nfs_root}/dataset_{submission_id}.
+
+    Usage:
+        manager = DataSyncManager(bucket_name=..., local_root=..., output_dir=..., submission_id=...)
+        manager.sync_data(data=[...])  # Sync data from remote to local
+        manager.sync_outputs()  # Sync outputs to remote and local
+    """
+
+    def __init__(
+        self,
+        bucket_name: str,
+        local_root: str,
+        nfs_root: str,
+        output_dir: str,
+        submission_id: str,
+        manual_sync: bool = True,
+    ) -> None:
+        """
+        Args:
+            bucket_name (str): S3 bucket name
+            local_root (str): Local root directory
+            nfs_root (str): NFS root directory
+            output_dir (str): Directory path where outputs are stored
+            submission_id (str): Submission ID
+        """
+        self.bucket_name = bucket_name
+        self.local_root = local_root
+        self.nfs_root = nfs_root
+        self.output_dir = output_dir
+        self.submission_id = submission_id
+            
+        # Sync data to pre
+        self.tmp_dir = os.path.join(self.nfs_root, f"dataset_{self.submission_id}")
+        self._shared_output_dir = f":s3:{self.bucket_name}/ray_outputs/{self.submission_id}"
+        self._local_output_dir = f"{self.local_root}/ray_outputs/{self.submission_id}"
+            
+
+    def sync_data(self, data: Optional[list[str]] = None) -> None:
+        """Sync datasets/code from remote storage down to local directory.
+
+        A deterministic temporary directory is created with the predefined path: {nfs_root}/dataset_{submission_id}.
+        Args:
+            data (Optional[list[str]]): Data paths to sync from remote
+        """
+        check_environment_variables()
+        os.makedirs(self.tmp_dir, exist_ok=True)
+
+        if not data:
+            logger.info("No data specified for syncing")
+            return
+            
+        
+        sync_from_cloud(dataset_root=self.tmp_dir, bucket_name=self.bucket_name, data=data)
+        logger.info(f"Synced data to: {self.tmp_dir}")
+
+
+    def sync_outputs(self) -> bool:
+        """Perform one immediate sync cycle of job outputs to remote and local mirrors."""
+        return perform_sync_cycle(
+            output_dir=self.output_dir,
+            shared_output_dir=self._shared_output_dir,
+            local_output_dir=self._local_output_dir,
+        )
+
+
+    def cleanup(self) -> None:
+        """Cleanup the data sync manager.""" 
+        perform_sync_cycle(self.output_dir, self._shared_output_dir, self._local_output_dir)
+
+        if self.tmp_dir and os.path.exists(self.tmp_dir):
+            logger.info(f"Cleaning up temp directory: {self.tmp_dir}")
+            try:
+                shutil.rmtree(self.tmp_dir)
+                logger.info(f"✅ Cleaned up temp directory: {self.tmp_dir}")
+            except Exception as e:
+                logger.warning(f"⚠️  Failed to clean up temp directory {self.tmp_dir}: {e}")

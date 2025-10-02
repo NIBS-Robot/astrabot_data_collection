@@ -87,10 +87,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         long_horizon_training: bool = False,
         # ignore_feature_keys: List[str] | None = None,
         meta_dict: Dict[str, Any] | None = None,
-        filesystem: AbstractFileSystem | None = None,
-        bucket_name: str | None = None,
         episodes: List[int] | None = None,
-        nfs_dir: str | None = None,
     ):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
@@ -118,9 +115,6 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             long_horizon_training=long_horizon_training,
             feature_key_remapping=self.feature_key_remapping,
             meta_dict=meta_dict,
-            filesystem=filesystem,
-            bucket_name=bucket_name,
-            nfs_dir=nfs_dir,
             image_stats_preset=self.image_stats_preset,
         )
 
