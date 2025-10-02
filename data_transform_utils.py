@@ -364,3 +364,73 @@ def convert_feature_meta_to_lerobot_features(
                     "names": None,
                 }
     return features
+
+
+def convert_lerobot_features_to_policy_features(
+    lerobot_features: Dict[str, Dict[str, Any]],
+) -> Dict[str, PolicyFeatureMeta]:
+    """
+    TODO: This is not tested thoroughly.
+    Convert lerobot dataset features to policy feature meta.
+    This is the inverse of convert_feature_meta_to_lerobot_features.
+    """
+    cfg_features = {}
+    for key, feature_dict in lerobot_features.items():
+        dtype = feature_dict.get("dtype", "float32")
+        shape = feature_dict.get("shape", ())
+        rep = feature_dict.get("rep", None)
+
+        # Determine the feature type based on dtype and other properties
+        if dtype in ["video", "image"]:
+            # Convert from (H, W, C) to (C, H, W) for visual features
+            if len(shape) == 3 and (shape[-1] == 3 or shape[-1] == 1):
+                # Convert from (H, W, 3) to (3, H, W)
+                feature_shape = (shape[2], shape[0], shape[1])
+            else:
+                feature_shape = shape
+
+            cfg_features[key] = PolicyFeatureMeta(
+                dtype=FeatureType.VISUAL,
+                shape=feature_shape,
+                rep=None,
+                compose=None,
+            )
+        elif rep is not None:
+            # Feature with representation (pose or action)
+            if key.startswith(OBS_STATE_POSE):
+                feature_dtype = FeatureType.STATE
+            elif key == ACTION or key.startswith("action"):
+                # Determine if it's POSE or POSE_GRIPPER based on representation
+                feature_dtype = ActionType.POSE_GRIPPER  # TODO: this is hardcoded for now.
+            else:
+                feature_dtype = FeatureType.STATE
+
+            # Convert rep from string to enum if needed
+            if isinstance(rep, str):
+                # Try to convert to RotationRepr or PoseControlRepr
+                try:
+                    rep_enum = RotationRepr(rep)
+                except ValueError:
+                    try:
+                        rep_enum = PoseControlRepr(rep)
+                    except ValueError:
+                        rep_enum = rep
+            else:
+                rep_enum = rep
+
+            cfg_features[key] = PolicyFeatureMeta(
+                dtype=feature_dtype,
+                shape=shape,
+                rep=rep_enum,
+                compose=None,
+            )
+        else:
+            # Default to float32 state feature
+            cfg_features[key] = PolicyFeatureMeta(
+                dtype=FeatureType.STATE if dtype == "float32" else dtype,
+                shape=shape,
+                rep=None,
+                compose=None,
+            )
+
+    return cfg_features
