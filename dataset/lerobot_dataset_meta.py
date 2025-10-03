@@ -111,13 +111,10 @@ class LeRobotDatasetMetadata:
                 
                 print(f"Setting up LakeFS resume from: {original_root}")
                 # Create a temporary local directory for LakeFS files
-                import tempfile
-                temp_dir = tempfile.mkdtemp(prefix="lakefs_resume_")
-                local_temp_root = Path(temp_dir)
-                
+                local_temp_root = Path(LEROBOT_HOME / "lakefs_cache" / repo_id)
                 # Download metadata from LakeFS to the temporary directory
                 self.lakefs_info = setup_lakefs_resume(str(original_root), local_temp_root)
-                self.root = local_temp_root  # Use the local temporary directory
+                self.root = local_temp_root  # Use the local cache directory
                 print(f"Using local temporary directory: {self.root}")
                 
                 # Debug: Check what files were downloaded
