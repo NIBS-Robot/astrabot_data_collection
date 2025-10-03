@@ -38,7 +38,7 @@ async def compute_performance_analysis(
         update_progress(5, "Loading dataset information...")
 
         # Read dataset info.json
-        info_content = storage.read_file_content(f"{clean_path}/meta/info.json")
+        info_content = await storage.read_file_content(f"{clean_path}/meta/info.json")
         if isinstance(info_content, bytes):
             info_content = info_content.decode("utf-8")
         info_meta = json.loads(info_content)
@@ -49,7 +49,7 @@ async def compute_performance_analysis(
 
         # Read episodes metadata
         update_progress(10, "Reading episode metadata...")
-        episodes_content = storage.read_file_content(
+        episodes_content = await storage.read_file_content(
             f"{clean_path}/meta/episodes.jsonl"
         )
         if isinstance(episodes_content, bytes):

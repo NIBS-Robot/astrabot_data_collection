@@ -36,6 +36,7 @@ function detectType(path: string): 'text' | 'video' | 'parquet' | 'other' {
 
 function TextViewer({ path }: { path: string }) {
   const [text, setText] = useState<string>('');
+  const [fileUrl, setFileUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);
@@ -47,7 +48,10 @@ function TextViewer({ path }: { path: string }) {
       setError(null);
       setTruncated(false);
       try {
-        const url = apiClient.getFileStreamUrl(path);
+        const url = await apiClient.getFileStreamUrl(path);
+        if (!cancelled) {
+          setFileUrl(url);
+        }
         // Try partial fetch (1MB)
         const max = 1024 * 1024;
         const res = await fetch(url, { headers: { Range: `bytes=0-${max - 1}` } });
@@ -102,14 +106,18 @@ function TextViewer({ path }: { path: string }) {
           {truncated && <span className="text-amber-700">Showing first 1MB</span>}
         </div>
         <div className="flex items-center gap-3">
-          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
-             href={apiClient.getFileStreamUrl(path)} target="_blank" rel="noreferrer">
-            <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open
-          </a>
-          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
-             href={apiClient.getFileStreamUrl(path)} download>
-            <DocumentArrowDownIcon className="w-4 h-4" /> Download
-          </a>
+          {fileUrl && (
+            <>
+              <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+                 href={fileUrl} target="_blank" rel="noreferrer">
+                <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open
+              </a>
+              <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+                 href={fileUrl} download>
+                <DocumentArrowDownIcon className="w-4 h-4" /> Download
+              </a>
+            </>
+          )}
         </div>
       </div>
       <div className="flex-1 overflow-auto">
@@ -140,17 +148,108 @@ function TextViewer({ path }: { path: string }) {
 }
 
 function VideoViewer({ path }: { path: string }) {
-  const url = apiClient.getFileStreamUrl(path);
+  const [videoUrl, setVideoUrl] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchUrl() {
+      setLoading(true);
+      setError(null);
+      try {
+        // Fetch presigned URL for direct S3 access (better performance)
+        const url = await apiClient.getFileStreamUrl(path);
+        if (!cancelled) {
+          setVideoUrl(url);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          console.error('Failed to fetch presigned URL, falling back to direct stream:', e);
+          // Fallback to direct backend streaming
+          setVideoUrl(apiClient.getDirectStreamUrl(path));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    fetchUrl();
+    return () => { cancelled = true; };
+  }, [path]);
+
+  if (loading) {
+    return (
+      <div className="w-full bg-black flex items-center justify-center" style={{ height: '80vh' }}>
+        <div className="text-white">Loading video...</div>
+      </div>
+    );
+  }
+
+  if (error || !videoUrl) {
+    return (
+      <div className="w-full bg-black flex items-center justify-center" style={{ height: '80vh' }}>
+        <div className="text-red-500">Failed to load video</div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full bg-black" style={{ height: '80vh' }}>
       <div className="h-full w-full flex items-center justify-center">
         <video
-          src={url}
+          src={videoUrl}
           controls
           controlsList="nodownload"
           className="h-full w-auto max-w-full object-contain"
           preload="metadata"
         />
+      </div>
+    </div>
+  );
+}
+
+function OtherViewer({ path }: { path: string }) {
+  const [fileUrl, setFileUrl] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchUrl() {
+      setLoading(true);
+      try {
+        const url = await apiClient.getFileStreamUrl(path);
+        if (!cancelled) {
+          setFileUrl(url);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          console.error('Failed to fetch presigned URL:', e);
+          setFileUrl(apiClient.getDirectStreamUrl(path));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    fetchUrl();
+    return () => { cancelled = true; };
+  }, [path]);
+
+  return (
+    <div className="p-6">
+      <div className="text-sm text-gray-700">No inline preview for this file type.</div>
+      <div className="mt-3">
+        {loading ? (
+          <span className="text-gray-500 text-sm">Loading...</span>
+        ) : fileUrl ? (
+          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
+             href={fileUrl} target="_blank" rel="noreferrer">
+            <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open in new tab
+          </a>
+        ) : null}
       </div>
     </div>
   );
@@ -252,17 +351,7 @@ export default function FilePreviewModal({ isOpen, onClose, file }: FilePreviewM
                 {file && type === 'text' && <TextViewer path={file.path} />}
                 {file && type === 'video' && <VideoViewer path={file.path} />}
                 {file && type === 'parquet' && <ParquetViewer path={file.path} />}
-                {file && type === 'other' && (
-                  <div className="p-6">
-                    <div className="text-sm text-gray-700">No inline preview for this file type.</div>
-                    <div className="mt-3">
-                      <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
-                         href={apiClient.getFileStreamUrl(file.path)} target="_blank" rel="noreferrer">
-                        <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open in new tab
-                      </a>
-                    </div>
-                  </div>
-                )}
+                {file && type === 'other' && <OtherViewer path={file.path} />}
               </Dialog.Panel>
             </Transition.Child>
           </div>
