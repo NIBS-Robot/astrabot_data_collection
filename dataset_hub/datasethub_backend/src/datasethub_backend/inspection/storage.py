@@ -52,7 +52,7 @@ class InspectionStorage:
             result_path = f"{inspect_prefix}/result.json"
             result_content = json.dumps(result, indent=2)
             result_bytes = io.BytesIO(result_content.encode("utf-8"))
-            self.storage.upload_fileobj(
+            await self.storage.upload_fileobj(
                 result_bytes, result_path, content_type="application/json"
             )
 
@@ -60,7 +60,7 @@ class InspectionStorage:
             metadata_path = f"{inspect_prefix}/metadata.json"
             metadata_content = json.dumps(metadata, indent=2)
             metadata_bytes = io.BytesIO(metadata_content.encode("utf-8"))
-            self.storage.upload_fileobj(
+            await self.storage.upload_fileobj(
                 metadata_bytes, metadata_path, content_type="application/json"
             )
 
@@ -80,16 +80,16 @@ class InspectionStorage:
 
             # Load result
             result_path = f"{inspect_prefix}/result.json"
-            if not self.storage.object_exists(result_path):
+            if not await self.storage.object_exists(result_path):
                 return None
 
-            result_content = self.storage.read_file_content(result_path)
+            result_content = await self.storage.read_file_content(result_path)
             result = json.loads(result_content)
 
             # Load metadata
             metadata_path = f"{inspect_prefix}/metadata.json"
-            if self.storage.object_exists(metadata_path):
-                metadata_content = self.storage.read_file_content(metadata_path)
+            if await self.storage.object_exists(metadata_path):
+                metadata_content = await self.storage.read_file_content(metadata_path)
                 metadata = json.loads(metadata_content)
             else:
                 # Metadata might not exist for older results - extract from result
@@ -119,12 +119,12 @@ class InspectionStorage:
             inspect_prefix = f"{dataset_path}/_inspect/{inspection_type}"
 
             # List all objects with this prefix
-            objects = self.storage.list_objects(inspect_prefix, recursive=True)
+            objects = await self.storage.list_objects(inspect_prefix, recursive=True)
 
             # Delete all objects
             for obj in objects:
                 if obj.is_file:
-                    self.storage.delete_object(obj.path)
+                    await self.storage.delete_object(obj.path)
 
             logger.info(
                 f"Deleted inspection result for {dataset_path}:{inspection_type}"

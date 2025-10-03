@@ -29,7 +29,12 @@ class TeleopFrame:
         previous_status: Dict[str, Union[bool, float, str, np.ndarray]],
     ) -> "TeleopFrame":
         # "VRDATA|{dataLength}|{serialize_data}|{sequenceNum++}|{timestamp}|{checksum}|END"
-        header, length, data, sequence, timestamp, checksum, end = data_str.split("|")
+        message_parts = data_str.split("|")
+        if not cls.check_packet(message_parts):
+            return cls.default_data()
+        
+        _, _, data, sequence, timestamp, _, _ = message_parts
+        
         data_parts = data.split(";")
 
         try:

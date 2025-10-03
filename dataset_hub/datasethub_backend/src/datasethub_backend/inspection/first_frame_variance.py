@@ -66,7 +66,7 @@ async def compute_first_frame_variance(
         update_progress(5, "Loading dataset information...")
 
         # Read dataset info.json
-        info_content = storage.read_file_content(f"{clean_path}/meta/info.json")
+        info_content = await storage.read_file_content(f"{clean_path}/meta/info.json")
         if isinstance(info_content, bytes):
             info_content = info_content.decode("utf-8")
         info_meta = json.loads(info_content)
@@ -89,7 +89,7 @@ async def compute_first_frame_variance(
 
         # Read episodes metadata
         update_progress(10, "Reading episode metadata...")
-        episodes_content = storage.read_file_content(
+        episodes_content = await storage.read_file_content(
             f"{clean_path}/meta/episodes.jsonl"
         )
         if isinstance(episodes_content, bytes):
@@ -137,8 +137,10 @@ async def compute_first_frame_variance(
                     full_video_path = f"{clean_path}/{video_path}"
 
                     # Read video and extract first frame
-                    video_stream = storage.get_file_stream(full_video_path)
-                    video_bytes = video_stream.read()
+                    async with await storage.get_file_stream(
+                        full_video_path
+                    ) as video_stream:
+                        video_bytes = await video_stream.read()
 
                     # Use temporary file for OpenCV (it doesn't handle memory buffers well)
                     import tempfile

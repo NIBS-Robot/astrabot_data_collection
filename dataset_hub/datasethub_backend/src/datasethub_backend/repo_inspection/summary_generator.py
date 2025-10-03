@@ -130,7 +130,7 @@ class DatasetSummaryGenerator:
         """Read and parse dataset info.json."""
         try:
             info_path = f"{dataset_path.strip('/')}/meta/info.json"
-            info_content = self.storage.read_file_content(info_path)
+            info_content = await self.storage.read_file_content(info_path)
 
             if isinstance(info_content, bytes):
                 info_content = info_content.decode("utf-8")
@@ -146,7 +146,7 @@ class DatasetSummaryGenerator:
         """Read and parse dataset episodes.jsonl."""
         try:
             episodes_path = f"{dataset_path.strip('/')}/meta/episodes.jsonl"
-            episodes_content = self.storage.read_file_content(episodes_path)
+            episodes_content = await self.storage.read_file_content(episodes_path)
 
             if isinstance(episodes_content, bytes):
                 episodes_content = episodes_content.decode("utf-8")
