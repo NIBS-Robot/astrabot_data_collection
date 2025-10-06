@@ -69,6 +69,19 @@ from robot_common.robot_setups.sim_astrabot.sim_astrabot_robot_configs import (
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_data_configs import (
     SimAstrabotDataCfg,
 )
+
+from robot_common.robot_setups.franka_droid.franka_droid_setup_configs import (
+    FrankaDroidSetupConfig,
+)
+
+from robot_common.robot_setups.franka_droid.franka_droid_robot_configs import (
+    FrankaDroidConfig,
+)
+
+from robot_common.robot_setups.franka_droid.franka_droid_data_configs import (
+    FrankaDroidDataCfg,
+)
+
 __all__ = [
     "SensorFeaturesConfig",
     "RobotConfig",
@@ -86,4 +99,7 @@ __all__ = [
     "SimAstrabotTaskConfig",
     "SimAstrabotConfig",
     "SimAstrabotDataCfg",
+    "FrankaDroidSetupConfig",
+    "FrankaDroidConfig",
+    "FrankaDroidDataCfg",
 ]
