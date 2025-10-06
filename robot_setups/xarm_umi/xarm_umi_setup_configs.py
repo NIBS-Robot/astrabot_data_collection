@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:47:04
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-24 16:00:01
-FilePath: /rndcode/projects/common/robot_setups/umi/umi_setup_configs.py
+LastEditTime: 2025-10-03 14:21:04
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_setup_configs.py
 Description:
 
 Training with diffpo_dit:
@@ -73,25 +73,3 @@ class XarmUmiDualSetupConfig(RobotSetupConfig):
 
     robot: RobotConfig = field(default_factory=XarmUmiDualConfig)
     data_transform: DataTransformConfig = field(default_factory=XarmUmiDualDataCfg)
-
-
-# @RobotSetupConfig.register_subclass("xarm_umi")
-# @dataclass
-# class XarmUmiSetupConfig(RobotSetupConfig):
-#     """
-#     The task config for UMI collection
-#     """
-
-#     robot: RobotConfig = field(default_factory=XarmUmiConfig)
-#     data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
-
-
-# @RobotSetupConfig.register_subclass("xarm_umi_test")
-# @dataclass
-# class XarmUmiTestSetupConfig(RobotSetupConfig):
-#     """
-#     The task config for UMI collection with test observation.
-#     """
-
-#     robot: RobotConfig = field(default_factory=XarmUmiTestConfig)
-#     data_transform: DataTransformConfig = field(default_factory=XarmUmiTestDataCfg)
