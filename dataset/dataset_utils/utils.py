@@ -34,6 +34,7 @@ from robot_common.constants import (
     OBS_PREFIX,
 )
 from collections.abc import Iterator, Iterable
+from collections import deque
 from typing import Any, Dict, List, Set, Tuple, Union, Generic, TypeVar
 from datasets.table import embed_table_storage
 from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
