@@ -16,7 +16,7 @@ class QuestUmiSetupConfig:
 
     camera_id: int = 1  # Camera device ID
     image_shape: tuple[int, int] = (640, 480)  # Target resolution
-    chessboard_size: tuple[int, int] = (10, 7)  # I nner corners
+    chessboard_size: tuple[int, int] = (10, 7)  # Inner corners
     square_size: float = 22.0  # Square size in mm
     show_corners: bool = True  # Display detected corners
     max_images: int = 20  # Max calibration images

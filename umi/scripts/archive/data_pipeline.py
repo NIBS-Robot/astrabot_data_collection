@@ -47,7 +47,7 @@ class UmiDataPipelineConfig:
         if info.get("post_process", False) and not self.force_reprocess:
             self.if_data_was_processed = True
             raise AssertionError(
-"Data was already processed. Use force_reprocess=True to override."
+                "Data was already processed. Use force_reprocess=True to override."
             )
         else:
             self.if_data_was_processed = False
@@ -173,12 +173,18 @@ class UmiDataPipeline:
                 # Assuming width_series is in range [0.5, 1], normalize to [0, 1] then reverse: smaller width = higher value (more gripping)
                 normalized_width_1 = np.clip((width_series - 0.5) * 2, 0, 1)
                 denormalized_width_1 = normalized_width_1 * 110
-                
+
                 # Debug: Log the observation processing
                 if len(width_series) > 0:
-                    logging.debug(f"Observation processing - Original width (first 5): {width_series.head().tolist()}")
-                    logging.debug(f"Observation processing - Normalized width (first 5): {normalized_width_1.head().tolist()}")
-                    logging.debug(f"Observation processing - Denormalized width (first 5): {denormalized_width_1.head().tolist()}")
+                    logging.debug(
+                        f"Observation processing - Original width (first 5): {width_series.head().tolist()}"
+                    )
+                    logging.debug(
+                        f"Observation processing - Normalized width (first 5): {normalized_width_1.head().tolist()}"
+                    )
+                    logging.debug(
+                        f"Observation processing - Denormalized width (first 5): {denormalized_width_1.head().tolist()}"
+                    )
 
                 # Combine first 9 elements with processed width for out_column1
                 out_column1_data = []
@@ -380,7 +386,9 @@ if __name__ == "__main__":
         data_path=Path(
             "/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/UMI_100_2025-09-08-test"
         ),
-        output_path=Path("/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/UMI_100_2025-09-08-test"),  # Will use same path as input for in-place processing
+        output_path=Path(
+            "/home/qtus-szx/workspace/junhao_code/projects/robot_data_collection/graph/data/UMI_100_2025-09-08-test"
+        ),  # Will use same path as input for in-place processing
         force_reprocess=True,
         process_config=process_config,
     )
