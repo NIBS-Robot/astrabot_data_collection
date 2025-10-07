@@ -101,12 +101,17 @@ class DataBufferNodeV3(DoraNode):
     @register_callback("tick")
     def on_tick(self, _event: Dict[str, Any]) -> None:
         # Only publish on tick when recording is active and buffer is full
-        if not self.data_buffer.is_buffer_full or not self.record_episode_start:
+        if not self.record_episode_start:
+            #print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
+            return
+        if not self.data_buffer.is_buffer_full:
+            #print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
+            #print(f"[obs_buffer_node] {self.data_buffer.get_unfilled_buffers()}")
             return
         frame = self.data_buffer.get_last()  # Flattened data
         this_frame_time_us = int(time.time() * 1e6)
         self.send_output(
-            "obs_dict",
+            "obs_dict_recorder",
             pa.array([frame]),
             metadata={"timestamp_us": this_frame_time_us},
         )
@@ -116,18 +121,29 @@ class DataBufferNodeV3(DoraNode):
         #     "obs_dict_remote",
         #     pa.array([frame_no_image]),
         #     metadata={"timestamp_us": this_frame_time_us},
+        
         # )
+        
+    @register_callback("planning_tick")
+    def on_planning_tick(self, _event: Dict[str, Any]) -> None:
+        frame = self.data_buffer.get_last()
+        this_frame_time_us = int(time.time() * 1e6)
+        self.send_output(
+            "obs_dict_planning",
+            pa.array([frame]),
+            metadata={"timestamp_us": this_frame_time_us},
+        )
 
     @register_callback("replan_trigger")
     def on_replan_trigger(self, _event: Dict[str, Any]) -> None:
         # Takes about 0.003s
-        if not self.data_buffer.is_buffer_full:
-            print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
+        if not self.data_buffer.is_observation_full:
+            #print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
             return
-        frame = self.data_buffer.get()
+        frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
         self.send_output(
-            "obs_dict",
+            "obs_dict_policy",
             pa.array([frame]),
             metadata={"timestamp_us": this_frame_time_us},
         )

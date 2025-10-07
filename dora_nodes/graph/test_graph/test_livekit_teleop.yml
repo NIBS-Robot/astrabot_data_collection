@@ -2,21 +2,65 @@ nodes:
   - id: robot_livekit
     custom:
       build: cargo build -p livekit-dora-bridge -r
-      source: /home/house1/livekit-bridge_v0_0_1
+      source: /home/house1/robot_daemon930
       inputs:
         stop: teleop/Fun_JS_right_push_up
+        # image/video_images_left_wrist: left_wrist_camera/image
       outputs:
-        - teleop_TABLE_XARM
-        - teleop_keyboard_event
+        - data/teleop_TABLE_XARM
+        - data/teleop_keyboard_event
       envs:
-        RUST_LOG: info
+        # RUST_LOG: info
         FPS: 30
         TOKIO_WORKER_THREADS: 5
         LIVEKIT_SERVER_IP: 192.168.10.18
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
-        LIVEKIT_ROOM_NAME: hong-room
+        LIVEKIT_ROOM_NAME: Test
         LIVEKIT_IDENTITY: TABLE_XARM
+
+  # - id: left_wrist_camera
+  #   custom:
+  #     source: ../../../../robot_common/dora_nodes/sensors/webcam_node.py
+  #     inputs:
+  #       tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
+  #       # stop: keyboard/esc
+  #       stop: teleop/Fun_Button_Y
+  #     outputs:
+  #       - image
+  #     envs:
+  #       CAMERA_ID: 0
+  #       IMAGE_WIDTH: 1280
+  #       IMAGE_HEIGHT: 720
+  #       FPS: 60
+  #       VISUALIZE: 0
+
+  # - id: rerun_launcher
+  #   custom:
+  #     source: ../../../../robot_data_collection/node/visualize/rerun_launcher_node.py
+  #     inputs:
+  #       tick: dora/timer/millis/50
+  #     outputs:
+  #       - stop
+  #     envs:
+  #       DASHBOARD_NAME: dora_vis
+  #       RECORDING_ID: dora_vis_id
+
+  # - id: rerun_tf_vis
+  #   custom:
+  #     # source: ../../../../robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
+  #     source: /home/house1/jinhong/rndcode/projects/robot_data_collection/node/visualize/visualizers/rerun_tf_vis_node.py
+  #     inputs:
+  #       # data: rerun_fakedata_pub/fake_tf
+  #       data: teleop/Action_R
+  #       # data: teleop/Action_Head
+  #     envs:
+  #       IS_MM: 0
+  #       IS_BASE: 0
+  #       DASHBOARD_NAME: dora_vis
+  #       RECORDING_ID: dora_vis_id
+  #       TF_NAME: fake_tf
+  #       WITH_GRIPPER: 1
 
   - id: teleop
     custom:
@@ -24,8 +68,8 @@ nodes:
       inputs:
         tick: dora/timer/millis/50
         stop: teleop/Fun_JS_right_push_up
-        keyboard_event: robot_livekit/teleop_keyboard_event
-        teleop_raw_data: robot_livekit/teleop_TABLE_XARM
+        keyboard_event: robot_livekit/data/teleop_keyboard_event
+        teleop_raw_data: robot_livekit/data/teleop_TABLE_XARM
       outputs:
         # ===== MODE 1 OUTPUTS =====
         # Actions: pose + quat + gripper = 3 + 4 + 1
