@@ -352,16 +352,18 @@ def decode_video_frames_decord(
     device: str = "gpu",
     gpu_id: int = 0,
     log_loaded_timestamps: bool = False,
+    storage_options: dict[str, Any] | None = None,
 ) -> torch.Tensor:
     """Load frames associated with the requested timestamps of a video using decord.
 
     Args:
-        video_path (Path | str): Path to the video file.
+        video_path (Path | str): Path to the video file. Can be local path or lakefs:// URL.
         timestamps (list[float]): List of timestamps to load.
         tolerance_s (float): Tolerance for the timestamps.
         device (str, optional): Device to decode on. Can be 'cpu' or 'gpu'. Defaults to "cpu".
         gpu_id (int, optional): GPU device id to use if device='gpu'. Defaults to 0.
         log_loaded_timestamps (bool, optional): Whether to log the loaded timestamps. Defaults to False.
+        storage_options (dict, optional): Storage options for remote filesystems (e.g., LakeFS credentials).
 
     Returns:
         torch.Tensor: Tensor of loaded frames in float32 format [0,1] range
@@ -379,9 +381,32 @@ def decode_video_frames_decord(
     else:
         raise ValueError(f"Unknown device {device}. Must be either 'cpu' or 'gpu'")
 
+    # Check if this is a LakeFS path
+    video_path_str = str(video_path)
+    is_lakefs = video_path_str.startswith('lakefs://')
+
     # Initialize video reader with context
     try:
-        vr = VideoReader(str(video_path), ctx=ctx)
+        if is_lakefs and storage_options:
+            # For LakeFS paths, use LakeFSIOWrapper
+            from robot_data_collection.lakefs_utils import LakeFSIOWrapper, LakeFSManager
+
+            # Parse lakefs path
+            repository, branch, file_path = LakeFSManager.parse_lakefs_path(video_path_str)
+            lakefs_path = f"{repository}/{branch}/{file_path}"
+
+            # Get lakefs filesystem
+            lakefs_fs = fsspec.filesystem('lakefs', **storage_options)
+
+            # Open the file and wrap it
+            object_reader = lakefs_fs.open(lakefs_path, 'rb')
+            wrapped_reader = LakeFSIOWrapper(object_reader)
+
+            # Create VideoReader from wrapped file handle
+            vr = VideoReader(wrapped_reader, ctx=ctx)
+        else:
+            # For local paths, use direct path
+            vr = VideoReader(video_path_str, ctx=ctx)
     except Exception as e:
         raise RuntimeError(f"Failed to load video {video_path} with error: {str(e)}")
 
@@ -448,28 +473,15 @@ def decode_video_frames_decord(
 
 
 class VideoDecoderCache:
-    """Thread-safe cache for video decoders to avoid expensive re-initialization."""
+    """Simple storage container for video decoder configuration (e.g., LakeFS credentials).
 
-    def __init__(self):
-        self._cache: dict[str, tuple[Any, Any]] = {}
-        self._lock = Lock()
+    Note: This class previously cached torchcodec VideoDecoder instances, but has been
+    simplified since we now use decord which doesn't require persistent decoder caching.
+    We keep this class for backward compatibility and to store storage_options.
+    """
 
-    def get_decoder(self, video_path: str):
-        """Get a cached decoder or create a new one."""
-        if importlib.util.find_spec("torchcodec"):
-            from torchcodec.decoders import VideoDecoder
-        else:
-            raise ImportError("torchcodec is required but not available.")
-
-        video_path = str(video_path)
-
-        with self._lock:
-            if video_path not in self._cache:
-                file_handle = fsspec.open(video_path).__enter__()
-                decoder = VideoDecoder(file_handle, seek_mode="approximate")
-                self._cache[video_path] = (decoder, file_handle)
-
-            return self._cache[video_path][0]
+    def __init__(self, storage_options: dict[str, Any] | None = None):
+        self._storage_options = storage_options or {}
 
 def decode_video_frames_torchcodec(
     video_path: Path | str,
