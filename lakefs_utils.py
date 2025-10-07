@@ -8,6 +8,7 @@ path parsing, branch management, file upload/download, and resume capabilities.
 """
 
 import os
+import io
 import logging
 import tempfile
 from pathlib import Path
@@ -16,11 +17,116 @@ import json
 import subprocess
 import lakefs
 from lakefs.client import Client
+from lakefs_sdk import Configuration, ApiClient, ObjectsApi
 
 # Module-level cache for Vault login state
 _VAULT_LOGIN_DONE = True
 # Module-level singleton for LakeFSManager
 _LAKEFS_MANAGER_INSTANCE = None
+
+
+class LakeFSIOWrapper(io.IOBase):
+    """
+    Wrapper that makes lakefs.object.ObjectReader compatible with io.IOBase.
+
+    This wrapper is needed because torchcodec requires file handles to inherit
+    from Python's io.IOBase class, but LakeFS ObjectReader inherits from
+    lakefs.object.LakeFSIOBase and typing.IO instead.
+
+    The wrapper delegates all operations to the underlying ObjectReader while
+    satisfying torchcodec's type requirements.
+    """
+
+    def __init__(self, object_reader):
+        """
+        Initialize the wrapper with a LakeFS ObjectReader.
+
+        Args:
+            object_reader: lakefs.object.ObjectReader instance
+        """
+        self._reader = object_reader
+        self._closed = False
+
+    def read(self, size: int = -1) -> bytes:
+        """Read and return up to size bytes, or all bytes if size is -1."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file")
+
+        # LakeFS ObjectReader doesn't accept -1, so we need to read to EOF manually
+        if size == -1 or size is None:
+            # Read all remaining bytes
+            chunks = []
+            chunk_size = 1024 * 1024  # 1MB chunks
+            while True:
+                chunk = self._reader.read(chunk_size)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            return b''.join(chunks)
+        else:
+            return self._reader.read(size)
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        """
+        Change stream position.
+
+        Args:
+            offset: Position offset
+            whence: Reference point (0=start, 1=current, 2=end)
+
+        Returns:
+            New absolute position
+        """
+        if self._closed:
+            raise ValueError("I/O operation on closed file")
+        return self._reader.seek(offset, whence)
+
+    def tell(self) -> int:
+        """Return current stream position."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file")
+        return self._reader.tell()
+
+    def readable(self) -> bool:
+        """Return whether object supports reading."""
+        return not self._closed and self._reader.readable()
+
+    def seekable(self) -> bool:
+        """Return whether object supports random access."""
+        return not self._closed and self._reader.seekable()
+
+    def writable(self) -> bool:
+        """Return whether object supports writing."""
+        return False  # Read-only
+
+    def close(self):
+        """Close the file."""
+        if not self._closed:
+            self._reader.close()
+            self._closed = True
+
+    @property
+    def closed(self) -> bool:
+        """True if the file is closed."""
+        return self._closed
+
+    def __enter__(self):
+        """Context manager entry."""
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit."""
+        self.close()
+        return False
+
+    def fileno(self):
+        """Return underlying file descriptor if available."""
+        # LakeFS ObjectReader doesn't have a real file descriptor
+        raise io.UnsupportedOperation("fileno")
+
+    def isatty(self) -> bool:
+        """Return whether this is an interactive stream."""
+        return False
 
 
 class LakeFSManager:
@@ -55,6 +161,7 @@ class LakeFSManager:
             )
         
         self._client = None
+        self._sdk_api_client = None
 
     @staticmethod
     def _load_lakefs_credentials_from_vault() -> Optional[Dict[str, str]]:
@@ -166,6 +273,20 @@ class LakeFSManager:
             )
         return self._client
     
+    @property
+    def sdk_api_client(self) -> ApiClient:
+        """Get or create LakeFS SDK API client for presigned URLs."""
+        if self._sdk_api_client is None:
+            # LakeFS SDK expects the API endpoint to include /api/v1
+            api_endpoint = self.endpoint_url.rstrip("/") + "/api/v1"
+            sdk_configuration = Configuration(
+                host=api_endpoint,
+                username=self.access_key,
+                password=self.secret_key,
+            )
+            self._sdk_api_client = ApiClient(sdk_configuration)
+        return self._sdk_api_client
+    
     @staticmethod
     def is_lakefs_path(path: str | Path) -> bool:
         """Check if the path is a LakeFS path."""
@@ -226,6 +347,60 @@ class LakeFSManager:
         if not sanitized:
             sanitized = 'default_branch'
         return sanitized
+    
+    def get_presigned_url(self, lakefs_path: str, expiration: int = 3600) -> str:
+        """
+        Convert a LakeFS path to an HTTP presigned URL for direct access.
+        
+        This is useful for accessing LakeFS files with tools that don't support
+        the lakefs:// protocol (like torchcodec for video decoding).
+        
+        Args:
+            lakefs_path: LakeFS path in format lakefs://repository/branch/path/to/file
+            expiration: Time in seconds for the URL to remain valid (default 1 hour)
+            
+        Returns:
+            HTTP presigned URL string for direct access to the file
+            
+        Raises:
+            ValueError: If path format is invalid
+            Exception: If presigned URL cannot be generated
+            
+        Example:
+            >>> manager = get_lakefs_manager()
+            >>> url = manager.get_presigned_url(
+            ...     "lakefs://us-dataset/main/videos/episode_0.mp4"
+            ... )
+            >>> # url is now an HTTP URL that can be used with torchcodec
+        """
+        # Parse the LakeFS path
+        repository, branch, file_path = self.parse_lakefs_path(lakefs_path)
+        
+        try:
+            # Use LakeFS SDK objects API to get presigned URL
+            objects_api = ObjectsApi(self.sdk_api_client)
+            
+            # stat_object with presign=True returns ObjectStats with physical_address (presigned URL)
+            stats = objects_api.stat_object(
+                repository=repository,
+                ref=branch,
+                path=file_path,
+                presign=True,  # Request presigned URL in physical_address
+            )
+            
+            # Extract the physical_address which contains the presigned URL
+            if hasattr(stats, "physical_address") and stats.physical_address:
+                logging.debug(f"Generated presigned URL for {lakefs_path}")
+                return stats.physical_address
+            else:
+                logging.error(f"No physical_address in response from LakeFS for {lakefs_path}")
+                raise Exception(
+                    f"Failed to get presigned URL from LakeFS: no physical_address in response for {lakefs_path}"
+                )
+                
+        except Exception as e:
+            logging.error(f"Failed to generate presigned URL for {lakefs_path}: {str(e)}")
+            raise
     
     def get_or_create_branch(self, repository: str, branch: str, source_reference: str = "main", create_branch: bool = True) -> Any:
         """
@@ -518,6 +693,30 @@ def get_lakefs_manager() -> LakeFSManager:
     if _LAKEFS_MANAGER_INSTANCE is None:
         _LAKEFS_MANAGER_INSTANCE = LakeFSManager()
     return _LAKEFS_MANAGER_INSTANCE
+
+
+def lakefs_to_http_url(lakefs_path: str, expiration: int = 3600) -> str:
+    """
+    Convert a LakeFS path to an HTTP presigned URL.
+    
+    This is a convenience function that converts lakefs:// paths to HTTP URLs
+    that can be used with tools that don't support the LakeFS protocol
+    (e.g., video decoders, browsers, etc.).
+    
+    Args:
+        lakefs_path: LakeFS path in format lakefs://repository/branch/path/to/file
+        expiration: Time in seconds for the URL to remain valid (default 1 hour)
+        
+    Returns:
+        HTTP presigned URL string
+        
+    Example:
+        >>> from robot_data_collection.lakefs_utils import lakefs_to_http_url
+        >>> http_url = lakefs_to_http_url("lakefs://repo/main/video.mp4")
+        >>> # http_url can now be used with any HTTP-compatible tool
+    """
+    manager = get_lakefs_manager()
+    return manager.get_presigned_url(lakefs_path, expiration)
 
 
 def setup_lakefs_resume(lakefs_path: str, local_root: Path, meta_only: bool = True) -> Dict[str, Any]:
