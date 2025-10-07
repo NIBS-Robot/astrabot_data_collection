@@ -306,18 +306,18 @@ class LakeFSManager:
         Raises:
             ValueError: If path format is invalid
         """
-        print(f"DEBUG: parse_lakefs_path - input: '{lakefs_path}'")
+        #print(f"DEBUG: parse_lakefs_path - input: '{lakefs_path}'")
         
         if not lakefs_path.startswith('lakefs://'):
             raise ValueError(f"Invalid LakeFS path format: {lakefs_path}")
         
         # Remove lakefs:// prefix
         path_part = lakefs_path[9:]  # len('lakefs://') = 9
-        print(f"DEBUG: parse_lakefs_path - after removing prefix: '{path_part}'")
+        #print(f"DEBUG: parse_lakefs_path - after removing prefix: '{path_part}'")
         
         # Split into components
         parts = path_part.split('/', 2)
-        print(f"DEBUG: parse_lakefs_path - split parts: {parts}")
+        #print(f"DEBUG: parse_lakefs_path - split parts: {parts}")
         
         if len(parts) < 2:
             raise ValueError(f"LakeFS path must include repository and branch: {lakefs_path}")
@@ -326,7 +326,7 @@ class LakeFSManager:
         branch = parts[1]
         remote_path = parts[2] if len(parts) > 2 else ""
         
-        print(f"DEBUG: parse_lakefs_path - repository: '{repository}', branch: '{branch}', remote_path: '{remote_path}'")
+        #print(f"DEBUG: parse_lakefs_path - repository: '{repository}', branch: '{branch}', remote_path: '{remote_path}'")
         
         return repository, branch, remote_path
     
@@ -469,9 +469,9 @@ class LakeFSManager:
         
         try:
             # Get repository and branch
-            print(f"DEBUG: Connecting to LakeFS repository: {repository}")
+            #print(f"DEBUG: Connecting to LakeFS repository: {repository}")
             repo = lakefs.repository(repository, client=self.client)
-            print(f"DEBUG: Getting branch: {branch}")
+            #print(f"DEBUG: Getting branch: {branch}")
             lakefs_branch = repo.branch(branch)
             
             # List all objects in the remote path
@@ -492,11 +492,11 @@ class LakeFSManager:
             
             # Download existing files
             try:
-                print(f"DEBUG: Listing objects with prefix: {full_prefix}")
+                #print(f"DEBUG: Listing objects with prefix: {full_prefix}")
                 objects = list(lakefs_branch.objects(prefix=full_prefix))
-                print(f"DEBUG: Found {len(objects)} objects")
-                for obj in objects:
-                    print(f"DEBUG: Object path: {obj.path}")
+                #print(f"DEBUG: Found {len(objects)} objects")
+                # for obj in objects:
+                    #print(f"DEBUG: Object path: {obj.path}")
                 
                 if objects:
                     filter_msg = f" (filtered by '{filter_prefix}')" if filter_prefix else ""
@@ -507,7 +507,7 @@ class LakeFSManager:
                         # Get relative path by removing the original prefix (not the filtered one)
                         rel_path = obj.path[len(prefix):] if prefix else obj.path
                         local_file_path = local_root / rel_path
-                        print(f"DEBUG: Downloading {obj.path} -> {local_file_path}")
+                        #print(f"DEBUG: Downloading {obj.path} -> {local_file_path}")
                         
                         # Create directory if needed
                         local_file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -518,11 +518,11 @@ class LakeFSManager:
                                 content = lakefs_branch.object(obj.path).reader()
                                 f.write(content.read())
                             
-                            print(f"DEBUG: Successfully downloaded: {obj.path} -> {local_file_path}")
-                            logging.debug(f"Downloaded: {obj.path} -> {local_file_path}")
+                            #print(f"DEBUG: Successfully downloaded: {obj.path} -> {local_file_path}")
+                            #logging.debug(f"Downloaded: {obj.path} -> {local_file_path}")
                             downloaded_count += 1
                         except Exception as e:
-                            print(f"DEBUG: Failed to download {obj.path}: {e}")
+                            #print(f"DEBUG: Failed to download {obj.path}: {e}")
                             logging.warning(f"Failed to download {obj.path}: {e}")
                     
                     logging.info(f"Successfully downloaded {downloaded_count} files from LakeFS")
@@ -614,32 +614,32 @@ class LakeFSManager:
         
         # Download existing files - only meta folder for resume by default
         filter_prefix = "meta/" if meta_only else None
-        print(f"DEBUG: LakeFSManager.setup_resume - repository: {repository}, branch: {branch}, remote_path: {remote_path}")
-        print(f"DEBUG: LakeFSManager.setup_resume - local_root: {local_root}, filter_prefix: {filter_prefix}")
+        #print(f"DEBUG: LakeFSManager.setup_resume - repository: {repository}, branch: {branch}, remote_path: {remote_path}")
+        #print(f"DEBUG: LakeFSManager.setup_resume - local_root: {local_root}, filter_prefix: {filter_prefix}")
         downloaded_count = self.download_files(repository, branch, remote_path, local_root, filter_prefix)
-        print(f"DEBUG: Downloaded {downloaded_count} files")
+        #print(f"DEBUG: Downloaded {downloaded_count} files")
         
         # Create necessary directory structure for datasets library
         if meta_only:
             # Create empty data directory structure so datasets library doesn't complain
             data_dir = local_root / "data"
             data_dir.mkdir(exist_ok=True)
-            print(f"DEBUG: Created empty data directory: {data_dir}")
+            #print(f"DEBUG: Created empty data directory: {data_dir}")
             
             # Create a dummy chunk directory to satisfy datasets library structure expectations
             chunk_dir = data_dir / "chunk-000"
             chunk_dir.mkdir(exist_ok=True)
-            print(f"DEBUG: Created chunk directory: {chunk_dir}")
+            #print(f"DEBUG: Created chunk directory: {chunk_dir}")
             
             # Download the first parquet file to satisfy datasets library
             # We specifically target chunk-000/episode_000000.parquet to make the directory non-empty
-            print(f"DEBUG: Downloading first episode parquet file to satisfy datasets library...")
+            #print(f"DEBUG: Downloading first episode parquet file to satisfy datasets library...")
             if remote_path:
                 first_episode_prefix = f"{remote_path.rstrip('/')}/data/chunk-000/episode_000000.parquet"
             else:
                 first_episode_prefix = "data/chunk-000/episode_000000.parquet"
             minimal_data_count = self.download_files(repository, branch, "", local_root, first_episode_prefix, max_files=1)
-            print(f"DEBUG: Downloaded {minimal_data_count} data files for datasets library compatibility")
+            #print(f"DEBUG: Downloaded {minimal_data_count} data files for datasets library compatibility")
             
             # The file gets downloaded with the full remote path structure, but we need it in the local data/ directory
             # Move the file to the correct location for datasets library
@@ -648,10 +648,10 @@ class LakeFSManager:
             
             if downloaded_file_path.exists() and downloaded_file_path != target_file_path:
                 import shutil
-                print(f"DEBUG: Moving parquet file from {downloaded_file_path} to {target_file_path}")
+                #print(f"DEBUG: Moving parquet file from {downloaded_file_path} to {target_file_path}")
                 target_file_path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(downloaded_file_path), str(target_file_path))
-                print(f"DEBUG: Successfully moved parquet file to correct location")
+                #print(f"DEBUG: Successfully moved parquet file to correct location")
         
         # Store LakeFS information for future uploads
         lakefs_info = {
