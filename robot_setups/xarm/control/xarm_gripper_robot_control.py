@@ -135,4 +135,7 @@ class XarmGripperRobotControl(XarmRobotControl):
                 # self.last_gripper_position = int(info*10)
                 # print("Gripper position: ", self.last_gripper_position)
             state["gripper_position"] = np.array([self.last_gripper_position])
+        else:
+            state["gripper_position"] = np.array([self.max_gripper_position])
+            
         return state
