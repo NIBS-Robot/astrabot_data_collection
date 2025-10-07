@@ -34,6 +34,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
   const [pollingIntervals, setPollingIntervals] = useState<Map<string, NodeJS.Timeout>>(new Map());
   const [resultsExpanded, setResultsExpanded] = useState(true);
   const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Load inspection list on mount - but don't block the UI
   useEffect(() => {
@@ -53,6 +54,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
       setHasLoadedInitial(false);
       setSelectedInspection(null);
       setInspectionResult(null);
+      setErrorMessage(null);
     }
   }, [isOpen]);
 
@@ -130,7 +132,13 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
               handleViewResult(inspectionType);
             }
           } else {
-            showToast('error', 'Inspection Failed', `${inspectionType} analysis failed`);
+            const errorMsg = status.error || 'Unknown error';
+            showToast('error', 'Inspection Failed', errorMsg);
+
+            // If this is the currently selected inspection, show error message
+            if (selectedInspection === inspectionType) {
+              setErrorMessage(errorMsg);
+            }
           }
         }
       } catch (error) {
@@ -174,14 +182,18 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
   const handleViewResult = async (inspectionType: string) => {
     setSelectedInspection(inspectionType);
     setInspectionResult(null);
+    setErrorMessage(null);
     setLoadingResult(true);
 
     try {
       const result = await inspectionApi.getInspectionResult(datasetPath, inspectionType);
       setInspectionResult(result);
+      setErrorMessage(null);
     } catch (error) {
       console.error('Failed to get result:', error);
-      showToast('error', 'Failed to load result', error instanceof Error ? error.message : 'Unknown error');
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      setErrorMessage(errorMsg);
+      showToast('error', 'Failed to load result', errorMsg);
     } finally {
       setLoadingResult(false);
     }
@@ -406,7 +418,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                       <p className="text-sm text-gray-500 mt-1">This may take a moment</p>
                     </div>
                   ) : !inspectionResult ? (
-                    /* No Results State - Show compute option */
+                    /* No Results State - Show compute option or error */
                     <div className="h-full flex flex-col">
                       {/* Header with inspection info */}
                       <div className="p-6 border-b">
@@ -418,33 +430,62 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                         </p>
                       </div>
 
-                      {/* Centered content with compute button */}
+                      {/* Centered content with compute button or error */}
                       <div className="flex-1 flex flex-col items-center justify-center p-6">
-                        <BeakerIcon className="w-20 h-20 text-gray-300 mb-6" />
-                        <h4 className="text-xl font-semibold text-gray-700 mb-2">No Analysis Results Yet</h4>
-                        <p className="text-sm text-gray-500 mb-6 text-center max-w-md">
-                          This inspection hasn&apos;t been run yet. Click the button below to start the analysis.
-                        </p>
-
-                        {inspections.find(i => i.type === selectedInspection)?.status === 'running' ? (
-                          <div className="flex flex-col items-center">
-                            <motion.div
-                              animate={{ rotate: 360 }}
-                              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        {errorMessage ? (
+                          /* Error State */
+                          <>
+                            <ExclamationCircleIcon className="w-20 h-20 text-red-400 mb-6" />
+                            <h4 className="text-xl font-semibold text-gray-700 mb-2">Inspection Failed</h4>
+                            <p className="text-sm text-gray-500 mb-4 text-center max-w-md">
+                              The inspection encountered an error during computation:
+                            </p>
+                            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 max-w-2xl">
+                              <p className="text-sm text-red-800 font-mono whitespace-pre-wrap break-words">
+                                {errorMessage}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setErrorMessage(null);
+                                handleCompute(selectedInspection!, true);
+                              }}
+                              className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
                             >
-                              <ArrowPathIcon className="w-8 h-8 text-blue-500 mb-3" />
-                            </motion.div>
-                            <p className="text-sm font-medium text-blue-600">Analysis in progress...</p>
-                            <p className="text-xs text-gray-500 mt-1">This may take a few moments</p>
-                          </div>
+                              <ArrowPathIcon className="w-5 h-5" />
+                              Retry Analysis
+                            </button>
+                          </>
                         ) : (
-                          <button
-                            onClick={() => handleCompute(selectedInspection!)}
-                            className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
-                          >
-                            <PlayIcon className="w-5 h-5" />
-                            Run Analysis
-                          </button>
+                          /* No Results Yet */
+                          <>
+                            <BeakerIcon className="w-20 h-20 text-gray-300 mb-6" />
+                            <h4 className="text-xl font-semibold text-gray-700 mb-2">No Analysis Results Yet</h4>
+                            <p className="text-sm text-gray-500 mb-6 text-center max-w-md">
+                              This inspection hasn&apos;t been run yet. Click the button below to start the analysis.
+                            </p>
+
+                            {inspections.find(i => i.type === selectedInspection)?.status === 'running' ? (
+                              <div className="flex flex-col items-center">
+                                <motion.div
+                                  animate={{ rotate: 360 }}
+                                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                                >
+                                  <ArrowPathIcon className="w-8 h-8 text-blue-500 mb-3" />
+                                </motion.div>
+                                <p className="text-sm font-medium text-blue-600">Analysis in progress...</p>
+                                <p className="text-xs text-gray-500 mt-1">This may take a few moments</p>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => handleCompute(selectedInspection!)}
+                                className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                              >
+                                <PlayIcon className="w-5 h-5" />
+                                Run Analysis
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>

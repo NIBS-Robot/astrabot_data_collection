@@ -127,6 +127,7 @@ async def get_inspection_status(
         status=job_info.status.value,
         progress=job_info.progress,
         message=job_info.message,
+        error=job_info.error,
         started_at=job_info.started_at.isoformat() if job_info.started_at else None,
         completed_at=job_info.completed_at.isoformat()
         if job_info.completed_at
