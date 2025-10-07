@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Dict, List, Tuple, Any
 from robot_common.data_types import ImageStatsPreset
 from robot_common.robot_setups import RobotSetupConfig
-from robot_common.utils.torchvision_util import ImageAugmentationsConfig
+from policy_learning.training.torchvision_util import ImageAugmentationMixtureConfig
 from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
 from fsspec.spec import AbstractFileSystem
 
@@ -58,8 +58,8 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     )
     skill_id_filter: List[str] | None = None
     # Image augmentation config.
-    image_transforms: ImageAugmentationsConfig = field(
-        default_factory=ImageAugmentationsConfig
+    image_transforms: ImageAugmentationMixtureConfig = field(
+        default_factory=ImageAugmentationMixtureConfig
     )
     # === Caching video frames to speed up sampling. ===
     video_backend: str = "decord"  # [decord, cache_all, cache_zarr]
@@ -92,7 +92,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         from policy_learning.dataset.lerobot_dataset_training import (
             LeRobotSingleDataset,
         )
-        from robot_common.utils.torchvision_util import ImageTransforms
+        from policy_learning.training.torchvision_util import ImageTransforms
 
         image_augmentation = ImageTransforms(self.image_transforms)
         return LeRobotSingleDataset(
@@ -140,8 +140,8 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     Override the single dataset setting if unset in single dataset config.
     """
 
-    image_transforms: ImageAugmentationsConfig = field(
-        default_factory=ImageAugmentationsConfig
+    image_transforms: ImageAugmentationMixtureConfig = field(
+        default_factory=ImageAugmentationMixtureConfig
     )
     video_backend: str | None = "decord"
     cache_frame_size: tuple[int, int] | None = None
@@ -245,8 +245,8 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     # cache_video_workers: int = 4
 
     # # Image augmentation
-    # image_transforms: ImageAugmentationsConfig = field(
-    #     default_factory=ImageAugmentationsConfig
+    # image_transforms: ImageAugmentationMixtureConfig = field(
+    #     default_factory=ImageAugmentationMixtureConfig
     # )
 
     # # Feature configuration
@@ -263,7 +263,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     #     action_relative_to_pose: Dict[str, str] | None = None,
     # ):
     #     from robot_learning.dataset.mimic_dataset import MimicDataset
-    #     from robot_common.utils.torchvision_util import ImageTransforms
+    #     from policy_learning.training.torchvision_util import ImageTransforms
 
     #     image_augmentation = ImageTransforms(self.image_transforms)
 
