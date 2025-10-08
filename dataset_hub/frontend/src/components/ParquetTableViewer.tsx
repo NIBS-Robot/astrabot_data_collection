@@ -123,13 +123,13 @@ export default function ParquetTableViewer({ path, getStreamUrl }: ParquetTableV
         const rowEnd = Math.min(rowStart + rowsPerPage, numRows);
 
         // Track column data as it streams in
-        const columnDataMap = new Map<string, any[]>();
+        const columnDataMap = new Map<string, unknown[]>();
         let rowsProcessed = 0;
         let firstChunkRendered = false;
 
         interface ColumnData {
           columnName: string;
-          columnData: ArrayLike<any>;
+          columnData: ArrayLike<unknown>;
           rowStart: number;
           rowEnd: number;
         }
