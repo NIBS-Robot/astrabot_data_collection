@@ -26,7 +26,26 @@ def detect_tags_and_estimate_poses(
     if ids is None:
         return None, None, None, None
 
-    rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(corners, marker_length, K, D)
+    # Use solvePnP for pose estimation (OpenCV 4.7+ replacement for estimatePoseSingleMarkers)
+    rvecs, tvecs = [], []
+    for corner in corners:
+        # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
+        object_points = np.array([
+            [-marker_length/2, marker_length/2, 0],
+            [marker_length/2, marker_length/2, 0],
+            [marker_length/2, -marker_length/2, 0],
+            [-marker_length/2, -marker_length/2, 0]
+        ], dtype=np.float32)
+        
+        # Solve PnP to get pose
+        success, rvec, tvec = cv2.solvePnP(object_points, corner[0], K, D)
+        if success:
+            rvecs.append(rvec)
+            tvecs.append(tvec)
+    
+    # Convert to numpy arrays for compatibility with existing code
+    rvecs = np.array(rvecs) if rvecs else None
+    tvecs = np.array(tvecs) if tvecs else None
     return corners, ids, rvecs, tvecs
 
 
@@ -208,10 +227,22 @@ def visual_tag_frame():
             # Draw a box around the detected markers
             cv2.aruco.drawDetectedMarkers(frame, corners, ids)
 
-            # Estimate pose for each marker
-            rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
-                corners, marker_length, K, D
-            )
+            # Estimate pose for each marker using solvePnP (OpenCV 4.7+ replacement)
+            rvecs, tvecs = [], []
+            for corner in corners:
+                # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
+                object_points = np.array([
+                    [-marker_length/2, marker_length/2, 0],
+                    [marker_length/2, marker_length/2, 0],
+                    [marker_length/2, -marker_length/2, 0],
+                    [-marker_length/2, -marker_length/2, 0]
+                ], dtype=np.float32)
+                
+                # Solve PnP to get pose
+                success, rvec, tvec = cv2.solvePnP(object_points, corner[0], K, D)
+                if success:
+                    rvecs.append(rvec)
+                    tvecs.append(tvec)
 
             # Draw the coordinate axes for each marker
             for i in range(len(ids)):

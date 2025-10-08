@@ -66,7 +66,7 @@ class DatasetSummaryGenerator:
         try:
             # Use the storage's list_datasets method
             branch_path = f"{repo}/{branch}"
-            dataset_paths = self.storage.list_datasets(branch_path)
+            dataset_paths = await self.storage.list_datasets(branch_path)
 
             # Apply filter if provided
             if dataset_filter:

@@ -18,7 +18,7 @@ import lakefs
 from lakefs.client import Client
 
 # Module-level cache for Vault login state
-_VAULT_LOGIN_DONE = False
+_VAULT_LOGIN_DONE = True
 # Module-level singleton for LakeFSManager
 _LAKEFS_MANAGER_INSTANCE = None
 
@@ -26,34 +26,32 @@ _LAKEFS_MANAGER_INSTANCE = None
 class LakeFSManager:
     """Manager class for LakeFS operations."""
     
-    def __init__(self, 
-                 access_key: Optional[str] = None,
-                 secret_key: Optional[str] = None,
-                 endpoint_url: Optional[str] = None):
+    def __init__(self):
         """
         Initialize LakeFS manager.
         
-        Args:
-            access_key: LakeFS access key (defaults to env var LAKEFS_ACCESS_KEY_ID)
-            secret_key: LakeFS secret key (defaults to env var LAKEFS_SECRET_ACCESS_KEY)  
-            endpoint_url: LakeFS endpoint URL (defaults to env var LAKEFS_ENDPOINT_URL)
+        Credentials are loaded exclusively from Vault via OIDC login.
+        Required environment variables:
+        - VAULT_ADDR: Vault server address
+        - LAKEFS_VAULT_MOUNT: KV mount name (default: "kv")
+        - LAKEFS_VAULT_PATH: KV path under the mount (default: "lakefs")
         """
-        # Always load credentials from Vault via OIDC login, regardless of env vars
+        # Load credentials from Vault via OIDC login
         creds = self._load_lakefs_credentials_from_vault()
-        if creds:
-            self.access_key = creds.get("access_key_id")
-            self.secret_key = creds.get("secret_access_key")
-            self.endpoint_url = creds.get("endpoint_url")
-        else:
-            # Fallback to env vars only if Vault fails
-            self.access_key = access_key or os.getenv("LAKEFS_ACCESS_KEY_ID")
-            self.secret_key = secret_key or os.getenv("LAKEFS_SECRET_ACCESS_KEY")
-            self.endpoint_url = endpoint_url or os.getenv("LAKEFS_ENDPOINT_URL")
+        if not creds:
+            raise ValueError(
+                "Failed to load LakeFS credentials from Vault. "
+                "Please ensure VAULT_ADDR is set and you are authenticated with Vault."
+            )
+        
+        self.access_key = creds.get("access_key_id")
+        self.secret_key = creds.get("secret_access_key")
+        self.endpoint_url = creds.get("endpoint_url")
         
         if not all([self.access_key, self.secret_key, self.endpoint_url]):
             raise ValueError(
-                "LakeFS credentials not found. Please set LAKEFS_ACCESS_KEY_ID, "
-                "LAKEFS_SECRET_ACCESS_KEY, and LAKEFS_ENDPOINT_URL environment variables."
+                "Incomplete LakeFS credentials in Vault. "
+                "Please ensure access_key_id, secret_access_key, and s3_endpoint are set in Vault."
             )
         
         self._client = None
@@ -121,7 +119,7 @@ class LakeFSManager:
         """
         Ensure the Vault CLI is authenticated. When force_login is True,
         always perform an OIDC login before access.
-        This may prompt the user interactively depending on environment.
+        This may prompt the user interactively depending on environment. 
         """
         env = os.environ.copy()
         env.setdefault("VAULT_ADDR", vault_addr)
@@ -542,7 +540,6 @@ def get_or_create_branch(repository: str, branch: str, source_reference: str = "
     """Get existing branch or create new one if it doesn't exist."""
     manager = get_lakefs_manager()
     return manager.get_or_create_branch(repository, branch, source_reference, create_branch)
-
 
 def upload_episode_files(files_to_upload: List[Path], folders_to_upload: List[Path],
                         lakefs_info: Dict[str, Any], local_root: Path) -> int:

@@ -5,9 +5,9 @@ import { Dialog, Transition } from '@headlessui/react';
 import { XMarkIcon, ArrowTopRightOnSquareIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline';
 import { FileObject } from '@/types/api';
 import { apiClient } from '@/lib/api';
-import { useParquetData } from '@/hooks/useParquetData';
 import { Highlight, themes } from 'prism-react-renderer';
 import type { PrismTheme, Language } from 'prism-react-renderer';
+import ParquetTableViewer from './ParquetTableViewer';
 
 interface FilePreviewModalProps {
   isOpen: boolean;
@@ -256,65 +256,7 @@ function OtherViewer({ path }: { path: string }) {
 }
 
 function ParquetViewer({ path }: { path: string }) {
-  const url = apiClient.getParquetStreamUrl(path);
-  const { data, metadata, loading, error } = useParquetData({ url, maxRows: 500 });
-
-  const columns = useMemo(() => {
-    if (!data || data.length === 0) return [] as string[];
-    const keys = new Set<string>();
-    data.forEach(row => Object.keys(row).forEach(k => keys.add(k)));
-    return Array.from(keys);
-  }, [data]);
-
-  return (
-    <div className="flex flex-col h-[70vh]">
-      <div className="flex items-center justify-between border-b px-3 py-2 bg-gray-50 text-xs text-gray-600">
-        <div className="flex items-center gap-3">
-          <span>Rows: {metadata?.numRows ?? 0}</span>
-          <span>Row groups: {metadata?.rowGroups ?? 0}</span>
-          <span>Showing up to 500 rows</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <a className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800"
-             href={url} target="_blank" rel="noreferrer">
-            <ArrowTopRightOnSquareIcon className="w-4 h-4" /> Open
-          </a>
-        </div>
-      </div>
-      <div className="flex-1 overflow-auto">
-        {loading ? (
-          <div className="p-4 text-gray-500">Loading parquet…</div>
-        ) : error ? (
-          <div className="p-4 text-red-600">Error: {error}</div>
-        ) : data && data.length > 0 ? (
-          <div className="overflow-auto">
-            <table className="min-w-full text-xs">
-              <thead className="sticky top-0 bg-gray-100">
-                <tr>
-                  {columns.map(col => (
-                    <th key={col} className="px-2 py-1 text-left font-semibold text-gray-700 border-b">{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((row: Record<string, unknown>, idx) => (
-                  <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                    {columns.map(col => (
-                      <td key={col} className="px-2 py-1 border-b align-top">
-                        {String((row as Record<string, unknown>)[col] ?? '')}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="p-4 text-gray-500">No data</div>
-        )}
-      </div>
-    </div>
-  );
+  return <ParquetTableViewer path={path} getStreamUrl={(p) => apiClient.getParquetStreamUrl(p)} />;
 }
 
 export default function FilePreviewModal({ isOpen, onClose, file }: FilePreviewModalProps) {

@@ -30,8 +30,8 @@ class TeleopFrame:
     ) -> "TeleopFrame":
         # "VRDATA|{dataLength}|{serialize_data}|{sequenceNum++}|{timestamp}|{checksum}|END"
         message_parts = data_str.split("|")
-        if not cls.check_packet(message_parts):
-            return cls.default_data()
+        # if not cls.check_packet(message_parts):
+        #     return cls.default_data()
         
         _, _, data, sequence, timestamp, _, _ = message_parts
         
