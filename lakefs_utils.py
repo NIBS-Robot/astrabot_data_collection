@@ -767,7 +767,447 @@ def upload_episode_files(files_to_upload: List[Path], folders_to_upload: List[Pa
     return manager.upload_files(
         all_files,
         lakefs_info['repository'],
-        lakefs_info['branch'], 
+        lakefs_info['branch'],
         lakefs_info['remote_path'],
         local_root
     )
+
+
+# ============================================================================
+# fsspec Filesystem Implementation for LakeFS
+# ============================================================================
+
+class LakeFSFile:
+    """
+    File-like object for reading files from LakeFS through fsspec.
+
+    This wraps the LakeFSIOWrapper to provide fsspec-compatible file operations.
+    """
+
+    def __init__(self, fs, path, mode='rb', block_size=5*1024*1024, **kwargs):
+        """
+        Initialize LakeFS file.
+
+        Args:
+            fs: LakeFSFileSystem instance
+            path: File path in format lakefs://repo/branch/path
+            mode: File mode (only 'rb' is supported for now)
+            block_size: Size of blocks to read
+            **kwargs: Additional arguments
+        """
+        if mode != 'rb':
+            raise ValueError(f"Only 'rb' mode is supported, got: {mode}")
+
+        self.fs = fs
+        self.path = path
+        self.mode = mode
+        self.block_size = block_size
+        self._reader = None
+        self._closed = False
+        self._pos = 0
+
+    def _get_reader(self):
+        """Lazily initialize the LakeFS reader."""
+        if self._reader is None:
+            self._reader = self.fs._get_lakefs_reader(self.path)
+        return self._reader
+
+    def read(self, size=-1):
+        """Read and return up to size bytes."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file")
+
+        reader = self._get_reader()
+        data = reader.read(size)
+        if data:
+            self._pos += len(data)
+        return data
+
+    def seek(self, offset, whence=0):
+        """Change stream position."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file")
+
+        reader = self._get_reader()
+        new_pos = reader.seek(offset, whence)
+        self._pos = new_pos
+        return new_pos
+
+    def tell(self):
+        """Return current stream position."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file")
+        return self._pos
+
+    def close(self):
+        """Close the file."""
+        if not self._closed:
+            if self._reader is not None:
+                self._reader.close()
+            self._closed = True
+
+    @property
+    def closed(self):
+        """True if the file is closed."""
+        return self._closed
+
+    def __enter__(self):
+        """Context manager entry."""
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit."""
+        self.close()
+        return False
+
+    def readable(self):
+        """Return whether object supports reading."""
+        return not self._closed
+
+    def seekable(self):
+        """Return whether object supports random access."""
+        return not self._closed
+
+
+class LakeFSFileSystem:
+    """
+    fsspec filesystem implementation for LakeFS.
+
+    This filesystem allows HuggingFace datasets and other fsspec-compatible
+    tools to read files directly from LakeFS using the lakefs:// protocol.
+
+    Example:
+        >>> import fsspec
+        >>> fs = fsspec.filesystem('lakefs')
+        >>> with fs.open('lakefs://repo/branch/path/to/file.txt', 'rb') as f:
+        ...     content = f.read()
+    """
+
+    protocol = 'lakefs'
+
+    @classmethod
+    def _get_kwargs_from_urls(cls, path):
+        """Extract kwargs from URL - required by fsspec."""
+        # No special kwargs needed from URL
+        return {}
+
+    @classmethod
+    def _strip_protocol(cls, path):
+        """Strip protocol from path - required by fsspec."""
+        if path.startswith('lakefs://'):
+            return path[9:]  # Remove 'lakefs://'
+        return path
+
+    def __init__(self, **kwargs):
+        """
+        Initialize LakeFS filesystem.
+
+        Credentials are loaded from Vault via the LakeFSManager singleton.
+        """
+        self.lakefs_manager = get_lakefs_manager()
+        # Set _fs_token attribute required by fsspec
+        self._fs_token = 'lakefs'
+
+    def _parse_path(self, path: str) -> Tuple[str, str, str]:
+        """
+        Parse a lakefs:// path into components.
+
+        Args:
+            path: LakeFS path (lakefs://repo/branch/path or just repo/branch/path)
+
+        Returns:
+            Tuple of (repository, branch, file_path)
+        """
+        # Remove lakefs:// prefix if present
+        if path.startswith('lakefs://'):
+            path = path[9:]
+
+        # Split into components: repo/branch/path
+        parts = path.split('/', 2)
+        if len(parts) < 2:
+            raise ValueError(f"Invalid LakeFS path: {path}. Expected format: lakefs://repo/branch/path")
+
+        repository = parts[0]
+        branch = parts[1]
+        file_path = parts[2] if len(parts) > 2 else ""
+
+        return repository, branch, file_path
+
+    def _get_lakefs_reader(self, path: str):
+        """
+        Get a LakeFS object reader for the given path.
+
+        Args:
+            path: LakeFS path
+
+        Returns:
+            LakeFSIOWrapper wrapping the LakeFS ObjectReader
+        """
+        repository, branch, file_path = self._parse_path(path)
+
+        # Get repository and branch
+        repo = lakefs.repository(repository, client=self.lakefs_manager.client)
+        lakefs_branch = repo.branch(branch)
+
+        # Get object reader and wrap it
+        object_reader = lakefs_branch.object(file_path).reader()
+        return LakeFSIOWrapper(object_reader)
+
+    def ls(self, path: str, detail: bool = True, **kwargs) -> list:
+        """
+        List files in a LakeFS path.
+
+        Args:
+            path: LakeFS path (lakefs://repo/branch/path)
+            detail: If True, return detailed info; if False, return just paths
+            **kwargs: Additional arguments
+
+        Returns:
+            List of file info dictionaries (if detail=True) or paths (if detail=False)
+        """
+        repository, branch, prefix = self._parse_path(path)
+
+        # Get repository and branch
+        repo = lakefs.repository(repository, client=self.lakefs_manager.client)
+        lakefs_branch = repo.branch(branch)
+
+        # List objects with the given prefix
+        # Ensure prefix ends with / if it's a directory
+        if prefix and not prefix.endswith('/'):
+            prefix = prefix + '/'
+
+        objects = list(lakefs_branch.objects(prefix=prefix))
+
+        if detail:
+            # Return detailed file info
+            result = []
+            for obj in objects:
+                info = {
+                    'name': f"lakefs://{repository}/{branch}/{obj.path}",
+                    'size': obj.size_bytes if hasattr(obj, 'size_bytes') else 0,
+                    'type': 'file',
+                }
+                result.append(info)
+            return result
+        else:
+            # Return just paths
+            return [f"lakefs://{repository}/{branch}/{obj.path}" for obj in objects]
+
+    def glob(self, path: str, **kwargs) -> list:
+        """
+        Find files by glob pattern.
+
+        Args:
+            path: Glob pattern (e.g., lakefs://repo/branch/path/*.parquet)
+            **kwargs: Additional arguments (including detail=True/False)
+
+        Returns:
+            List of matching file paths or dict of {path: info} if detail=True
+        """
+        import fnmatch
+
+        # Extract detail flag from kwargs
+        detail = kwargs.pop('detail', False)
+
+        # Parse the path to get base directory
+        if '*' in path or '?' in path or '[' in path:
+            # Extract the base path before the glob pattern
+            parts = path.split('/')
+            base_parts = []
+            pattern_parts = []
+            found_pattern = False
+
+            for part in parts:
+                if '*' in part or '?' in part or '[' in part:
+                    found_pattern = True
+                if found_pattern:
+                    pattern_parts.append(part)
+                else:
+                    base_parts.append(part)
+
+            base_path = '/'.join(base_parts)
+            pattern = '/'.join(pattern_parts)
+
+            # List all files in base path
+            all_files = self.ls(base_path, detail=detail, **kwargs)
+
+            # Filter by pattern
+            if detail:
+                # all_files is list of dicts with 'name' key
+                matched = {}
+                for file_info in all_files:
+                    file_path = file_info['name']
+                    # Get relative path from base
+                    if file_path.startswith(base_path):
+                        rel_path = file_path[len(base_path):].lstrip('/')
+                        if fnmatch.fnmatch(rel_path, pattern):
+                            matched[file_path] = file_info
+                return matched
+            else:
+                # all_files is list of paths
+                matched = []
+                for file_path in all_files:
+                    # Get relative path from base
+                    if file_path.startswith(base_path):
+                        rel_path = file_path[len(base_path):].lstrip('/')
+                        if fnmatch.fnmatch(rel_path, pattern):
+                            matched.append(file_path)
+                return matched
+        else:
+            # No glob pattern, just return the path if it exists
+            if self.exists(path):
+                if detail:
+                    info = self.info(path)
+                    return {path: info}
+                else:
+                    return [path]
+            return {} if detail else []
+
+    def info(self, path: str, **kwargs) -> Dict[str, Any]:
+        """
+        Get info about a file in LakeFS.
+
+        Args:
+            path: LakeFS path
+            **kwargs: Additional arguments
+
+        Returns:
+            Dictionary with file info
+        """
+        repository, branch, file_path = self._parse_path(path)
+
+        # Get repository and branch
+        repo = lakefs.repository(repository, client=self.lakefs_manager.client)
+        lakefs_branch = repo.branch(branch)
+
+        # Get object info
+        obj = lakefs_branch.object(file_path)
+
+        return {
+            'name': path,
+            'size': obj.size_bytes if hasattr(obj, 'size_bytes') else 0,
+            'type': 'file',
+        }
+
+    def open(self, path: str, mode: str = 'rb', **kwargs):
+        """
+        Open a file from LakeFS.
+
+        Args:
+            path: LakeFS path
+            mode: File mode (only 'rb' supported)
+            **kwargs: Additional arguments
+
+        Returns:
+            LakeFSFile instance
+        """
+        if mode != 'rb':
+            raise ValueError(f"Only 'rb' mode is supported, got: {mode}")
+
+        return LakeFSFile(self, path, mode, **kwargs)
+
+    def exists(self, path: str, **kwargs) -> bool:
+        """
+        Check if a file exists in LakeFS.
+
+        Args:
+            path: LakeFS path
+            **kwargs: Additional arguments
+
+        Returns:
+            True if file exists, False otherwise
+        """
+        try:
+            self.info(path, **kwargs)
+            return True
+        except Exception:
+            return False
+
+    def isfile(self, path: str) -> bool:
+        """
+        Check if path is a file (not a directory).
+
+        Args:
+            path: LakeFS path
+
+        Returns:
+            True if path is a file, False otherwise
+        """
+        try:
+            info = self.info(path)
+            return info.get('type') == 'file'
+        except Exception:
+            return False
+
+    def isdir(self, path: str) -> bool:
+        """
+        Check if path is a directory.
+
+        Args:
+            path: LakeFS path
+
+        Returns:
+            True if path is a directory, False otherwise
+        """
+        # In LakeFS, directories are implicit - they don't exist as objects
+        # We consider a path a directory if it has files under it
+        try:
+            files = self.ls(path, detail=False)
+            return len(files) > 0
+        except Exception:
+            return False
+
+    def cat_file(self, path: str, start: Optional[int] = None, end: Optional[int] = None, **kwargs) -> bytes:
+        """
+        Get the content of a file.
+
+        Args:
+            path: LakeFS path
+            start: Start byte position (optional)
+            end: End byte position (optional)
+            **kwargs: Additional arguments
+
+        Returns:
+            File content as bytes
+        """
+        reader = self._get_lakefs_reader(path)
+
+        if start is not None:
+            reader.seek(start)
+
+        if end is not None and start is not None:
+            size = end - start
+            return reader.read(size)
+        else:
+            return reader.read()
+
+
+def register_lakefs_filesystem():
+    """
+    Register the LakeFS filesystem with fsspec.
+
+    After calling this function, you can use lakefs:// URLs with any
+    fsspec-compatible tool, including HuggingFace datasets.
+
+    This will override any existing lakefs:// registration (e.g., from lakefs_spec package)
+    to use our custom implementation that loads credentials from Vault.
+
+    Example:
+        >>> from robot_data_collection.lakefs_utils import register_lakefs_filesystem
+        >>> register_lakefs_filesystem()
+        >>>
+        >>> # Now you can use lakefs:// URLs
+        >>> from datasets import load_dataset
+        >>> dataset = load_dataset(
+        ...     "parquet",
+        ...     data_files="lakefs://repo/branch/path/data/*/*.parquet",
+        ...     split="train",
+        ...     streaming=True
+        ... )
+    """
+    import fsspec
+
+    # Always register/override to ensure we use our implementation with Vault credentials
+    # This overrides the lakefs_spec package if it's installed
+    fsspec.register_implementation('lakefs', LakeFSFileSystem, clobber=True)
+    logging.info("Registered custom LakeFS filesystem with fsspec (using Vault credentials)")
