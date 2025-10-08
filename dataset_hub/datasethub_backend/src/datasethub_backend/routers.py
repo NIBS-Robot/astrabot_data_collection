@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse, RedirectResponse
 from pydantic import ValidationError
 from pathlib import Path
@@ -536,6 +536,7 @@ async def get_file_stream(path: str, request: Request):
                         clean_path.split("/", 1)[0] if "/" in clean_path else clean_path
                     )
                     rel_key = clean_path.split("/", 1)[1] if "/" in clean_path else ""
+
                     s3_response = storage.s3_client.get_object(
                         Bucket=repo,
                         Key=rel_key,
@@ -608,6 +609,52 @@ async def get_file_stream(path: str, request: Request):
     except Exception as e:
         logger.error(f"Unexpected error serving file {path}: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Error serving file: {str(e)}")
+
+
+@files_router.head("/files/{path:path}/stream")
+async def head_file_stream(path: str):
+    """
+    Return file metadata (size, content-type) without downloading the file content.
+    Used by hyparquet and other clients to determine file size before partial downloads.
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        # Check if the object exists
+        if not await storage.object_exists(clean_path):
+            raise HTTPException(status_code=404, detail=f"File not found: {path}")
+
+        # Get file metadata
+        try:
+            metadata = await storage.get_object_metadata(clean_path)
+            content_type = metadata.get("content_type", "application/octet-stream")
+            file_size = metadata["size"]
+        except S3StorageException:
+            # Fallback if metadata fails
+            content_type, _ = mimetypes.guess_type(path)
+            if content_type is None:
+                content_type = "application/octet-stream"
+            file_size = 0
+
+        headers = {
+            "Content-Type": content_type,
+            "Accept-Ranges": "bytes",
+            "Access-Control-Allow-Origin": "*",
+        }
+
+        if file_size > 0:
+            headers["Content-Length"] = str(file_size)
+
+        return Response(headers=headers)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting file metadata for {path}: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error getting file metadata: {str(e)}"
+        )
 
 
 @files_router.get("/files/{path:path}/stream-presigned")

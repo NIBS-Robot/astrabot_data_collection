@@ -43,6 +43,9 @@ def run_first_frame_variance(
             "episodes_processed": episodes_processed,
             "progress_updates": progress_updates,
         }
+    except Exception as e:
+        logger.error(f"Error in first_frame_variance: {str(e)}", exc_info=True)
+        raise
     finally:
         loop.close()
 
@@ -81,6 +84,9 @@ def run_performance_analysis(
             "episodes_processed": episodes_processed,
             "progress_updates": progress_updates,
         }
+    except Exception as e:
+        logger.error(f"Error in performance_analysis: {str(e)}", exc_info=True)
+        raise
     finally:
         loop.close()
 
