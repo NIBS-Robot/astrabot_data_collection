@@ -96,7 +96,7 @@ class LeRobotDatasetManager(BaseDataset):
         skill_sequence: List[str] | None = None,
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
-        live_upload: bool = True,
+        live_upload: bool = False,
         task_id: str = "",
         # action_compose: list[str] | None = None
     ):
@@ -108,12 +108,19 @@ class LeRobotDatasetManager(BaseDataset):
         self.video_backend = video_backend if video_backend else "pyav"
         self.local_files_only = local_files_only
         self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
-        self.bucket_name,_,_ = parse_lakefs_path(root)
+        if is_lakefs_path(root):
+            self.bucket_name,_,_ = parse_lakefs_path(root)
+        else:
+            self.bucket_name = None
         # Store original root for LakeFS handling
         self.original_root = root
         
         # Temporarily set root for metadata initialization
         temp_root = Path(root) if root else LEROBOT_HOME / repo_id
+        if is_lakefs_path(root):
+            temp_root = root
+        else:
+            temp_root = Path(root) if root else LEROBOT_HOME / repo_id
 
         # => Added: debug_sampling to return more information in sampled dict.
         self.debug_sampling = debug_sampling
