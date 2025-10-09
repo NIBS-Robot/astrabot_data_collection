@@ -2,15 +2,15 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-20 16:41:43
-FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_action_node_v2.py
+LastEditTime: 2025-10-09 13:36:16
+FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_state_node_v2.py
 Description:
 """
 
 import os
 import dora
 import pyarrow as pa
-from robot_data_collection.umi.scripts.gripper_detection import (
+from robot_data_collection.umi.utils.gripper_detection import (
     GripperDetector,
     GripperDetectionConfig,
 )
