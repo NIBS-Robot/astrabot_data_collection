@@ -2,9 +2,9 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-09 12:02:28
+LastEditTime: 2025-10-10 17:07:02
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
-Description: Refactored data processor with dataclass-based configuration for optional post-processing
+Description: Data processor with dataclass-based configuration for optional post-processing
 """
 
 import json
@@ -16,29 +16,70 @@ from pathlib import Path
 from dataclasses import dataclass, field
 
 from robot_common.constants import (
+    ACTION_PREFIX,
     RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
 )
 from robot_common.utils.transform_util import Transform, Rotation
 
+from robot_data_collection.umi.hardware.gripper import (
+    UmiGripper,
+    BaseGripper,
+)
+
 
 @dataclass
-class ActionRightProcessingConfig:
-    """Configuration for action_right processing"""
+class ActionRightOffsetCfg:
+    """Configuration for absolute action_right transformation"""
+
+    enabled: bool = False
+    x_offset: float = 0.0
+    y_offset: float = 0.0
+    z_offset: float = 0.0
+
+
+@dataclass
+class ActionRightRelativeProcessingCfg:
+    """Configuration for action_right relative processing"""
 
     enabled: bool = False
     width_idx: int = -1
     out_column1: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}"
     out_column2: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start"
-    forward_frames: int = 10
+    forward_frames: int = 5
 
 
 @dataclass
-class AbsActionRightConfig:
-    """Configuration for absolute action_right transformation"""
+class ActionRightAbsoluteProcessingCfg:
+    """Configuration for action_right absolute processing"""
 
-    enabled: bool = False
-    z_offset: float = -20.0
+    enabled: bool = True
+    width_idx: int = -1
+    out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}"
+    forward_frames: int = 5
+
+
+@dataclass
+class GripperNormalizationCfg:
+    """Configuration for gripper width normalization"""
+
+    enabled: bool = True
+    if_binary_state: bool = False
+    if_binary_action: bool = True
+
+    gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
+    gripper_state_range: tuple = field(init=False)
+    gripper_action_range: tuple = field(init=False)
+
+    def __post_init__(self):
+        self.gripper_state_range = (
+            self.gripper.gripper_width_min,
+            self.gripper.gripper_width_max,
+        )
+        self.gripper_action_range = (
+            self.gripper.gripper_action_min,
+            self.gripper.gripper_action_max,
+        )
 
 
 @dataclass
@@ -46,15 +87,35 @@ class DataProcessorCfg:
     """Main configuration for data processor with optional post-processing methods"""
 
     # Data loading
-    force_reprocess: bool = False
+    force_reprocess: bool = True
 
     # Post-processing configurations
-    action_right_processing: ActionRightProcessingConfig = field(
-        default_factory=ActionRightProcessingConfig
+    action_right_offset: ActionRightOffsetCfg = field(
+        default_factory=ActionRightOffsetCfg
     )
-    abs_action_right: AbsActionRightConfig = field(default_factory=AbsActionRightConfig)
+
+    action_right_relative_processing: ActionRightRelativeProcessingCfg = field(
+        default_factory=ActionRightRelativeProcessingCfg
+    )
+
+    action_right_absolute_processing: ActionRightAbsoluteProcessingCfg = field(
+        default_factory=ActionRightAbsoluteProcessingCfg
+    )
+
+    gripper_normalization: GripperNormalizationCfg = field(
+        default_factory=GripperNormalizationCfg
+    )
 
     # Additional processing can be added here as new dataclass fields
+
+    def __post_init__(self):
+        if (
+            self.action_right_absolute_processing.enabled
+            and self.action_right_relative_processing.enabled
+        ):
+            raise AssertionError(
+                "action_right_absolute_processing and action_right_relative_processing cannot be enabled at the same time"
+            )
 
 
 class DataProcessor:
@@ -96,19 +157,267 @@ class DataProcessor:
         self.load_data(data_path)
 
         # Apply absolute action_right transformation if enabled
-        if self.cfg.abs_action_right.enabled:
-            self.apply_abs_action_right_to_all()
+        if self.cfg.action_right_offset.enabled:
+            self.apply_offset_to_all_action_right()
 
         # Apply action_right processing if enabled
-        if self.cfg.action_right_processing.enabled:
-            self.process_action_right(
-                width_idx=self.cfg.action_right_processing.width_idx,
-                out_column1=self.cfg.action_right_processing.out_column1,
-                out_column2=self.cfg.action_right_processing.out_column2,
-                forward_frames=self.cfg.action_right_processing.forward_frames,
+        if self.cfg.action_right_relative_processing.enabled:
+            self.process_rel_action_right(
+                width_idx=self.cfg.action_right_relative_processing.width_idx,
+                out_column1=self.cfg.action_right_relative_processing.out_column1,
+                out_column2=self.cfg.action_right_relative_processing.out_column2,
+                forward_frames=self.cfg.action_right_relative_processing.forward_frames,
             )
 
-    def process_action_right(
+        # Apply action_right absolute processing if enabled
+        if self.cfg.action_right_absolute_processing.enabled:
+            self.process_abs_action_right(
+                width_idx=self.cfg.action_right_absolute_processing.width_idx,
+                out_column=self.cfg.action_right_absolute_processing.out_column,
+                forward_frames=self.cfg.action_right_absolute_processing.forward_frames,
+            )
+
+        # Apply gripper normalization if enabled
+        if self.cfg.gripper_normalization.enabled:
+            self.process_gripper_normalization(
+                if_binary_state=self.cfg.gripper_normalization.if_binary_state,
+                if_binary_action=self.cfg.gripper_normalization.if_binary_action,
+                gripper_state_range=self.cfg.gripper_normalization.gripper_state_range,
+                gripper_action_range=self.cfg.gripper_normalization.gripper_action_range,
+            )
+
+    def process_gripper_normalization(
+        self,
+        if_binary_state: bool = False,
+        if_binary_action: bool = True,
+        gripper_state_range: tuple = (0, 85),
+        gripper_action_range: tuple = (0, 1),
+    ):
+        """
+        Binary classification for gripper state and action. (if_binary_state and if_binary_action)
+        Auto search "ACTION_PREFIX" and "OBS_STATE_PREFIX" at data.
+
+        Note:
+        - Action is reversed: larger action value -> smaller gripper width
+        - State is direct: larger state value -> larger gripper width
+        """
+        if not self.parquet_files:
+            logging.error("No parquet files loaded. Please call load_data first.")
+            return
+
+        state_min, state_max = gripper_state_range
+        action_min, action_max = gripper_action_range
+
+        for parquet_file in tqdm(
+            self.parquet_files, desc="Processing gripper normalization"
+        ):
+            try:
+                df = pd.read_parquet(parquet_file)
+
+                # Automatically identify action and state columns
+                action_columns = [
+                    col for col in df.columns if col.startswith(ACTION_PREFIX)
+                ]
+                state_columns = [
+                    col for col in df.columns if col.startswith(OBS_STATE_PREFIX)
+                ]
+
+                if not action_columns and not state_columns:
+                    logging.warning(
+                        f"No action or state columns found in {parquet_file}"
+                    )
+                    continue
+
+                modified = False
+
+                # Process action columns
+                for col in action_columns:
+                    if col not in df.columns:
+                        continue
+
+                    # Extract gripper width from action (last element)
+                    def _process_action_gripper(x):
+                        if isinstance(x, (list, tuple, np.ndarray)):
+                            action_array = np.array(x)
+                            if len(action_array) == 0:
+                                return x
+
+                            # Extract width (last element)
+                            width = float(action_array[-1])
+
+                            if if_binary_action:
+                                # Binary classification for action
+                                # Since action is reversed (large action -> small width),
+                                # we check if action < threshold (meaning gripper is open/wide)
+                                # Typically, action values are normalized to [0, 1]
+                                # action < 0.5 means gripper is open (width is large)
+                                # action >= 0.5 means gripper is closed (width is small)
+                                binary_width = 0.0 if width < 0.5 else 1.0
+                                action_array[-1] = binary_width
+                            else:
+                                # Normalize action to [0, 1] range if not already
+                                normalized_width = np.clip(
+                                    (width - action_min) / (action_max - action_min),
+                                    0,
+                                    1,
+                                )
+                                action_array[-1] = normalized_width
+
+                            return action_array.tolist()
+                        else:
+                            # Scalar case (single gripper value)
+                            width = float(x)
+                            if if_binary_action:
+                                return 0.0 if width < 0.5 else 1.0
+                            else:
+                                return np.clip(
+                                    (width - action_min) / (action_max - action_min),
+                                    0,
+                                    1,
+                                )
+
+                    df[col] = df[col].apply(_process_action_gripper)
+                    modified = True
+                    logging.info(
+                        f"Processed action column: {col} (binary={if_binary_action})"
+                    )
+
+                # Process state columns
+                for col in state_columns:
+                    if col not in df.columns:
+                        continue
+
+                    # Extract gripper width from state (last element)
+                    # Note: state is derived from action and is already in [0, 1] range
+                    def _process_state_gripper(x):
+                        if isinstance(x, (list, tuple, np.ndarray)):
+                            state_array = np.array(x)
+                            if len(state_array) == 0:
+                                return x
+
+                            # Extract width (last element) - already in [0, 1] range
+                            # First denormalize by multiplying with state_max
+                            width = float(state_array[-1]) * state_max
+
+                            if if_binary_state:
+                                # Binary classification for state
+                                # Since state is direct (large state -> large width),
+                                # we check if state > threshold (meaning gripper is open/wide)
+                                # Use middle of range as threshold
+                                threshold = (state_min + state_max) / 2
+                                binary_width = 1.0 if width > threshold else 0.0
+                                state_array[-1] = binary_width
+                            else:
+                                # Normalize state to [0, 1] range
+                                normalized_width = np.clip(
+                                    (width - state_min) / (state_max - state_min), 0, 1
+                                )
+                                state_array[-1] = normalized_width
+
+                            return state_array.tolist()
+                        else:
+                            # Scalar case (single gripper value)
+                            # First denormalize by multiplying with state_max
+                            width = float(x) * state_max
+                            if if_binary_state:
+                                threshold = (state_min + state_max) / 2
+                                return 1.0 if width > threshold else 0.0
+                            else:
+                                return np.clip(
+                                    (width - state_min) / (state_max - state_min), 0, 1
+                                )
+
+                    df[col] = df[col].apply(_process_state_gripper)
+                    modified = True
+                    logging.info(
+                        f"Processed state column: {col} (binary={if_binary_state})"
+                    )
+
+                if modified:
+                    df.to_parquet(parquet_file, index=False)
+                    logging.info(f"Saved: {parquet_file.name}")
+
+            except Exception as e:
+                logging.error(
+                    f"Error processing gripper normalization in {parquet_file.name}: {e}"
+                )
+
+        logging.info("Gripper normalization completed!")
+
+        # Update post_process flag
+        self._update_post_process_flag()
+
+    def process_abs_action_right(
+        self,
+        width_idx: int = -1,
+        out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
+        forward_frames: int = 10,
+    ):
+        """
+        1. forward frames action_right and overwrite action right
+        2. change action right key to out_column
+        """
+        if not self.parquet_files:
+            logging.error("No parquet files loaded. Please call load_data first.")
+            return
+
+        if forward_frames < 0:
+            raise ValueError("forward_frames must be >= 0")
+
+        for parquet_file in tqdm(
+            self.parquet_files, desc="Processing absolute action_right"
+        ):
+            try:
+                df = pd.read_parquet(parquet_file)
+
+                if "action_right" not in df.columns:
+                    logging.warning(f"No action_right column found in {parquet_file}")
+                    continue
+
+                n = len(df)
+                if n == 0:
+                    df[out_column] = []
+                    df.to_parquet(parquet_file, index=False)
+                    continue
+
+                # Step 1: Save current action_right to out_column
+                df[out_column] = df["action_right"].copy()
+
+                # Step 2: Shift action_right forward by forward_frames
+                # Use pandas shift with negative value to shift forward in time
+                shifted_action = df["action_right"].shift(-forward_frames)
+
+                # Fill the last forward_frames positions with the last valid value
+                if n > forward_frames:
+                    last_action = df["action_right"].iloc[-1]
+                    for i in range(n - forward_frames, n):
+                        shifted_action.iloc[i] = last_action
+                else:
+                    # If n <= forward_frames, fill all NaN with the last value
+                    if n > 0:
+                        last_action = df["action_right"].iloc[-1]
+                        shifted_action = shifted_action.fillna(last_action)
+
+                # Overwrite action_right with shifted version
+                df["action_right"] = shifted_action
+
+                df.to_parquet(parquet_file, index=False)
+                logging.info(f"Saved: {parquet_file.name}")
+
+            except Exception as e:
+                logging.error(f"Error processing {parquet_file.name}: {e}")
+
+        logging.info(f"Adding post_process key to info.json")
+
+        # Add feature information to info.json for the output column
+        self._add_feature_to_info(out_column, shape=[10])
+
+        # Update post_process flag
+        self._update_post_process_flag()
+
+        logging.info("Absolute action right processing completed!")
+
+    def process_rel_action_right(
         self,
         width_idx: int = -1,
         out_column1: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
@@ -116,7 +425,6 @@ class DataProcessor:
         forward_frames: int = 10,
     ):
         """
-        Extract the width dimension from the action_right vector and process it in three ways:
         1. The action right previous 9 element remain unchanged; the last element is the width value, multiply by 4, clip to 0-1, denormalize to 0-87；these assign to same timestamp as out_column1
         2. Calculate relative position [0:3] and relative rotation 6d [3:9] with respect to the start of the sequence, combine as relative position + relative rotation 6d (9 elements total), assign to same timestamp as out_column2
         3. Binary classify the width value (>0.1 -> 1.0, else -> 0.0), shift the entire action_right sequence (all 10 elements) forward by forward_frames and overwrite action_right
@@ -323,7 +631,7 @@ class DataProcessor:
 
         logging.info("Updated post_process flag to True in info.json")
 
-    def _update_abs_action_right(self, action: np.ndarray):
+    def _update_offset_to_action_right(self, action: np.ndarray):
         """
         Update the action_right column to be the absolute value of the action_right column.
         """
@@ -331,24 +639,29 @@ class DataProcessor:
 
         tf_offset_umi_2 = Transform(
             rotation=Rotation.identity(),
-            translation=np.array([0.0, 0.0, self.cfg.abs_action_right.z_offset]),
+            translation=np.array(
+                [
+                    self.cfg.action_right_offset.x_offset,
+                    self.cfg.action_right_offset.y_offset,
+                    self.cfg.action_right_offset.z_offset,
+                ]
+            ),
         )
-
         new_action = action * tf_offset_umi_2
         new_action = new_action.to_rep(to_rep="rotation_6d")
 
         return np.array(new_action)
 
-    def apply_abs_action_right_to_all(self):
+    def apply_offset_to_all_action_right(self):
         """
-        Apply the _update_abs_action_right transformation to all action_right data.
+        Apply the _update_offset_to_action_right transformation to all action_right data.
         """
         if not self.parquet_files:
             logging.error("No parquet files loaded. Please call load_data first.")
             return
 
         for parquet_file in tqdm(
-            self.parquet_files, desc="Applying abs action_right transformation"
+            self.parquet_files, desc="Applying offset to action_right transformation"
         ):
             try:
                 df = pd.read_parquet(parquet_file)
@@ -369,7 +682,9 @@ class DataProcessor:
                         # Convert to numpy array if it's not already
                         action_array = np.array(action_right[:-1])
                         # Apply the transformation
-                        updated_action = self._update_abs_action_right(action_array)
+                        updated_action = self._update_offset_to_action_right(
+                            action_array
+                        )
                         updated_action = np.concatenate(
                             [updated_action, [action_right[-1]]]
                         )
@@ -387,7 +702,7 @@ class DataProcessor:
             except Exception as e:
                 logging.error(f"Error processing {parquet_file.name}: {e}")
 
-        logging.info("Abs action_right transformation completed!")
+        logging.info("Offset to action_right transformation completed!")
 
         # Update post_process flag
         self._update_post_process_flag()
@@ -398,17 +713,8 @@ if __name__ == "__main__":
         level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
     )
 
-    # Example configuration with all processing enabled
-    cfg = DataProcessorCfg(
-        force_reprocess=True,
-        abs_action_right=AbsActionRightConfig(enabled=True, z_offset=-20.0),
-        action_right_processing=ActionRightProcessingConfig(
-            enabled=True,
-            width_idx=-1,
-            forward_frames=8,
-        ),
-    )
-
+    # init processor
+    cfg = DataProcessorCfg()
     processor = DataProcessor(cfg)
 
     # Process data with all enabled methods
