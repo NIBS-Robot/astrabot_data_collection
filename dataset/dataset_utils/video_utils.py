@@ -11,6 +11,7 @@ Description:
 import cv2
 import decord
 import importlib
+import io
 import json
 import logging
 import subprocess
@@ -240,6 +241,7 @@ def decode_video_frames_torchvision(
     tolerance_s: float,
     backend: str = "pyav",
     log_loaded_timestamps: bool = False,
+    storage_options: dict[str, Any] | None = None,
 ) -> torch.Tensor:
     """Loads frames associated to the requested timestamps of a video
 
@@ -259,8 +261,10 @@ def decode_video_frames_torchvision(
     that key frame. As a consequence, to access a requested frame, we need to load the preceding key frame,
     and all subsequent frames until reaching the requested frame. The number of key frames in a video
     can be adjusted during encoding to take into account decoding time and video size in bytes.
+
+    Supports HuggingFace paths (hf://) via fsspec when backend="pyav".
     """
-    video_path = str(video_path)
+    video_path_str = str(video_path)
 
     # set backend
     keyframes_only = False
@@ -268,48 +272,125 @@ def decode_video_frames_torchvision(
     if backend == "pyav":
         keyframes_only = True  # pyav doesnt support accuracte seek
 
-    # set a video stream reader
-    # TODO(rcadene): also load audio stream at the same time
-    reader = torchvision.io.VideoReader(video_path, "video")
+    # Check if this is a HuggingFace path and handle it with fsspec
+    is_huggingface = video_path_str.startswith('hf://')
+    container = None
+    file_handle = None
+
+    if is_huggingface and backend == "pyav":
+        # Use PyAV directly with fsspec for HuggingFace paths
+        import av
+
+        # Get HuggingFace token
+        hf_token = True  # Use default HF_TOKEN env var
+        if storage_options:
+            hf_token = storage_options.get('token', True)
+
+        # Strip hf:// prefix for fsspec
+        hf_path = video_path_str.replace('hf://', '')
+
+        # Open file using fsspec
+        hf_fs = fsspec.filesystem('hf', token=hf_token)
+        file_handle = hf_fs.open(hf_path, 'rb')
+
+        # Open with PyAV directly (av.open supports file-like objects)
+        container = av.open(file_handle, metadata_errors="ignore")
+
+        # Get video stream
+        video_stream = container.streams.video[0]
+    else:
+        # For local paths, use torchvision.io.VideoReader
+        # set a video stream reader
+        # TODO(rcadene): also load audio stream at the same time
+        reader = torchvision.io.VideoReader(video_path_str, "video")
 
     # set the first and last requested timestamps
     # Note: previous timestamps are usually loaded, since we need to access the previous key frame
     first_ts = timestamps[0]
     last_ts = timestamps[-1]
-
-    # access closest key frame of the first requested frame
-    # Note: closest key frame timestamp is usally smaller than `first_ts` (e.g. key frame can be the first frame of the video)
-    # for details on what `seek` is doing see: https://pyav.basswood-io.com/docs/stable/api/container.html?highlight=inputcontainer#av.container.InputContainer.seek
-    reader.seek(first_ts, keyframes_only=keyframes_only)
-
+    print(f"first_ts: {first_ts}, last_ts: {last_ts}")
     # load all frames until last requested frame
     loaded_frames = []
     loaded_ts = []
+
     try:
-        for frame in reader:
-            current_ts = frame["pts"]
-            if log_loaded_timestamps:
-                logging.info(f"frame loaded at timestamp={current_ts:.4f}")
-            loaded_frames.append(frame["data"])
-            loaded_ts.append(current_ts)
-            if current_ts >= last_ts:
-                break
+        if is_huggingface and backend == "pyav":
+            # Use PyAV container directly for HuggingFace paths
+            import av
+
+            # Seek to the first timestamp (in AV_TIME_BASE units)
+            # AV_TIME_BASE is 1000000 (1 microsecond precision)
+            first_ts = max(first_ts, 0.0)
+            seek_target = int(first_ts * av.time_base)
+            container.seek(seek_target, stream=video_stream)
+
+            # Decode frames
+            frame_count = 0
+            for frame in container.decode(video=0):
+                current_ts = float(frame.pts * frame.time_base) if frame.pts is not None else None
+
+                if current_ts is None:
+                    print(f"Warning: Frame {frame_count} has no PTS, skipping")
+                    frame_count += 1
+                    continue
+
+                # Skip frames that are too early (before first_ts with some buffer)
+                if current_ts < first_ts - 1.0:
+                    frame_count += 1
+                    continue
+
+                if log_loaded_timestamps:
+                    logging.info(f"frame loaded at timestamp={current_ts:.4f}")
+
+                # Convert frame to tensor (CHW format, RGB)
+                frame_tensor = torch.from_numpy(frame.to_ndarray(format='rgb24')).permute(2, 0, 1)
+                loaded_frames.append(frame_tensor)
+                loaded_ts.append(current_ts)
+                frame_count += 1
+
+                if current_ts >= last_ts:
+                    print(f"current_ts: {current_ts}, last_ts: {last_ts}")
+                    break
+
+            print(f"Loaded {len(loaded_frames)} frames from HuggingFace video (processed {frame_count} total frames)")
+
+            # Close container and file handle
+            container.close()
+            if file_handle:
+                file_handle.close()
+        else:
+            # Use torchvision VideoReader for local paths
+            # access closest key frame of the first requested frame
+            # Note: closest key frame timestamp is usally smaller than `first_ts` (e.g. key frame can be the first frame of the video)
+            # for details on what `seek` is doing see: https://pyav.basswood-io.com/docs/stable/api/container.html?highlight=inputcontainer#av.container.InputContainer.seek
+            reader.seek(first_ts, keyframes_only=keyframes_only)
+
+            for frame in reader:
+                current_ts = frame["pts"]
+                if log_loaded_timestamps:
+                    logging.info(f"frame loaded at timestamp={current_ts:.4f}")
+                loaded_frames.append(frame["data"])
+                loaded_ts.append(current_ts)
+                if current_ts >= last_ts:
+                    break
+
+            if backend == "pyav":
+                reader.container.close()
+            reader = None
+
     except Exception as e:
-        print(f"Error loading video frames for {video_path}: {e}")
+        print(f"Error loading video frames for {video_path_str}: {e}")
         print(
             "Please delete the video file and re-run the dataset.consolidate() function."
         )
         raise e
 
-    if backend == "pyav":
-        reader.container.close()
-
-    reader = None
-
     query_ts = torch.tensor(timestamps)
     loaded_ts = torch.tensor(loaded_ts)
 
     # compute distances between each query timestamp and timestamps of all loaded frames
+    print(f"query_ts shape: {query_ts.shape}")
+    print(f"loaded_ts shape: {loaded_ts.shape}")
     dist = torch.cdist(query_ts[:, None], loaded_ts[:, None], p=1)
     min_, argmin_ = dist.min(1)
 
@@ -379,6 +460,7 @@ class VideoDecoderCache:
             if video_path_str not in self._cache:
                 # Check if this is a LakeFS path
                 is_lakefs = video_path_str.startswith('lakefs://')
+                is_huggingface = video_path_str.startswith('hf://')
 
                 if is_lakefs and self._storage_options:
                     # For LakeFS paths, use LakeFSIOWrapper
@@ -394,6 +476,31 @@ class VideoDecoderCache:
                     # Open the file and wrap it
                     file_handle = lakefs_fs.open(lakefs_path, 'rb')
                     wrapped_reader = LakeFSIOWrapper(file_handle)
+
+                    # Create VideoReader from wrapped file handle
+                    vr = VideoReader(wrapped_reader, ctx=ctx)
+
+                    # Cache both the VideoReader and the file handle
+                    self._cache[video_path_str] = (vr, file_handle)
+                elif is_huggingface:
+                    # For HuggingFace paths, use HFIOWrapper
+                    # Get HuggingFace token from storage_options or use default auth
+                    hf_token = None
+                    if self._storage_options:
+                        hf_token = self._storage_options.get('token', True)
+                    else:
+                        hf_token = True  # Use default HF_TOKEN env var
+
+                    # Strip the hf:// prefix for fsspec
+                    # hf://datasets/... -> datasets/...
+                    hf_path = video_path_str.replace('hf://', '')
+
+                    # Open file using fsspec with HuggingFace filesystem
+                    hf_fs = fsspec.filesystem('hf', token=hf_token)
+                    file_handle = hf_fs.open(hf_path, 'rb')
+
+                    # Wrap the file handle
+                    wrapped_reader = HFIOWrapper(file_handle)
 
                     # Create VideoReader from wrapped file handle
                     vr = VideoReader(wrapped_reader, ctx=ctx)
