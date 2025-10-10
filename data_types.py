@@ -5,7 +5,7 @@ LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
 LastEditTime: 2025-08-20 00:53:03
 FilePath: /rndcode/projects/robot_common/data_types.py
 Description:
-
+- 
 """
 
 from enum import Enum
