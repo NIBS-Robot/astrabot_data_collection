@@ -22,6 +22,9 @@
 | 🍴 Restaurant evt11 (Skill) | Holding Plates with Both Hands | `/media/ubuntu/.../model/restaurant/evt11/duanpanzi` |
 | 🍴 Restaurant evt11 (Skill) | Loading Task 1 | `/media/ubuntu/.../model/restaurant/evt11/shangliao1` |
 | 🍴 Restaurant evt11 (Skill) | Loading Task 2 | `/media/ubuntu/.../model/restaurant/evt11/shangliao2` |
+| 🍴 Restaurant evt11 (Skill) | Cooking 1~6 | `/media/ubuntu/.../model/restaurant/evt11/skill/service_rice_*` |
+| 🍴 Restaurant evt11 (Skill) | Feeding box | `/media/ubuntu/.../model/restaurant/evt11/skill/shangliao_*` |
+| 🍴 Restaurant evt11 (Skill) | Charge | `/media/ubuntu/.../model/restaurant/evt11/skill/chongdian_*` |
 
 ---
 
@@ -276,6 +279,7 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 | Dataset | Description |
 |---------|-------------|
 | dataset_2025-08-25_16-21-26 | 500 ep, action/action_filter |
+| dataset_2025-09-08_17-16-37 | 400 ep, action/action_filter |
 
 **Models**:  
 - `/media/ubuntu/.../model/restaurant/evt11/skill/shangliao_1`  
@@ -297,12 +301,67 @@ Path: `/media/ubuntu/fc5d16ee-1ff6-413b-af69-a0bc3e62a042/restaurant/robot_evt11
 
 **Models**:  
 - `/media/ubuntu/.../model/restaurant/evt11/skill/chongdain_1`  
-- `/media/ubuntu/.../model/restaurant/evt11/skill/chongdain_1`
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chongdain_2`
 
 **Validation Metrics**:
 | models name | Verification frequency | Success Rate |
 |-------------|---------------|------------|
 | chongdain_1 | 5             | 0/5        |
 | chongdain_2 | 5             | 0/5        |
+
+---
+
+#### Tea  
+| Dataset | Description |
+|---------|-------------|
+| dataset_2025-09-12_18-17-08 | 560 ep, action/action_filter |
+
+**Models**:  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/maketea_1`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/maketea_2`
+- `/media/ubuntu/.../model/restaurant/evt11/skill/maketea_3`
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|-------------|----------------|--------------|
+| maketea_1 | 20             | 17/20        |
+| maketea_2 | 20             | 16/20        |
+| maketea_3 | 20             | 16/20        |
+
+---
+
+#### Dishes_out  
+| Dataset | Description |
+|---------|-------------|
+| dataset_2025-09-18_10-37-22 | 150 ep, action/action_filter |
+
+**Models**:  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chucan_1`  
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chucan_2`
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chucan_3`
+- `/media/ubuntu/.../model/restaurant/evt11/skill/chucan_4`
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|-------------|----------------|--------------|
+| chucan_1 | 20             | 16/20        |
+| chucan_2 | 20             | 16/20        |
+| chucan_3 | 20             | 6/20        |
+| chucan_4 | 20             | 16/20        |
+
+---
+
+#### Desktop_organization  
+| Dataset | Description |
+|---------|-------------|
+| dataset_2025-09-26_11-54-52 | 210 ep, action/action_filter |
+
+**Models**:  
+- `/media/ubuntu/.../model/restaurant/evt11/zhuomianzhengli`  
+
+**Validation Metrics**:
+| models name | Verification frequency | Success Rate |
+|-------------|----------------|--------------|
+| chucan_1 | 20             | 16/20        |
 
 ---
