@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-10 17:07:02
+LastEditTime: 2025-10-13 20:45:15
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
 Description: Data processor with dataclass-based configuration for optional post-processing
 """
@@ -69,6 +69,7 @@ class GripperNormalizationCfg:
 
     gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
     gripper_state_range: tuple = field(init=False)
+    gripper_action_threshold: float = field(init=False)
     gripper_action_range: tuple = field(init=False)
 
     def __post_init__(self):
@@ -76,6 +77,7 @@ class GripperNormalizationCfg:
             self.gripper.gripper_width_min,
             self.gripper.gripper_width_max,
         )
+        self.gripper_action_threshold = 0.7
         self.gripper_action_range = (
             self.gripper.gripper_action_min,
             self.gripper.gripper_action_max,
@@ -184,6 +186,7 @@ class DataProcessor:
                 if_binary_action=self.cfg.gripper_normalization.if_binary_action,
                 gripper_state_range=self.cfg.gripper_normalization.gripper_state_range,
                 gripper_action_range=self.cfg.gripper_normalization.gripper_action_range,
+                gripper_action_threshold=self.cfg.gripper_normalization.gripper_action_threshold,
             )
 
     def process_gripper_normalization(
@@ -192,6 +195,7 @@ class DataProcessor:
         if_binary_action: bool = True,
         gripper_state_range: tuple = (0, 85),
         gripper_action_range: tuple = (0, 1),
+        gripper_action_threshold: float = 0.7,
     ):
         """
         Binary classification for gripper state and action. (if_binary_state and if_binary_action)
@@ -252,7 +256,9 @@ class DataProcessor:
                                 # Typically, action values are normalized to [0, 1]
                                 # action < 0.5 means gripper is open (width is large)
                                 # action >= 0.5 means gripper is closed (width is small)
-                                binary_width = 0.0 if width < 0.5 else 1.0
+                                binary_width = (
+                                    0.0 if width < gripper_action_threshold else 1.0
+                                )
                                 action_array[-1] = binary_width
                             else:
                                 # Normalize action to [0, 1] range if not already
