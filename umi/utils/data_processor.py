@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-13 20:45:15
+LastEditTime: 2025-10-13 21:15:20
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
 Description: Data processor with dataclass-based configuration for optional post-processing
 """
@@ -257,7 +257,7 @@ class DataProcessor:
                                 # action < 0.5 means gripper is open (width is large)
                                 # action >= 0.5 means gripper is closed (width is small)
                                 binary_width = (
-                                    0.0 if width < gripper_action_threshold else 1.0
+                                    1.0 if width < gripper_action_threshold else 0.0
                                 )
                                 action_array[-1] = binary_width
                             else:
