@@ -12,6 +12,7 @@ export interface InspectionStatus {
   status: 'idle' | 'running' | 'completed' | 'failed';
   progress?: number;
   message?: string;
+  error?: string;
   startedAt?: string;
   completedAt?: string;
   elapsedSeconds?: number;
@@ -89,6 +90,7 @@ class InspectionAPI {
       status: data.status,
       progress: data.progress,
       message: data.message,
+      error: data.error,
       startedAt: data.started_at,
       completedAt: data.completed_at,
       elapsedSeconds: data.elapsed_seconds,

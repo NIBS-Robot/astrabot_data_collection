@@ -183,6 +183,7 @@ class InspectionStatusResponse(BaseModel):
     status: str  # "idle", "running", "completed", "failed"
     progress: Optional[float] = None
     message: Optional[str] = None
+    error: Optional[str] = None
     started_at: Optional[str] = None
     completed_at: Optional[str] = None
     elapsed_seconds: Optional[float] = None

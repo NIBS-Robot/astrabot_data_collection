@@ -150,6 +150,7 @@ class JobManager:
 
     async def _run_inspection(self, job: JobInfo):
         """Run inspection in background using a separate process."""
+        import traceback
         from .compute_wrapper import run_inspection_in_process
 
         try:
@@ -184,11 +185,21 @@ class JobManager:
                 job.result["_episodes_processed"] = metadata["episodes_processed"]
 
         except Exception as e:
-            logger.error(f"Inspection failed for {job.job_key}: {str(e)}")
+            # Get detailed error information
+            error_type = type(e).__name__
+            error_message = str(e)
+            error_traceback = traceback.format_exc()
+
+            logger.error(
+                f"Inspection failed for {job.job_key}: {error_type}: {error_message}\n{error_traceback}"
+            )
+
             job.status = JobStatus.FAILED
             job.completed_at = datetime.utcnow()
-            job.error = str(e)
-            job.message = f"Failed: {str(e)}"
+
+            # Create detailed error message
+            job.error = f"{error_type}: {error_message}"
+            job.message = f"Failed to compute: {error_message}"
 
     def get_all_jobs(self) -> Dict[str, JobInfo]:
         """Get all jobs."""

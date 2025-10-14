@@ -298,7 +298,8 @@ nodes:
         FPS: 30
         # Vault configuration for LakeFS credentials
         VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
-        LIVE_UPLOAD: 0
+        BUCKET_NAME: us-dataset
+        LIVE_UPLOAD: 1
 
   - id: keyboard
     custom:

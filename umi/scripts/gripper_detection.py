@@ -353,9 +353,26 @@ class GripperDetector:
 
             # Pose estimation
             try:
-                rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
-                    corners, self.config.tag_size, K, D
-                )
+                # Use solvePnP for pose estimation (OpenCV 4.7+ replacement)
+                rvecs, tvecs = [], []
+                for corner in corners:
+                    # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
+                    object_points = np.array([
+                        [-self.config.tag_size/2, self.config.tag_size/2, 0],
+                        [self.config.tag_size/2, self.config.tag_size/2, 0],
+                        [self.config.tag_size/2, -self.config.tag_size/2, 0],
+                        [-self.config.tag_size/2, -self.config.tag_size/2, 0]
+                    ], dtype=np.float32)
+                    
+                    # Solve PnP to get pose
+                    success, rvec, tvec = cv2.solvePnP(object_points, corner[0], K, D)
+                    if success:
+                        rvecs.append(rvec)
+                        tvecs.append(tvec)
+                
+                # Convert to numpy arrays for compatibility
+                rvecs = np.array(rvecs) if rvecs else np.array([])
+                tvecs = np.array(tvecs) if tvecs else np.array([])
                 if len(tvecs) < 2:
                     if debug:
                         print(
