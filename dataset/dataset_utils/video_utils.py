@@ -308,7 +308,7 @@ def decode_video_frames_torchvision(
     # Note: previous timestamps are usually loaded, since we need to access the previous key frame
     first_ts = timestamps[0]
     last_ts = timestamps[-1]
-    print(f"first_ts: {first_ts}, last_ts: {last_ts}")
+    #print(f"first_ts: {first_ts}, last_ts: {last_ts}")
     # load all frames until last requested frame
     loaded_frames = []
     loaded_ts = []
@@ -321,7 +321,7 @@ def decode_video_frames_torchvision(
             # Seek to the first timestamp (in AV_TIME_BASE units)
             # AV_TIME_BASE is 1000000 (1 microsecond precision)
             first_ts = max(first_ts, 0.0)
-            seek_target = int(first_ts * av.time_base)
+            seek_target = int(first_ts /video_stream.time_base)
             container.seek(seek_target, stream=video_stream)
 
             # Decode frames
@@ -349,10 +349,10 @@ def decode_video_frames_torchvision(
                 frame_count += 1
 
                 if current_ts >= last_ts:
-                    print(f"current_ts: {current_ts}, last_ts: {last_ts}")
+                    #print(f"current_ts: {current_ts}, last_ts: {last_ts}")
                     break
 
-            print(f"Loaded {len(loaded_frames)} frames from HuggingFace video (processed {frame_count} total frames)")
+            #print(f"Loaded {len(loaded_frames)} frames from HuggingFace video (processed {frame_count} total frames)")
 
             # Close container and file handle
             container.close()
@@ -389,8 +389,8 @@ def decode_video_frames_torchvision(
     loaded_ts = torch.tensor(loaded_ts)
 
     # compute distances between each query timestamp and timestamps of all loaded frames
-    print(f"query_ts shape: {query_ts.shape}")
-    print(f"loaded_ts shape: {loaded_ts.shape}")
+    # print(f"query_ts shape: {query_ts.shape}")
+    # print(f"loaded_ts shape: {loaded_ts.shape}")
     dist = torch.cdist(query_ts[:, None], loaded_ts[:, None], p=1)
     min_, argmin_ = dist.min(1)
 
