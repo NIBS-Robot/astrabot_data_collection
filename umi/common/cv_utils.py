@@ -16,7 +16,7 @@ class QuestUmiSetupConfig:
 
     camera_id: int = 1  # Camera device ID
     image_shape: tuple[int, int] = (640, 480)  # Target resolution
-    chessboard_size: tuple[int, int] = (10, 7)  # I nner corners
+    chessboard_size: tuple[int, int] = (10, 7)  # Inner corners
     square_size: float = 22.0  # Square size in mm
     show_corners: bool = True  # Display detected corners
     max_images: int = 20  # Max calibration images
@@ -146,13 +146,16 @@ def visual_tag_frame(cfg: QuestUmiSetupConfig):
             rvecs, tvecs = [], []
             for corner in corners:
                 # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
-                object_points = np.array([
-                    [-marker_length/2, marker_length/2, 0],
-                    [marker_length/2, marker_length/2, 0],
-                    [marker_length/2, -marker_length/2, 0],
-                    [-marker_length/2, -marker_length/2, 0]
-                ], dtype=np.float32)
-                
+                object_points = np.array(
+                    [
+                        [-marker_length / 2, marker_length / 2, 0],
+                        [marker_length / 2, marker_length / 2, 0],
+                        [marker_length / 2, -marker_length / 2, 0],
+                        [-marker_length / 2, -marker_length / 2, 0],
+                    ],
+                    dtype=np.float32,
+                )
+
                 # Solve PnP to get pose
                 success, rvec, tvec = cv2.solvePnP(object_points, corner[0], K, D)
                 if success:
@@ -192,19 +195,22 @@ def detect_tags_and_estimate_poses(
     rvecs, tvecs = [], []
     for corner in corners:
         # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
-        object_points = np.array([
-            [-marker_length/2, marker_length/2, 0],
-            [marker_length/2, marker_length/2, 0],
-            [marker_length/2, -marker_length/2, 0],
-            [-marker_length/2, -marker_length/2, 0]
-        ], dtype=np.float32)
-        
+        object_points = np.array(
+            [
+                [-marker_length / 2, marker_length / 2, 0],
+                [marker_length / 2, marker_length / 2, 0],
+                [marker_length / 2, -marker_length / 2, 0],
+                [-marker_length / 2, -marker_length / 2, 0],
+            ],
+            dtype=np.float32,
+        )
+
         # Solve PnP to get pose
         success, rvec, tvec = cv2.solvePnP(object_points, corner[0], K, D)
         if success:
             rvecs.append(rvec)
             tvecs.append(tvec)
-    
+
     # Convert to numpy arrays for compatibility with existing code
     rvecs = np.array(rvecs) if rvecs else None
     tvecs = np.array(tvecs) if tvecs else None

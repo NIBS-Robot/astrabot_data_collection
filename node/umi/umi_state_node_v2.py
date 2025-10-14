@@ -2,22 +2,22 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-20 16:41:43
-FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_action_node_v2.py
+LastEditTime: 2025-10-09 13:36:16
+FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_state_node_v2.py
 Description:
 """
 
 import os
 import dora
 import pyarrow as pa
-from robot_data_collection.umi.scripts.gripper_detection import (
+from robot_data_collection.umi.utils.gripper_detection import (
     GripperDetector,
     GripperDetectionConfig,
 )
 from robot_data_collection.umi.hardware.quest_umi import QuestUmiLeft, QuestUmiRight
-from robot_data_collection.umi.common.action_utils import (
-    quest_action_to_umi_action,
-    umi_action_to_robot_action,
+from robot_data_collection.umi.common.state_utils import (
+    quest_state_to_umi_state,
+    umi_state_to_robot_state,
 )
 import numpy as np
 
@@ -57,7 +57,7 @@ def main():
     gripper_detector = GripperDetector.from_quest_umi(quest_umi, gripper_config)
 
     cached_image = None
-    cached_action = None
+    cached_state = None
     for event in node:
         if event["type"] == "INPUT":
             dora_id = event["id"]
@@ -70,19 +70,19 @@ def main():
                 cached_image = dora_data
             elif dora_id == "action":
                 # print(f"[umi_action_processor_node] Received action: {dora_data.to_numpy()}")
-                cached_action = dora_data.to_numpy()
+                cached_state = dora_data.to_numpy()
 
             # ========== quest action to umi action ==========
             elif dora_id == "tick":
-                if cached_action is not None:
-                    action = quest_action_to_umi_action(cached_action)
+                if cached_state is not None:
+                    state = quest_state_to_umi_state(cached_state)
                     # print(f"[umi_action_processor_node] Processed action: {action}")
                     # ========== gripper processing ==========
                     if if_detect_gripper == 0:
                         # if not detect gripper, set gripper to 0
-                        action[-1] = 0.0
+                        state[-1] = 0.0
                         # print(f"[umi_action_processor_node] Sending action: {action}")
-                        node.send_output("umi_action", pa.array(action))
+                        node.send_output("umi_state", pa.array(state))
                     elif if_detect_gripper == 1:
                         # if detect gripper, set gripper to the value detected from the image
                         if cached_image is not None:
@@ -93,23 +93,23 @@ def main():
                                 timestamp=None,  # Use current time
                                 debug=gripper_config.debug_mode,
                             )
-                            action[-1] = float(gripper_value)
-                            # print(f"[umi_action_processor_node detect gripper] Confidence: ss{confidence:.2f}, Sending action: {action}")
-                            node.send_output("umi_action", pa.array(action))
+                            state[-1] = float(gripper_value)
+                            # print(f"[umi_action_processor_node detect gripper] Confidence: ss{confidence:.2f}, Send ing action: {action}")
+                            node.send_output("umi_state", pa.array(state))
                         else:
                             # if detect gripper but no image, use interpolated state from detector
                             gripper_value = (
                                 gripper_detector.interpolator.get_smoothed_state()
                             )
-                            action[-1] = float(gripper_value)
+                            state[-1] = float(gripper_value)
                             # print(f"[umi_action_processor_node no image] Using interpolated state: {action}")
-                            node.send_output("umi_action", pa.array(action))
+                            node.send_output("umi_state", pa.array(state))
                     else:
                         # fallback
                         # print(f"[umi_action_processor_node] Sending action: {action}")
-                        node.send_output("umi_action", pa.array(action))
-                    robot_action = umi_action_to_robot_action(action, data_type="quat")
-                    node.send_output("robot_action", pa.array(robot_action))
+                        node.send_output("umi_state", pa.array(state))
+                    robot_state = umi_state_to_robot_state(state, data_type="quat")
+                    node.send_output("robot_state", pa.array(robot_state))
                     # print(f"[umi_action_processor_node] Sending robot_action: {robot_action}")
             elif dora_id == "stop":
                 break
