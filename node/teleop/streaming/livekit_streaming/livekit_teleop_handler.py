@@ -32,9 +32,9 @@ class TeleopFrame:
         message_parts = data_str.split("|")
         # if not cls.check_packet(message_parts):
         #     return cls.default_data()
-        
+
         _, _, data, sequence, timestamp, _, _ = message_parts
-        
+
         data_parts = data.split(";")
 
         try:
