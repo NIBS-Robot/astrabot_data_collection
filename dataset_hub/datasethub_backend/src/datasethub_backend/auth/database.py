@@ -2,7 +2,6 @@ from sqlmodel import Session, select
 from typing import Optional
 from datetime import datetime, timezone
 from .models import User, UserCreate
-from .utils import get_password_hash
 from .db_models import UserDB
 
 
@@ -24,13 +23,10 @@ class SQLUserDB:
         if existing_username:
             raise ValueError("User with this username already exists")
 
-        hashed_password = get_password_hash(user_create.password)
-
         db_user = UserDB(
             email=user_create.email,
             username=user_create.username,
             full_name=user_create.full_name,
-            hashed_password=hashed_password,
             is_active=True,
             created_at=datetime.now(timezone.utc),
         )
@@ -39,7 +35,6 @@ class SQLUserDB:
         session.commit()
         session.refresh(db_user)
 
-        # Return User model without hashed password
         return User(
             id=db_user.id,
             email=db_user.email,
@@ -50,7 +45,7 @@ class SQLUserDB:
         )
 
     def get_user_by_email(self, session: Session, email: str) -> Optional[UserDB]:
-        """Get user by email including hashed password."""
+        """Get user by email."""
         return session.exec(select(UserDB).where(UserDB.email == email)).first()
 
     def get_user_by_id(self, session: Session, user_id: str) -> Optional[User]:
