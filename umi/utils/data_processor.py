@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-14 15:12:06
+LastEditTime: 2025-10-15 11:49:12
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
 Description: Data processor with dataclass-based configuration for optional post-processing
 """
@@ -19,6 +19,7 @@ from robot_common.constants import (
     ACTION_PREFIX,
     RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
+    OBS_STATE_GRIPPER,
 )
 from robot_common.utils.transform_util import Transform, Rotation
 
@@ -47,6 +48,8 @@ class ActionRightRelativeProcessingCfg:
     out_column1: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}"
     out_column2: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start"
     forward_frames: int = 5
+    separate_gripper: bool = True
+    gripper_column1: str = f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}"
 
 
 @dataclass
@@ -57,6 +60,8 @@ class ActionRightAbsoluteProcessingCfg:
     width_idx: int = -1
     out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}"
     forward_frames: int = 5
+    separate_gripper: bool = True
+    gripper_column: str = f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}"
 
 
 @dataclass
@@ -169,6 +174,8 @@ class DataProcessor:
                 out_column1=self.cfg.action_right_relative_processing.out_column1,
                 out_column2=self.cfg.action_right_relative_processing.out_column2,
                 forward_frames=self.cfg.action_right_relative_processing.forward_frames,
+                separate_gripper=self.cfg.action_right_relative_processing.separate_gripper,
+                gripper_column1=self.cfg.action_right_relative_processing.gripper_column1,
             )
 
         # Apply action_right absolute processing if enabled
@@ -177,6 +184,8 @@ class DataProcessor:
                 width_idx=self.cfg.action_right_absolute_processing.width_idx,
                 out_column=self.cfg.action_right_absolute_processing.out_column,
                 forward_frames=self.cfg.action_right_absolute_processing.forward_frames,
+                separate_gripper=self.cfg.action_right_absolute_processing.separate_gripper,
+                gripper_column=self.cfg.action_right_absolute_processing.gripper_column,
             )
 
         # Apply gripper normalization if enabled
@@ -358,10 +367,19 @@ class DataProcessor:
         width_idx: int = -1,
         out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
         forward_frames: int = 10,
+        separate_gripper: bool = False,
+        gripper_column: str = f"{OBS_STATE_PREFIX}_gripper_{RIGHT_SUFFIX}",
     ):
         """
         1. forward frames action_right and overwrite action right
-        2. change action right key to out_column
+        2. change action right key to out_column (or split into state + gripper columns if separate_gripper=True)
+
+        Args:
+            width_idx: Index of gripper width in action array
+            out_column: Column name for state (9D if separated, 10D otherwise)
+            forward_frames: Number of frames to shift forward
+            separate_gripper: If True, split state (9D) and gripper (1D) into separate columns
+            gripper_column: Column name for gripper when separated
         """
         if not self.parquet_files:
             logging.error("No parquet files loaded. Please call load_data first.")
@@ -382,12 +400,32 @@ class DataProcessor:
 
                 n = len(df)
                 if n == 0:
-                    df[out_column] = []
+                    if separate_gripper:
+                        df[out_column] = []
+                        df[gripper_column] = []
+                    else:
+                        df[out_column] = []
                     df.to_parquet(parquet_file, index=False)
                     continue
 
-                # Step 1: Save current action_right to out_column
-                df[out_column] = df["action_right"].copy()
+                # Step 1: Save current action_right, potentially splitting state and gripper
+                if separate_gripper:
+                    # Split into state (9D) and gripper (1D)
+                    def _split_action(x):
+                        if isinstance(x, (list, tuple, np.ndarray)):
+                            action_array = np.array(x)
+                            state = action_array[:9].tolist()  # First 9 elements
+                            gripper = float(action_array[width_idx])  # Last element
+                            return state, gripper
+                        else:
+                            return [x], float(x)
+
+                    split_data = df["action_right"].apply(_split_action)
+                    df[out_column] = split_data.apply(lambda x: x[0])
+                    df[gripper_column] = split_data.apply(lambda x: x[1])
+                else:
+                    # Keep as 10D combined
+                    df[out_column] = df["action_right"].copy()
 
                 # Step 2: Shift action_right forward by forward_frames
                 # Use pandas shift with negative value to shift forward in time
@@ -415,8 +453,15 @@ class DataProcessor:
 
         logging.info(f"Adding post_process key to info.json")
 
-        # Add feature information to info.json for the output column
-        self._add_feature_to_info(out_column, shape=[10])
+        # Add feature information to info.json
+        if separate_gripper:
+            # Add separate features for state (9D) and gripper (1D)
+            self._add_feature_to_info(out_column, shape=[9], rep="rotation_6d")
+            self._add_feature_to_info(gripper_column, shape=[1], rep=None)
+            logging.info(f"Split into {out_column} (9D) and {gripper_column} (1D)")
+        else:
+            # Add combined feature (10D)
+            self._add_feature_to_info(out_column, shape=[10], rep="rotation_6d")
 
         # Update post_process flag
         self._update_post_process_flag()
@@ -429,11 +474,21 @@ class DataProcessor:
         out_column1: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
         out_column2: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
         forward_frames: int = 10,
+        separate_gripper: bool = False,
+        gripper_column1: str = f"{OBS_STATE_PREFIX}_gripper_{RIGHT_SUFFIX}",
     ):
         """
-        1. The action right previous 9 element remain unchanged; the last element is the width value, multiply by 4, clip to 0-1, denormalize to 0-87；these assign to same timestamp as out_column1
+        1. The action right previous 9 element remain unchanged; the last element is the width value, multiply by 4, clip to 0-1, denormalize to 0-87；these assign to same timestamp as out_column1 (or split if separate_gripper=True)
         2. Calculate relative position [0:3] and relative rotation 6d [3:9] with respect to the start of the sequence, combine as relative position + relative rotation 6d (9 elements total), assign to same timestamp as out_column2
         3. Binary classify the width value (>0.1 -> 1.0, else -> 0.0), shift the entire action_right sequence (all 10 elements) forward by forward_frames and overwrite action_right
+
+        Args:
+            width_idx: Index of gripper width in action array
+            out_column1: Column name for state (9D if separated, 10D otherwise)
+            out_column2: Column name for relative state (always 9D)
+            forward_frames: Number of frames to shift forward
+            separate_gripper: If True, split state (9D) and gripper (1D) into separate columns
+            gripper_column1: Column name for gripper when separated
         """
         if not self.parquet_files:
             logging.error("No parquet files loaded. Please call load_data first.")
@@ -454,6 +509,8 @@ class DataProcessor:
                 if n == 0:
                     df[out_column1] = []
                     df[out_column2] = []
+                    if separate_gripper:
+                        df[gripper_column1] = []
                     df.to_parquet(parquet_file, index=False)
                     continue
 
@@ -478,20 +535,33 @@ class DataProcessor:
                 processed_width_1 = np.clip(width_series * 4, 0, 1)
                 denormalized_width_1 = 87 - processed_width_1 * 87
 
-                # Combine first 9 elements with processed width for out_column1
-                out_column1_data = []
-                for i, first_9 in enumerate(first_9_elements):
-                    if len(first_9) >= 9:
-                        combined = np.concatenate(
-                            [first_9[:9], [denormalized_width_1.iloc[i]]]
-                        )
-                    else:
-                        combined = np.concatenate(
-                            [first_9, [denormalized_width_1.iloc[i]]]
-                        )
-                    out_column1_data.append(combined.tolist())
+                # Create output for out_column1 based on separate_gripper flag
+                if separate_gripper:
+                    # Save only 9D state to out_column1
+                    out_column1_data = []
+                    for i, first_9 in enumerate(first_9_elements):
+                        if len(first_9) >= 9:
+                            out_column1_data.append(first_9[:9].tolist())
+                        else:
+                            out_column1_data.append(first_9.tolist())
+                    df[out_column1] = out_column1_data
 
-                df[out_column1] = out_column1_data
+                    # Save gripper separately to gripper_column1
+                    df[gripper_column1] = denormalized_width_1.tolist()
+                else:
+                    # Combine first 9 elements with processed width for out_column1 (10D)
+                    out_column1_data = []
+                    for i, first_9 in enumerate(first_9_elements):
+                        if len(first_9) >= 9:
+                            combined = np.concatenate(
+                                [first_9[:9], [denormalized_width_1.iloc[i]]]
+                            )
+                        else:
+                            combined = np.concatenate(
+                                [first_9, [denormalized_width_1.iloc[i]]]
+                            )
+                        out_column1_data.append(combined.tolist())
+                    df[out_column1] = out_column1_data
 
                 # Process 2: Calculate relative position and rotation with respect to start
                 if n > 0 and len(first_9_elements[0]) >= 9:
@@ -594,9 +664,19 @@ class DataProcessor:
 
         logging.info(f"Adding post_process key to info.json")
 
-        # Add feature information to info.json for both output columns
-        self._add_feature_to_info(out_column1, shape=[10])
-        self._add_feature_to_info(out_column2, shape=[9])
+        # Add feature information to info.json for output columns
+        if separate_gripper:
+            # out_column1: [position(3) + rotation_6d(6)] = 9 elements
+            self._add_feature_to_info(out_column1, shape=[9], rep="rotation_6d")
+            # gripper_column1: [gripper(1)] = 1 element
+            self._add_feature_to_info(gripper_column1, shape=[1], rep=None)
+            logging.info(f"Split into {out_column1} (9D) and {gripper_column1} (1D)")
+        else:
+            # out_column1: [position(3) + rotation_6d(6) + gripper(1)] = 10 elements
+            self._add_feature_to_info(out_column1, shape=[10], rep="rotation_6d")
+
+        # out_column2: [relative_position(3) + relative_rotation_6d(6)] = 9 elements (always 9D)
+        self._add_feature_to_info(out_column2, shape=[9], rep="rotation_6d")
 
         # Update post_process flag
         self._update_post_process_flag()
@@ -604,24 +684,42 @@ class DataProcessor:
         logging.info("Action right processing completed!")
 
     def _add_feature_to_info(
-        self, feature_name: str, dtype: str = "float32", shape: list = [1], names=None
+        self,
+        feature_name: str,
+        dtype: str = "float32",
+        shape: list = [1],
+        names=None,
+        rep: str = None,
     ):
         """
         Add feature information to info.json
+
+        Args:
+            feature_name: Name of the feature
+            dtype: Data type of the feature
+            shape: Shape of the feature
+            names: Names of the dimensions
+            rep: Representation type (e.g., "rotation_6d", "euler", etc.)
         """
         with open(self.info_file, "r") as f:
             info = json.load(f)
 
-        info["features"][feature_name] = {
+        feature_info = {
             "dtype": dtype,
             "shape": shape,
             "names": names,
         }
 
+        # Add rep field if provided
+        if rep is not None:
+            feature_info["rep"] = rep
+
+        info["features"][feature_name] = feature_info
+
         with open(self.info_file, "w") as f:
             json.dump(info, f, indent=4)
 
-        logging.info(f"Added feature '{feature_name}' to info.json")
+        logging.info(f"Added feature '{feature_name}' to info.json (rep={rep})")
 
     def _update_post_process_flag(self):
         """
