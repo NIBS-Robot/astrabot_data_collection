@@ -83,9 +83,9 @@ all = [
 ]
 
 [project.urls]
-"Homepage" = "https://gitlab.astrabot.com/rnd/rndcode"
-"Bug Reports" = "https://gitlab.astrabot.com/rnd/rndcode/issues"
-"Source" = "https://gitlab.astrabot.com/rnd/rndcode/tree/main/projects/robot_common"
+"Homepage" = "https://gitlab-local.tail44e147.ts.net/rnd/rndcode"
+"Bug Reports" = "https://gitlab-local.tail44e147.ts.net/rnd/rndcode/issues"
+"Source" = "https://gitlab-local.tail44e147.ts.net/rnd/rndcode/tree/main/projects/robot_common"
 
 [tool.uv]
 package = true
