@@ -42,7 +42,8 @@ from robot_common.robot_setups.xarm.xarm_setup_configs import (
 
 from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiSetupConfig,
-    XarmUmiGripperObsSetupConfig,
+    XarmUmiDeploySetupConfig,
+    # XarmUmiGripperObsSetupConfig,
 )
 
 from robot_common.robot_setups.astrabot.astrabot_task_configs import (
@@ -92,6 +93,7 @@ __all__ = [
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
     "XarmUmiSetupConfig",
+    "XarmUmiDeploySetupConfig",
     "XarmUmiGripperObsSetupConfig",
     "AstrabotTaskConfig",
     "AstrabotArmConfig",
