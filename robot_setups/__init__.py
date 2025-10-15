@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-14 15:55:40
+LastEditTime: 2025-10-15 00:33:08
 FilePath: /rndcode/projects/robot_common/robot_setups/__init__.py
 Description:
 
@@ -45,6 +45,7 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiDeploySetupConfig,
     XarmUmiVisualOnlySetupConfig,
     # XarmUmiGripperObsSetupConfig,
+    XarmUmiVisualAbsStateSetupConfig,
 )
 
 from robot_common.robot_setups.astrabot.astrabot_task_configs import (
@@ -96,6 +97,7 @@ __all__ = [
     "XarmUmiSetupConfig",
     "XarmUmiDeploySetupConfig",
     "XarmUmiVisualOnlySetupConfig",
+    "XarmUmiVisualAbsStateSetupConfig",
     "AstrabotTaskConfig",
     "AstrabotArmConfig",
     "AstrabotDataCfg",

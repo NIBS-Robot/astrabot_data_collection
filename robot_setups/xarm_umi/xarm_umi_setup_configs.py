@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:47:04
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-14 15:53:08
-FilePath: /rndcode/projects/robot_data_collection/umi/dataset/configs/xarm_umi/xarm_umi_setup_configs.py
+LastEditTime: 2025-10-15 00:28:53
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_setup_configs.py
 Description:
 
 Training with diffpo_dit:
@@ -32,12 +32,14 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiDualConfig,
     XarmUmiDeployConfig,
     XarmUmiVisualOnlyConfig,
+    XarmUmiVisualAbsStateConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
     XarmUmiDualDataCfg,
     XarmUmiDeployDataCfg,
     XarmUmiVisualOnlyDataCfg,
+    XarmUmiVisualAbsStateDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
@@ -87,4 +89,17 @@ class XarmUmiVisualOnlySetupConfig(RobotSetupConfig):
     robot: RobotConfig = field(default_factory=XarmUmiVisualOnlyConfig)
     data_transform: DataTransformConfig = field(
         default_factory=XarmUmiVisualOnlyDataCfg
+    )
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_visual_abs_state")
+@dataclass
+class XarmUmiVisualAbsStateSetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with visual observation and state.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiVisualAbsStateConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmUmiVisualAbsStateDataCfg
     )
