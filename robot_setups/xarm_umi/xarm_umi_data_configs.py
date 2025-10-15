@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:52:39
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-03 14:21:34
-FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_data_configs.py
+LastEditTime: 2025-10-14 16:11:16
+FilePath: /rndcode/projects/robot_data_collection/umi/dataset/configs/xarm_umi/xarm_umi_data_configs.py
 Description:
 """
 
@@ -195,6 +195,58 @@ class XarmUmiDualDataCfg(DataTransformConfig):
                     f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
                     f"{OBS_STATE_PREFIX}_{LEFT_SUFFIX}",
                     f"{OBS_STATE_PREFIX}_{LEFT_SUFFIX}_wrt_start",
+                    -1,
+                ),
+            }
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_umi_visual_only")
+@dataclass
+class XarmUmiVisualOnlyDataCfg(DataTransformConfig):
+    """
+    Single UMI gripper with visual observation only.
+    """
+
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.EULER,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+            }
+        )
+    )
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224), crop_ratio=0.9, crop_square=True
+                    ),
+                ],
+            }
+        )
+    )
+
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                ACTION: (
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
                     -1,
                 ),
             }
