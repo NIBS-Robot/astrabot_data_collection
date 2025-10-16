@@ -150,7 +150,6 @@ async def sso_callback(
             user_create = UserCreate(
                 email=sso_user.email,
                 username=sso_user.email.split("@")[0],  # Use email prefix as username
-                password=secrets.token_urlsafe(32),  # Generate random password
                 full_name=sso_user.display_name
                 or f"{sso_user.first_name} {sso_user.last_name}".strip(),
             )
