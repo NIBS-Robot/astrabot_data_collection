@@ -64,7 +64,7 @@ nodes:
 
   - id: teleop
     custom:
-      source: ../../../../robot_data_collection/node/teleop/teleop_livekit_node_protobuf.py
+      source: ../../../../robot_data_collection/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
         stop: teleop/Fun_JS_right_push_up
