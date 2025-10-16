@@ -88,8 +88,10 @@ message AxisValues {
   float axis_trig_left = 2;
   float axis_grip_right = 3;
   float axis_grip_left = 4;
-  float axis_js_right = 5;
-  float axis_js_left = 6;
+  float axis_js_right_x = 5;
+  float axis_js_right_y = 6;
+  float axis_js_left_x = 7;
+  float axis_js_left_y = 8;
 }
 
 // Safety and status flags
