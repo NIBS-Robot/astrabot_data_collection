@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2024-12-30 12:08:54
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-02-11 16:18:18
-FilePath: /code/policy_learning_pipline/robot_learning/common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-10-16 11:26:31
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
 Description: Dora-based xarm-wsg Teleoperation control.
 """
 
@@ -11,7 +11,9 @@ import os
 import time
 import dora
 import pyarrow as pa
-from robot_common.robot_setups.xarm_wsg.control.xarm_wsg_robot_control import XarmWsgRobotControl
+from robot_common.robot_setups.xarm_wsg.control.xarm_wsg_robot_control import (
+    XarmWsgRobotControl,
+)
 
 
 def main():
@@ -97,6 +99,8 @@ def main():
                 # start_ts = time.time()
                 states = robot.get_state()
                 for key, value in states.items():
+                    if key == "gripper_position":
+                        value = value / 126
                     node.send_output(key, pa.array(value))
                 # end_ts = time.time()
                 # print("[xarm_wsg_control] State update time: ", end_ts - start_ts)
@@ -109,7 +113,7 @@ def main():
                     robot.reset()
             elif dora_id == "stop":
                 break
-            
+
     robot.reset()
     time.sleep(3.0)
     robot.close()
