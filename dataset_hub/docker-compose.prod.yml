@@ -2,7 +2,7 @@ version: "3.8"
 
 services:
   backend:
-    image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/backend:${BACKEND_TAG:-latest}
+    image: gitlab-local.tail44e147.ts.net:5050/rnd/rndcode/datasethub/backend:${BACKEND_TAG:-latest}
     container_name: datasethub-backend
     expose:
       - "8000"
@@ -34,7 +34,7 @@ services:
         max-file: "3"
 
   frontend:
-    image: gitlab.astrabot.com:5050/rnd/rndcode/datasethub/frontend:${FRONTEND_TAG:-latest}
+    image: gitlab-local.tail44e147.ts.net:5050/rnd/rndcode/datasethub/frontend:${FRONTEND_TAG:-latest}
     container_name: datasethub-frontend
     expose:
       - "3000"

@@ -104,21 +104,6 @@ nodes:
         - Fun_exit
 
 # ================Camera publishers===============
-  # - id: left_wrist_camera
-  #   custom:
-  #     source: ../../robot_common/dora_nodes/sensors/webcam_node.py
-  #     inputs:
-  #       tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
-  #       # stop: keyboard/esc
-  #       stop: teleop/Fun_exit
-  #     outputs:
-  #       - image
-  #     envs:
-  #       CAMERA_ID: 0
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       FPS: 60
-  #       VISUALIZE: 1
 
   - id: right_wrist_camera
     custom:
@@ -136,32 +121,34 @@ nodes:
         FPS: 60
         VISUALIZE: 1
 
-# ================Action processor===============
-  - id: umi_right_action_processor
+# ================State processor===============
+
+  - id: umi_right_state_processor
     custom:
-      source: ../../robot_data_collection/node/umi/umi_action_node_v2.py
+      source: ../../robot_data_collection/node/umi/umi_state_node_v2.py
       inputs:
-        action: teleop/Action_R # 3 + 4 + 1 (pose + quat + gripper)
+        state: teleop/Action_R # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_right_wrist_camera: right_wrist_camera/image
         tick: dora/timer/millis/20 # Publish state at 50Hz.
         # stop: keyboard/esc
         stop: teleop/Fun_exit
       outputs:
-        - umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
+        - robot_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_right
         GRIPPER_DEBUG_MODE: 0  # Optional: enable for debugging
 
-# ================Data recorder===============
+# ================Data buffer===============
+
   - id: data_buffer
     custom:
       source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
         tick: dora/timer/millis/33
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_right: umi_right_action_processor/robot_action
+        observation_states_right: umi_right_state_processor/robot_state
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
@@ -169,6 +156,8 @@ nodes:
         MODE: data_collection
         ROBOT_TYPE: xarm_umi
         DATA_RETRIVAL_LATENCY: "0.001"
+
+# ================Dataset recorder===============
 
   - id: recorder
     custom:
@@ -183,14 +172,7 @@ nodes:
         status_smooth: teleop/Fun_status_smooth
         status_fail: teleop/Fun_status_fail
         status_corrected: teleop/Fun_status_corrected
-        # status_abort: keyboard/backspace
-        # status_smooth: teleop/Fun_exit
-        # status_fail: keyboard/shift_l
-        # status_corrected: keyboard/shift_r
-        # status_corrected: keyboard/ctrl_l
-        # Terminate the program.
         terminate: teleop/Fun_exit
-        # reset: teleop/Button_B
         update_skill: planning/skill_instruction
       outputs:
         - episode_status
@@ -208,19 +190,3 @@ nodes:
         USE_DEPTH: 0
         TASK_ID: xarm_umi:pick_place_chess
         FPS: 30
-
-# ================Keyboard Node===============
-  # - id: keyboard
-  #   custom:
-  #     source: ../../robot_common/dora_nodes/keyboard/keyboard_r_node.py
-  #     inputs:
-  #       tick: dora/timer/millis/5
-  #     outputs:
-  #       - space
-  #       - backspace
-  #       - ctrl_l
-  #       - esc
-  #       - shift_l
-  #       - shift_r
-  #     envs:
-  #       NODE_ID: keyboard

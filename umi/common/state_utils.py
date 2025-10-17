@@ -13,43 +13,41 @@ from robot_common.utils.transform_util import Transform, Rotation
 from robot_common.data_types import RotationRepr
 
 
-def quest_action_to_umi_action(quest_action: np.ndarray) -> np.ndarray:
+def quest_state_to_umi_state(quest_state: np.ndarray) -> np.ndarray:
     """
-    Convert the quest action (x, y, z, euler/rotation_6d, gripper_states) in quest gripper frame
-    to the umi action (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame.
+    Convert the quest state (x, y, z, euler/rotation_6d, gripper_states) in quest gripper frame
+    to the umi state (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame.
 
     Args:
-        quest_action (np.ndarray): The quest action in quest gripper frame.
+        quest_state (np.ndarray): The quest state in quest gripper frame.
 
     Returns:
     """
 
-    # change the quest action to the umi action
+    # change the quest state to the umi state
     # xarm needs mm.
-    quest_action_converted = np.concatenate(
-        [quest_action[:3] * 1000.0, quest_action[3:]]
-    )
-    return quest_action_converted
+    quest_state_converted = np.concatenate([quest_state[:3] * 1000.0, quest_state[3:]])
+    return quest_state_converted
 
 
-def umi_action_to_robot_action(
-    umi_action: np.ndarray, data_type: str = "quat"
+def umi_state_to_robot_state(
+    umi_state: np.ndarray, data_type: str = "quat"
 ) -> np.ndarray:
     """
-    Convert the umi action (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame
-    to the robot action (x, y, z, euler/rotation_6d, gripper_states) in robot gripper frame.
+    Convert the umi state (x, y, z, euler/rotation_6d, gripper_states) in umi gripper frame
+    to the robot state (x, y, z, euler/rotation_6d, gripper_states) in robot gripper frame.
     """
     assert data_type in ["euler", "rotation_6d", "quat", "test"], "Invalid data type"
 
     if data_type == "euler":
-        # change the umi action to tf
-        umi_action_translation = umi_action[:3]
-        umi_action_rotation = umi_action[3:6]
+        # change the umi state to tf
+        umi_state_translation = umi_state[:3]
+        umi_state_rotation = umi_state[3:6]
         tf_umi = Transform(
             rotation=Rotation.from_euler(
-                seq="ZYX", angles=umi_action_rotation[[2, 1, 0]], degrees=True
+                seq="ZYX", angles=umi_state_rotation[[2, 1, 0]], degrees=True
             ),
-            translation=umi_action_translation,
+            translation=umi_state_translation,
         )
 
         # calculate the fix frame transform
@@ -68,15 +66,15 @@ def umi_action_to_robot_action(
         )
 
         # keep the gripper state
-        robot_action = np.concatenate([target_robot_ee, umi_action[6:]])
+        robot_state = np.concatenate([target_robot_ee, umi_state[6:]])
 
     elif data_type == "rotation_6d":
-        umi_action_translation = umi_action[:3]
-        umi_action_rotation = umi_action[3:9]
+        umi_state_translation = umi_state[:3]
+        umi_state_rotation = umi_state[3:9]
 
         # Create transform from umi action using from_rep method
         tf_umi = Transform.from_rep(
-            tf=np.concatenate([umi_action_translation, umi_action_rotation]),
+            tf=np.concatenate([umi_state_translation, umi_state_rotation]),
             from_rep=RotationRepr.ROTATION_6D,
         )
 
@@ -92,18 +90,18 @@ def umi_action_to_robot_action(
         tf_robot = tf_umi * fixed_tf_to_ee.inverse()
 
         # Convert to rotation_6d representation
-        robot_action = tf_robot.to_rep(to_rep=RotationRepr.ROTATION_6D)
+        robot_state = tf_robot.to_rep(to_rep=RotationRepr.ROTATION_6D)
 
         # keep the gripper state
-        robot_action = np.concatenate([robot_action, umi_action[9:]])
+        robot_state = np.concatenate([robot_state, umi_state[9:]])
 
     elif data_type == "test":
-        umi_action_translation = umi_action[:3]
-        umi_action_rotation = umi_action[3:9]
+        umi_state_translation = umi_state[:3]
+        umi_state_rotation = umi_state[3:9]
 
         # Create transform from umi action using from_rep method
         tf_umi = Transform.from_rep(
-            tf=np.concatenate([umi_action_translation, umi_action_rotation]),
+            tf=np.concatenate([umi_state_translation, umi_state_rotation]),
             from_rep=RotationRepr.ROTATION_6D,
         )
 
@@ -123,12 +121,12 @@ def umi_action_to_robot_action(
         )
 
         # keep the gripper state
-        robot_action = np.concatenate([target_robot_ee, umi_action[9:]])
+        robot_state = np.concatenate([target_robot_ee, umi_state[9:]])
 
     elif data_type == "quat":
         # umi action is in the base frame.
         tf_umi = Transform.from_rep(
-            tf=umi_action[:7],
+            tf=umi_state[:7],
             from_rep=RotationRepr.QUAT,
         )
 
@@ -144,9 +142,9 @@ def umi_action_to_robot_action(
         tf_robot = tf_umi * fixed_tf_to_ee.inverse()
 
         # Convert to quat representation
-        robot_action = tf_robot.to_rep(to_rep=RotationRepr.QUAT)
+        robot_state = tf_robot.to_rep(to_rep=RotationRepr.QUAT)
 
         # keep the gripper state
-        robot_action = np.concatenate([robot_action, umi_action[7:]])
+        robot_state = np.concatenate([robot_state, umi_state[7:]])
 
-    return robot_action
+    return robot_state

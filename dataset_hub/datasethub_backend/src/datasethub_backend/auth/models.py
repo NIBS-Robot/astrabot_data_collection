@@ -10,12 +10,7 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str
-
-
-class UserLogin(BaseModel):
-    email: EmailStr
-    password: str
+    pass
 
 
 class User(UserBase):
@@ -34,13 +29,3 @@ class Token(BaseModel):
 
 class TokenData(BaseModel):
     email: Optional[str] = None
-
-
-class LoginResponse(BaseModel):
-    user: User
-    token: Token
-
-
-class RegisterResponse(BaseModel):
-    user: User
-    message: str

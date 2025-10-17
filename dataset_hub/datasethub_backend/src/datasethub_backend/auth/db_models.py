@@ -15,7 +15,6 @@ class UserDB(SQLModel, table=True):
     email: str = Field(index=True, unique=True)
     username: str = Field(index=True, unique=True)
     full_name: Optional[str] = Field(default=None)
-    hashed_password: str
     is_active: bool = Field(default=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: Optional[datetime] = Field(default=None)

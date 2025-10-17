@@ -38,6 +38,7 @@ from robot_data_collection.lakefs_utils import (
     sanitize_branch_name,
     get_or_create_branch,
     upload_episode_files,
+    parse_lakefs_path,
 )
 
 # from robot_common.dataset.dataset_utils.normalize_util import (
@@ -95,7 +96,7 @@ class LeRobotDatasetManager(BaseDataset):
         skill_sequence: List[str] | None = None,
         skill_library_path: str | None = None,
         dora_graph_path: str | None = None,
-        live_upload: bool = True,
+        live_upload: bool = False,
         task_id: str = "",
         # action_compose: list[str] | None = None
     ):
@@ -107,12 +108,19 @@ class LeRobotDatasetManager(BaseDataset):
         self.video_backend = video_backend if video_backend else "pyav"
         self.local_files_only = local_files_only
         self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
-
+        if is_lakefs_path(root):
+            self.bucket_name,_,_ = parse_lakefs_path(root)
+        else:
+            self.bucket_name = None
         # Store original root for LakeFS handling
         self.original_root = root
         
         # Temporarily set root for metadata initialization
         temp_root = Path(root) if root else LEROBOT_HOME / repo_id
+        if is_lakefs_path(root):
+            temp_root = root
+        else:
+            temp_root = Path(root) if root else LEROBOT_HOME / repo_id
 
         # => Added: debug_sampling to return more information in sampled dict.
         self.debug_sampling = debug_sampling
@@ -202,6 +210,7 @@ class LeRobotDatasetManager(BaseDataset):
         dora_graph_path: str | None = None,
         live_upload: bool = True,
         task_id: str = "",
+        bucket_name: str = "us-dataset",
         # action_compose: list[str] | None = None
     ) -> "LeRobotDatasetManager":
         # Create empty instance.
@@ -218,7 +227,7 @@ class LeRobotDatasetManager(BaseDataset):
             use_depth=use_depth,
             skill_sequence=skill_sequence,
             skill_library_path=skill_library_path,
-            dora_graph_path=dora_graph_path,
+            dora_graph_path=dora_graph_path  
         )
         # Initialize instance variables.
         obj.task_id = task_id
@@ -242,8 +251,11 @@ class LeRobotDatasetManager(BaseDataset):
         obj.video_encode_method = video_encode_method
         obj.lakefs_info = None
         obj.live_upload = live_upload
+        obj.bucket_name = bucket_name
+        print(f"DEBUG: Setting bucket_name to: {bucket_name}")
         # whether to enable live upload to object storage
         if live_upload:
+            print(f"DEBUG: About to call _setup_live_upload with bucket_name: {obj.bucket_name}")
             obj._setup_live_upload()
         return obj
 
@@ -251,12 +263,13 @@ class LeRobotDatasetManager(BaseDataset):
     def _setup_live_upload(self, create_branch: bool = True):
         """Setup live upload process."""
         self.live_upload = True
+        print(f"DEBUG: _setup_live_upload called with bucket_name: {getattr(self, 'bucket_name', 'NOT_SET')}")
         
         # Sanitize repo_id to create a valid branch name
         branch_name = sanitize_branch_name(self.repo_id)
         
         # Use the centralized LakeFS utilities
-        self.repository = get_or_create_branch("us-dataset", branch_name, "main",create_branch=create_branch)
+        self.repository = get_or_create_branch(self.bucket_name, branch_name, "main",create_branch=create_branch)
         
         self.episode_waiting_queue: multiprocessing.Queue[int] = multiprocessing.Queue()
         self._live_upload_process = multiprocessing.Process(
@@ -775,7 +788,7 @@ class LeRobotDatasetManager(BaseDataset):
                     
                     # Create temporary lakefs_info for upload
                     upload_lakefs_info = {
-                        'repository': 'us-dataset',  # Default repository
+                        'repository': self.bucket_name,  # Default repository
                         'branch': sanitize_branch_name(self.repo_id),
                         'remote_path': dataset_path,
                     }
