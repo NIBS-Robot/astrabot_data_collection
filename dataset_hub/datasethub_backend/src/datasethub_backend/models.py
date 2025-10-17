@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from robot_common.data_types import DatasetEpisodeQuality
+from datasethub_backend.data_types import DatasetEpisodeQuality
 
 
 class StartEnd(BaseModel):
