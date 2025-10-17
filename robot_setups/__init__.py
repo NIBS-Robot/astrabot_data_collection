@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-17 12:02:41
+LastEditTime: 2025-10-17 12:08:59
 FilePath: /rndcode/projects/robot_common/robot_setups/__init__.py
 Description:
 
