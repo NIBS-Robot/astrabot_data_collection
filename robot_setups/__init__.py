@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-30 12:15:59
-FilePath: /rndcode/projects/common/robot_setups/__init__.py
+LastEditTime: 2025-10-17 12:08:59
+FilePath: /rndcode/projects/robot_common/robot_setups/__init__.py
 Description:
 
 """
@@ -42,7 +42,12 @@ from robot_common.robot_setups.xarm.xarm_setup_configs import (
 
 from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiSetupConfig,
-    XarmUmiGripperObsSetupConfig,
+    XarmUmiDeploySetupConfig,
+    XarmUmiVisualOnlySetupConfig,
+    XarmUmiVisualOnlyDeploySetupConfig,
+    XarmUmiVisualAbsStateSetupConfig,
+    XarmUmiVisualAbsStateDeploySetupConfig,
+    # XarmUmiGripperObsSetupConfig,
 )
 
 from robot_common.robot_setups.astrabot.astrabot_task_configs import (
@@ -92,7 +97,11 @@ __all__ = [
     "XarmMobileDualMaskSetupConfig",
     "RobotSetupConfig",
     "XarmUmiSetupConfig",
-    "XarmUmiGripperObsSetupConfig",
+    "XarmUmiDeploySetupConfig",
+    "XarmUmiVisualOnlySetupConfig",
+    "XarmUmiVisualAbsStateSetupConfig",
+    "XarmUmiVisualOnlyDeploySetupConfig",
+    "XarmUmiVisualAbsStateDeploySetupConfig",
     "AstrabotTaskConfig",
     "AstrabotArmConfig",
     "AstrabotDataCfg",

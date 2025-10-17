@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:47:04
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-24 16:00:01
-FilePath: /rndcode/projects/common/robot_setups/umi/umi_setup_configs.py
+LastEditTime: 2025-10-17 12:06:31
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_setup_configs.py
 Description:
 
 Training with diffpo_dit:
@@ -29,15 +29,21 @@ CUDA_VISIBLE_DEVICES=3 accelerate launch --num_processes=1 projects/policy_learn
 from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiConfig,
-    XarmUmiGripperObsConfig,
-    XarmUmiDualGripperObsConfig,
-    XarmUmiTestConfig,
+    XarmUmiDeployConfig,
+    XarmUmiDualConfig,
+    XarmUmiVisualOnlyConfig,
+    XarmUmiVisualOnlyDeployConfig,
+    XarmUmiVisualAbsStateConfig,
+    XarmUmiVisualAbsStateDeployConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
-    XarmUmiGripperObsDataCfg,
-    XarmUmiDualGripperObsDataCfg,
-    XarmUmiTestDataCfg,
+    XarmUmiDeployDataCfg,
+    XarmUmiDualDataCfg,
+    XarmUmiVisualOnlyDataCfg,
+    XarmUmiVisualOnlyDeployDataCfg,
+    XarmUmiVisualAbsStateDataCfg,
+    XarmUmiVisualAbsStateDeployDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
@@ -48,45 +54,82 @@ from dataclasses import dataclass, field
 @dataclass
 class XarmUmiSetupConfig(RobotSetupConfig):
     """
-    The task config for UMI collection
+    The task config for UMI collection with single gripper observation.
     """
 
     robot: RobotConfig = field(default_factory=XarmUmiConfig)
     data_transform: DataTransformConfig = field(default_factory=XarmUmiDataCfg)
 
 
-@RobotSetupConfig.register_subclass("xarm_umi_gripper_obs")
+@RobotSetupConfig.register_subclass("xarm_umi_deploy")
 @dataclass
-class XarmUmiGripperObsSetupConfig(RobotSetupConfig):
+class XarmUmiDeploySetupConfig(RobotSetupConfig):
     """
     The task config for UMI collection with single gripper observation.
     """
 
-    robot: RobotConfig = field(default_factory=XarmUmiGripperObsConfig)
-    data_transform: DataTransformConfig = field(
-        default_factory=XarmUmiGripperObsDataCfg
-    )
+    robot: RobotConfig = field(default_factory=XarmUmiDeployConfig)
+    data_transform: DataTransformConfig = field(default_factory=XarmUmiDeployDataCfg)
 
 
-@RobotSetupConfig.register_subclass("xarm_umi_dual_gripper_obs")
+@RobotSetupConfig.register_subclass("xarm_umi_dual")
 @dataclass
-class XarmUmiDualGripperObsSetupConfig(RobotSetupConfig):
+class XarmUmiDualSetupConfig(RobotSetupConfig):
     """
     The task config for UMI collection with dual gripper observation.
     """
 
-    robot: RobotConfig = field(default_factory=XarmUmiDualGripperObsConfig)
+    robot: RobotConfig = field(default_factory=XarmUmiDualConfig)
+    data_transform: DataTransformConfig = field(default_factory=XarmUmiDualDataCfg)
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_visual_only")
+@dataclass
+class XarmUmiVisualOnlySetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with visual observation only.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiVisualOnlyConfig)
     data_transform: DataTransformConfig = field(
-        default_factory=XarmUmiDualGripperObsDataCfg
+        default_factory=XarmUmiVisualOnlyDataCfg
     )
 
 
-@RobotSetupConfig.register_subclass("xarm_umi_test")
+@RobotSetupConfig.register_subclass("xarm_umi_visual_only_deploy")
 @dataclass
-class XarmUmiTestSetupConfig(RobotSetupConfig):
+class XarmUmiVisualOnlyDeploySetupConfig(RobotSetupConfig):
     """
-    The task config for UMI collection with test observation.
+    The task config for UMI collection with visual observation only.
     """
 
-    robot: RobotConfig = field(default_factory=XarmUmiTestConfig)
-    data_transform: DataTransformConfig = field(default_factory=XarmUmiTestDataCfg)
+    robot: RobotConfig = field(default_factory=XarmUmiVisualOnlyDeployConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmUmiVisualOnlyDeployDataCfg
+    )
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_visual_abs_state")
+@dataclass
+class XarmUmiVisualAbsStateSetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with visual observation and state.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiVisualAbsStateConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmUmiVisualAbsStateDataCfg
+    )
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_visual_abs_state_deploy")
+@dataclass
+class XarmUmiVisualAbsStateDeploySetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with visual observation and state.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiVisualAbsStateDeployConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmUmiVisualAbsStateDeployDataCfg
+    )
