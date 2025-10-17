@@ -260,7 +260,7 @@ class XarmDualPI0TorchMaskDataCfg(XarmDualDataCfg):
                     f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                 ): [
                     RandomMaskingTransform(
-                        mask_prob=0.2,
+                        mask_prob=0.5,
                         mask_value=0.0,
                     ),
                 ]

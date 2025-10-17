@@ -12,7 +12,7 @@ Description:
 """
 import torch
 import numpy as np
-from dataclasses import dataclass, asdict
+
 from robot_common.data_types import (
     FeatureType,
     PoseControlRepr,
@@ -20,11 +20,13 @@ from robot_common.data_types import (
     ActionType,
     ActionRelativity,
 )
-from typing import Union, Any, Dict, List, Tuple
 from robot_common.utils.action_util import (
-    get_rotation_slerp,
     get_linear_interp,
+    get_rotation_slerp,
 )
+from dataclasses import dataclass, asdict, field
+from typing import Union, Any, Dict, List, Tuple
+
 from robot_common.utils.transform_util import Transform, rotation_to_rep
 
 
@@ -76,6 +78,10 @@ class ActionPredictionOutput(DictStruct):
     Model output struct for the policy.
     """
     action: torch.Tensor
+    # NOTE: Experimental.
+    # The ideal here is that the output repr of the action can be get here.
+    rep: PoseControlRepr | None = None
+    rep_kwargs: Dict[str, Any] = field(default_factory=dict)
 
 # ================================ Feature Structs =================================
 @dataclass

@@ -298,6 +298,16 @@ class LeRobotDatasetMetadata:
             key for key in self.features.keys() if key.startswith(ACTION_PREFIX)
         ]  # TODO: This is hardcoded for now.
 
+    @property
+    def action_features(self) -> dict[str, dict]:
+        """Features for action modalities."""
+        # This is the features for action modalities
+        return {
+            key: self.features[key]
+            for key in self.features
+            if key.startswith(ACTION_PREFIX)
+        }
+
     # @property
     # def action_repr(self) -> str | None:
     #     """Representation of action modalities."""
