@@ -223,6 +223,17 @@ class XarmUmiVisualOnlyDataCfg(DataTransformConfig):
                         to_repr=PoseControlRepr.ROTATION_6D,
                     )
                 ],
+                f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}": [
+                    PoseConversionTransform(
+                        from_repr=RotationRepr.EULER,
+                        to_repr=RotationRepr.ROTATION_6D,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
             }
         )
     )
@@ -250,6 +261,19 @@ class XarmUmiVisualOnlyDataCfg(DataTransformConfig):
                     -1,
                 ),
             }
+        )
+    )
+    
+    output_processor: DataTransform = field(
+        default_factory=lambda: EEFActionOutputTransform(
+            from_repr=PoseControlRepr.ROTATION_6D,
+            to_repr=PoseControlRepr.EULER,
+            to_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+            split_pattern={
+                ACTION: {
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": (0, 10),
+                }
+            },
         )
     )
 
@@ -318,5 +342,18 @@ class XarmUmiVisualAbsStateDataCfg(DataTransformConfig):
                     -1,
                 ),
             }
+        )
+    )
+    
+    output_processor: DataTransform = field(
+        default_factory=lambda: EEFActionOutputTransform(
+            from_repr=PoseControlRepr.ROTATION_6D,
+            to_repr=PoseControlRepr.EULER,
+            to_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+            split_pattern={
+                ACTION: {
+                    f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": (0, 10),
+                }
+            },
         )
     )
