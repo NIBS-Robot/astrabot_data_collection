@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-01-18 00:20:08
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 15:00:38
+LastEditors: Si-Yuan siyuan.huang@astrabot.com
+LastEditTime: 2025-10-16 14:08:49
 FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
 Description:
 1. Multi-observation ring buffer using new DoraNode convention.
@@ -89,6 +89,7 @@ class DataBufferNodeV3(DoraNode):
             flatten_data=True,  # Data in the buffer is flattened.
         )
         # Register multiple features to share the same callback.
+        print(f"[DataBufferNode] Registering input callbacks for keys: {self.buffer_features.keys()}")
         for key in self.buffer_features.keys():
             self.register_input_callback(key, self.on_feature_input)
 
@@ -96,20 +97,23 @@ class DataBufferNodeV3(DoraNode):
         # Receive observation / action data.
         dora_id: str = event["id"]
         value = event["value"].to_numpy()
+        # print(f"[DataBufferNode] Received value: {value.shape} for key: {dora_id}")
         self.data_buffer.put(key=dora_id, value=value)
 
     @register_callback("tick")
     def on_tick(self, _event: Dict[str, Any]) -> None:
         # Only publish on tick when recording is active and buffer is full
         if not self.record_episode_start:
-            #print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
+            print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
             return
+        print(f"[DataBufferNode] Buffer is full: {self.data_buffer.is_buffer_full}")
         if not self.data_buffer.is_buffer_full:
-            #print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
-            #print(f"[obs_buffer_node] {self.data_buffer.get_unfilled_buffers()}")
+            print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
+            print(f"[obs_buffer_node] {self.data_buffer.get_unfilled_buffers()}")
             return
         frame = self.data_buffer.get_last()  # Flattened data
         this_frame_time_us = int(time.time() * 1e6)
+        print(f"[DataBufferNode] Sending obs_dict: {frame}")
         self.send_output(
             "obs_dict_recorder",
             pa.array([frame]),
@@ -142,6 +146,7 @@ class DataBufferNodeV3(DoraNode):
             return
         frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
+        print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
         self.send_output(
             "obs_dict_policy",
             pa.array([frame]),

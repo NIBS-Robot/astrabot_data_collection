@@ -36,12 +36,18 @@ def get_frames_by_indices(
     indices: list[int] | np.ndarray,
     video_backend: str = "decord",
     video_backend_kwargs: dict = {},
+    to_tensor: bool = True,
 ) -> torch.Tensor:
     if video_backend == "decord":
         vr = decord.VideoReader(video_path, **video_backend_kwargs)
         frames = vr.get_batch(indices)
         # logging.info(f"frames.shape: {frames.shape}")
-        return torch.from_numpy(frames.asnumpy()).permute(0, 3, 1, 2).contiguous()
+        # print(type(frames))
+        np_frames = frames.asnumpy()
+        if to_tensor:
+            return torch.from_numpy(np_frames).permute(0, 3, 1, 2).contiguous()
+        else:
+            return np_frames
     elif video_backend == "opencv":
         frames = []
         cap = cv2.VideoCapture(video_path, **video_backend_kwargs)
@@ -52,7 +58,10 @@ def get_frames_by_indices(
                 raise ValueError(f"Unable to read frame at index {idx}")
             frames.append(frame)
         cap.release()
-        frames = torch.tensor(frames).permute(0, 3, 1, 2).contiguous()
+        if to_tensor:
+            frames = torch.tensor(frames).permute(0, 3, 1, 2).contiguous()
+        else:
+            frames = frames
         return frames
     else:
         raise NotImplementedError

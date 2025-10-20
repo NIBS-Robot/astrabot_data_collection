@@ -46,7 +46,19 @@ def mtx_to_rot_6d(mtx):
     return np.concatenate([mtx[..., 0, :], mtx[..., 1, :]], axis=-1)
 
 
-def rot_6d_to_mtx(rot_6d):
+def mtx_to_rot_6d_torch(mtx: torch.Tensor) -> torch.Tensor:
+    """Convert rotation matrix to rotation_6d (torch version).
+
+    Args:
+        mtx (torch.Tensor): (n_action_steps, 4, 4) or (4, 4) or (n_action_steps, 3, 3) or (3, 3)
+    Returns:
+        torch.Tensor: (n_action_steps, 6) or (6)
+    """
+    # Take first two rows of rotation matrix
+    return torch.cat([mtx[..., 0, :], mtx[..., 1, :]], dim=-1)
+
+
+def rot_6d_to_mtx(rot_6d: np.ndarray) -> np.ndarray:
     """Convert rotation_6d to rotation matrix.
 
     Args:
@@ -62,6 +74,28 @@ def rot_6d_to_mtx(rot_6d):
     row_2 = np.cross(row_3, row_1, axis=-1)
     mtx = np.concatenate([row_1, row_2, row_3], axis=-2)
     return mtx
+
+
+def rot_6d_to_mtx_torch(rot_6d: torch.Tensor) -> torch.Tensor:
+    """Convert rotation_6d to rotation matrix (torch version).
+
+    Args:
+        rot_6d (torch.Tensor): (n_action_steps, 6) or (6)
+    Returns:
+        torch.Tensor: (n_action_steps, 3, 3) or (3, 3)
+    """
+    # Normalize first vector
+    a1 = rot_6d[..., :3]
+    a2 = rot_6d[..., 3:6]
+
+    # Gram-Schmidt orthogonalization
+    b1 = torch.nn.functional.normalize(a1, dim=-1)
+    b2 = a2 - torch.sum(b1 * a2, dim=-1, keepdim=True) * b1
+    b2 = torch.nn.functional.normalize(b2, dim=-1)
+    b3 = torch.cross(b1, b2, dim=-1)
+
+    # Stack to form rotation matrix (stack as rows to match numpy version)
+    return torch.stack([b1, b2, b3], dim=-2)
 
 
 def xyz_rot_6d_to_homogeneous(xyz_rot_6d, eps=1e-8):
@@ -546,19 +580,49 @@ class Transform(object):
     #     """
 
 
-# if __name__ == "__main__":
-    # tf = Transform.look_at_ee(
-    #     ee_pos=np.array([0.0, 0.0, 0.0]),
-    #     center=np.array([1.0, 0.0, 0.0]),
-    #     y=np.array([0.0, -1.0, 0.0]),
-    # )
-    # mtx1 = tf.as_matrix()
+def geodesic_loss(
+    R_pred: np.ndarray | torch.Tensor,
+    R_target: np.ndarray | torch.Tensor,
+    reduce: bool = True,
+    eps: float = 1e-7,
+    return_degrees: bool = False,
+) -> float | np.ndarray | torch.Tensor:
+    """
+    Compute geodesic loss (rotation error) between predicted and target rotation matrices.
 
-    # tf = Transform.from_rep(
-    #     tfs=np.array([0, 0, 0, -90, -90, -90]),
-    #     from_rep="euler",
-    #     seq="ZYX",
-    #     degrees=True,
-    #     euler_in_rpy=True,
-    # )
-    # print(np.allclose(mtx1, tf.as_matrix()))
+    Args:
+        R_pred: (..., 3, 3) batch of predicted rotation matrices
+        R_target: (..., 3, 3) batch of ground truth rotation matrices
+        reduce: whether to reduce the loss by mean
+        eps: epsilon to avoid numerical issues
+        return_degrees: whether to return the loss in degrees
+
+    Returns:
+        loss: (...,) batch of geodesic loss values
+    """
+    # Compute relative rotation R_err = R_pred^T @ R_target
+    if isinstance(R_pred, np.ndarray):
+        R_pred = torch.from_numpy(R_pred)
+    if isinstance(R_target, np.ndarray):
+        R_target = torch.from_numpy(R_target)
+
+    R_err = torch.matmul(
+        torch.transpose(R_pred, -2, -1), R_target)
+
+    # Compute trace of R_err
+    trace = torch.diagonal(R_err, dim1=-2, dim2=-1).sum(-1)  # (B,)
+
+    # Compute geodesic distance using arccos((trace - 1) / 2)
+    # Clamp to avoid numerical issues: valid range for acos is [-1, 1]
+    cos_theta = (trace - 1) / 2
+    cos_theta = torch.clamp(cos_theta, -1.0+eps, 1.0-eps)
+
+    loss = torch.acos(cos_theta)  # (B,)
+
+    # Rescale to [0, 180] degrees if required
+    if return_degrees:
+        loss = loss / torch.pi * 180  # Normalize to [0, 180]
+
+    if reduce:
+        loss = loss.mean().item()
+    return loss
