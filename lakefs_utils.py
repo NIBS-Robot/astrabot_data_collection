@@ -218,8 +218,21 @@ class LakeFSManager:
                 "endpoint_url": data.get("s3_endpoint"),  # Your Vault uses 's3_endpoint' not 'endpoint_url'
             }
         except Exception as e:
-            logging.warning(f"Vault CLI retrieval failed: {e}")
-            return None
+            logging.warning(f"Vault CLI retrieval failed: {e}, trying hvac client.")
+            # Try using hvac client.
+            # We cannot ensure that ray nodes have vault cli installed.
+            import hvac
+            client = hvac.Client()
+            obj_storage_secret = client.secrets.kv.read_secret_version(
+                path=f"lakefs",
+                mount_point="kv",
+                raise_on_deleted_version=True
+            )
+            return {
+                "access_key_id": obj_storage_secret["data"]["data"]["access_key_id"],
+                "secret_access_key": obj_storage_secret["data"]["data"]["secret_access_key"],
+                "endpoint_url": obj_storage_secret["data"]["data"]["s3_endpoint"],
+            }
 
     @staticmethod
     def _ensure_vault_cli_login(vault_addr: str, force_login: bool = False) -> None:
