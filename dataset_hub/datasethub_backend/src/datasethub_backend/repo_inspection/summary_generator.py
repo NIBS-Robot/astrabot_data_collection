@@ -7,7 +7,7 @@ from collections import Counter
 
 from ..config import get_storage, get_lakefs_storage
 from ..models import DatasetSummary, DatasetSummaryMeta, InfoMeta, EpisodeInfoMeta
-from robot_common.data_types import DatasetEpisodeQuality
+from ..data_types import DatasetEpisodeQuality
 
 logger = logging.getLogger(__name__)
 
