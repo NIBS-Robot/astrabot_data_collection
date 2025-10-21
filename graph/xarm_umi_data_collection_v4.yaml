@@ -183,22 +183,23 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_pick_place_coffee_20251020/xarm_umi/xarm_umi:pick_place_coffee/dataset_2025-10-20_13-24-12
+        # RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_pick_place_coffee_20251020/xarm_umi/xarm_umi:pick_place_coffee/dataset_2025-10-20_13-24-12
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-03_20-12-02
         ROBOT_TYPE: xarm_umi
         SKILL_CONFIG: ../config/xarm_umi/xarm_umi_pick_place_chess_coffee.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi
-        COLLECTOR_NAME: jinhong
+        COLLECTOR_NAME: TBD
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
-        USE_DEPTH: 0
         TASK_ID: xarm_umi:pick_place_coffee
         FPS: 30
         # Vault configuration for LakeFS credentials
         VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
+        BUCKET_NAME: us-evaluation
         LIVE_UPLOAD: 1
+        MODEL_NAME: N/A
 
 # ================Keyboard Node===============
   # - id: keyboard
