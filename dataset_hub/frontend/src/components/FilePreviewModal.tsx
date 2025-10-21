@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
-import { XMarkIcon, ArrowTopRightOnSquareIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline';
+import { XMarkIcon, ArrowTopRightOnSquareIcon, DocumentArrowDownIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon } from '@heroicons/react/24/outline';
 import { FileObject } from '@/types/api';
 import { apiClient } from '@/lib/api';
 import { Highlight, themes } from 'prism-react-renderer';
@@ -255,12 +255,14 @@ function OtherViewer({ path }: { path: string }) {
   );
 }
 
-function ParquetViewer({ path }: { path: string }) {
-  return <ParquetTableViewer path={path} getStreamUrl={(p) => apiClient.getParquetStreamUrl(p)} />;
+function ParquetViewer({ path, isFullScreen }: { path: string; isFullScreen?: boolean }) {
+  // Use backend streaming for parquet files
+  return <ParquetTableViewer path={path} getStreamUrl={(p) => apiClient.getParquetStreamUrl(p)} isFullScreen={isFullScreen} />;
 }
 
 export default function FilePreviewModal({ isOpen, onClose, file }: FilePreviewModalProps) {
   const type = useMemo(() => (file ? detectType(file.path) : 'other'), [file]);
+  const [isParquetFullScreen, setIsParquetFullScreen] = useState(false);
 
   return (
     <Transition appear show={isOpen} as={Fragment}>
@@ -280,20 +282,44 @@ export default function FilePreviewModal({ isOpen, onClose, file }: FilePreviewM
               enter="ease-out duration-200" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100"
               leave="ease-in duration-150" leaveFrom="opacity-100 scale-100" leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-6xl transform overflow-hidden rounded-lg text-left align-middle shadow-xl transition-all" style={{ backgroundColor: type === 'video' ? '#000' : '#fff' }}>
+              <Dialog.Panel
+                className={`transform overflow-hidden rounded-lg text-left align-middle shadow-xl transition-all ${
+                  isParquetFullScreen && type === 'parquet'
+                    ? 'fixed inset-4 w-auto max-w-none flex flex-col'
+                    : 'w-full max-w-6xl'
+                }`}
+                style={{ backgroundColor: type === 'video' ? '#000' : '#fff' }}
+              >
                 <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: type === 'video' ? '#111' : '#e5e7eb' }}>
                   <Dialog.Title className="text-sm font-semibold text-gray-900 truncate pr-4">
                     {file?.name}
                   </Dialog.Title>
-                  <button onClick={onClose} className="p-2 rounded hover:bg-gray-100">
-                    <XMarkIcon className="w-5 h-5 text-gray-600" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {type === 'parquet' && (
+                      <button
+                        onClick={() => setIsParquetFullScreen(!isParquetFullScreen)}
+                        className="p-2 rounded hover:bg-gray-100"
+                        title={isParquetFullScreen ? "Exit full screen" : "Expand to full screen"}
+                      >
+                        {isParquetFullScreen ? (
+                          <ArrowsPointingInIcon className="w-5 h-5 text-gray-600" />
+                        ) : (
+                          <ArrowsPointingOutIcon className="w-5 h-5 text-gray-600" />
+                        )}
+                      </button>
+                    )}
+                    <button onClick={onClose} className="p-2 rounded hover:bg-gray-100">
+                      <XMarkIcon className="w-5 h-5 text-gray-600" />
+                    </button>
+                  </div>
                 </div>
 
-                {file && type === 'text' && <TextViewer path={file.path} />}
-                {file && type === 'video' && <VideoViewer path={file.path} />}
-                {file && type === 'parquet' && <ParquetViewer path={file.path} />}
-                {file && type === 'other' && <OtherViewer path={file.path} />}
+                <div className={isParquetFullScreen && type === 'parquet' ? 'flex-1 overflow-hidden' : ''}>
+                  {file && type === 'text' && <TextViewer path={file.path} />}
+                  {file && type === 'video' && <VideoViewer path={file.path} />}
+                  {file && type === 'parquet' && <ParquetViewer path={file.path} isFullScreen={isParquetFullScreen} />}
+                  {file && type === 'other' && <OtherViewer path={file.path} />}
+                </div>
               </Dialog.Panel>
             </Transition.Child>
           </div>

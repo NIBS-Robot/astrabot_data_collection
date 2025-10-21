@@ -80,7 +80,7 @@ export function useParquetData(options: UseParquetDataOptions = {}): ParquetData
         // Validate URL format
         try {
           new URL(url);
-        } catch (urlErr) {
+        } catch {
           console.error('Invalid URL format:', url);
           throw new Error(`Invalid URL format: ${url.substring(0, 100)}`);
         }

@@ -309,7 +309,9 @@ class S3Storage:
 
         return []
 
-    async def get_object_metadata(self, path: Union[str, Path]) -> Dict[str, Any]:
+    async def get_object_metadata(
+        self, path: Union[str, Path], lakefs_storage=None, branch: str = "main"
+    ) -> Dict[str, Any]:
         """Get metadata for an S3 object"""
         try:
             repo, rel = self._split_repo_path(path)
@@ -319,7 +321,14 @@ class S3Storage:
             async with await self._get_client() as client:
                 response = await client.head_object(Bucket=repo, Key=key)
 
-            return {
+            # Try to get checksum from LakeFS or S3
+            checksum = None
+            try:
+                checksum = await self.get_object_checksum(path, lakefs_storage, branch)
+            except Exception as e:
+                logger.debug(f"Could not get checksum for {path}: {e}")
+
+            metadata = {
                 "name": Path(path).name,
                 "path": str(path),
                 "size": response["ContentLength"],
@@ -328,10 +337,108 @@ class S3Storage:
                 "content_type": response.get("ContentType", "application/octet-stream"),
                 "etag": response.get("ETag", "").strip('"'),
             }
+
+            if checksum:
+                metadata["checksum"] = checksum
+
+            return metadata
         except ClientError as e:
             if e.response["Error"]["Code"] == "404":
                 raise S3StorageException(f"Object not found: {path}")
             raise S3StorageException(f"Error getting object metadata: {str(e)}")
+
+    async def get_object_checksum(
+        self, path: Union[str, Path], lakefs_storage=None, branch: str = "main"
+    ) -> Optional[str]:
+        """
+        Get object checksum from LakeFS (preferred) or S3.
+        Returns checksum in format 'MD5:abc123...' or 'SHA256:abc123...'
+        Returns None if checksum is not available.
+
+        Args:
+            path: Object path in format "repo/branch/path/to/file"
+            lakefs_storage: Optional LakeFSStorage instance
+            branch: LakeFS branch name (default: main, ignored if path contains branch)
+        """
+        try:
+            # Parse path: repo/branch/path/to/file
+            path_str = str(path)
+            parts = path_str.split("/", 2)
+
+            if len(parts) < 3:
+                raise S3StorageException(f"Invalid path format: {path}")
+
+            repo = parts[0]
+            lakefs_branch = parts[1]  # Second part is the branch
+            object_path = parts[2]  # Everything after repo/branch
+
+            # Try LakeFS first if available
+            if lakefs_storage:
+                try:
+                    logger.debug(
+                        f"Getting checksum from LakeFS for repo={repo}, branch={lakefs_branch}, path={object_path}"
+                    )
+                    stats = lakefs_storage.get_object_stat(
+                        repo, lakefs_branch, object_path
+                    )
+                    if stats and stats.get("checksum"):
+                        checksum = stats["checksum"]
+                        logger.info(
+                            f"Found LakeFS checksum for {path}: {checksum[:16]}..."
+                        )
+                        # LakeFS returns MD5 checksums in the format 'abc123...'
+                        # Prefix with MD5: for consistency
+                        return f"MD5:{checksum}"
+                except Exception as e:
+                    logger.warning(f"LakeFS checksum retrieval failed for {path}: {e}")
+                    # Fall through to S3 method
+
+            # Fallback to S3 GetObjectAttributes
+            # For S3, bucket is the repo and key is branch/object_path
+            s3_bucket = repo
+            s3_key = f"{lakefs_branch}/{object_path}"
+
+            async with await self._get_client() as client:
+                # Request checksum information
+                response = await client.get_object_attributes(
+                    Bucket=s3_bucket, Key=s3_key, ObjectAttributes=["Checksum"]
+                )
+
+                logger.debug(f"GetObjectAttributes response for {path}: {response}")
+
+                # Check for various checksum algorithms in order of preference
+                checksum_info = response.get("Checksum", {})
+
+                logger.debug(f"Checksum info for {path}: {checksum_info}")
+
+                if "ChecksumSHA256" in checksum_info:
+                    logger.info(f"Found SHA256 checksum for {path}")
+                    return f"SHA256:{checksum_info['ChecksumSHA256']}"
+                elif "ChecksumSHA1" in checksum_info:
+                    logger.info(f"Found SHA1 checksum for {path}")
+                    return f"SHA1:{checksum_info['ChecksumSHA1']}"
+                elif "ChecksumCRC32C" in checksum_info:
+                    logger.info(f"Found CRC32C checksum for {path}")
+                    return f"CRC32C:{checksum_info['ChecksumCRC32C']}"
+                elif "ChecksumCRC32" in checksum_info:
+                    logger.info(f"Found CRC32 checksum for {path}")
+                    return f"CRC32:{checksum_info['ChecksumCRC32']}"
+
+                logger.warning(f"No S3 checksum available for {path}")
+                return None
+
+        except ClientError as e:
+            # GetObjectAttributes might not be supported or object might not have checksums
+            error_code = e.response.get("Error", {}).get("Code", "Unknown")
+            logger.warning(
+                f"Could not get checksum for {path}: {error_code} - {str(e)}"
+            )
+            return None
+        except Exception as e:
+            logger.warning(
+                f"Error getting checksum for {path}: {type(e).__name__} - {str(e)}"
+            )
+            return None
 
     async def list_objects(
         self, path: Union[str, Path] = "", recursive: bool = False
