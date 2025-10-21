@@ -186,7 +186,7 @@ skill_dict:
             - lift
             - manipulation
         robot_type: xarm_dual
-        skill_description: Lift the happy meal box
+        skill_description: Lift the <?package>
         skill_id: xarm_dual.lift_package
         terminal_conditions_set: (<?package> is lifted) AND (<?package> is in the right hand of the robot)
         variable_names:
@@ -265,3 +265,97 @@ skill_dict:
         - ?item
         - ?where
         - ?hand
+    xarm_dual.organize_items:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?where> is disordered)
+        instruction: Organize items <?where>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - organize
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Organize items on the where
+        skill_id: xarm_dual.organize_items
+        terminal_conditions_set: (<?where> is organized)
+        variable_names:
+        - ?where
+    xarm_dual.scoop_item:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?spoon> is in robot hand) AND (<?spoon> is empty) AND (<?item> is in <?container>) AND (<?container> is on <?table>)
+        instruction: Scoop <?item> from <?container>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - scoop
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Scoop item from container
+        skill_id: xarm_dual.scoop_item
+        terminal_conditions_set: (<?item> is in <?spoon>) AND (<?spoon> is not empty)
+        variable_names:
+        - ?item
+        - ?container
+        - ?table
+        - ?spoon
+    xarm_dual.scoop_item_into_container:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?spoon> is in robot hand) AND (<?spoon> is not empty) AND (<?container> is on <?table>)
+        instruction: Scoop into <?container>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - scoop
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Scoop item into container
+        skill_id: xarm_dual.scoop_item_into_container
+        terminal_conditions_set: (<?item> is in <?container>) AND (<?spoon> is empty)
+        variable_names:
+        - ?item
+        - ?container
+        - ?table
+        - ?spoon
+    xarm_dual.adjust_container:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?container> is on <?table>)
+        instruction: Adjust <?container> on <?table>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - adjust
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Adjust container on the table
+        skill_id: xarm_dual.adjust_container
+        terminal_conditions_set: (<?container> is on <?table>) AND (the opening part of <?container> is facing towards top)
+        variable_names:
+        - ?container
+        - ?table
+    xarm_dual.open_table_mat:
+        arguments: {}
+        grounded: false
+        initial_condition: (<?table_mat> is on <?table>) and (<?table_mat> is scrolled)
+        instruction: Open <?table_mat>
+        mapping: {}
+        metadata:
+            author: Zhexin Shen
+            tags:
+            - open
+            - manipulation
+        robot_type: xarm_dual
+        skill_description: Open the table mat
+        skill_id: xarm_dual.open_table_mat
+        terminal_conditions_set: (<?table_mat> is open)
+        variable_names:
+        - ?table_mat
+        - ?table
+    
