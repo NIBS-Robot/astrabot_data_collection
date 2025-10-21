@@ -30,58 +30,61 @@ requires-python = ">=3.10,<3.11"
 #     "overrides>=7.7.0",
 # ]
 
-# [project.optional-dependencies]
-# dora = [
-#     "dora-rs==0.3.9",
-#     "pynput>=1.7.7",
-#     "pyarrow>=20.0.0",
-# ]
-# sensors = [
-#     "numpy>=1.26.4",
-#     "opencv-python>=4.9.0",
-#     "pyrealsense2>=2.55.1.6486 ; sys_platform != 'darwin'",
-#     "pyzed",
-#     "pupil-apriltags>=1.0.4.post11",
-#     "sounddevice>=0.5.2",
-#     "dynamixel-sdk>=3.8.4",
-# ]
-# visualization = [
-#     "rerun-sdk>=0.23.1",
-#     "open3d>=0.19.0",
-#     "meshcat>=0.3.2",
-#     "pyvis>=0.3.2",
-#     "networkx>=3.4.2",
-# ]
-# xarm = [
-#     "xarm-python-sdk",
-# ]
-# datasets = [
-#     "huggingface-hub[hf-transfer,cli]>=0.27.1",
-#     "datasets>=2.19.0,<=3.6.0",
-#     "zarr>=2.17.0",
-#     "s3fs>=2024.9.0",
-#     "lakefs>=0.13.0",
-#     "pymongo",
-# ]
-# policy = [
-#     "robot-common[datasets]",
-#     "torch>=2.2.1",
-#     "matplotlib>=3.8.0",
-#     "scipy>=1.15.2",
-#     "transforms3d>=0.4.2",
-#     "tqdm>=4.67.0",
-# ]
-# test = [
-#     "pytest>=8.0.0",
-#     "pytest-cov>=6.0.0",
-#     "pytest-mock>=3.14.0",
-#     "pytest-asyncio>=0.24.0",
-# ]
-# dev = [
-#     "robot-common[test]",
-#     "pre-commit>=4.2.0",
-#     "ruff>=0.12.4",
-# ]
+[project.optional-dependencies]
+datasets = [
+    "huggingface-hub[hf-transfer,cli]>=0.27.1",
+    "datasets>=2.19.0,<=3.6.0",
+    "zarr>=2.17.0",
+    "s3fs>=2024.9.0",
+    "lakefs>=0.13.0",
+    "pymongo",
+    "pyyaml>=6.0.2",
+]
+policy = [
+    "robot-common[datasets]",
+    "torch>=2.2.1",
+    "matplotlib>=3.8.0",
+    "scipy>=1.15.2",
+    "transforms3d>=0.4.2",
+    "tqdm>=4.67.0",
+    "termcolor>=2.4.0",
+    "rich>=14.0.0",
+]
+dora = [
+    "dora-rs==0.3.9",
+    "pynput>=1.7.7",
+    "pyarrow>=20.0.0",
+]
+sensors = [
+    "numpy>=1.26.4",
+    "opencv-python>=4.9.0",
+    "pyrealsense2>=2.55.1.6486 ; sys_platform != 'darwin'",
+    "pyzed",
+    "pupil-apriltags>=1.0.4.post11",
+    "sounddevice>=0.5.2",
+    "dynamixel-sdk>=3.8.4",
+]
+visualization = [
+    "rerun-sdk>=0.23.1",
+    "open3d>=0.19.0",
+    "meshcat>=0.3.2",
+    "pyvis>=0.3.2",
+    "networkx>=3.4.2",
+]
+xarm = [
+    "xarm-python-sdk",
+]
+test = [
+    "pytest>=8.0.0",
+    "pytest-cov>=6.0.0",
+    "pytest-mock>=3.14.0",
+    "pytest-asyncio>=0.24.0",
+]
+dev = [
+    "robot-common[test]",
+    "pre-commit>=4.2.0",
+    "ruff>=0.12.4",
+]
 # all = [
 #     "robot-common[dora,sensors,visualization,xarm,datasets,policy,dev]",
 # ]
