@@ -185,6 +185,48 @@ class LakeFSStorage:
             logger.error(f"Failed to open LakeFS repository '{repo_name}': {e}")
             raise
 
+    def get_object_stat(
+        self, repo_name: str, ref: str, path: str
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Get object statistics including checksum from LakeFS.
+        Uses stat() which only fetches metadata, not the file content.
+
+        Args:
+            repo_name: Repository name
+            ref: Branch or commit ref
+            path: Object path
+
+        Returns:
+            Dictionary with object stats including checksum, or None if not found
+        """
+        try:
+            repo = self._repo(repo_name)
+            branch = repo.branch(ref)
+            obj = branch.object(path)
+
+            # Get object stats - this should NOT download the file, only metadata
+            stats = obj.stat()
+
+            # Extract relevant information
+            result = {
+                "path": stats.path if hasattr(stats, "path") else path,
+                "size": stats.size_bytes if hasattr(stats, "size_bytes") else 0,
+                "checksum": stats.checksum if hasattr(stats, "checksum") else None,
+                "mtime": stats.mtime if hasattr(stats, "mtime") else None,
+                "content_type": stats.content_type
+                if hasattr(stats, "content_type")
+                else None,
+            }
+
+            return result
+
+        except Exception as e:
+            logger.warning(
+                f"Failed to get object stats for {repo_name}/{ref}/{path}: {e}"
+            )
+            return None
+
     def list_repositories(self) -> List[Dict[str, Any]]:
         try:
             repos = []

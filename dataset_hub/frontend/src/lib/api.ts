@@ -85,7 +85,7 @@ class ApiClient {
     return this.getFileStreamUrl(`${datasetPath}/${relativePath}`);
   }
 
-  // Parquet files use backend streaming (not presigned URLs due to CORS)
+  // Parquet files use backend streaming for consistent ETag handling
   getParquetStreamUrl(path: string): string {
     return `${this.baseUrl}/api/v1/files/${path}/stream`;
   }
@@ -434,6 +434,104 @@ class ApiClient {
     }
 
     return response.json();
+  }
+
+  // Parquet editing method (server-side)
+  async editParquetFile(
+    path: string,
+    sqlStatements: string[],
+    commitMessage?: string,
+    branch: string = 'main'
+  ): Promise<{ success: boolean; path: string; size: number; commit_id?: string; message: string }> {
+    const url = new URL(`api/v1/files/${path}/edit-parquet`, this.baseUrl);
+    if (commitMessage) {
+      url.searchParams.set('commit_message', commitMessage);
+    }
+    url.searchParams.set('branch', branch);
+
+    const response = await fetch(url.toString(), {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(sqlStatements),
+    });
+
+    if (!response.ok) {
+      const error: ApiError = await response.json();
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    return response.json();
+  }
+
+  // File upload method
+  async uploadFile(
+    path: string,
+    file: Blob | File,
+    commitMessage?: string,
+    branch: string = 'main',
+    onProgress?: (loaded: number, total: number) => void
+  ): Promise<{ success: boolean; path: string; size: number; commit_id?: string; message: string }> {
+    const url = new URL(`api/v1/files/${path}/upload`, this.baseUrl);
+    if (commitMessage) {
+      url.searchParams.set('commit_message', commitMessage);
+    }
+    url.searchParams.set('branch', branch);
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // Use XMLHttpRequest for progress tracking
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+
+      // Track upload progress
+      if (onProgress) {
+        xhr.upload.addEventListener('progress', (event) => {
+          if (event.lengthComputable) {
+            onProgress(event.loaded, event.total);
+          }
+        });
+      }
+
+      // Handle completion
+      xhr.addEventListener('load', () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const result = JSON.parse(xhr.responseText);
+            resolve(result);
+          } catch (error) {
+            reject(new Error('Failed to parse response'));
+          }
+        } else {
+          try {
+            const error: ApiError = JSON.parse(xhr.responseText);
+            reject(new Error(error.detail || `HTTP ${xhr.status}`));
+          } catch {
+            reject(new Error(`HTTP ${xhr.status}`));
+          }
+        }
+      });
+
+      // Handle errors
+      xhr.addEventListener('error', () => {
+        reject(new Error('Network error'));
+      });
+
+      xhr.addEventListener('abort', () => {
+        reject(new Error('Upload aborted'));
+      });
+
+      // Setup request
+      xhr.open('PUT', url.toString());
+
+      // Set authorization header if token exists
+      if (this.token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${this.token}`);
+      }
+
+      // Send request
+      xhr.send(formData);
+    });
   }
 }
 
