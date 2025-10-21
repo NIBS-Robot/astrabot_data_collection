@@ -15,72 +15,76 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.10,<3.11"
 
-dependencies = [
-    "numpy>=1.26.4",
-    "torch>=2.2.1",
-    "opencv-python>=4.9.0",
-    "pyyaml>=6.0.2",
-    "dataclasses",
-    "typing-extensions>=4.12.2",
-    "deprecated>=1.2.18",
-    "loguru>=0.7.3",
-    "h5py>=3.10.0",
-    "einops>=0.8.0",
-    "matplotlib>=3.8.0",
-    "scipy>=1.15.2",
-    "transforms3d>=0.4.2",
-    "pyarrow>=20.0.0",
-    "tqdm>=4.67.0",
-    "termcolor>=2.4.0",
-    "rich>=14.0.0",
-    "overrides>=7.7.0",
-]
+# NOTE: Dependencies are supposted to be installed by the parent project.
+# dependencies = [
 
-[project.optional-dependencies]
-dora = [
-    "dora-rs==0.3.9",
-    "pynput>=1.7.7",
-    "pyarrow>=20.0.0",
-]
-sensors = [
-    "pyrealsense2>=2.55.1.6486 ; sys_platform != 'darwin'",
-    "pyzed",
-    "pupil-apriltags>=1.0.4.post11",
-    "sounddevice>=0.5.2",
-    "dynamixel-sdk>=3.8.4",
-]
-visualization = [
-    "rerun-sdk>=0.23.1",
-    "open3d>=0.19.0",
-    "meshcat>=0.3.2",
-    "pyvis>=0.3.2",
-    "networkx>=3.4.2",
-]
-xarm = [
-    "xarm-python-sdk",
-]
-datasets = [
-    "huggingface-hub[hf-transfer,cli]>=0.27.1",
-    "datasets>=2.19.0,<=3.6.0",
-    "zarr>=2.17.0",
-    "s3fs>=2024.9.0",
-    "lakefs>=0.13.0",
-    "pymongo",
-]
-test = [
-    "pytest>=8.0.0",
-    "pytest-cov>=6.0.0",
-    "pytest-mock>=3.14.0",
-    "pytest-asyncio>=0.24.0",
-]
-dev = [
-    "robot-common[test]",
-    "pre-commit>=4.2.0",
-    "ruff>=0.12.4",
-]
-all = [
-    "robot-common[dora,sensors,visualization,xarm,datasets,dev]",
-]
+#     "pyyaml>=6.0.2",
+#     "dataclasses",
+#     "typing-extensions>=4.12.2",
+#     "deprecated>=1.2.18",
+#     "loguru>=0.7.3",
+#     # "h5py>=3.10.0",
+#     # "pyarrow>=20.0.0",
+#     "termcolor>=2.4.0",
+#     "rich>=14.0.0",
+#     "overrides>=7.7.0",
+# ]
+
+# [project.optional-dependencies]
+# dora = [
+#     "dora-rs==0.3.9",
+#     "pynput>=1.7.7",
+#     "pyarrow>=20.0.0",
+# ]
+# sensors = [
+#     "numpy>=1.26.4",
+#     "opencv-python>=4.9.0",
+#     "pyrealsense2>=2.55.1.6486 ; sys_platform != 'darwin'",
+#     "pyzed",
+#     "pupil-apriltags>=1.0.4.post11",
+#     "sounddevice>=0.5.2",
+#     "dynamixel-sdk>=3.8.4",
+# ]
+# visualization = [
+#     "rerun-sdk>=0.23.1",
+#     "open3d>=0.19.0",
+#     "meshcat>=0.3.2",
+#     "pyvis>=0.3.2",
+#     "networkx>=3.4.2",
+# ]
+# xarm = [
+#     "xarm-python-sdk",
+# ]
+# datasets = [
+#     "huggingface-hub[hf-transfer,cli]>=0.27.1",
+#     "datasets>=2.19.0,<=3.6.0",
+#     "zarr>=2.17.0",
+#     "s3fs>=2024.9.0",
+#     "lakefs>=0.13.0",
+#     "pymongo",
+# ]
+# policy = [
+#     "robot-common[datasets]",
+#     "torch>=2.2.1",
+#     "matplotlib>=3.8.0",
+#     "scipy>=1.15.2",
+#     "transforms3d>=0.4.2",
+#     "tqdm>=4.67.0",
+# ]
+# test = [
+#     "pytest>=8.0.0",
+#     "pytest-cov>=6.0.0",
+#     "pytest-mock>=3.14.0",
+#     "pytest-asyncio>=0.24.0",
+# ]
+# dev = [
+#     "robot-common[test]",
+#     "pre-commit>=4.2.0",
+#     "ruff>=0.12.4",
+# ]
+# all = [
+#     "robot-common[dora,sensors,visualization,xarm,datasets,policy,dev]",
+# ]
 
 [project.urls]
 "Homepage" = "https://gitlab-local.tail44e147.ts.net/rnd/rndcode"
@@ -90,9 +94,9 @@ all = [
 [tool.uv]
 package = true
 
-[tool.uv.sources]
-xarm-python-sdk = { git = "https://github.com/xArm-Developer/xArm-Python-SDK" }
-pyzed = { url = "https://download.stereolabs.com/zedsdk/4.2/whl/linux_x86_64/pyzed-4.2-cp310-cp310-linux_x86_64.whl" }
+# [tool.uv.sources]
+# xarm-python-sdk = { git = "https://github.com/xArm-Developer/xArm-Python-SDK" }
+# pyzed = { url = "https://download.stereolabs.com/zedsdk/4.2/whl/linux_x86_64/pyzed-4.2-cp310-cp310-linux_x86_64.whl" }
 
 [tool.hatch.metadata]
 allow-direct-references = true

@@ -13,8 +13,8 @@ For lerobot dataset path related constants, see `common.dataset.dataset_utils.ut
 
 import os
 import robot_common
-import numpy as np
-from robot_common.data_types import PoseControlRepr, RotationRepr, FeatureType
+# import numpy as np
+from robot_common.data_types import PoseControlRepr, RotationRepr
 
 
 LIB_DIR = os.path.dirname(robot_common.__file__)  # TODO(code): correct this.
@@ -49,7 +49,6 @@ RIGHT_SUFFIX = "right"
 HEAD_SUFFIX = "head"
 CHEST_SUFFIX = "chest"
 
-# ============================== Relative key in stats ==============================
 ACTION_REL_KEY_IN_STATS = "{}_rel"
 
 # Dimension mapping for pose-gripper actions.
@@ -68,24 +67,6 @@ POSE_DIM_MAPPING = {
     RotationRepr.QUAT: 7,
     RotationRepr.ROTATION_6D: 9,
     RotationRepr.ROT_VEC: 6,
-}
-
-DATASET_DTYPE_MAPPING = {
-    "float32": np.float32,
-    "int64": np.int64,
-    "depth": np.float32,
-    "video": np.uint8,
-    "image": np.uint8,
-}
-
-FEATURE_DTYPE_MAPPING = {
-    FeatureType.VISUAL: np.uint8,
-    FeatureType.IMAGE: np.uint8,
-    FeatureType.DEPTH: np.float32,
-    FeatureType.VIDEO: np.float32,
-    FeatureType.STATE: np.float32,
-    FeatureType.ACTION: np.float32,
-    FeatureType.PROMPT: np.str_,
 }
 
 # ============================== Normalizer key prefix ==============================

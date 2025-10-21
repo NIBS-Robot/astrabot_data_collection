@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from robot_common.constants import ACTION_PREFIX
 from robot_common.data_types import RotationRepr
 from robot_common.utils.transform_util import Transform
-from robot_common.data_structs import PoseGripperAction
+from robot_common.action_structs import PoseGripperAction
 
 ArrayType = np.ndarray | torch.Tensor
 MaybeDict = Dict | None

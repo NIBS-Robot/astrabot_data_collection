@@ -13,7 +13,7 @@ from collections import OrderedDict
 import torch
 import numpy as np
 
-from robot_common.data_transform_fn import (
+from robot_common.data_transform.data_transform_fn import (
     DataTransform,
     DictMatchedTransform,
     DictSharedTransform,

@@ -14,8 +14,8 @@ from typing import Dict, List
 from dataclasses import dataclass, field
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
-from robot_common.data_transform_fn import DataTransformConfig
-from robot_common.data_transform_utils import (
+from robot_common.data_transform.data_transform_fn import DataTransformConfig
+from robot_common.data_transform.utils import (
     transform_feature_meta,
     dataset_to_policy_features,
 )
