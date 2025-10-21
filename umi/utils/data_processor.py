@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-15 11:49:12
+LastEditTime: 2025-10-21 11:07:15
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
 Description: Data processor with dataclass-based configuration for optional post-processing
 """
@@ -56,7 +56,7 @@ class ActionRightRelativeProcessingCfg:
 class ActionRightAbsoluteProcessingCfg:
     """Configuration for action_right absolute processing"""
 
-    enabled: bool = True
+    enabled: bool = False
     width_idx: int = -1
     out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}"
     forward_frames: int = 5
