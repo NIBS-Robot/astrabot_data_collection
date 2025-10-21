@@ -14,6 +14,12 @@ from multiprocessing import shared_memory
 from typing import Optional, Dict, List
 import struct
 
+# Add import for resource_tracker (prevent resource_tracker from automatically shm_unlink on process exit)
+try:
+    from multiprocessing import resource_tracker
+except Exception:
+    resource_tracker = None
+
 # shared memory configuration
 SHM_NAME = "isaac_multi_image_shm"
 SHM_SIZE = 640 * 480 * 3 * 5 + 1024  # the size of the concatenated images + the header information buffer
@@ -51,7 +57,14 @@ class MultiImageWriter:
         except FileNotFoundError:
             # if not exist, create a new shared memory
             self.shm = shared_memory.SharedMemory(create=True, size=shm_size, name=shm_name)
-        
+
+        # prevent resource_tracker from automatically unlink on process exit
+        try:
+            if resource_tracker is not None:
+                resource_tracker.unregister(self.shm._name, 'shared_memory')  # type: ignore
+        except Exception as e:
+            print(f"[MultiImageWriter] resource_tracker unregister failed: {e}")
+
         print(f"[MultiImageWriter] Shared memory initialized: {shm_name}")
 
     def write_images(self, images: Dict[str, np.ndarray]) -> bool:
@@ -151,6 +164,13 @@ class MultiImageReader:
         except FileNotFoundError:
             print(f"[MultiImageReader] Shared memory {shm_name} not found")
             self.shm = None
+
+        # prevent resource_tracker from automatically unlink on process exit
+        try:
+            if resource_tracker is not None:
+                resource_tracker.unregister(self.shm._name, 'shared_memory')  # type: ignore
+        except Exception as e:
+            print(f"[MultiImageReader] resource_tracker unregister failed: {e}")
 
     def read_images(self) -> Optional[Dict[str, np.ndarray]]:
         """Read multiple images from the shared memory (read the concatenated images and split them)
