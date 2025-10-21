@@ -46,7 +46,6 @@ def main():
         repo_id=repo_id,
         live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
         bucket_name=os.getenv("BUCKET_NAME", "us-dataset"),
-        model_name=os.getenv("MODEL_NAME", "N/A"),
     )
 
     # Initialize Dora node
