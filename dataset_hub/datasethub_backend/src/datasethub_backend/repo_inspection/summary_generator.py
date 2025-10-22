@@ -6,7 +6,13 @@ from typing import List, Optional
 from collections import Counter
 
 from ..config import get_storage, get_lakefs_storage
-from ..models import DatasetSummary, DatasetSummaryMeta, InfoMeta, EpisodeInfoMeta
+from ..models import (
+    DatasetSummary,
+    DatasetSummaryMeta,
+    InfoMeta,
+    EpisodeInfoMeta,
+    SkillSummary,
+)
 from ..data_types import DatasetEpisodeQuality
 
 logger = logging.getLogger(__name__)
@@ -34,12 +40,18 @@ class DatasetSummaryGenerator:
             datasets = await self._discover_datasets(repo, branch, dataset_filter)
             logger.info(f"Found {len(datasets)} datasets in {repo}/{branch}")
 
-            # Generate summaries for each dataset
+            # Generate summaries for each dataset and collect skills
             summaries = []
+            all_dataset_info = []
             for dataset_path in datasets:
                 try:
                     summary = await self._generate_dataset_summary(dataset_path)
                     summaries.append(summary)
+
+                    # Read dataset info for skill collection
+                    info_meta = await self._read_dataset_info(dataset_path)
+                    all_dataset_info.append(info_meta)
+
                     logger.debug(f"Generated summary for dataset: {dataset_path}")
                 except Exception as e:
                     logger.warning(
@@ -48,11 +60,18 @@ class DatasetSummaryGenerator:
                     # Continue with other datasets even if one fails
                     continue
 
+            # Aggregate skills across all datasets
+            aggregated_skills = self._aggregate_skills(all_dataset_info)
+
             # Get current commit ID from LakeFS
             commit_id = await self._get_current_commit(repo, branch)
 
             return DatasetSummaryMeta(
-                datasets=summaries, repo_name=repo, branch=branch, commit=commit_id
+                datasets=summaries,
+                repo_name=repo,
+                branch=branch,
+                commit=commit_id,
+                skills=aggregated_skills,
             )
 
         except Exception as e:
@@ -208,3 +227,34 @@ class DatasetSummaryGenerator:
         except Exception as e:
             logger.error(f"Failed to validate repo/branch {repo}/{branch}: {e}")
             return False
+
+    def _aggregate_skills(
+        self, dataset_infos: List[InfoMeta]
+    ) -> dict[str, SkillSummary]:
+        """Aggregate skills across all datasets, merging skills with same keys."""
+        aggregated = {}
+
+        for info_meta in dataset_infos:
+            # Skip if dataset has no skills
+            if not info_meta.skills:
+                continue
+
+            # Iterate through each skill in the dataset
+            for skill_name, skill_data in info_meta.skills.items():
+                if skill_name in aggregated:
+                    # Skill already exists, merge the data
+                    aggregated[skill_name].episode_nums += skill_data.get(
+                        "episode_nums", 0
+                    )
+                    aggregated[skill_name].num_of_frames += skill_data.get(
+                        "num_of_frames", 0
+                    )
+                else:
+                    # New skill, create entry
+                    aggregated[skill_name] = SkillSummary(
+                        episode_nums=skill_data.get("episode_nums", 0),
+                        num_of_frames=skill_data.get("num_of_frames", 0),
+                    )
+
+        logger.info(f"Aggregated {len(aggregated)} unique skills across datasets")
+        return aggregated

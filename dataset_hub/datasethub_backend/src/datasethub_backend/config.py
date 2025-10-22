@@ -2,6 +2,7 @@ from typing import Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import hvac
+import redis
 from .storage import S3Storage, S3StorageException
 from .lakefs_storage import LakeFSStorage
 from pathlib import Path
@@ -87,6 +88,33 @@ class Config(BaseSettings):
         description="OIDC JWKS endpoint",
     )
 
+    # Redis Configuration
+    redis_host: str = Field(
+        default="localhost",
+        alias="REDIS_HOST",
+        description="Redis server hostname",
+    )
+    redis_port: int = Field(
+        default=6379,
+        alias="REDIS_PORT",
+        description="Redis server port",
+    )
+    redis_password: Optional[str] = Field(
+        default=None,
+        alias="REDIS_PASSWORD",
+        description="Redis password (can be set via env or fetched from Vault)",
+    )
+    redis_db: int = Field(
+        default=0,
+        alias="REDIS_DB",
+        description="Redis database number",
+    )
+    redis_max_connections: int = Field(
+        default=50,
+        alias="REDIS_MAX_CONNECTIONS",
+        description="Maximum Redis connections in pool",
+    )
+
     @property
     def sso_redirect_uri(self) -> str:
         """Dynamically construct the redirect URI for backend OAuth callback"""
@@ -160,6 +188,10 @@ class Config(BaseSettings):
                 # SSO/OAuth credentials (uppercase keys in Vault)
                 "sso_client_id": secret_data.get("SSO_CLIENT_ID"),
                 "sso_client_secret": secret_data.get("SSO_CLIENT_SECRET"),
+                # Redis credentials
+                "redis_password": secret_data.get("redis_password"),
+                # JWT Secret Key
+                "jwt_secret_key": secret_data.get("jwt_secret_key"),
             }
 
         except Exception as e:
@@ -222,11 +254,62 @@ class Config(BaseSettings):
             print(f"Warning: Failed to create LakeFS storage: {str(e)}")
             return None
 
+    def get_redis_credentials(self) -> dict[str, Optional[str]]:
+        """Get Redis credentials from environment or Vault, with Vault taking precedence"""
+        # First try to get from Vault
+        vault_creds = self._fetch_credentials_from_vault()
+
+        # Use Vault credentials if available, otherwise fall back to environment variables
+        return {
+            "password": (vault_creds.get("redis_password") if vault_creds else None)
+            or self.redis_password,
+        }
+
+    def create_redis_client(self) -> redis.Redis:
+        """Create and return a Redis client with connection pooling"""
+        try:
+            # Get password from Vault or environment
+            credentials = self.get_redis_credentials()
+
+            # Create connection pool
+            pool = redis.ConnectionPool(
+                host=self.redis_host,
+                port=self.redis_port,
+                password=credentials.get("password"),
+                db=self.redis_db,
+                max_connections=self.redis_max_connections,
+                decode_responses=True,  # Automatically decode bytes to strings
+                socket_connect_timeout=5,
+                socket_timeout=5,
+            )
+
+            # Create Redis client with the pool
+            client = redis.Redis(connection_pool=pool)
+
+            # Test connection
+            client.ping()
+            print(
+                f"[REDIS] Successfully connected to Redis at {self.redis_host}:{self.redis_port}"
+            )
+
+            return client
+        except Exception as e:
+            print(f"Warning: Failed to create Redis client: {str(e)}")
+            raise
+
+    def get_jwt_secret_key(self) -> Optional[str]:
+        """Get JWT secret key from Vault"""
+        vault_creds = self._fetch_credentials_from_vault()
+        if vault_creds:
+            return vault_creds.get("jwt_secret_key")
+        return None
+
 
 # Global instances - initialized when first accessed
 _config_instance: Optional[Config] = None
 _storage_instance: Optional[S3Storage] = None
 _lakefs_instance: Optional[LakeFSStorage] = None
+_redis_instance: Optional[redis.Redis] = None
 
 
 def get_config() -> Config:
@@ -274,9 +357,26 @@ def get_lakefs_storage() -> Optional[LakeFSStorage]:
     return _lakefs_instance
 
 
+def get_redis_client() -> redis.Redis:
+    """
+    Get the global Redis client instance, creating it if necessary.
+
+    This function provides a singleton pattern for the Redis client,
+    ensuring connection pooling is shared across the application.
+    """
+    global _redis_instance
+
+    if _redis_instance is None:
+        config = get_config()
+        _redis_instance = config.create_redis_client()
+
+    return _redis_instance
+
+
 def reset_storage():
     """Reset the global storage instances - useful for testing"""
-    global _storage_instance, _config_instance, _lakefs_instance
+    global _storage_instance, _config_instance, _lakefs_instance, _redis_instance
     _storage_instance = None
     _config_instance = None
     _lakefs_instance = None
+    _redis_instance = None

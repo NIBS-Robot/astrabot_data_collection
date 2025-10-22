@@ -1,25 +1,13 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional
-from datetime import datetime
 
 
-class UserBase(BaseModel):
+class User(BaseModel):
+    """User model with all information stored in JWT token."""
+
     email: EmailStr
     username: str
     full_name: Optional[str] = None
-
-
-class UserCreate(UserBase):
-    pass
-
-
-class User(UserBase):
-    id: str
-    is_active: bool = True
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class Token(BaseModel):
@@ -28,4 +16,8 @@ class Token(BaseModel):
 
 
 class TokenData(BaseModel):
-    email: Optional[str] = None
+    """Data stored in JWT token."""
+
+    email: str
+    username: str
+    full_name: Optional[str] = None

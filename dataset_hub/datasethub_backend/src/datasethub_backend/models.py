@@ -25,6 +25,7 @@ class InfoMeta(BaseModel):
     data_path: str
     video_path: str
     features: dict[str, FeatureMeta]
+    skills: Optional[dict[str, dict[str, int]]] = None
 
 
 class SkillMeta(BaseModel):
@@ -230,6 +231,15 @@ class DatasetSummary(BaseModel):
     )
 
 
+class SkillSummary(BaseModel):
+    """Summary of a skill across all datasets."""
+
+    episode_nums: int = Field(
+        description="Total number of episodes containing this skill"
+    )
+    num_of_frames: int = Field(description="Total number of frames for this skill")
+
+
 class DatasetSummaryMeta(BaseModel):
     """Metadata for a dataset summary."""
 
@@ -238,4 +248,8 @@ class DatasetSummaryMeta(BaseModel):
     branch: str = Field(description="Name of the branch")
     commit: str = Field(
         description="Commit ID of when the dataset summary was calculated"
+    )
+    skills: dict[str, SkillSummary] = Field(
+        default_factory=dict,
+        description="Aggregated skill information across all datasets in the repository",
     )

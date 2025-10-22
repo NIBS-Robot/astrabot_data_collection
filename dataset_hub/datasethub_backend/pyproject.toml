@@ -23,8 +23,6 @@ dependencies = [
     "python-jose[cryptography]>=3.3.0",
     "python-multipart>=0.0.6",
     "pydantic-settings>=2.0.0",
-    "sqlalchemy>=2.0.0",
-    "sqlmodel>=0.0.14",
     "hvac>=2.0.0",
     "rerun-sdk==0.23.1",
     "pyarrow>=14.0.0",
@@ -37,4 +35,5 @@ dependencies = [
     "loguru>=0.7.3",
     "locust>=2.41.2",
     "duckdb>=1.0.0",
+    "redis>=5.0.0",
 ]

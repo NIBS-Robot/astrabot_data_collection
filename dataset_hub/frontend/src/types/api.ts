@@ -105,11 +105,17 @@ export interface DatasetSummary {
   episode_quality_distribution: Record<string, number>;
 }
 
+export interface SkillSummary {
+  episode_nums: number;
+  num_of_frames: number;
+}
+
 export interface DatasetSummaryMeta {
   datasets: DatasetSummary[];
   repo_name: string;
   branch: string;
   commit: string;
+  skills?: Record<string, SkillSummary>;
 }
 
 export interface BranchListResponse {
