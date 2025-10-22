@@ -412,7 +412,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                         animate={{ rotate: 360 }}
                         transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
                       >
-                        <ArrowPathIcon className="w-8 h-8 text-blue-500 mb-3" />
+                        <ArrowPathIcon className="w-8 h-8 text-blue-500" />
                       </motion.div>
                       <p className="text-gray-600 font-medium">Loading inspection results...</p>
                       <p className="text-sm text-gray-500 mt-1">This may take a moment</p>
@@ -491,28 +491,78 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                     </div>
                   ) : (
                     /* Inspection Results Display */
-                    <div className="h-full">
-                      <div className="p-6 space-y-6">
-                        {/* Results Header */}
-                        <div className="flex items-center justify-between pb-4 border-b">
-                          <div>
-                            <h3 className="text-2xl font-bold text-gray-900">
-                              {inspections.find(i => i.type === selectedInspection)?.name}
-                            </h3>
-                            <p className="text-sm text-gray-600 mt-1">
-                              {inspections.find(i => i.type === selectedInspection)?.description}
-                            </p>
+                    <div className="h-full flex flex-col">
+                      {/* Banner: Show if inspection is running while showing old results */}
+                      {inspections.find(i => i.type === selectedInspection)?.status === 'running' && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-200 overflow-hidden"
+                        >
+                          <div className="px-6 py-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <motion.div
+                                  animate={{ rotate: 360 }}
+                                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                                >
+                                  <ArrowPathIcon className="w-5 h-5 text-blue-600" />
+                                </motion.div>
+                                <div>
+                                  <p className="text-sm font-semibold text-blue-900">
+                                    New analysis in progress
+                                  </p>
+                                  <p className="text-xs text-blue-700 mt-0.5">
+                                    You&apos;re viewing cached results. The page will update automatically when the new analysis completes.
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                {inspections.find(i => i.type === selectedInspection)?.progress !== undefined && (
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-32 h-2 bg-blue-200 rounded-full overflow-hidden">
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${inspections.find(i => i.type === selectedInspection)?.progress || 0}%` }}
+                                        className="h-full bg-blue-600 rounded-full"
+                                        transition={{ duration: 0.3 }}
+                                      />
+                                    </div>
+                                    <span className="text-xs font-medium text-blue-700 w-10 text-right">
+                                      {Math.round(inspections.find(i => i.type === selectedInspection)?.progress || 0)}%
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleCompute(selectedInspection!, true)}
-                              className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 text-sm font-medium transition-colors"
-                            >
-                              <ArrowPathIcon className="w-4 h-4 inline mr-1" />
-                              Refresh
-                            </button>
+                        </motion.div>
+                      )}
+
+                      <div className="flex-1 overflow-y-auto">
+                        <div className="p-6 space-y-6">
+                          {/* Results Header */}
+                          <div className="flex items-center justify-between pb-4 border-b">
+                            <div>
+                              <h3 className="text-2xl font-bold text-gray-900">
+                                {inspections.find(i => i.type === selectedInspection)?.name}
+                              </h3>
+                              <p className="text-sm text-gray-600 mt-1">
+                                {inspections.find(i => i.type === selectedInspection)?.description}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleCompute(selectedInspection!, true)}
+                                disabled={inspections.find(i => i.type === selectedInspection)?.status === 'running'}
+                                className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-100"
+                              >
+                                <ArrowPathIcon className="w-4 h-4 inline mr-1" />
+                                Refresh
+                              </button>
+                            </div>
                           </div>
-                        </div>
 
                         <div className="space-y-4">
                           {/* Inspection Name */}
@@ -603,6 +653,7 @@ export default function InspectionPanel({ isOpen, onClose, datasetPath }: Inspec
                               </AnimatePresence>
                             </div>
                           )}
+                        </div>
                         </div>
                       </div>
                     </div>

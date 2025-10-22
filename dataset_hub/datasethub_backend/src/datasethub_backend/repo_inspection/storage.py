@@ -3,7 +3,7 @@
 import json
 import logging
 from typing import Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 import io
 
 from ..config import get_storage
@@ -32,7 +32,7 @@ class RepoInspectionStorage:
 
             # Prepare metadata
             metadata = {
-                "computed_at": datetime.utcnow().isoformat(),
+                "computed_at": datetime.now(timezone.utc).isoformat(),
                 "computation_time": computation_time,
                 "repo": repo,
                 "branch": branch,

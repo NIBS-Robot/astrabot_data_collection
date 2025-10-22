@@ -158,10 +158,14 @@ nodes:
         # Keyboard control
         record_toggle: teleop/Button_A
         # Save status control.
-        status_abort: teleop/Fun_JS_right_push_right
-        status_smooth: teleop/Fun_JS_right_push_up
-        status_fail: teleop/Fun_JS_right_push_down
-        status_corrected: teleop/Fun_JS_right_push_left
+        # status_abort: teleop/Fun_JS_right_push_right
+        # status_smooth: teleop/Fun_JS_right_push_up
+        # status_fail: teleop/Fun_JS_right_push_down
+        # status_corrected: teleop/Fun_JS_right_push_left
+        status_abort: teleop/Fun_JS_left_push_right
+        status_smooth: teleop/Fun_JS_left_push_up
+        status_fail: teleop/Fun_JS_left_push_down
+        status_corrected: teleop/Fun_JS_left_push_left
         # Terminate the program.
         terminate: teleop/Fun_Button_Y
         # Set current skill from planning node

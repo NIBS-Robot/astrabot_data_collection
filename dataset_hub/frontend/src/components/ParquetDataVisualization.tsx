@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useTransition } from 'react';
 import { useParquetData } from '@/hooks/useParquetData';
 import dynamic from 'next/dynamic';
 
@@ -34,8 +34,12 @@ export default function ParquetDataVisualization({
   datasetInfo
 }: ParquetDataVisualizationProps) {
   const [viewMode, setViewMode] = useState<'plot' | 'table'>('plot');
-  const [selectedPlotColumn, setSelectedPlotColumn] = useState<string>('');
+  const [selectedPlotColumns, setSelectedPlotColumns] = useState<string[]>([]);
   const [preprocessMode, setPreprocessMode] = useState<'raw' | 'diff' | 'normalize' | 'detrend'>('raw');
+  const [columnsToPlot, setColumnsToPlot] = useState<string[]>([]); // Columns that are actually being plotted
+  const [preprocessModeToPlot, setPreprocessModeToPlot] = useState<'raw' | 'diff' | 'normalize' | 'detrend'>('raw');
+  const [isPending, startTransition] = useTransition();
+  const [isGeneratingPlot, setIsGeneratingPlot] = useState(false);
 
   // Calculate how much data we need based on effective range
   const effectiveEndFrameValue = effectiveEndFrame ?? (effectiveStartFrame + totalFrames - 1);
@@ -86,20 +90,7 @@ export default function ParquetDataVisualization({
     return filtered;
   }, [metadata, datasetInfo]);
 
-  // Auto-select first numeric column as default plot column
-  useEffect(() => {
-    if (availableFeatureColumns.length > 0 && !selectedPlotColumn) {
-      // Get first numeric column (prefer non-arrays but allow them if no other options)
-      const nonArrayColumns = availableFeatureColumns
-        .filter(col => !col.type.includes('array') && !col.type.includes('list'));
-
-      const firstColumn = nonArrayColumns.length > 0 ? nonArrayColumns[0] : availableFeatureColumns[0];
-
-      if (firstColumn) {
-        setSelectedPlotColumn(firstColumn.name);
-      }
-    }
-  }, [availableFeatureColumns, selectedPlotColumn]);
+  // No auto-selection - user must explicitly select columns to plot
 
   // Data preprocessing functions
   const preprocessData = useCallback((rawData: number[]): number[] => {
@@ -136,96 +127,170 @@ export default function ParquetDataVisualization({
     }
   }, [preprocessMode]);
 
+  // Handler to generate plot
+  const handleGeneratePlot = useCallback(() => {
+    if (selectedPlotColumns.length === 0) return;
+
+    setIsGeneratingPlot(true);
+    startTransition(() => {
+      setColumnsToPlot(selectedPlotColumns);
+      setPreprocessModeToPlot(preprocessMode);
+      // Use setTimeout to ensure the state update happens asynchronously
+      setTimeout(() => setIsGeneratingPlot(false), 0);
+    });
+  }, [selectedPlotColumns, preprocessMode]);
+
   // Prepare time-series data and labels for plotting
   const { timeSeriesData, labels } = useMemo(() => {
-    if (!data.length || !selectedPlotColumn) return { timeSeriesData: [], labels: [] };
+    if (!data.length || columnsToPlot.length === 0) return { timeSeriesData: [], labels: [] };
 
-    // Create time-series data array: [frame, value1, value2, ...]
-    const plotData: Array<Array<number | null>> = [];
-    const sampleValue = data[0]?.[selectedPlotColumn];
     const plotLabels = ['Frame'];
+    const allRawDataPoints: Array<Array<Array<number>>> = []; // [column][row][dimension]
 
-    // Determine labels based on data type and preprocessing
-    const preprocessLabel = preprocessMode !== 'raw' ? `${preprocessMode}(${selectedPlotColumn})` : selectedPlotColumn;
+    // Process each selected column
+    for (const columnName of columnsToPlot) {
+      const sampleValue = data[0]?.[columnName];
+      const preprocessLabel = preprocessModeToPlot !== 'raw' ? `${preprocessModeToPlot}(${columnName})` : columnName;
 
-    if (Array.isArray(sampleValue)) {
-      // For arrays, create multiple series labels
-      for (let i = 0; i < sampleValue.length; i++) {
-        plotLabels.push(`${preprocessLabel}[${i}]`);
-      }
-    } else {
-      plotLabels.push(preprocessLabel);
-    }
-
-    // Extract raw numerical data first
-    const rawDataPoints: Array<Array<number>> = [];
-    for (let i = 0; i < data.length; i++) {
-      const row = data[i];
-      if (selectedPlotColumn && row[selectedPlotColumn] !== undefined) {
-        const value = row[selectedPlotColumn];
-        if (Array.isArray(value)) {
-          const arrayValues = value.map((v) => Number(v)).filter(v => !isNaN(v));
-          rawDataPoints.push(arrayValues);
-        } else {
-          const numValue = Number(value);
-          rawDataPoints.push(isNaN(numValue) ? [] : [numValue]);
+      // Determine labels based on data type and preprocessing
+      if (Array.isArray(sampleValue)) {
+        // For arrays, create multiple series labels
+        for (let i = 0; i < sampleValue.length; i++) {
+          plotLabels.push(`${preprocessLabel}[${i}]`);
         }
       } else {
-        rawDataPoints.push([]);
+        plotLabels.push(preprocessLabel);
+      }
+
+      // Extract raw numerical data for this column
+      const columnRawDataPoints: Array<Array<number>> = [];
+      for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        if (columnName && row[columnName] !== undefined) {
+          const value = row[columnName];
+          if (Array.isArray(value)) {
+            const arrayValues = value.map((v) => Number(v)).filter(v => !isNaN(v));
+            columnRawDataPoints.push(arrayValues);
+          } else {
+            const numValue = Number(value);
+            columnRawDataPoints.push(isNaN(numValue) ? [] : [numValue]);
+          }
+        } else {
+          columnRawDataPoints.push([]);
+        }
+      }
+      allRawDataPoints.push(columnRawDataPoints);
+    }
+
+    // Apply preprocessing to each dimension of each column separately
+    const allProcessedData: Array<Array<number>> = []; // [series][row]
+
+    for (const columnRawDataPoints of allRawDataPoints) {
+      if (columnRawDataPoints.length > 0 && columnRawDataPoints[0].length > 0) {
+        const numDimensions = columnRawDataPoints[0].length;
+
+        for (let dim = 0; dim < numDimensions; dim++) {
+          const dimensionData = columnRawDataPoints.map(point => point[dim] || 0);
+          const processed = preprocessData(dimensionData);
+          allProcessedData.push(processed);
+        }
       }
     }
 
-    // Apply preprocessing to each dimension separately
-    if (rawDataPoints.length > 0 && rawDataPoints[0].length > 0) {
-      const numDimensions = rawDataPoints[0].length;
-      const processedData: Array<Array<number>> = [];
-
-      for (let dim = 0; dim < numDimensions; dim++) {
-        const dimensionData = rawDataPoints.map(point => point[dim] || 0);
-        const processed = preprocessData(dimensionData);
-        processedData.push(processed);
-      }
-
-      // Reconstruct plot data format with relative frame numbers (0-based within filtered range)
-      for (let i = 0; i < rawDataPoints.length; i++) {
-        const relativeFrameNumber = i; // Frame number is now simply the index in filtered data
-        const processedValues = processedData.map(dimData => dimData[i]);
-        plotData.push([relativeFrameNumber, ...processedValues]);
-      }
+    // Reconstruct plot data format with relative frame numbers
+    const plotData: Array<Array<number | null>> = [];
+    for (let i = 0; i < data.length; i++) {
+      const relativeFrameNumber = i;
+      const processedValues = allProcessedData.map(seriesData => seriesData[i]);
+      plotData.push([relativeFrameNumber, ...processedValues]);
     }
 
     return { timeSeriesData: plotData, labels: plotLabels };
-  }, [data, selectedPlotColumn, preprocessMode, preprocessData]);
+  }, [data, columnsToPlot, preprocessModeToPlot, preprocessData]);
 
+  // Clear generating state when plot data is ready
+  useEffect(() => {
+    if (isGeneratingPlot && !isPending && timeSeriesData.length > 0) {
+      setIsGeneratingPlot(false);
+    }
+  }, [isGeneratingPlot, isPending, timeSeriesData.length]);
 
-  const renderPlotColumnSelector = () => (
-    <div className="mb-4">
-      <h4 className="text-sm font-medium text-gray-900 mb-2">
-        Select Column to Plot {datasetInfo?.info_meta_obj?.features &&
-          `(${availableFeatureColumns.length} feature columns)`}:
-      </h4>
-      <div className="flex flex-wrap gap-2">
-        {availableFeatureColumns.map((column, index) => (
-          <button
-            key={`${column.name}-${index}`} // Use name + index to ensure unique keys
-            onClick={() => setSelectedPlotColumn(column.name)}
-            className={`px-3 py-1 text-xs rounded-full border ${
-              selectedPlotColumn === column.name
-                ? 'bg-green-100 border-green-300 text-green-800'
-                : 'bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {column.name} ({column.type})
-          </button>
-        ))}
-      </div>
-      {availableFeatureColumns.length === 0 && (
-        <div className="text-sm text-gray-500 italic">
-          No feature columns available for plotting
+  const renderPlotColumnSelector = () => {
+    const toggleColumn = (columnName: string) => {
+      setSelectedPlotColumns(prev => {
+        if (prev.includes(columnName)) {
+          // Remove column if already selected
+          return prev.filter(name => name !== columnName);
+        } else {
+          // Add column if not selected
+          return [...prev, columnName];
+        }
+      });
+    };
+
+    return (
+      <div className="mb-4">
+        <h4 className="text-sm font-medium text-gray-900 mb-2">
+          Select Columns to Plot {datasetInfo?.info_meta_obj?.features &&
+            `(${selectedPlotColumns.length}/${availableFeatureColumns.length} selected)`}:
+        </h4>
+        <div className="flex flex-wrap gap-2">
+          {availableFeatureColumns.map((column, index) => {
+            const isSelected = selectedPlotColumns.includes(column.name);
+            return (
+              <button
+                key={`${column.name}-${index}`}
+                onClick={() => toggleColumn(column.name)}
+                className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                  isSelected
+                    ? 'bg-green-100 border-green-300 text-green-800 ring-2 ring-green-300'
+                    : 'bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {column.name} ({column.type})
+              </button>
+            );
+          })}
         </div>
-      )}
-    </div>
-  );
+        {availableFeatureColumns.length === 0 && (
+          <div className="text-sm text-gray-500 italic">
+            No feature columns available for plotting
+          </div>
+        )}
+        <div className="mt-2 flex items-center gap-2">
+          {selectedPlotColumns.length > 0 && (
+            <>
+              <button
+                onClick={handleGeneratePlot}
+                disabled={isGeneratingPlot || isPending}
+                className={`px-4 py-1.5 text-sm font-medium rounded transition-colors ${
+                  isGeneratingPlot || isPending
+                    ? 'bg-blue-300 text-blue-700 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
+              >
+                {isGeneratingPlot || isPending ? 'Generating...' : 'Plot'}
+              </button>
+              <button
+                onClick={() => setSelectedPlotColumns([])}
+                className="px-2 py-1 text-xs bg-red-50 border border-red-200 text-red-700 rounded hover:bg-red-100"
+              >
+                Clear All
+              </button>
+              <span className="text-xs text-gray-600">
+                Click columns to add/remove, then click Plot
+              </span>
+            </>
+          )}
+          {selectedPlotColumns.length === 0 && columnsToPlot.length === 0 && (
+            <span className="text-xs text-gray-600">
+              Click columns to select them for plotting
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const renderPreprocessingSelector = () => (
     <div className="mb-4">
@@ -282,10 +347,20 @@ export default function ParquetDataVisualization({
   );
 
   const renderTimePlot = () => {
-    if (!selectedPlotColumn || !data.length) {
+    // Show loading state
+    if (isGeneratingPlot || isPending) {
       return (
         <div className="text-center text-gray-500 py-8">
-          {!selectedPlotColumn ? 'Select a column to plot' : 'No data available for plotting'}
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
+          <div>Generating plot...</div>
+        </div>
+      );
+    }
+
+    if (columnsToPlot.length === 0 || !data.length) {
+      return (
+        <div className="text-center text-gray-500 py-8">
+          {columnsToPlot.length === 0 ? 'Select columns and click "Plot" to visualize data' : 'No data available for plotting'}
         </div>
       );
     }
@@ -293,27 +368,30 @@ export default function ParquetDataVisualization({
     if (timeSeriesData.length === 0) {
       return (
         <div className="text-center text-gray-500 py-8">
-          No valid data points for selected column
+          No valid data points for selected columns
         </div>
       );
     }
+
+    const plotTitle = columnsToPlot.length === 1
+      ? (preprocessModeToPlot !== 'raw' ? `${preprocessModeToPlot}(${columnsToPlot[0]})` : columnsToPlot[0])
+      : `${columnsToPlot.length} columns`;
 
     return (
       <div className="border border-gray-300 rounded">
         <div className="bg-gray-50 px-3 py-2 border-b">
           <span className="text-sm font-medium">
-            Time Series: {preprocessMode !== 'raw' ? `${preprocessMode}(${selectedPlotColumn})` : selectedPlotColumn} vs Frame Number
+            Time Series: {plotTitle} vs Frame Number
           </span>
           <span className="text-xs text-gray-500 ml-2">
-            ({timeSeriesData.length} data points)
+            ({timeSeriesData.length} data points, {labels.length - 1} series)
           </span>
         </div>
         <div className="p-4">
           <TimeSeriesPlot
             data={timeSeriesData}
             labels={labels}
-            currentFrame={currentFrame}
-            selectedPlotColumn={selectedPlotColumn}
+            selectedPlotColumns={columnsToPlot}
           />
         </div>
       </div>

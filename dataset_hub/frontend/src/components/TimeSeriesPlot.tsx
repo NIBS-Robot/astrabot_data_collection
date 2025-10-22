@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, memo } from 'react';
 import {
   LineChart,
   Line,
@@ -9,15 +9,13 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  ResponsiveContainer,
-  ReferenceLine
+  ResponsiveContainer
 } from 'recharts';
 
 interface TimeSeriesPlotProps {
   data: Array<Array<number | null>>;
   labels: string[];
-  currentFrame: number;
-  selectedPlotColumn: string;
+  selectedPlotColumns: string[];
 }
 
 interface ChartDataPoint {
@@ -25,11 +23,10 @@ interface ChartDataPoint {
   [key: string]: number | null;
 }
 
-export default function TimeSeriesPlot({
+function TimeSeriesPlot({
   data,
   labels,
-  currentFrame,
-  selectedPlotColumn
+  selectedPlotColumns
 }: TimeSeriesPlotProps) {
   // Convert dygraph-style data to Recharts format
   const chartData = useMemo(() => {
@@ -84,7 +81,7 @@ export default function TimeSeriesPlot({
             tick={{ fontSize: 12 }}
           />
           <YAxis
-            label={{ value: selectedPlotColumn, angle: -90, position: 'insideLeft' }}
+            label={{ value: selectedPlotColumns.length === 1 ? selectedPlotColumns[0] : 'Value', angle: -90, position: 'insideLeft' }}
             tick={{ fontSize: 12 }}
           />
           <Tooltip
@@ -103,19 +100,6 @@ export default function TimeSeriesPlot({
             }}
           />
           <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-
-          {/* Current frame indicator line */}
-          <ReferenceLine
-            x={currentFrame}
-            stroke="#ff0000"
-            strokeWidth={2}
-            strokeDasharray="4 4"
-            label={{
-              value: "Current Frame",
-              position: "top",
-              style: { fontSize: '11px', fill: '#ff0000' }
-            }}
-          />
 
           {/* Plot all data series */}
           {dataSeriesLabels.map((seriesName, index) => (
@@ -136,3 +120,17 @@ export default function TimeSeriesPlot({
     </div>
   );
 }
+
+// Memoize the component to prevent re-renders when parent re-renders
+// Use a custom comparison function to only re-render when data, labels, or selectedPlotColumns change
+const MemoizedTimeSeriesPlot = memo(TimeSeriesPlot, (prevProps, nextProps) => {
+  return (
+    prevProps.data === nextProps.data &&
+    prevProps.labels === nextProps.labels &&
+    JSON.stringify(prevProps.selectedPlotColumns) === JSON.stringify(nextProps.selectedPlotColumns)
+  );
+});
+
+MemoizedTimeSeriesPlot.displayName = 'TimeSeriesPlot';
+
+export default MemoizedTimeSeriesPlot;

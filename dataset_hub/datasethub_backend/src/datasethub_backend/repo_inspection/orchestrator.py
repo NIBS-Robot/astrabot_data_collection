@@ -1,28 +1,73 @@
 """Orchestrator for coordinating repo-level inspections."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any
 
-from .repo_job_manager import RepoJobInfo, RepoJobStatus
+from ..inspection.unified_job_info import UnifiedJobInfo
 from .summary_generator import DatasetSummaryGenerator, SummaryGenerationError
 from .storage import RepoInspectionStorage
 
 logger = logging.getLogger(__name__)
 
+# Keep old imports for backward compatibility
+try:
+    from .repo_job_manager import RepoJobInfo, RepoJobStatus
+except ImportError:
+    pass
+
 
 class RepoInspectionOrchestrator:
     """Orchestrates repo-level inspections across multiple datasets."""
 
-    def __init__(self, job_manager):
-        self.job_manager = job_manager
+    def __init__(self, job_manager=None):
+        self.job_manager = job_manager  # Optional for backward compatibility
         self.summary_generator = DatasetSummaryGenerator()
         self.storage = RepoInspectionStorage()
 
-    async def run_inspection(self, job: RepoJobInfo):
-        """Run a repo-level inspection."""
+    async def run_inspection_unified(
+        self, job: UnifiedJobInfo, repo: str, branch: str, inspection_type: str
+    ):
+        """
+        Run a repo-level inspection using unified job manager.
+
+        Args:
+            job: UnifiedJobInfo instance
+            repo: Repository name
+            branch: Branch name
+            inspection_type: Type of inspection
+        """
         try:
-            logger.info(f"Starting repo inspection: {job.job_key}")
+            logger.info(f"Starting repo inspection: {repo}/{branch}:{inspection_type}")
+
+            # Route to appropriate inspection handler
+            if inspection_type == "dataset_summary":
+                await self._run_dataset_summary_inspection_unified(job, repo, branch)
+            else:
+                raise ValueError(f"Unknown inspection type: {inspection_type}")
+
+        except Exception as e:
+            logger.error(f"Repo inspection failed: {e}")
+            job.mark_failed(str(e))
+            raise
+
+    async def run_inspection(self, job):
+        """
+        Run a repo-level inspection (backward compatibility).
+
+        Supports both old RepoJobInfo and new UnifiedJobInfo.
+        """
+        # Check if it's the new unified job
+        if isinstance(job, UnifiedJobInfo):
+            # Extract repo/branch/inspection_type from metadata
+            repo = job.metadata.get("repo")
+            branch = job.metadata.get("branch")
+            inspection_type = job.metadata.get("inspection_type")
+            return await self.run_inspection_unified(job, repo, branch, inspection_type)
+
+        # Old path for backward compatibility
+        try:
+            logger.info(f"Starting repo inspection (legacy): {job.job_key}")
 
             # Route to appropriate inspection handler
             if job.inspection_type == "dataset_summary":
@@ -37,8 +82,54 @@ class RepoInspectionOrchestrator:
             job.message = f"Inspection failed: {str(e)}"
             raise
 
-    async def _run_dataset_summary_inspection(self, job: RepoJobInfo):
-        """Run dataset summary inspection."""
+    async def _run_dataset_summary_inspection_unified(
+        self, job: UnifiedJobInfo, repo: str, branch: str
+    ):
+        """Run dataset summary inspection using unified job manager."""
+        try:
+            # Phase 1: Validate repo/branch
+            job.update_status(
+                progress=2.0, message="Validating repository and branch..."
+            )
+
+            is_valid = await self.summary_generator.validate_repo_branch(repo, branch)
+            if not is_valid:
+                raise ValueError(f"Repository {repo} or branch {branch} not found")
+
+            # Phase 2: Generate summary
+            job.update_status(
+                progress=5.0, message="Discovering datasets and generating summary..."
+            )
+
+            result = await self.summary_generator.generate_repo_summary(repo, branch)
+
+            # Phase 3: Store results
+            job.update_status(progress=85.0, message="Storing results...")
+
+            await self.storage.save_repo_result(
+                repo=repo,
+                branch=branch,
+                inspection_type="dataset_summary",
+                result=result.model_dump(),
+                computation_time=job.elapsed_seconds,
+            )
+
+            # Phase 4: Complete
+            job.mark_completed(result=result.model_dump())
+            logger.info(f"Completed repo inspection: {repo}/{branch}:dataset_summary")
+
+        except SummaryGenerationError as e:
+            logger.error(f"Summary generation failed: {e}")
+            job.mark_failed(str(e))
+            raise
+
+        except Exception as e:
+            logger.error(f"Unexpected error in dataset summary inspection: {e}")
+            job.mark_failed(str(e))
+            raise
+
+    async def _run_dataset_summary_inspection(self, job):
+        """Run dataset summary inspection (backward compatibility)."""
         try:
             # Phase 1: Validate repo/branch
             job.status = RepoJobStatus.DISCOVERING_DATASETS
@@ -79,7 +170,7 @@ class RepoInspectionOrchestrator:
             job.message = "Inspection completed successfully"
             job.progress = 100.0
             job.result = result.model_dump()
-            job.completed_at = datetime.utcnow()
+            job.completed_at = datetime.now(timezone.utc)
 
             logger.info(f"Completed repo inspection: {job.job_key}")
 

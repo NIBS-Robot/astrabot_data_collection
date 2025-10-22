@@ -719,7 +719,6 @@ export default function DatasetPage() {
             const relativeFrame = absoluteFrameNumber - effectiveStartFrame;
             const clampedRelativeFrame = Math.max(0, Math.min(relativeFrame, effectiveFrameCount - 1));
 
-            console.log(`absolute frame: ${absoluteFrameNumber}, relative frame: ${clampedRelativeFrame} for ${firstVideo.videoElement?.src}`);
             setCurrentFrame(clampedRelativeFrame);
 
             // Stop if we've reached the end of the effective range or video ended

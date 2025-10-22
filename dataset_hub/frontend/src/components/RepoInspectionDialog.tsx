@@ -310,6 +310,43 @@ export default function RepoInspectionDialog({
                 );
               })()}
 
+              {/* Skills Summary Section */}
+              {summary.skills && Object.keys(summary.skills).length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-lg font-medium text-gray-900 mb-3">Skills Summary</h3>
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <div className="grid grid-cols-1 gap-2 max-h-96 overflow-y-auto">
+                      {Object.entries(summary.skills)
+                        .sort((a, b) => b[1].num_of_frames - a[1].num_of_frames) // Sort by frame count descending
+                        .map(([skillName, skillData]) => (
+                          <div key={skillName} className="bg-white p-3 rounded border border-gray-200 hover:border-blue-300 transition-colors">
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-gray-900 truncate" title={skillName}>
+                                  {skillName}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-4 ml-4 text-sm text-gray-600">
+                                <div className="text-right">
+                                  <p className="font-semibold text-blue-600">{skillData.episode_nums}</p>
+                                  <p className="text-xs text-gray-500">episodes</p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="font-semibold text-green-600">{skillData.num_of_frames.toLocaleString()}</p>
+                                  <p className="text-xs text-gray-500">frames</p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-gray-200 text-sm text-gray-600">
+                      <p className="font-medium">Total: {Object.keys(summary.skills).length} unique skills</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Dataset List */}
               <div>
                 <h3 className="text-lg font-medium text-gray-900 mb-3">Datasets</h3>
