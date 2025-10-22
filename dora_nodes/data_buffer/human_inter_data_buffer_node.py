@@ -75,9 +75,9 @@ def main():
             # If tick is set, means that this is the record mode that sample from the buffer
             # at a fixed rate.
             elif dora_id == "tick":
-                # if not teleop_mode:
-                #     # Not in teleop mode, do not publish the buffer.
-                #     continue
+                if not teleop_mode:
+                    # Not in teleop mode, do not publish the buffer.
+                    continue
                 frame = data_buffer.get_last()  # Get data involving the actions.
                 # print(f"[obs_buffer_node] frame: {frame}")
                 node.send_output("obs_dict_recorder", pa.array([frame]))
