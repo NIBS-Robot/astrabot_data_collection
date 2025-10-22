@@ -16,8 +16,8 @@ from typing import Optional, Dict, List, Tuple, Any
 from robot_common.data_types import ImageStatsPreset
 from robot_common.robot_setups import RobotSetupConfig
 from policy_learning.training.torchvision_util import ImageAugmentationMixtureConfig
-from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
-from fsspec.spec import AbstractFileSystem
+# from policy_learning.policy.common.pretrained_policy import PreTrainedConfig
+# from fsspec.spec import AbstractFileSystem
 
 
 @dataclass
@@ -83,7 +83,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         self,
         # dataset_postprocess: Callable | None = None,
         robot_setup_config: RobotSetupConfig,
-        policy_config: PreTrainedConfig,
+        policy_config,
         long_horizon_training: bool = False,
         # ignore_feature_keys: List[str] | None = None,
         meta_dict: Dict[str, Any] | None = None,
@@ -195,7 +195,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     def build(
         self,
         robot_setup_config: RobotSetupConfig,
-        policy_config: PreTrainedConfig,
+        policy_config,
         long_horizon_training: bool = False,
         **kwargs,
     ):
