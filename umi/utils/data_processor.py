@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-21 16:08:40
+LastEditTime: 2025-10-22 14:43:02
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
 Description: Data processor with dataclass-based configuration for optional post-processing
 """
@@ -56,7 +56,7 @@ class ActionRightRelativeProcessingCfg:
 class ActionRightAbsoluteProcessingCfg:
     """Configuration for action_right absolute processing"""
 
-    enabled: bool = True
+    enabled: bool = False
     width_idx: int = -1
     out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}"
     forward_frames: int = 1
@@ -70,7 +70,8 @@ class GripperNormalizationCfg:
 
     enabled: bool = True
     if_binary_state: bool = False
-    if_binary_action: bool = True
+    only_flip_action: bool = True
+    if_binary_action: bool = False
 
     gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
     gripper_state_range: tuple = field(init=False)
@@ -191,6 +192,7 @@ class DataProcessor:
         # Apply gripper normalization if enabled
         if self.cfg.gripper_normalization.enabled:
             self.process_gripper_normalization(
+                only_flip_action=self.cfg.gripper_normalization.only_flip_action,
                 if_binary_state=self.cfg.gripper_normalization.if_binary_state,
                 if_binary_action=self.cfg.gripper_normalization.if_binary_action,
                 gripper_state_range=self.cfg.gripper_normalization.gripper_state_range,
@@ -200,6 +202,7 @@ class DataProcessor:
 
     def process_gripper_normalization(
         self,
+        only_flip_action: bool = False,
         if_binary_state: bool = False,
         if_binary_action: bool = True,
         gripper_state_range: tuple = (0, 85),
@@ -258,7 +261,9 @@ class DataProcessor:
                             # Extract width (last element)
                             width = float(action_array[-1])
 
-                            if if_binary_action:
+                            if only_flip_action:
+                                action_array[-1] = 1.0 - width
+                            elif if_binary_action:
                                 # Binary classification for action
                                 # Since action is reversed (large action -> small width),
                                 # we check if action < threshold (meaning gripper is open/wide)
