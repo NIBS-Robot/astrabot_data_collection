@@ -14,6 +14,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import os
+import yaml
 from robot_common.constants import (
     OBS_STATE_PREFIX,
     ACTION_PREFIX,
@@ -628,6 +629,10 @@ class LeRobotDatasetMetadata:
 
         self.info["splits"] = {"train": f"0:{self.info['total_episodes']}"}
         self.info["total_videos"] += len(self.video_keys)
+
+        # Update skill statistics if skill information is present
+        self._update_skill_statistics(additional_metadata, episode_length)
+
         write_json(self.info, self.root / INFO_PATH)
 
         episode_dict = {
@@ -696,6 +701,119 @@ class LeRobotDatasetMetadata:
             write_json(self.info, self.root / INFO_PATH)
         except Exception as e:
             logging.error(f"Error writing video info: {e}, skipping...")
+
+    def _calculate_skill_frames(
+        self,
+        skill_sequence: List[str],
+        breakpoints: List[int],
+        episode_length: int
+    ) -> Dict[str, int]:
+        """
+        Calculate frame count for each skill in an episode.
+
+        Args:
+            skill_sequence: List of skill_ids in order
+            breakpoints: List of frame indices where skills transition
+            episode_length: Total frames in episode
+
+        Returns:
+            Dict mapping skill_id to frame count in this episode
+        """
+        skill_frames = {}
+
+        if not skill_sequence:
+            return skill_frames
+
+        # Handle single skill case (no breakpoints)
+        if len(skill_sequence) == 1:
+            skill_frames[skill_sequence[0]] = episode_length
+            return skill_frames
+
+        # Calculate frames for each skill
+        start_frame = 0
+        for i, skill_id in enumerate(skill_sequence):
+            if i < len(breakpoints):
+                # Not the last skill
+                end_frame = breakpoints[i]
+            else:
+                # Last skill goes to end of episode
+                end_frame = episode_length
+
+            frames = end_frame - start_frame
+            skill_frames[skill_id] = frames
+            start_frame = end_frame
+
+        return skill_frames
+
+    def _update_skill_statistics(
+        self,
+        episode_metadata: Dict[str, Any],
+        episode_length: int
+    ) -> None:
+        """
+        Update skill statistics in info.json when saving an episode.
+
+        This tracks:
+        - episode_nums: Count of episodes containing each skill
+        - num_of_frames: Total frames across all episodes for each skill
+
+        Args:
+            episode_metadata: Episode metadata containing frame_labels with skill info
+            episode_length: Total frames in the episode
+        """
+        # Initialize skills dict in info if not exists
+        if "skills" not in self.info:
+            self.info["skills"] = {}
+
+        # Extract skill information from episode metadata
+        frame_labels = episode_metadata.get("frame_labels", {})
+        skill_info = frame_labels.get("skill", {})
+        skill_sequence = skill_info.get("skill_sequence", [])
+        breakpoints = skill_info.get("breakpoints", [])
+
+        if not skill_sequence:
+            # No skills in this episode
+            return
+
+        # Load skill instructions for this episode's skills
+        skill_id_to_instruction = {}
+        for skill_id in skill_sequence:
+            try:
+                skill_yaml_path = self.root / SKILLS_PATH / f"{skill_id}.yaml"
+                if skill_yaml_path.exists():
+                    with open(skill_yaml_path, 'r') as f:
+                        skill_data = yaml.safe_load(f)
+                        instruction = skill_data.get('instruction')
+                        if instruction:
+                            skill_id_to_instruction[skill_id] = instruction
+                        else:
+                            # Fallback to skill_id if no instruction
+                            skill_id_to_instruction[skill_id] = skill_id
+                else:
+                    # Fallback to skill_id if YAML file doesn't exist
+                    skill_id_to_instruction[skill_id] = skill_id
+            except Exception as e:
+                logging.warning(f"Could not load skill {skill_id}: {e}")
+                skill_id_to_instruction[skill_id] = skill_id
+
+        # Calculate frames per skill in this episode
+        skill_frames = self._calculate_skill_frames(skill_sequence, breakpoints, episode_length)
+
+        # Update statistics for each skill in this episode
+        for skill_id, frames in skill_frames.items():
+            instruction = skill_id_to_instruction.get(skill_id, skill_id)
+
+            # Initialize skill stats if first time seeing this instruction
+            if instruction not in self.info["skills"]:
+                self.info["skills"][instruction] = {
+                    "episode_nums": 0,
+                    "num_of_frames": 0
+                }
+
+            # Increment episode count (this skill appears in this episode)
+            self.info["skills"][instruction]["episode_nums"] += 1
+            # Add frames from this episode
+            self.info["skills"][instruction]["num_of_frames"] += frames
 
     def __repr__(self):
         feature_keys = list(self.features)
