@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response, UploadFile, File
 from fastapi.responses import StreamingResponse, RedirectResponse
 from pydantic import ValidationError
 from pathlib import Path
@@ -503,12 +503,13 @@ async def get_file_stream(path: str, request: Request):
         if not await storage.object_exists(clean_path):
             raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
-        # Get file metadata for content type, size and filename
+        # Get file metadata for content type, size, filename and etag
         try:
             metadata = await storage.get_object_metadata(clean_path)
             content_type = metadata.get("content_type", "application/octet-stream")
             filename = metadata["name"]
             file_size = metadata["size"]
+            etag = metadata.get("etag", "")
         except S3StorageException:
             # Fallback if metadata fails
             content_type, _ = mimetypes.guess_type(path)
@@ -516,6 +517,7 @@ async def get_file_stream(path: str, request: Request):
                 content_type = "application/octet-stream"
             filename = Path(path).name
             file_size = 0  # Will need to handle this case
+            etag = ""
 
         # Check for Range header
         range_header = request.headers.get("range")
@@ -552,19 +554,29 @@ async def get_file_stream(path: str, request: Request):
                                 break
                             yield chunk
 
+                    # Create headers for partial content
+                    partial_headers = {
+                        "Content-Range": f"bytes {start}-{end}/{file_size}",
+                        "Accept-Ranges": "bytes",
+                        "Content-Length": str(content_length),
+                        "Content-Disposition": f"inline; filename={filename}",
+                        "Cache-Control": "no-cache, no-store, must-revalidate",  # Disable caching
+                        "Pragma": "no-cache",
+                        "Expires": "0",
+                        "Access-Control-Allow-Origin": "*",  # Allow CORS for video streaming
+                        "Access-Control-Expose-Headers": "ETag, Content-Length, Content-Range",  # Expose headers for CORS
+                    }
+
+                    # Add ETag if available
+                    if etag:
+                        partial_headers["ETag"] = etag
+
                     # Create streaming response for partial content
                     return StreamingResponse(
                         generate_partial_content(),
                         status_code=206,  # Partial Content
                         media_type=content_type,
-                        headers={
-                            "Content-Range": f"bytes {start}-{end}/{file_size}",
-                            "Accept-Ranges": "bytes",
-                            "Content-Length": str(content_length),
-                            "Content-Disposition": f"inline; filename={filename}",
-                            "Cache-Control": "public, max-age=3600",  # Cache for 1 hour
-                            "Access-Control-Allow-Origin": "*",  # Allow CORS for video streaming
-                        },
+                        headers=partial_headers,
                     )
                 except Exception as e:
                     logger.error(f"Error getting partial content: {str(e)}")
@@ -578,12 +590,19 @@ async def get_file_stream(path: str, request: Request):
             headers = {
                 "Content-Disposition": f"inline; filename={filename}",
                 "Accept-Ranges": "bytes",
-                "Cache-Control": "public, max-age=3600",  # Cache for 1 hour
+                "Cache-Control": "no-cache, no-store, must-revalidate",  # Disable caching
+                "Pragma": "no-cache",
+                "Expires": "0",
                 "Access-Control-Allow-Origin": "*",  # Allow CORS for video streaming
+                "Access-Control-Expose-Headers": "ETag, Content-Length, Accept-Ranges",  # Expose headers for CORS
             }
 
             if file_size > 0:
                 headers["Content-Length"] = str(file_size)
+
+            # Add ETag if available
+            if etag:
+                headers["ETag"] = etag
 
             # Create a streaming response
             return StreamingResponse(
@@ -612,39 +631,55 @@ async def get_file_stream(path: str, request: Request):
 
 
 @files_router.head("/files/{path:path}/stream")
-async def head_file_stream(path: str):
+async def head_file_stream(
+    path: str, branch: str = Query(default="main", description="LakeFS branch")
+):
     """
-    Return file metadata (size, content-type) without downloading the file content.
-    Used by hyparquet and other clients to determine file size before partial downloads.
+    Return file metadata (size, content-type, checksum) without downloading the file content.
+    Used for cache validation via checksums.
     """
     try:
         storage = get_storage()
+        lakefs_storage = get_lakefs_storage()
         clean_path = path.strip("/")
 
         # Check if the object exists
         if not await storage.object_exists(clean_path):
             raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
-        # Get file metadata
+        # Get file metadata with LakeFS checksum support
         try:
-            metadata = await storage.get_object_metadata(clean_path)
+            metadata = await storage.get_object_metadata(
+                clean_path, lakefs_storage, branch
+            )
             content_type = metadata.get("content_type", "application/octet-stream")
             file_size = metadata["size"]
+            etag = metadata.get("etag", "")
+            checksum = metadata.get("checksum", "")
         except S3StorageException:
             # Fallback if metadata fails
             content_type, _ = mimetypes.guess_type(path)
             if content_type is None:
                 content_type = "application/octet-stream"
             file_size = 0
+            etag = ""
+            checksum = ""
 
         headers = {
             "Content-Type": content_type,
             "Accept-Ranges": "bytes",
             "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers": "ETag, Content-Length, Accept-Ranges, X-S3-Checksum",  # Expose headers for CORS
         }
 
         if file_size > 0:
             headers["Content-Length"] = str(file_size)
+
+        if etag:
+            headers["ETag"] = etag
+
+        if checksum:
+            headers["X-S3-Checksum"] = checksum
 
         return Response(headers=headers)
 
@@ -821,4 +856,274 @@ async def list_directory_files(
         logger.error(f"Unexpected error listing directory {path}: {str(e)}")
         raise HTTPException(
             status_code=500, detail=f"Error listing directory: {str(e)}"
+        )
+
+
+@files_router.put("/files/{path:path}/upload")
+async def upload_file(
+    path: str,
+    file: UploadFile = File(...),
+    commit_message: Optional[str] = Query(
+        None, description="Commit message for LakeFS"
+    ),
+    branch: str = Query("main", description="Branch name for LakeFS (default: main)"),
+):
+    """
+    Upload a file to storage, overwriting if it exists.
+
+    The path parameter captures the full file path after 'files/'.
+    For example: PUT /api/v1/files/repo/branch/path/to/file.parquet/upload
+
+    Args:
+        path: Full path including repo/branch/filepath
+        file: File to upload
+        commit_message: Optional commit message for LakeFS
+        branch: Branch name for LakeFS (default: main)
+
+    Returns:
+        Success message with file path and optional commit ID
+    """
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        # Read file content
+        content = await file.read()
+        file_obj = io.BytesIO(content)
+
+        # Determine content type
+        content_type = file.content_type
+        if not content_type:
+            content_type, _ = mimetypes.guess_type(file.filename or path)
+            if not content_type:
+                content_type = "application/octet-stream"
+
+        # Upload to storage
+        await storage.upload_fileobj(file_obj, clean_path, content_type=content_type)
+        logger.info(f"Uploaded file to: {clean_path} ({len(content)} bytes)")
+
+        # Commit to LakeFS if commit message provided
+        commit_id = None
+        if commit_message:
+            try:
+                lakefs = get_lakefs_storage()
+                if lakefs:
+                    # Extract repo name from path: repo/branch/rest/of/path
+                    path_parts = clean_path.split("/", 2)
+                    if len(path_parts) >= 2:
+                        repo_name = path_parts[0]
+                        branch_name = path_parts[1] if len(path_parts) > 1 else branch
+
+                        # Commit changes
+                        commit_id = lakefs.commit_changes(
+                            repo_name=repo_name,
+                            branch_name=branch_name,
+                            message=commit_message,
+                            metadata={
+                                "file_path": clean_path,
+                                "file_size": str(len(content)),
+                                "operation": "file_upload",
+                            },
+                        )
+                        logger.info(f"Committed file upload to LakeFS: {commit_id}")
+            except Exception as e:
+                logger.warning(f"Failed to commit to LakeFS: {str(e)}")
+                # Don't fail the operation if LakeFS commit fails
+
+        return {
+            "success": True,
+            "path": clean_path,
+            "size": len(content),
+            "content_type": content_type,
+            "commit_id": commit_id,
+            "message": f"Successfully uploaded file to {clean_path}",
+        }
+
+    except S3StorageException as e:
+        logger.error(f"S3 storage error uploading file to {path}: {str(e)}")
+        raise HTTPException(status_code=503, detail=f"Storage service error: {str(e)}")
+    except Exception as e:
+        logger.error(f"Unexpected error uploading file to {path}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error uploading file: {str(e)}")
+
+
+@files_router.post("/files/{path:path}/edit-parquet")
+async def edit_parquet_file(
+    path: str,
+    sql_statements: list[str],
+    commit_message: Optional[str] = Query(
+        None, description="Commit message for LakeFS"
+    ),
+    branch: str = Query("main", description="Branch name for LakeFS (default: main)"),
+):
+    """
+    Apply SQL edits to a parquet file on the server side.
+
+    This endpoint:
+    1. Downloads the parquet file from storage
+    2. Applies SQL statements using DuckDB (with disk-based temp storage)
+    3. Uploads the modified parquet file back to storage
+    4. Optionally commits changes to LakeFS
+
+    Args:
+        path: Full path including repo/branch/filepath
+        sql_statements: List of SQL statements to execute (UPDATE, DELETE, etc.)
+        commit_message: Optional commit message for LakeFS
+        branch: Branch name for LakeFS (default: main)
+
+    Returns:
+        Success message with file path, size, and optional commit ID
+    """
+    import duckdb
+    import tempfile
+
+    try:
+        storage = get_storage()
+        clean_path = path.strip("/")
+
+        logger.info(f"Starting server-side parquet edit for: {clean_path}")
+        logger.info(f"SQL statements to apply: {len(sql_statements)}")
+
+        # Check if file exists
+        if not await storage.object_exists(clean_path):
+            raise HTTPException(status_code=404, detail=f"File not found: {path}")
+
+        # Download the parquet file to a temporary location
+        with tempfile.NamedTemporaryFile(suffix=".parquet", delete=False) as temp_input:
+            temp_input_path = temp_input.name
+            logger.info(f"Downloading parquet to temp file: {temp_input_path}")
+
+            # Stream file from storage
+            file_stream = await storage.get_file_stream(clean_path)
+            async for chunk in file_stream.iter_chunks(chunk_size=8192):
+                temp_input.write(chunk)
+
+        # Create a temporary file for the output
+        temp_output = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)
+        temp_output_path = temp_output.name
+        temp_output.close()
+
+        try:
+            # Create a DuckDB connection with disk-based temp directory
+            # This allows handling files larger than RAM
+            con = duckdb.connect()
+
+            # Configure DuckDB for large files
+            con.execute("SET temp_directory='/tmp'")
+            con.execute("SET memory_limit='2GB'")
+            con.execute("SET threads=4")
+
+            logger.info("Loading parquet into DuckDB temp table")
+            # Load the parquet file into a temp table
+            con.execute(f"""
+                CREATE TEMP TABLE temp_modified AS
+                SELECT * FROM read_parquet('{temp_input_path}')
+            """)
+
+            # Execute all SQL statements
+            for idx, sql in enumerate(sql_statements):
+                logger.info(f"Executing SQL statement {idx + 1}/{len(sql_statements)}")
+                # Replace table references
+                modified_sql = sql.replace("FROM dataset", "FROM temp_modified")
+                modified_sql = modified_sql.replace(
+                    "UPDATE dataset", "UPDATE temp_modified"
+                )
+                modified_sql = modified_sql.replace(
+                    "DELETE FROM dataset", "DELETE FROM temp_modified"
+                )
+
+                logger.debug(f"SQL: {modified_sql}")
+                con.execute(modified_sql)
+
+            logger.info(f"Exporting modified data to: {temp_output_path}")
+            # Export the modified table to parquet
+            con.execute(f"""
+                COPY temp_modified TO '{temp_output_path}' (FORMAT PARQUET)
+            """)
+
+            # Close the connection
+            con.close()
+
+            # Read the modified parquet file
+            with open(temp_output_path, "rb") as f:
+                modified_content = f.read()
+
+            logger.info(f"Modified parquet size: {len(modified_content)} bytes")
+
+            # Upload the modified file back to storage
+            file_obj = io.BytesIO(modified_content)
+            await storage.upload_fileobj(
+                file_obj, clean_path, content_type="application/octet-stream"
+            )
+
+            logger.info(f"Uploaded modified parquet to: {clean_path}")
+
+            # Commit to LakeFS if commit message provided
+            commit_id = None
+            if commit_message:
+                try:
+                    lakefs = get_lakefs_storage()
+                    if lakefs:
+                        # Extract repo name from path: repo/branch/rest/of/path
+                        path_parts = clean_path.split("/", 2)
+                        if len(path_parts) >= 2:
+                            repo_name = path_parts[0]
+                            branch_name = (
+                                path_parts[1] if len(path_parts) > 1 else branch
+                            )
+
+                            # Commit changes
+                            commit_id = lakefs.commit_changes(
+                                repo_name=repo_name,
+                                branch_name=branch_name,
+                                message=commit_message,
+                                metadata={
+                                    "file_path": clean_path,
+                                    "file_size": str(len(modified_content)),
+                                    "operation": "parquet_edit",
+                                    "sql_statements_count": str(len(sql_statements)),
+                                },
+                            )
+                            logger.info(
+                                f"Committed parquet edit to LakeFS: {commit_id}"
+                            )
+                except Exception as e:
+                    logger.warning(f"Failed to commit to LakeFS: {str(e)}")
+                    # Don't fail the operation if LakeFS commit fails
+
+            return {
+                "success": True,
+                "path": clean_path,
+                "size": len(modified_content),
+                "commit_id": commit_id,
+                "message": f"Successfully applied {len(sql_statements)} SQL statement(s) to {clean_path}",
+            }
+
+        finally:
+            # Clean up temporary files
+            import os
+
+            try:
+                os.unlink(temp_input_path)
+                logger.debug(f"Cleaned up temp input: {temp_input_path}")
+            except Exception as e:
+                logger.warning(f"Failed to clean up temp input file: {e}")
+
+            try:
+                os.unlink(temp_output_path)
+                logger.debug(f"Cleaned up temp output: {temp_output_path}")
+            except Exception as e:
+                logger.warning(f"Failed to clean up temp output file: {e}")
+
+    except HTTPException:
+        raise
+    except S3StorageException as e:
+        logger.error(f"S3 storage error editing parquet {path}: {str(e)}")
+        raise HTTPException(status_code=503, detail=f"Storage service error: {str(e)}")
+    except Exception as e:
+        logger.error(
+            f"Unexpected error editing parquet {path}: {str(e)}", exc_info=True
+        )
+        raise HTTPException(
+            status_code=500, detail=f"Error editing parquet file: {str(e)}"
         )
