@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-23 14:06:07
+LastEditTime: 2025-10-23 14:23:48
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/gripper_detection.py
 Description: Optimized real-time gripper detection with hardware integration
 """
@@ -30,9 +30,9 @@ class GripperDetectionConfig:
 
     tag_size: float = 16.0
     buffer_size: int = 30
-    max_change_rate: float = 2.0
+    max_change_rate: float = 50.0
     default_gripper_state: float = 0.0
-    interpolation_window: float = 0.1
+    interpolation_window: float = 0.01
     enable_performance_monitoring: bool = False
     debug_mode: bool = False
     confidence_threshold: float = 0.01  # Variance threshold for confidence
