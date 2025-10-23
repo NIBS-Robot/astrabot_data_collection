@@ -22,9 +22,16 @@ interface DatasetHeaderProps {
   onShowOverview?: () => void;
   onShowHistory?: () => void;
   onShowInspection?: () => void;
+  /**
+   * Optional sidebar integration
+   */
+  sidebar?: {
+    isOpen: boolean;
+    onToggle: () => void;
+  };
 }
 
-export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReviewChanges, onShowOverview, onShowHistory, onShowInspection }: DatasetHeaderProps) {
+export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReviewChanges, onShowOverview, onShowHistory, onShowInspection, sidebar }: DatasetHeaderProps) {
   const { isAuthenticated, loading } = useAuth();
   const { isReviewMode, toggleReviewMode } = useReviewMode();
   const router = useRouter();
@@ -50,12 +57,45 @@ export default function DatasetHeader({ datasetPath, modifiedCount = 0, onReview
   const datasetName = datasetPath.split('/').pop();
 
   return (
-    <header className="bg-white border-b border-gray-200">
+    <header className="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-50">
       <div className="max-w-full mx-auto px-4 py-3">
         {/* Single row with all elements */}
         <div className="flex items-center relative">
           {/* Left side controls */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            {/* Sidebar toggle button (integrated into header) */}
+            {sidebar && (
+              <button
+                onClick={sidebar.onToggle}
+                className="p-2 rounded-md hover:bg-gray-100 transition-colors"
+                aria-label="Toggle sidebar"
+                aria-expanded={sidebar.isOpen}
+              >
+                <svg
+                  className="w-5 h-5 text-gray-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  {!sidebar.isOpen ? (
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 6h16M4 12h16M4 18h16"
+                    />
+                  ) : (
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  )}
+                </svg>
+              </button>
+            )}
+
             {/* Dataset navigation */}
             <button
               onClick={goBack}
