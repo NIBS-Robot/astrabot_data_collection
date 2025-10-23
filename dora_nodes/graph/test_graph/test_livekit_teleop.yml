@@ -1,8 +1,8 @@
 nodes:
-  - id: robot_livekit
+  - id: robot_daemon
     custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: /home/house1/robot_daemon930
+      build: cargo build -p robot-daemon -r
+      source: ../../../../../target/release/robot_daemon
       inputs:
         stop: teleop/Fun_JS_right_push_up
         # image/video_images_left_wrist: left_wrist_camera/image
@@ -18,6 +18,9 @@ nodes:
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: Test
         LIVEKIT_IDENTITY: TABLE_XARM
+        # OTEL_EXPORTER_OTLP_COMPRESSION: "gzip"
+        # OTEL_EXPORTER_OTLP_ENDPOINT: "http://uptrace.tail44e147.ts.net:4317"
+        # OTEL_EXPORTER_OTLP_HEADERS: "uptrace-dsn=http://5CBY7P2d3Fue2IOOYnGAQw@uptrace.tail44e147.ts.net?grpc=4317"
 
   # - id: left_wrist_camera
   #   custom:
@@ -68,8 +71,8 @@ nodes:
       inputs:
         tick: dora/timer/millis/50
         stop: teleop/Fun_JS_right_push_up
-        keyboard_event: robot_livekit/data/teleop_keyboard_event
-        teleop_raw_data: robot_livekit/data/teleop_TABLE_XARM
+        keyboard_event: robot_daemon/data/teleop_keyboard_event
+        teleop_raw_data: robot_daemon/data/teleop_TABLE_XARM
       outputs:
         # ===== MODE 1 OUTPUTS =====
         # Actions: pose + quat + gripper = 3 + 4 + 1
