@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-20 16:25:11
-FilePath: /rndcode/projects/robot_data_collection/umi/scripts/gripper_detection.py
+LastEditTime: 2025-10-23 14:06:07
+FilePath: /rndcode/projects/robot_data_collection/umi/utils/gripper_detection.py
 Description: Optimized real-time gripper detection with hardware integration
 """
 
@@ -563,7 +563,16 @@ def detect_gripper_with_quest_umi(
 
 if __name__ == "__main__":
     # Example usage
-    config = GripperDetectionConfig(debug_mode=True)
+    # fast mode
+    config = GripperDetectionConfig(
+        debug_mode=True, max_change_rate=20, interpolation_window=0.01
+    )
+
+    # smooth mode
+    # config = GripperDetectionConfig(
+    #     debug_mode=True,
+    #     )
+
     detector = GripperDetector.from_quest_umi(QuestUmiLeft(), config)
     cap = cv2.VideoCapture(1)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
