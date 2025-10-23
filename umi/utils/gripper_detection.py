@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-23 14:23:48
+LastEditTime: 2025-10-23 14:43:00
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/gripper_detection.py
 Description: Optimized real-time gripper detection with hardware integration
 """

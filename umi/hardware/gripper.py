@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-14 10:00:00
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-10 14:40:30
+LastEditTime: 2025-10-23 14:29:14
 FilePath: /rndcode/projects/robot_data_collection/umi/hardware/gripper.py
 Description:
 """
@@ -19,12 +19,14 @@ class BaseGripper(draccus.ChoiceRegistry):
     gripper_width_min: float  # mm
 
     def get_gripper_width(self, gripper_action: float) -> float:
+        """Get the gripper width from gripper action."""
         return (
             self.gripper_width_min
             + (self.gripper_width_max - self.gripper_width_min) * gripper_action
         )
 
     def get_gripper_action(self, gripper_width: float) -> float:
+        """Get the gripper action from gripper width."""
         return (gripper_width - self.gripper_width_min) / (
             self.gripper_width_max - self.gripper_width_min
         )
