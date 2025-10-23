@@ -1,37 +1,63 @@
-"""Singleton job manager for inspection tasks."""
+"""Backward-compatible job manager that delegates to UnifiedJobManager."""
 
-import asyncio
-from concurrent.futures import ProcessPoolExecutor
-from typing import Dict, Optional, Callable, Any
-from datetime import datetime
-from enum import Enum
-import threading
 import logging
-import multiprocessing
+from typing import Dict, Optional
+from .unified_job_manager import unified_job_manager
+from .unified_job_store import JobStatus
+from .unified_handlers import register_dataset_inspection
 
 logger = logging.getLogger(__name__)
 
 
-class JobStatus(Enum):
-    IDLE = "idle"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
 class JobInfo:
-    """Information about a running or completed job."""
+    """Backward-compatible JobInfo wrapper around UnifiedJobInfo."""
 
     def __init__(self, dataset_path: str, inspection_type: str):
         self.dataset_path = dataset_path
         self.inspection_type = inspection_type
-        self.status = JobStatus.IDLE
-        self.progress = 0.0
-        self.message = ""
-        self.started_at: Optional[datetime] = None
-        self.completed_at: Optional[datetime] = None
-        self.error: Optional[str] = None
-        self.result: Optional[Any] = None
+        self._job_key = unified_job_manager.make_job_key(
+            "dataset", dataset_path, inspection_type
+        )
+        self._unified_job = None
+
+    def _sync_from_unified(self):
+        """Sync state from unified job manager."""
+        self._unified_job = unified_job_manager.get_job_info(self._job_key)
+
+    @property
+    def status(self):
+        self._sync_from_unified()
+        return self._unified_job.status if self._unified_job else JobStatus.IDLE
+
+    @property
+    def progress(self):
+        self._sync_from_unified()
+        return self._unified_job.progress if self._unified_job else 0.0
+
+    @property
+    def message(self):
+        self._sync_from_unified()
+        return self._unified_job.message if self._unified_job else ""
+
+    @property
+    def started_at(self):
+        self._sync_from_unified()
+        return self._unified_job.started_at if self._unified_job else None
+
+    @property
+    def completed_at(self):
+        self._sync_from_unified()
+        return self._unified_job.completed_at if self._unified_job else None
+
+    @property
+    def error(self):
+        self._sync_from_unified()
+        return self._unified_job.error if self._unified_job else None
+
+    @property
+    def result(self):
+        self._sync_from_unified()
+        return self._unified_job.result if self._unified_job else None
 
     @property
     def job_key(self) -> str:
@@ -39,176 +65,122 @@ class JobInfo:
 
     @property
     def elapsed_seconds(self) -> float:
-        if self.started_at:
-            end_time = self.completed_at or datetime.utcnow()
-            return (end_time - self.started_at).total_seconds()
-        return 0.0
+        self._sync_from_unified()
+        return self._unified_job.elapsed_seconds if self._unified_job else 0.0
 
     def to_dict(self) -> dict:
+        self._sync_from_unified()
+        if self._unified_job:
+            base_dict = self._unified_job.to_dict()
+            # Add backward-compatible fields
+            base_dict["dataset_path"] = self.dataset_path
+            base_dict["inspection_type"] = self.inspection_type
+            return base_dict
         return {
             "dataset_path": self.dataset_path,
             "inspection_type": self.inspection_type,
-            "status": self.status.value,
-            "progress": self.progress,
-            "message": self.message,
-            "started_at": self.started_at.isoformat() if self.started_at else None,
-            "completed_at": self.completed_at.isoformat()
-            if self.completed_at
-            else None,
-            "elapsed_seconds": self.elapsed_seconds,
-            "error": self.error,
+            "status": "idle",
+            "progress": 0.0,
+            "message": "",
+            "started_at": None,
+            "completed_at": None,
+            "elapsed_seconds": 0.0,
+            "error": None,
         }
 
 
 class JobManager:
-    """Manages inspection jobs with singleton pattern per dataset-inspection pair."""
+    """
+    Backward-compatible wrapper around UnifiedJobManager for dataset inspections.
+
+    This maintains the old API while delegating to the unified manager.
+    """
 
     _instance = None
-    _lock = threading.Lock()
 
     def __new__(cls):
         if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = super().__new__(cls)
-                    cls._instance._initialized = False
+            cls._instance = super().__new__(cls)
+            cls._instance._initialized = False
         return cls._instance
 
     def __init__(self):
-        if self._initialized:
+        if hasattr(self, "_initialized") and self._initialized:
             return
         self._initialized = True
-        self._jobs: Dict[str, JobInfo] = {}
-        self._job_locks: Dict[str, threading.Lock] = {}
-        self._inspection_handlers: Dict[str, Callable] = {}
-        # Create process pool with limited workers
-        self._process_pool = ProcessPoolExecutor(
-            max_workers=min(2, multiprocessing.cpu_count() - 1)
-        )
+        logger.info("JobManager (backward-compatible wrapper) initialized")
 
-    def register_inspection(self, inspection_type: str, handler: Callable):
-        """Register a handler function for an inspection type."""
-        self._inspection_handlers[inspection_type] = handler
+    def register_inspection(self, inspection_type: str, handler):
+        """
+        Register a handler function for an inspection type.
+
+        This is kept for backward compatibility but the handler parameter is ignored.
+        The actual handlers are managed by UnifiedJobManager.
+
+        Args:
+            inspection_type: Type of inspection
+            handler: Handler function (ignored, for backward compatibility)
+        """
+        # Register with unified manager
+        register_dataset_inspection(inspection_type)
+        logger.info(
+            f"Registered inspection type (via unified manager): {inspection_type}"
+        )
 
     def get_job_info(
         self, dataset_path: str, inspection_type: str
     ) -> Optional[JobInfo]:
         """Get information about a job."""
-        job_key = f"{dataset_path}:{inspection_type}"
-        return self._jobs.get(job_key)
+        job_key = unified_job_manager.make_job_key(
+            "dataset", dataset_path, inspection_type
+        )
+        unified_job = unified_job_manager.get_job_info(job_key)
+
+        if unified_job is None:
+            return None
+
+        # Create backward-compatible JobInfo
+        job_info = JobInfo(dataset_path, inspection_type)
+        return job_info
 
     def start_inspection(
         self, dataset_path: str, inspection_type: str, force: bool = False
     ) -> dict:
         """Start or get status of an inspection job."""
-        job_key = f"{dataset_path}:{inspection_type}"
+        job_key = unified_job_manager.make_job_key(
+            "dataset", dataset_path, inspection_type
+        )
+        job_type = f"dataset:{inspection_type}"
 
-        # Get or create lock for this job
-        if job_key not in self._job_locks:
-            self._job_locks[job_key] = threading.Lock()
-
-        with self._job_locks[job_key]:
-            # Check if job exists and is running
-            if job_key in self._jobs:
-                job = self._jobs[job_key]
-
-                if job.status == JobStatus.RUNNING and not force:
-                    return {
-                        "status": "already_running",
-                        "progress": job.progress,
-                        "message": job.message,
-                        "started_at": job.started_at.isoformat()
-                        if job.started_at
-                        else None,
-                    }
-
-                if job.status == JobStatus.COMPLETED and not force:
-                    return {
-                        "status": "cached",
-                        "completed_at": job.completed_at.isoformat()
-                        if job.completed_at
-                        else None,
-                        "result_available": True,
-                    }
-
-            # Create new job
-            job = JobInfo(dataset_path, inspection_type)
-            job.status = JobStatus.RUNNING
-            job.started_at = datetime.utcnow()
-            job.message = "Starting inspection..."
-            self._jobs[job_key] = job
-
-            # Start background task
-            asyncio.create_task(self._run_inspection(job))
-
-            return {
-                "status": "started",
-                "progress": 0,
-                "message": "Inspection started",
-                "started_at": job.started_at.isoformat(),
-            }
-
-    async def _run_inspection(self, job: JobInfo):
-        """Run inspection in background using a separate process."""
-        import traceback
-        from .compute_wrapper import run_inspection_in_process
-
-        try:
-            # Update status
-            job.progress = 5
-            job.message = "Starting computation in separate process..."
-
-            # Run in process pool
-            future = self._process_pool.submit(
-                run_inspection_in_process, job.inspection_type, job.dataset_path
-            )
-
-            # Poll the future periodically without blocking
-            while not future.done():
-                await asyncio.sleep(0.5)  # Check every 500ms
-                # Could update progress here if we had inter-process communication
-
-            # Get result from process
-            result, metadata = future.result(timeout=300)  # 5 minute timeout
-
-            # Update job with results
-            job.result = result
-            job.status = JobStatus.COMPLETED
-            job.completed_at = datetime.utcnow()
-            job.progress = 100
-            job.message = "Inspection completed"
-
-            # Store metadata for correct episodes_processed reporting
-            if metadata and "episodes_processed" in metadata:
-                if job.result is None:
-                    job.result = {}
-                job.result["_episodes_processed"] = metadata["episodes_processed"]
-
-        except Exception as e:
-            # Get detailed error information
-            error_type = type(e).__name__
-            error_message = str(e)
-            error_traceback = traceback.format_exc()
-
-            logger.error(
-                f"Inspection failed for {job.job_key}: {error_type}: {error_message}\n{error_traceback}"
-            )
-
-            job.status = JobStatus.FAILED
-            job.completed_at = datetime.utcnow()
-
-            # Create detailed error message
-            job.error = f"{error_type}: {error_message}"
-            job.message = f"Failed to compute: {error_message}"
+        return unified_job_manager.start_job(
+            job_key=job_key, job_type=job_type, force=force, dataset_path=dataset_path
+        )
 
     def get_all_jobs(self) -> Dict[str, JobInfo]:
-        """Get all jobs."""
-        return self._jobs.copy()
+        """Get all dataset inspection jobs."""
+        all_unified_jobs = unified_job_manager.get_jobs_by_prefix("dataset:")
+
+        jobs_dict = {}
+        for unified_job in all_unified_jobs:
+            # Parse job key: "dataset:{dataset_path}:{inspection_type}"
+            parts = unified_job.job_key.split(":", 2)
+            if len(parts) >= 3:
+                _, dataset_path, inspection_type = parts
+                job_info = JobInfo(dataset_path, inspection_type)
+                jobs_dict[job_info.job_key] = job_info
+
+        return jobs_dict
 
     def shutdown(self):
         """Shutdown the process pool gracefully."""
-        if hasattr(self, "_process_pool"):
-            self._process_pool.shutdown(wait=True)
+        unified_job_manager.shutdown()
+
+    def __del__(self):
+        """Destructor to ensure cleanup."""
+        try:
+            self.shutdown()
+        except Exception:
+            pass
 
 
 # Global instance

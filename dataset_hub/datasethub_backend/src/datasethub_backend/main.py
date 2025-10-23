@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 import uvicorn
 from .routers import dataset_router, files_router
 from .auth.router import auth_router
-from .database import create_db_and_tables
 from .branches.router import branches_router
 from .repos.router import repos_router
 from .inspection import inspection_router
@@ -17,9 +16,12 @@ from .performance_middleware import PerformanceMiddleware, get_metrics
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    create_db_and_tables()
+    print("[STARTUP] DatasetHub backend starting (database-free, SSO-only)")
     yield
-    # Shutdown - cleanup all storage connections
+    # Shutdown - cleanup all resources
+    print("[SHUTDOWN] Cleaning up resources...")
+
+    # Cleanup storage connections
     from .config import _lakefs_instance, _storage_instance
 
     if _lakefs_instance:
@@ -27,6 +29,13 @@ async def lifespan(app: FastAPI):
 
     if _storage_instance:
         await _storage_instance.close()
+
+    # Shutdown process pools to avoid semaphore leaks
+    from .inspection.job_manager import job_manager
+
+    job_manager.shutdown()
+
+    print("[SHUTDOWN] Cleanup complete")
 
 
 class LakeFSCleanupMiddleware(BaseHTTPMiddleware):
