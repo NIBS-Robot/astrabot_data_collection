@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-09 13:36:16
+LastEditTime: 2025-10-24 11:01:33
 FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_state_node_v2.py
 Description:
 """
@@ -46,9 +46,9 @@ def main():
     # Create gripper detection configuration
     gripper_config = GripperDetectionConfig(
         buffer_size=30,  # Keep more samples for 60Hz (0.5 seconds of data)
-        max_change_rate=2.0,  # Allow faster changes for 60Hz
+        max_change_rate=30.0,  # Allow faster changes for 60Hz
         default_gripper_state=0.0,
-        interpolation_window=0.1,  # Shorter window for faster response at 60Hz
+        interpolation_window=0.01,  # Shorter window for faster response at 60Hz
         enable_performance_monitoring=True,  # Monitor performance at 60Hz
         debug_mode=bool(int(os.getenv("GRIPPER_DEBUG_MODE", 0))),  # Optional debug mode
     )
