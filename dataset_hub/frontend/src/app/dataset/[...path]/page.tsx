@@ -14,12 +14,14 @@ import DatasetOverviewOverlay from '@/components/DatasetOverviewOverlay';
 import HistoryModal from '@/components/HistoryModal';
 import InspectionPanel from '@/components/InspectionPanel';
 import DatasetHeader from '@/components/layout/DatasetHeader';
+import ResponsiveSidebar from '@/components/layout/ResponsiveSidebar';
 import ReviewChangesModal from '@/components/ReviewChangesModal';
 import CustomSelector, { qualityOptions } from '@/components/CustomSelector';
 import UnifiedTimelineControl from '@/components/UnifiedTimelineControl';
 import FilterSortPopup, { FilterOptions, SortType } from '@/components/FilterSortPopup';
 import KeyboardShortcutsBar from '@/components/KeyboardShortcutsBar';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { useResponsiveLayout } from '@/hooks/useResponsiveLayout';
 import { FunnelIcon } from '@heroicons/react/24/outline';
 import {
   InformationCircleIcon,
@@ -35,6 +37,7 @@ export default function DatasetPage() {
   const { isAuthenticated, loading: authLoading, user } = useAuth();
   const { isReviewMode, toggleReviewMode } = useReviewMode();
   const { showToast } = useToast();
+  const { layoutState, toggleSidebar } = useResponsiveLayout();
   const datasetPath = Array.isArray(params.path) ? params.path.join('/') : (params.path || '');
 
   const [dataset, setDataset] = useState<DatasetResponse | null>(null);
@@ -1090,11 +1093,15 @@ export default function DatasetPage() {
         onShowOverview={() => setShowOverview(true)}
         onShowHistory={() => setShowHistory(true)}
         onShowInspection={() => setShowInspection(true)}
+        sidebar={{
+          isOpen: !layoutState.isSidebarCollapsed && !layoutState.isMobileOverlayOpen,
+          onToggle: toggleSidebar
+        }}
       />
 
       {/* Review Mode Indicator */}
       {isReviewMode && (
-        <div className="bg-orange-200 border-b border-orange-300 px-4 py-2">
+        <div className="bg-orange-200 border-b border-orange-300 px-4 py-2 mt-16 fixed top-0 left-0 right-0 z-40">
           <div className="max-w-full mx-auto">
             <div className="flex items-center gap-2 text-orange-900 text-sm">
               <EyeIcon className="w-4 h-4" />
@@ -1105,12 +1112,14 @@ export default function DatasetPage() {
         </div>
       )}
 
-      <div className="max-w-full mx-auto p-2">
+      <div className="max-w-full mx-auto p-2 pt-20">
         <div className="flex gap-3 h-[calc(100vh-140px)]">
-          {/* Side Panel */}
-          <div className={`w-72 ${isReviewMode ? 'bg-orange-50 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-hidden flex flex-col`}>
-            {/* Dataset Metadata */}
-            <div className="p-3 border-b border-gray-200">
+          {/* Side Panel wrapped with ResponsiveSidebar */}
+          <ResponsiveSidebar
+            layoutState={layoutState}
+            onToggle={toggleSidebar}
+          >
+            <div className={`${isReviewMode ? 'bg-orange-50 border-b border-orange-200' : 'bg-white border-b border-gray-200'} p-3`}>
               <div className="flex items-center gap-2 mb-2">
                 <InformationCircleIcon className="w-4 h-4 text-gray-400" />
                 <h2 className="font-medium text-gray-900 text-sm">Dataset Info</h2>
@@ -1261,7 +1270,7 @@ export default function DatasetPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </ResponsiveSidebar>
 
           {/* Main Content */}
           <div className={`flex-1 ${isReviewMode ? 'bg-orange-50 border border-orange-200' : 'bg-white'} rounded-lg shadow-sm overflow-auto flex flex-col`}>

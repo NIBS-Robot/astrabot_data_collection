@@ -3,6 +3,9 @@
 import { useState, useMemo, useCallback, useEffect, useTransition } from 'react';
 import { useParquetData } from '@/hooks/useParquetData';
 import dynamic from 'next/dynamic';
+import DataColumnSelector from '@/components/ui/DataColumnSelector';
+import DimensionSelector from '@/components/ui/DimensionSelector';
+import type { ColumnInfo, ColumnDimensionSelection } from '@/types/charts';
 
 // Dynamically import the time series plot component
 const TimeSeriesPlot = dynamic(() => import('./TimeSeriesPlot'), {
@@ -33,13 +36,17 @@ export default function ParquetDataVisualization({
   onFrameChange: _onFrameChange, // eslint-disable-line @typescript-eslint/no-unused-vars
   datasetInfo
 }: ParquetDataVisualizationProps) {
-  const [viewMode, setViewMode] = useState<'plot' | 'table'>('plot');
+  // R004-R006: Removed viewMode state and table-related state variables
   const [selectedPlotColumns, setSelectedPlotColumns] = useState<string[]>([]);
   const [preprocessMode, setPreprocessMode] = useState<'raw' | 'diff' | 'normalize' | 'detrend'>('raw');
   const [columnsToPlot, setColumnsToPlot] = useState<string[]>([]); // Columns that are actually being plotted
   const [preprocessModeToPlot, setPreprocessModeToPlot] = useState<'raw' | 'diff' | 'normalize' | 'detrend'>('raw');
   const [isPending, startTransition] = useTransition();
   const [isGeneratingPlot, setIsGeneratingPlot] = useState(false);
+
+  // R012: Dimension selection state - default 'all' for each column
+  const [columnDimensions, setColumnDimensions] = useState<ColumnDimensionSelection>({});
+  const [dimensionsToPlot, setDimensionsToPlot] = useState<ColumnDimensionSelection>({});
 
   // Calculate how much data we need based on effective range
   const effectiveEndFrameValue = effectiveEndFrame ?? (effectiveStartFrame + totalFrames - 1);
@@ -90,6 +97,29 @@ export default function ParquetDataVisualization({
     return filtered;
   }, [metadata, datasetInfo]);
 
+  // Convert to ColumnInfo format for DataColumnSelector
+  // R010: Detect dimension count for multi-dimensional columns
+  const columnInfoList = useMemo((): ColumnInfo[] => {
+    return availableFeatureColumns.map(col => {
+      // Check if column has array/vector data to determine dimensionCount
+      let dimensionCount: number | undefined = undefined;
+      if (data.length > 0) {
+        const sampleValue = data[0]?.[col.name];
+        if (Array.isArray(sampleValue) && sampleValue.length > 0) {
+          dimensionCount = sampleValue.length;
+        }
+      }
+
+      return {
+        name: col.name,
+        displayName: col.name,
+        type: col.type === 'int64' || col.type === 'float64' || col.type === 'double' ? 'numeric' : 'other',
+        category: 'Features',
+        dimensionCount, // R010: Add dimension metadata
+      };
+    });
+  }, [availableFeatureColumns, data]);
+
   // No auto-selection - user must explicitly select columns to plot
 
   // Data preprocessing functions
@@ -127,7 +157,7 @@ export default function ParquetDataVisualization({
     }
   }, [preprocessMode]);
 
-  // Handler to generate plot
+  // R012: Handler to generate plot with dimension selection
   const handleGeneratePlot = useCallback(() => {
     if (selectedPlotColumns.length === 0) return;
 
@@ -135,12 +165,13 @@ export default function ParquetDataVisualization({
     startTransition(() => {
       setColumnsToPlot(selectedPlotColumns);
       setPreprocessModeToPlot(preprocessMode);
+      setDimensionsToPlot({ ...columnDimensions }); // Capture current dimension selection
       // Use setTimeout to ensure the state update happens asynchronously
       setTimeout(() => setIsGeneratingPlot(false), 0);
     });
-  }, [selectedPlotColumns, preprocessMode]);
+  }, [selectedPlotColumns, preprocessMode, columnDimensions]);
 
-  // Prepare time-series data and labels for plotting
+  // R012: Prepare time-series data with dimension selection
   const { timeSeriesData, labels } = useMemo(() => {
     if (!data.length || columnsToPlot.length === 0) return { timeSeriesData: [], labels: [] };
 
@@ -152,25 +183,40 @@ export default function ParquetDataVisualization({
       const sampleValue = data[0]?.[columnName];
       const preprocessLabel = preprocessModeToPlot !== 'raw' ? `${preprocessModeToPlot}(${columnName})` : columnName;
 
-      // Determine labels based on data type and preprocessing
+      // R012: Get dimension selection for this column (default to 'all')
+      const selectedDims = dimensionsToPlot[columnName] || 'all';
+
+      // Determine labels based on data type and dimension selection
       if (Array.isArray(sampleValue)) {
-        // For arrays, create multiple series labels
-        for (let i = 0; i < sampleValue.length; i++) {
+        // R012: For arrays, create series labels based on selected dimensions
+        const dimensionsToInclude = selectedDims === 'all'
+          ? Array.from({ length: sampleValue.length }, (_, i) => i)
+          : selectedDims;
+
+        for (const i of dimensionsToInclude) {
           plotLabels.push(`${preprocessLabel}[${i}]`);
         }
       } else {
         plotLabels.push(preprocessLabel);
       }
 
-      // Extract raw numerical data for this column
+      // R012: Extract raw numerical data for this column, filtering by selected dimensions
       const columnRawDataPoints: Array<Array<number>> = [];
+
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         if (columnName && row[columnName] !== undefined) {
           const value = row[columnName];
           if (Array.isArray(value)) {
             const arrayValues = value.map((v) => Number(v)).filter(v => !isNaN(v));
-            columnRawDataPoints.push(arrayValues);
+
+            // R012: Filter dimensions based on selection
+            const dimensionsToInclude = selectedDims === 'all'
+              ? Array.from({ length: arrayValues.length }, (_, i) => i)
+              : selectedDims;
+
+            const filteredValues = dimensionsToInclude.map(dimIdx => arrayValues[dimIdx] || 0);
+            columnRawDataPoints.push(filteredValues);
           } else {
             const numValue = Number(value);
             columnRawDataPoints.push(isNaN(numValue) ? [] : [numValue]);
@@ -206,7 +252,7 @@ export default function ParquetDataVisualization({
     }
 
     return { timeSeriesData: plotData, labels: plotLabels };
-  }, [data, columnsToPlot, preprocessModeToPlot, preprocessData]);
+  }, [data, columnsToPlot, preprocessModeToPlot, preprocessData, dimensionsToPlot]);
 
   // Clear generating state when plot data is ready
   useEffect(() => {
@@ -215,136 +261,133 @@ export default function ParquetDataVisualization({
     }
   }, [isGeneratingPlot, isPending, timeSeriesData.length]);
 
+  // R013: Handler for dimension selection changes
+  const handleDimensionChange = useCallback((column: string, dims: number[] | 'all') => {
+    setColumnDimensions(prev => ({
+      ...prev,
+      [column]: dims,
+    }));
+  }, []);
+
+  // R007-R009, R013: Redesigned plot container with dimension selectors
   const renderPlotColumnSelector = () => {
-    const toggleColumn = (columnName: string) => {
-      setSelectedPlotColumns(prev => {
-        if (prev.includes(columnName)) {
-          // Remove column if already selected
-          return prev.filter(name => name !== columnName);
-        } else {
-          // Add column if not selected
-          return [...prev, columnName];
-        }
-      });
-    };
+    // R013: Get multi-dimensional columns that are selected
+    const multiDimColumns = columnInfoList.filter(col =>
+      selectedPlotColumns.includes(col.name) &&
+      col.dimensionCount &&
+      col.dimensionCount > 1
+    );
 
     return (
       <div className="mb-4">
-        <h4 className="text-sm font-medium text-gray-900 mb-2">
-          Select Columns to Plot {datasetInfo?.info_meta_obj?.features &&
-            `(${selectedPlotColumns.length}/${availableFeatureColumns.length} selected)`}:
-        </h4>
-        <div className="flex flex-wrap gap-2">
-          {availableFeatureColumns.map((column, index) => {
-            const isSelected = selectedPlotColumns.includes(column.name);
-            return (
-              <button
-                key={`${column.name}-${index}`}
-                onClick={() => toggleColumn(column.name)}
-                className={`px-3 py-1 text-xs rounded-full border transition-all ${
-                  isSelected
-                    ? 'bg-green-100 border-green-300 text-green-800 ring-2 ring-green-300'
-                    : 'bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {column.name} ({column.type})
-              </button>
-            );
-          })}
-        </div>
-        {availableFeatureColumns.length === 0 && (
-          <div className="text-sm text-gray-500 italic">
-            No feature columns available for plotting
+        {/* R007: CSS Grid layout - Column Selector (left) | Plot Header + Controls (right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4 items-start">
+          {/* Column Selector - Fixed width on desktop, full width on mobile */}
+          <div className="h-96">
+            <DataColumnSelector
+              availableColumns={columnInfoList}
+              selectedColumns={selectedPlotColumns}
+              onSelectionChange={setSelectedPlotColumns}
+              maxSelection={20}
+            />
           </div>
-        )}
-        <div className="mt-2 flex items-center gap-2">
-          {selectedPlotColumns.length > 0 && (
-            <>
-              <button
-                onClick={handleGeneratePlot}
-                disabled={isGeneratingPlot || isPending}
-                className={`px-4 py-1.5 text-sm font-medium rounded transition-colors ${
-                  isGeneratingPlot || isPending
-                    ? 'bg-blue-300 text-blue-700 cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
-                }`}
-              >
-                {isGeneratingPlot || isPending ? 'Generating...' : 'Plot'}
-              </button>
-              <button
-                onClick={() => setSelectedPlotColumns([])}
-                className="px-2 py-1 text-xs bg-red-50 border border-red-200 text-red-700 rounded hover:bg-red-100"
-              >
-                Clear All
-              </button>
-              <span className="text-xs text-gray-600">
-                Click columns to add/remove, then click Plot
-              </span>
-            </>
-          )}
-          {selectedPlotColumns.length === 0 && columnsToPlot.length === 0 && (
-            <span className="text-xs text-gray-600">
-              Click columns to select them for plotting
-            </span>
-          )}
+
+          {/* R008: Plot Controls Section - Separated from chart area */}
+          <div className="flex flex-col gap-4">
+            <div className="bg-white rounded-lg border border-gray-200 p-4">
+              <h4 className="text-sm font-medium text-gray-900 mb-3">Plot Controls</h4>
+              {/* R009: Responsive button layout with flex-wrap */}
+              <div className="flex flex-wrap gap-2 items-center">
+                <button
+                  onClick={handleGeneratePlot}
+                  disabled={isGeneratingPlot || isPending || selectedPlotColumns.length === 0}
+                  className={`flex-1 min-w-[200px] sm:flex-initial px-4 py-2 text-sm font-medium rounded transition-colors ${
+                    isGeneratingPlot || isPending || selectedPlotColumns.length === 0
+                      ? 'bg-blue-300 text-blue-700 cursor-not-allowed'
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
+                  }`}
+                >
+                  {isGeneratingPlot || isPending ? 'Generating...' : `Plot ${selectedPlotColumns.length} Column${selectedPlotColumns.length !== 1 ? 's' : ''}`}
+                </button>
+                {selectedPlotColumns.length > 0 && (
+                  <span className="text-xs text-gray-600 flex-shrink-0">
+                    {selectedPlotColumns.length} column{selectedPlotColumns.length !== 1 ? 's' : ''} selected
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* R013: Dimension Selectors - Show for multi-dimensional selected columns */}
+            {multiDimColumns.length > 0 && (
+              <div className="bg-white rounded-lg border border-gray-200 p-4">
+                <h4 className="text-sm font-medium text-gray-900 mb-3">Dimension Selection</h4>
+                <p className="text-xs text-gray-500 mb-3">
+                  Select which dimensions to plot for multi-dimensional columns (default: all)
+                </p>
+                <div className="space-y-4">
+                  {multiDimColumns.map(col => (
+                    <DimensionSelector
+                      key={col.name}
+                      column={col.name}
+                      dimensionCount={col.dimensionCount || 1}
+                      selectedDimensions={columnDimensions[col.name] || 'all'}
+                      onDimensionChange={handleDimensionChange}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {availableFeatureColumns.length === 0 && (
+              <div className="text-sm text-gray-500 italic p-4 bg-gray-50 rounded border border-gray-200">
+                No feature columns available for plotting
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
   };
 
+  // R008-R009: Preprocessing controls separated from chart area with responsive layout
   const renderPreprocessingSelector = () => (
     <div className="mb-4">
-      <h4 className="text-sm font-medium text-gray-900 mb-2">Data Preprocessing:</h4>
-      <div className="flex gap-2">
-        {([
-          { mode: 'raw', label: 'Raw', desc: 'Original values' },
-          { mode: 'diff', label: 'Diff', desc: 'First difference (changes)' },
-          { mode: 'normalize', label: 'Normalize', desc: 'Scale to [0,1]' },
-          { mode: 'detrend', label: 'Detrend', desc: 'Remove linear trend' }
-        ] as const).map(({ mode, label, desc }) => (
-          <button
-            key={mode}
-            onClick={() => setPreprocessMode(mode)}
-            title={desc}
-            className={`px-3 py-1 text-xs rounded border ${
-              preprocessMode === mode
-                ? 'bg-blue-100 border-blue-300 text-blue-800'
-                : 'bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="text-xs text-gray-500 mt-1">
-        {preprocessMode === 'raw' && 'Showing original values'}
-        {preprocessMode === 'diff' && 'Showing frame-to-frame changes (great for detecting motion)'}
-        {preprocessMode === 'normalize' && 'Values scaled between 0 and 1 (good for comparing different scales)'}
-        {preprocessMode === 'detrend' && 'Linear trend removed (highlights deviations from trend)'}
+      <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <h4 className="text-sm font-medium text-gray-900 mb-3">Data Preprocessing</h4>
+        {/* R009: Responsive button layout with flex-wrap for mobile stacking */}
+        <div className="flex flex-wrap gap-2">
+          {([
+            { mode: 'raw', label: 'Raw', desc: 'Original values' },
+            { mode: 'diff', label: 'Diff', desc: 'First difference (changes)' },
+            { mode: 'normalize', label: 'Normalize', desc: 'Scale to [0,1]' },
+            { mode: 'detrend', label: 'Detrend', desc: 'Remove linear trend' }
+          ] as const).map(({ mode, label, desc }) => (
+            <button
+              key={mode}
+              onClick={() => setPreprocessMode(mode)}
+              title={desc}
+              className={`px-3 py-2 text-xs rounded border transition-colors ${
+                preprocessMode === mode
+                  ? 'bg-blue-100 border-blue-300 text-blue-800'
+                  : 'bg-gray-100 border-gray-300 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="text-xs text-gray-500 mt-2">
+          {preprocessMode === 'raw' && 'Showing original values'}
+          {preprocessMode === 'diff' && 'Showing frame-to-frame changes (great for detecting motion)'}
+          {preprocessMode === 'normalize' && 'Values scaled between 0 and 1 (good for comparing different scales)'}
+          {preprocessMode === 'detrend' && 'Linear trend removed (highlights deviations from trend)'}
+        </div>
       </div>
     </div>
   );
 
 
-  const renderViewModeSelector = () => (
-    <div className="mb-4">
-      <div className="flex gap-2">
-        {(['plot', 'table'] as const).map(mode => (
-          <button
-            key={mode}
-            onClick={() => setViewMode(mode)}
-            className={`px-3 py-1 text-sm rounded ${
-              viewMode === mode
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
-          >
-            {mode.charAt(0).toUpperCase() + mode.slice(1)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  // R004: Removed renderViewModeSelector - no longer needed
 
   const renderTimePlot = () => {
     // Show loading state
@@ -377,10 +420,11 @@ export default function ParquetDataVisualization({
       ? (preprocessModeToPlot !== 'raw' ? `${preprocessModeToPlot}(${columnsToPlot[0]})` : columnsToPlot[0])
       : `${columnsToPlot.length} columns`;
 
+    // R008: Chart area clearly separated from controls with dedicated container
     return (
-      <div className="border border-gray-300 rounded">
-        <div className="bg-gray-50 px-3 py-2 border-b">
-          <span className="text-sm font-medium">
+      <div className="border border-gray-300 rounded bg-white">
+        <div className="bg-gray-50 px-4 py-3 border-b">
+          <span className="text-sm font-medium text-gray-900">
             Time Series: {plotTitle} vs Frame Number
           </span>
           <span className="text-xs text-gray-500 ml-2">
@@ -398,62 +442,7 @@ export default function ParquetDataVisualization({
     );
   };
 
-  const renderTable = () => {
-    // Show data around current frame (now using filtered data)
-    const contextStart = Math.max(0, currentFrame - 2);
-    const contextEnd = Math.min(data.length, currentFrame + 3);
-    const currentFrameData = data.slice(contextStart, contextEnd);
-
-    if (!currentFrameData.length) {
-      return <div className="text-center text-gray-500 py-4">No data available</div>;
-    }
-
-    const displayColumns = Object.keys(currentFrameData[0]);
-    const absoluteCurrentFrame = effectiveStartFrame + currentFrame;
-
-    return (
-      <div className="overflow-auto max-h-96">
-        <div className="text-xs text-gray-600 mb-2">
-          Showing data around frame {currentFrame} (absolute: {absoluteCurrentFrame}) within range [{effectiveStartFrame}-{effectiveEndFrameValue}]
-        </div>
-        <table className="min-w-full border border-gray-300">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-3 py-2 text-left text-xs font-medium text-gray-900 border-b">Abs Frame</th>
-              <th className="px-3 py-2 text-left text-xs font-medium text-gray-900 border-b">Rel Frame</th>
-              {displayColumns.map(column => (
-                <th key={column} className="px-3 py-2 text-left text-xs font-medium text-gray-900 border-b">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {currentFrameData.map((row: DataRow, idx) => {
-              const relativeFrameNumber = contextStart + idx; // Frame index in filtered data
-              const absoluteFrameNumber = effectiveStartFrame + relativeFrameNumber; // Absolute frame in original data
-              const isCurrentFrame = relativeFrameNumber === currentFrame;
-              return (
-                <tr key={relativeFrameNumber} className={isCurrentFrame ? 'bg-yellow-50' : (idx % 2 === 0 ? 'bg-white' : 'bg-gray-50')}>
-                  <td className="px-3 py-2 text-xs font-medium text-gray-900 border-b">
-                    {absoluteFrameNumber} {isCurrentFrame && '← Current'}
-                  </td>
-                  <td className="px-3 py-2 text-xs font-medium text-gray-500 border-b">
-                    {relativeFrameNumber}
-                  </td>
-                  {displayColumns.map(column => (
-                    <td key={column} className="px-3 py-2 text-xs text-gray-900 border-b">
-                      {typeof row[column] === 'object' ? JSON.stringify(row[column]) : String(row[column] ?? '')}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    );
-  };
+  // R005: Removed renderTable function - table view no longer supported
 
 
   if (loading) {
@@ -516,17 +505,13 @@ export default function ParquetDataVisualization({
       </div>
 
       {/* Plot Column Selector */}
-      {viewMode === 'plot' && renderPlotColumnSelector()}
+      {renderPlotColumnSelector()}
 
       {/* Preprocessing Selector */}
-      {viewMode === 'plot' && renderPreprocessingSelector()}
+      {renderPreprocessingSelector()}
 
-      {/* View Mode Selector */}
-      {renderViewModeSelector()}
-
-      {/* Data Visualization */}
-      {viewMode === 'table' && renderTable()}
-      {viewMode === 'plot' && renderTimePlot()}
+      {/* Data Visualization - R004-R006: Only plot view remains */}
+      {renderTimePlot()}
     </div>
   );
 }

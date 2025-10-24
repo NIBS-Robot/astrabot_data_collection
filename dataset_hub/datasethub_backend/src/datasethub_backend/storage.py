@@ -398,7 +398,21 @@ class S3Storage:
             s3_bucket = repo
             s3_key = f"{lakefs_branch}/{object_path}"
 
-            async with await self._get_client() as client:
+            # Use a client with no retries for checksum - fail fast on errors
+            from botocore.config import Config
+
+            no_retry_config = Config(
+                max_pool_connections=50,
+                retries={"max_attempts": 1, "mode": "standard"},  # No retries
+                connect_timeout=5,
+                read_timeout=10,  # Shorter timeout for checksum operations
+            )
+            client_config_no_retry = {
+                **self.client_config,
+                "config": no_retry_config,
+            }
+
+            async with self.session.client("s3", **client_config_no_retry) as client:
                 # Request checksum information
                 response = await client.get_object_attributes(
                     Bucket=s3_bucket, Key=s3_key, ObjectAttributes=["Checksum"]
