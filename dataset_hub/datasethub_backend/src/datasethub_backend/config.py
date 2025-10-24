@@ -5,6 +5,7 @@ import hvac
 import redis
 from .storage import S3Storage, S3StorageException
 from .lakefs_storage import LakeFSStorage
+from .tracing.config import UptraceConfig
 from pathlib import Path
 
 
@@ -15,6 +16,7 @@ class Config(BaseSettings):
         env_file=f"{Path(__file__).parent.parent.parent}/.env",
         env_file_encoding="utf-8",
         case_sensitive=True,
+        extra="ignore",  # Allow Uptrace and other extra environment variables
     )
 
     # Vault Configuration
@@ -192,6 +194,8 @@ class Config(BaseSettings):
                 "redis_password": secret_data.get("redis_password"),
                 # JWT Secret Key
                 "jwt_secret_key": secret_data.get("jwt_secret_key"),
+                # Uptrace credentials
+                "uptrace_dsn": secret_data.get("UPTRACE_DSN"),
             }
 
         except Exception as e:
@@ -304,12 +308,24 @@ class Config(BaseSettings):
             return vault_creds.get("jwt_secret_key")
         return None
 
+    def get_uptrace_credentials(self) -> dict[str, Optional[str]]:
+        """Get Uptrace credentials from Vault"""
+        vault_creds = self._fetch_credentials_from_vault()
+        if vault_creds:
+            return {
+                "uptrace_dsn": vault_creds.get("uptrace_dsn"),
+            }
+        return {
+            "uptrace_dsn": None,
+        }
+
 
 # Global instances - initialized when first accessed
 _config_instance: Optional[Config] = None
 _storage_instance: Optional[S3Storage] = None
 _lakefs_instance: Optional[LakeFSStorage] = None
 _redis_instance: Optional[redis.Redis] = None
+_uptrace_config_instance: Optional[UptraceConfig] = None
 
 
 def get_config() -> Config:
@@ -373,10 +389,38 @@ def get_redis_client() -> redis.Redis:
     return _redis_instance
 
 
+def get_uptrace_config() -> UptraceConfig:
+    """
+    Get the global UptraceConfig instance, creating it if necessary.
+
+    This function provides a singleton pattern for the tracing configuration instance.
+    The Uptrace DSN is fetched from Vault for security.
+    """
+    global _uptrace_config_instance
+
+    if _uptrace_config_instance is None:
+        # Get main config to fetch DSN from Vault
+        config = get_config()
+        uptrace_creds = config.get_uptrace_credentials()
+
+        # Create UptraceConfig with DSN from Vault
+        _uptrace_config_instance = UptraceConfig(
+            uptrace_dsn=uptrace_creds.get("uptrace_dsn")
+        )
+
+    return _uptrace_config_instance
+
+
 def reset_storage():
     """Reset the global storage instances - useful for testing"""
-    global _storage_instance, _config_instance, _lakefs_instance, _redis_instance
+    global \
+        _storage_instance, \
+        _config_instance, \
+        _lakefs_instance, \
+        _redis_instance, \
+        _uptrace_config_instance
     _storage_instance = None
     _config_instance = None
     _lakefs_instance = None
     _redis_instance = None
+    _uptrace_config_instance = None

@@ -12,6 +12,15 @@ A FastAPI backend service for data labeling operations that provides RESTful API
 - **Vault Integration**: Secure credential management using HashiCorp Vault
 - **Auto Documentation**: Built-in Swagger UI and ReDoc API documentation
 - **CORS Support**: Configured for frontend integration
+- **Distributed Tracing**: OpenTelemetry integration with Uptrace for real-time monitoring and performance analysis
+- **Centralized Logging**: Application logs exported to Uptrace for unified observability
+
+## Prerequisites
+
+- **Tailscale**: Required for development environment to access shared Uptrace server
+  - Install: `curl -fsSL https://tailscale.com/install.sh | sh`
+  - Authenticate: `sudo tailscale up`
+  - Verify connectivity: `ping uptrace.tail44e147.ts.net`
 
 ## API Endpoints
 
@@ -115,6 +124,17 @@ Your Vault secret must contain:
   "sso_client_secret": "your-authentik-client-secret"
 }
 ```
+
+#### Uptrace Credentials (at kv/DatasetHub)
+
+Your Vault secret must contain:
+```json
+{
+  "UPTRACE_DSN": "http://token@uptrace.tail44e147.ts.net?grpc=4317"
+}
+```
+
+**Note**: The Uptrace DSN contains authentication tokens and is stored in Vault for security rather than in environment variables.
 
 ### Configuration Parameters
 

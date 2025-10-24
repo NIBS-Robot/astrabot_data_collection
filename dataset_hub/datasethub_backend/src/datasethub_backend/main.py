@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
 import uvicorn
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from .routers import dataset_router, files_router
 from .auth.router import auth_router
 from .branches.router import branches_router
@@ -11,15 +12,33 @@ from .repos.router import repos_router
 from .inspection import inspection_router
 from .repo_inspection import repo_inspection_router
 from .performance_middleware import PerformanceMiddleware, get_metrics
+from .tracing.error_handler import global_exception_handler
+from .tracing.middleware import HTTPErrorTracingMiddleware
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
     print("[STARTUP] DatasetHub backend starting (database-free, SSO-only)")
+
+    # Initialize tracing
+    from .config import get_uptrace_config
+    from .tracing.instrumentation import setup_trace_provider
+    from .tracing.logging import setup_logging_export
+
+    uptrace_config = get_uptrace_config()
+    trace_provider = setup_trace_provider(uptrace_config)
+    logger_provider = setup_logging_export(uptrace_config)
+
     yield
     # Shutdown - cleanup all resources
     print("[SHUTDOWN] Cleaning up resources...")
+
+    # Shutdown tracing
+    if trace_provider:
+        trace_provider.shutdown()
+    if logger_provider:
+        logger_provider.shutdown()
 
     # Cleanup storage connections
     from .config import _lakefs_instance, _storage_instance
@@ -63,6 +82,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Instrument FastAPI with OpenTelemetry
+FastAPIInstrumentor.instrument_app(app)
+
+# Add global exception handler for tracing
+app.add_exception_handler(Exception, global_exception_handler)
+
 # Add CORS middleware for frontend integration
 app.add_middleware(
     CORSMiddleware,
@@ -74,6 +99,9 @@ app.add_middleware(
 
 # Add LakeFS cleanup middleware (before performance middleware to ensure cleanup happens)
 app.add_middleware(LakeFSCleanupMiddleware)
+
+# Add HTTP error tracing middleware
+app.add_middleware(HTTPErrorTracingMiddleware)
 
 # Add performance monitoring middleware
 app.add_middleware(PerformanceMiddleware)
@@ -96,8 +124,21 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy", "message": "Data Label Backend is running"}
+    """Health check endpoint with tracing status."""
+    from .config import get_uptrace_config
+
+    uptrace_config = get_uptrace_config()
+
+    return {
+        "status": "healthy",
+        "message": "Data Label Backend is running",
+        "tracing": {
+            "enabled": uptrace_config.is_tracing_available(),
+            "service_name": uptrace_config.uptrace_service_name,
+            "environment": uptrace_config.uptrace_deployment_environment.value,
+            "sample_rate": uptrace_config.uptrace_trace_sample_rate,
+        },
+    }
 
 
 @app.get("/performance")
