@@ -8,19 +8,21 @@ Description:
 ChangeLog:
 """
 
-from typing import Dict
 import numpy as np
 from enum import Enum
+from typing import Dict
 from loguru import logger
 from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
-    DATASET_DTYPE_MAPPING,
-    FEATURE_DTYPE_MAPPING,
 )
 from robot_common.data_types import (
-    FeatureType,
     ActionType,
+    FeatureType,
+)
+from robot_common.dataset.dataset_utils.typing import (
+    DATASET_DTYPE_MAPPING,
+    FEATURE_DTYPE_MAPPING,
 )
 from robot_common.data_structs import PolicyFeatureMeta
 # from opentelemetry import metrics

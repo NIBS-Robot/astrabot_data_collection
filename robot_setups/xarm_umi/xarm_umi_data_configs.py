@@ -17,7 +17,7 @@ from robot_common.constants import (
     OBS_STATE_POSE,
     OBS_STATE_GRIPPER,
 )
-from robot_common.data_transform_fn import (
+from robot_common.data_transform.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     DictMatchedTransform,

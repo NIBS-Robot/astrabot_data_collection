@@ -9,7 +9,7 @@ Description: EVT data transform configs.
 '''
 from robot_common.data_types import PoseControlRepr, RotationRepr
 from dataclasses import dataclass, field
-from robot_common.data_transform_fn import (
+from robot_common.data_transform.data_transform_fn import (
     DataTransform,
     DictSharedTransform,
     ActionConversionTransform,
