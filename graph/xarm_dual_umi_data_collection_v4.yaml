@@ -42,7 +42,7 @@ nodes:
         # 'topic_name' is the livekit topic determined by user
         # - image/teleop_usbcam_left
         # - image/teleop_usbcam_right
-        - data/teleop_UMI
+        - data/teleop_byte_UMI
         - _response_out
         - _request_out
       envs:
@@ -60,7 +60,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: teleop/Fun_Button_Y
-        teleop_raw_data: robot-daemon/data/teleop_UMI
+        teleop_raw_data: robot-daemon/data/teleop_byte_UMI
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -118,7 +118,7 @@ nodes:
 # ================Action processor===============
   - id: umi_left_action_processor
     custom:
-      source: ../../robot_data_collection/node/umi/umi_action_node_v2.py
+      source: ../../robot_data_collection/node/umi/umi_state_node_v2.py
       inputs:
         action: teleop/Action_L # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_left_wrist_camera: left_wrist_camera/image
@@ -126,8 +126,7 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_Button_Y
       outputs:
-        - umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - robot_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_left
@@ -135,7 +134,7 @@ nodes:
 
   - id: umi_right_action_processor
     custom:
-      source: ../../robot_data_collection/node/umi/umi_action_node_v2.py
+      source: ../../robot_data_collection/node/umi/umi_state_node_v2.py
       inputs:
         action: teleop/Action_R # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_right_wrist_camera: right_wrist_camera/image
@@ -143,8 +142,7 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_Button_Y
       outputs:
-        - umi_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - robot_action # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - robot_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_right
@@ -158,8 +156,8 @@ nodes:
         tick: dora/timer/millis/33
         observation_images_left_wrist_camera: left_wrist_camera/image
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_left: umi_left_action_processor/robot_action
-        action_right: umi_right_action_processor/robot_action
+        action_left: umi_left_action_processor/robot_state
+        action_right: umi_right_action_processor/robot_state
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
@@ -204,7 +202,7 @@ nodes:
         FPS: 30
         # Vault configuration for LakeFS credentials
         VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
-        LIVE_UPLOAD: 0
+        LIVE_UPLOAD: 1
 
 # ================Keyboard Node===============
   # - id: keyboard
