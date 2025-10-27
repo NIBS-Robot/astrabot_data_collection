@@ -16,5 +16,5 @@ metadata:
     - kitchen
 robot_type: xarm_umi
 skill_description: pick the coffee capsule from the table and place it in the coffee machine
-skill_id: xarm_umi.xarm_umi_coffee_machine_48479321
+skill_id: xarm_umi.coffee_machine_48479321
 terminal_conditions_set: (<coffee capsule> is in <coffee machine >)
