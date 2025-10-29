@@ -213,7 +213,7 @@ endpoint = {endpoint}
             sanitized = "b_" + sanitized[1:]
         return sanitized or "default_branch"
 
-    def sync_asset_directory(
+    def sync_directory(
         self,
         remote_path: str,
         local_path: Path,
@@ -301,6 +301,73 @@ endpoint = {endpoint}
             logger.error(f"Failed to list prefixes under '{prefix}': {e}")
             return []
 
+    def upload_directory(
+        self,
+        local_path: str,
+        remote_path: str,
+        commit_message: str = None,
+        *,
+        repository: str | None = None,
+        branch: str | None = None,
+        show_progress: bool = True,
+        verbose: bool = False,
+    ) -> None:
+        """Uploads a directory to lakeFS.
+
+        Args:
+            local_path (str): The local path to the directory.
+            remote_path (str): The remote path in lakefs (either full lakefs:// URI or relative path).
+            commit_message (str): Optional commit message (not used in this implementation).
+            repository: LakeFS repository name (if not included in remote_path).
+            branch: LakeFS branch name (if not included in remote_path).
+            show_progress: Whether to show progress bar (default: True).
+            verbose: Whether to show verbose output (default: False).
+        """
+        local_path_obj = Path(local_path)
+        if not local_path_obj.exists() or not local_path_obj.is_dir():
+            raise FileNotFoundError(f"Local directory does not exist: {local_path}")
+
+        # Build the LakeFS path
+        if self.is_lakefs_path(remote_path):
+            lakefs_path = remote_path
+        elif repository is not None and branch is not None:
+            lakefs_path = f"lakefs://{repository}/{branch}/{remote_path.strip('/')}"
+        else:
+            raise ValueError(
+                "Either provide full lakefs_path or both repository and branch."
+            )
+
+        # Convert to S3 path for rclone
+        s3_path = self._lakefs_path_to_s3(lakefs_path)
+
+        logger.info(f"Uploading from {local_path} to {lakefs_path} using rclone...")
+
+        # Get rclone config path
+        config_path = self._get_rclone_config()
+
+        # Build rclone sync command flags
+        flags = [
+            f"--config={config_path}",
+        ]
+
+        if verbose:
+            flags.extend(["-v", "-v"])  # Double verbose for detailed output
+
+        try:
+            # Use rclone sync: src_path (local) -> dest_path (remote)
+            rclone.sync(
+                src_path=str(local_path_obj),
+                dest_path=s3_path,
+                show_progress=show_progress,
+                args=flags,
+            )
+
+            logger.info(f"✓ Upload complete: {local_path} -> {lakefs_path}")
+
+        except Exception as e:
+            logger.error(f"Error uploading to LakeFS: {e}")
+            raise
+
 
 @dataclass
 class DatasetManagerCfg:
@@ -348,7 +415,7 @@ class DatasetManager:
             lakefs_url: str = (
                 self.cfg.dataset_root.rstrip("/") + "/" + dataset_path.lstrip("/")
             )
-            LakeFSDatasetManager().sync_asset_directory(
+            LakeFSDatasetManager().sync_directory(
                 remote_path=lakefs_url,
                 local_path=ret_path,
                 show_progress=True,
@@ -389,3 +456,56 @@ class DatasetManager:
         full_path = self._prepare_dataset(dataset_path)
 
         return full_path
+
+    def upload_dataset(
+        self,
+        local_path: str,
+        remote_path: str = None,
+        show_progress: bool = True,
+        verbose: bool = False,
+    ) -> str:
+        """Uploads a dataset to lakeFS.
+
+        Args:
+            local_path (str): The local path to the dataset directory (can be absolute or relative to local_asset_root).
+            remote_path (str): The remote path in lakeFS (relative to dataset_root). If None, uses the same name as local_path.
+            show_progress (bool): Whether to show upload progress bar.
+            verbose (bool): Whether to show verbose output.
+
+        Returns:
+            str: The full lakeFS path where the dataset was uploaded.
+        """
+        # Resolve local path
+        local_path_obj = Path(local_path)
+        if not local_path_obj.is_absolute():
+            # Relative to local_asset_root
+            local_path_obj = self.local_asset_root / local_path
+
+        local_path_obj = local_path_obj.expanduser().resolve()
+
+        if not local_path_obj.exists() or not local_path_obj.is_dir():
+            raise FileNotFoundError(f"Local directory does not exist: {local_path_obj}")
+
+        # Determine remote path
+        if remote_path is None:
+            remote_path = local_path_obj.name
+
+        # Build full lakeFS path
+        if not self.is_remote:
+            raise ValueError(
+                "Cannot upload dataset: dataset_root is not a lakeFS path. "
+                f"Current dataset_root: {self.cfg.dataset_root}"
+            )
+
+        lakefs_url = self.cfg.dataset_root.rstrip("/") + "/" + remote_path.lstrip("/")
+
+        # Upload the dataset to lakeFS
+        LakeFSDatasetManager().upload_directory(
+            local_path=str(local_path_obj),
+            remote_path=lakefs_url,
+            show_progress=show_progress,
+            verbose=verbose,
+        )
+
+        logger.info(f"✓ Dataset uploaded successfully to {lakefs_url}")
+        return lakefs_url
