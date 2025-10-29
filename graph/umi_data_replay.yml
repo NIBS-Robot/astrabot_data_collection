@@ -1,0 +1,73 @@
+# @Author: Junhao Tu junhao.tu@astrabot.com
+# @Date: 2025-10-29 16:00:00
+# @LastEditors: Junhao Tu junhao.tu@astrabot.com
+# @LastEditTime: 2025-10-29 16:00:00
+# @FilePath: /rndcode/projects/robot_data_collection/graph/umi_data_replay.yml
+# @Description:
+
+nodes:
+  # ================Dataset Downloader===============
+  - id: dataset_downloader
+    custom:
+      source: ../../dora_node/dataset/dataset_downloader_node.py
+      inputs:
+        stop: keyboard/esc
+      outputs:
+        - local_dataset_path
+      envs:
+        LAKEFS_DATASET_PATH: lakefs://xarm_umi/xarm_umi:coffee_machine/visual_only
+
+  # ================Data Replayer===============
+  - id: data_replayer
+    custom:
+      source: ../../dora_node/replay/replay_umi_data_node.py
+      inputs:
+        dataset_path: dataset_downloader/local_dataset_path
+        tick: dora/timer/millis/5
+        stop: keyboard/esc
+        pause: keyboard/space
+        resume: keyboard/backspace
+        reset: keyboard/ctrl_l
+        next_episode: keyboard/shift_l     # press shift_l to select the next episode, press shift_r to select the previous episode
+        previous_episode: keyboard/shift_r # press shift_r to select the previous episode
+        select_episode: keyboard/shift_r   # press shift_r to select the episode, a text editor will appear to select the episode
+      outputs:
+      # Actions: pose + quat + gripper =  3 + 4 + 1
+        - action_dict
+      envs:
+        INTERPOLATION_NUM: 25
+
+  # ================Robot Replay Control Node===============
+  - id: robot_replay_control
+    custom:
+      source: ../../robot/xarm/nodes/xarm_replay_control_node.py
+      inputs:
+        action: data_replayer/action_dict
+        state_tick: dora/timer/millis/20 # Publish state at 50Hz.
+        pause: keyboard/space
+        resume: keyboard/backspace
+        reset: keyboard/ctrl_l
+        stop: keyboard/esc
+      outputs:
+        - joint_angle
+        - ee_pose
+        - gripper_position
+        - action
+      envs:
+        XARM_IP_LEFT: 192.168.10.238
+        XARM_IP_RIGHT: 192.168.10.239
+        TELEOP_MODE: 0
+
+  # ================Keyboard Node===============
+  - id: keyboard
+    custom:
+      source: ../../dora_node/keyboard/keyboard_node.py
+      inputs:
+        tick: dora/timer/millis/5
+      outputs:
+        - space
+        - backspace
+        - ctrl_l
+        - esc
+        - shift_l
+        - shift_r
