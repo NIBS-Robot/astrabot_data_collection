@@ -10,6 +10,7 @@ Description:
 
 import cv2
 import decord
+import gc
 import importlib
 import io
 import json
@@ -363,10 +364,6 @@ def decode_video_frames_torchvision(
 
             #print(f"Loaded {len(loaded_frames)} frames from HuggingFace video (processed {frame_count} total frames)")
 
-            # Close container and file handle
-            container.close()
-            if file_handle:
-                file_handle.close()
         else:
             # Use torchvision VideoReader for local paths
             # access closest key frame of the first requested frame
@@ -383,16 +380,41 @@ def decode_video_frames_torchvision(
                 if current_ts >= last_ts:
                     break
 
-            if backend == "pyav":
-                reader.container.close()
-            reader = None
-
     except Exception as e:
         print(f"Error loading video frames for {video_path_str}: {e}")
         print(
             "Please delete the video file and re-run the dataset.consolidate() function."
         )
         raise e
+    finally:
+        # Always cleanup resources, even if an exception occurred
+        if is_huggingface and backend == "pyav":
+            if container is not None:
+                try:
+                    # Explicitly close all streams to release codec contexts
+                    for stream in container.streams:
+                        try:
+                            stream.codec_context.close()
+                        except:
+                            pass
+                    container.close()
+                except:
+                    pass
+            if file_handle is not None:
+                try:
+                    file_handle.close()
+                except:
+                    pass
+        else:
+            if backend == "pyav" and reader is not None:
+                try:
+                    reader.container.close()
+                except:
+                    pass
+            reader = None
+
+        # Force garbage collection to free C-level PyAV buffers immediately
+        gc.collect()
 
     query_ts = torch.tensor(timestamps)
     loaded_ts = torch.tensor(loaded_ts)
