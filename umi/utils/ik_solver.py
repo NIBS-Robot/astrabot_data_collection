@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-29 19:43:23
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-29 20:48:03
+LastEditTime: 2025-10-30 17:17:19
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/ik_solver.py
 Description: IK class for generic arm
 """

@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-29 20:41:50
+LastEditTime: 2025-10-30 18:03:19
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor.py
 Description: Data processor with dataclass-based configuration for optional post-processing
 """
@@ -16,9 +16,10 @@ from pathlib import Path
 
 from robot_common.constants import (
     ACTION_PREFIX,
-    RIGHT_SUFFIX,
+    # RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
 )
+from robot_data_collection.umi.utils.ik_solver import IKSolver
 from robot_common.utils.transform_util import Transform, Rotation
 from robot_data_collection.umi.utils.data_processor_cfg import DataProcessorCfg
 
@@ -31,6 +32,7 @@ class DataProcessor:
         self.if_data_was_processed = False
         self.parquet_files = []
         self.info_file = None
+        self.detected_arms = []  # Will store "left", "right", or both
 
     def load_data(self, data_path: str):
         """Load data from the specified path and validate processing status"""
@@ -40,7 +42,56 @@ class DataProcessor:
         self.parquet_files = sorted(list(data_path.rglob("*.parquet")))
         logging.info(f"Found {len(self.parquet_files)} parquet files")
         logging.info(f"File names: {[f.name for f in self.parquet_files]}")
+
+        # Auto-detect available action columns
+        self._detect_action_columns()
+
         return self.parquet_files
+
+    def _detect_action_columns(self):
+        """Detect which action columns (action_left, action_right) exist in the data"""
+        if not self.parquet_files:
+            logging.warning("No parquet files to detect action columns from")
+            return
+
+        # Check the first parquet file to see what columns exist
+        sample_df = pd.read_parquet(self.parquet_files[0])
+
+        detected = []
+        if "action_left" in sample_df.columns:
+            detected.append("left")
+        if "action_right" in sample_df.columns:
+            detected.append("right")
+
+        self.detected_arms = detected
+        logging.info(
+            f"Detected action columns: {['action_' + arm for arm in detected]}"
+        )
+
+        if not detected:
+            logging.warning("No action_left or action_right columns found in data")
+
+    def _get_arms_to_process(self, config_arms: str) -> list:
+        """
+        Determine which arms to process based on config and detected arms.
+
+        Args:
+            config_arms: Configuration value ("left", "right", "both", or "auto")
+
+        Returns:
+            List of arms to process (e.g., ["left", "right"])
+        """
+        if config_arms == "auto":
+            return self.detected_arms
+        elif config_arms == "both":
+            return [arm for arm in ["left", "right"] if arm in self.detected_arms]
+        elif config_arms in self.detected_arms:
+            return [config_arms]
+        else:
+            logging.warning(
+                f"Requested arm '{config_arms}' not found in data. Detected: {self.detected_arms}"
+            )
+            return []
 
     def _validate_if_data_was_processed(self):
         """Validate if data was already processed"""
@@ -61,30 +112,42 @@ class DataProcessor:
         """Main processing method that applies all enabled post-processing steps"""
         self.load_data(data_path)
 
-        # Apply absolute action_right transformation if enabled
-        if self.cfg.action_right_offset.enabled:
-            self.apply_offset_to_all_action_right()
+        # Apply action offset transformation if enabled (supports multiple arms)
+        if self.cfg.action_offset.enabled:
+            arms_to_process = self._get_arms_to_process(self.cfg.action_offset.arms)
+            for arm in arms_to_process:
+                self.apply_offset_to_action(arm)
 
-        # Apply action_right processing if enabled
-        if self.cfg.action_right_relative_processing.enabled:
-            self.process_rel_action_right(
-                width_idx=self.cfg.action_right_relative_processing.width_idx,
-                out_column1=self.cfg.action_right_relative_processing.out_column1,
-                out_column2=self.cfg.action_right_relative_processing.out_column2,
-                forward_frames=self.cfg.action_right_relative_processing.forward_frames,
-                separate_gripper=self.cfg.action_right_relative_processing.separate_gripper,
-                gripper_column1=self.cfg.action_right_relative_processing.gripper_column1,
+        # Apply action relative processing if enabled (supports multiple arms)
+        if self.cfg.action_relative_processing.enabled:
+            arms_to_process = self._get_arms_to_process(
+                self.cfg.action_relative_processing.arms
             )
+            for arm in arms_to_process:
+                self.process_rel_action(
+                    arm=arm,
+                    width_idx=self.cfg.action_relative_processing.width_idx,
+                    out_column1_template=self.cfg.action_relative_processing.out_column1_template,
+                    out_column2_template=self.cfg.action_relative_processing.out_column2_template,
+                    forward_frames=self.cfg.action_relative_processing.forward_frames,
+                    separate_gripper=self.cfg.action_relative_processing.separate_gripper,
+                    gripper_column1_template=self.cfg.action_relative_processing.gripper_column1_template,
+                )
 
-        # Apply action_right absolute processing if enabled
-        if self.cfg.action_right_absolute_processing.enabled:
-            self.process_abs_action_right(
-                width_idx=self.cfg.action_right_absolute_processing.width_idx,
-                out_column=self.cfg.action_right_absolute_processing.out_column,
-                forward_frames=self.cfg.action_right_absolute_processing.forward_frames,
-                separate_gripper=self.cfg.action_right_absolute_processing.separate_gripper,
-                gripper_column=self.cfg.action_right_absolute_processing.gripper_column,
+        # Apply action absolute processing if enabled (supports multiple arms)
+        if self.cfg.action_absolute_processing.enabled:
+            arms_to_process = self._get_arms_to_process(
+                self.cfg.action_absolute_processing.arms
             )
+            for arm in arms_to_process:
+                self.process_abs_action(
+                    arm=arm,
+                    width_idx=self.cfg.action_absolute_processing.width_idx,
+                    out_column_template=self.cfg.action_absolute_processing.out_column_template,
+                    forward_frames=self.cfg.action_absolute_processing.forward_frames,
+                    separate_gripper=self.cfg.action_absolute_processing.separate_gripper,
+                    gripper_column_template=self.cfg.action_absolute_processing.gripper_column_template,
+                )
 
         # Apply gripper normalization if enabled
         if self.cfg.gripper_normalization.enabled:
@@ -95,6 +158,13 @@ class DataProcessor:
                 gripper_state_range=self.cfg.gripper_normalization.gripper_state_range,
                 gripper_action_range=self.cfg.gripper_normalization.gripper_action_range,
                 gripper_action_threshold=self.cfg.gripper_normalization.gripper_action_threshold,
+            )
+
+        # Apply ik reachability if enabled
+        if self.cfg.ik_reachability.enabled:
+            self.process_ik_reachability(
+                ik_solver=self.cfg.ik_reachability.ik_solver,
+                num_processes=self.cfg.ik_reachability.num_processes,
             )
 
     def process_gripper_normalization(
@@ -264,24 +334,27 @@ class DataProcessor:
         # Update post_process flag
         self._update_post_process_flag()
 
-    def process_abs_action_right(
+    def process_abs_action(
         self,
+        arm: str,
         width_idx: int = -1,
-        out_column: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
+        out_column_template: str = f"{OBS_STATE_PREFIX}_{{suffix}}",
         forward_frames: int = 10,
         separate_gripper: bool = False,
-        gripper_column: str = f"{OBS_STATE_PREFIX}_gripper_{RIGHT_SUFFIX}",
+        gripper_column_template: str = f"{OBS_STATE_PREFIX}_gripper_{{suffix}}",
     ):
         """
-        1. forward frames action_right and overwrite action right
-        2. change action right key to out_column (or split into state + gripper columns if separate_gripper=True)
+        Process absolute action for a specific arm (left or right).
+        1. forward frames action and overwrite action
+        2. change action key to out_column (or split into state + gripper columns if separate_gripper=True)
 
         Args:
+            arm: Which arm to process ("left" or "right")
             width_idx: Index of gripper width in action array
-            out_column: Column name for state (9D if separated, 10D otherwise)
+            out_column_template: Template for column name for state (9D if separated, 10D otherwise)
             forward_frames: Number of frames to shift forward
             separate_gripper: If True, split state (9D) and gripper (1D) into separate columns
-            gripper_column: Column name for gripper when separated
+            gripper_column_template: Template for column name for gripper when separated
         """
         if not self.parquet_files:
             logging.error("No parquet files loaded. Please call load_data first.")
@@ -290,14 +363,18 @@ class DataProcessor:
         if forward_frames < 0:
             raise ValueError("forward_frames must be >= 0")
 
+        action_col = f"action_{arm}"
+        out_column = out_column_template.format(suffix=arm)
+        gripper_column = gripper_column_template.format(suffix=arm)
+
         for parquet_file in tqdm(
-            self.parquet_files, desc="Processing absolute action_right"
+            self.parquet_files, desc=f"Processing absolute {action_col}"
         ):
             try:
                 df = pd.read_parquet(parquet_file)
 
-                if "action_right" not in df.columns:
-                    logging.warning(f"No action_right column found in {parquet_file}")
+                if action_col not in df.columns:
+                    logging.warning(f"No {action_col} column found in {parquet_file}")
                     continue
 
                 n = len(df)
@@ -310,7 +387,7 @@ class DataProcessor:
                     df.to_parquet(parquet_file, index=False)
                     continue
 
-                # Step 1: Save current action_right, potentially splitting state and gripper
+                # Step 1: Save current action, potentially splitting state and gripper
                 if separate_gripper:
                     # Split into state (9D) and gripper (1D)
                     def _split_action(x):
@@ -322,30 +399,30 @@ class DataProcessor:
                         else:
                             return [x], float(x)
 
-                    split_data = df["action_right"].apply(_split_action)
+                    split_data = df[action_col].apply(_split_action)
                     df[out_column] = split_data.apply(lambda x: x[0])
                     df[gripper_column] = split_data.apply(lambda x: x[1])
                 else:
                     # Keep as 10D combined
-                    df[out_column] = df["action_right"].copy()
+                    df[out_column] = df[action_col].copy()
 
-                # Step 2: Shift action_right forward by forward_frames
+                # Step 2: Shift action forward by forward_frames
                 # Use pandas shift with negative value to shift forward in time
-                shifted_action = df["action_right"].shift(-forward_frames)
+                shifted_action = df[action_col].shift(-forward_frames)
 
                 # Fill the last forward_frames positions with the last valid value
                 if n > forward_frames:
-                    last_action = df["action_right"].iloc[-1]
+                    last_action = df[action_col].iloc[-1]
                     for i in range(n - forward_frames, n):
                         shifted_action.iloc[i] = last_action
                 else:
                     # If n <= forward_frames, fill all NaN with the last value
                     if n > 0:
-                        last_action = df["action_right"].iloc[-1]
+                        last_action = df[action_col].iloc[-1]
                         shifted_action = shifted_action.fillna(last_action)
 
-                # Overwrite action_right with shifted version
-                df["action_right"] = shifted_action
+                # Overwrite action with shifted version
+                df[action_col] = shifted_action
 
                 df.to_parquet(parquet_file, index=False)
                 logging.info(f"Saved: {parquet_file.name}")
@@ -368,29 +445,32 @@ class DataProcessor:
         # Update post_process flag
         self._update_post_process_flag()
 
-        logging.info("Absolute action right processing completed!")
+        logging.info(f"Absolute action {arm} processing completed!")
 
-    def process_rel_action_right(
+    def process_rel_action(
         self,
+        arm: str,
         width_idx: int = -1,
-        out_column1: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}",
-        out_column2: str = f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_wrt_start",
+        out_column1_template: str = f"{OBS_STATE_PREFIX}_{{suffix}}",
+        out_column2_template: str = f"{OBS_STATE_PREFIX}_{{suffix}}_wrt_start",
         forward_frames: int = 10,
         separate_gripper: bool = False,
-        gripper_column1: str = f"{OBS_STATE_PREFIX}_gripper_{RIGHT_SUFFIX}",
+        gripper_column1_template: str = f"{OBS_STATE_PREFIX}_gripper_{{suffix}}",
     ):
         """
-        1. The action right previous 9 element remain unchanged; the last element is the width value, multiply by 4, clip to 0-1, denormalize to 0-87；these assign to same timestamp as out_column1 (or split if separate_gripper=True)
+        Process relative action for a specific arm (left or right).
+        1. The action previous 9 element remain unchanged; the last element is the width value, multiply by 4, clip to 0-1, denormalize to 0-87；these assign to same timestamp as out_column1 (or split if separate_gripper=True)
         2. Calculate relative position [0:3] and relative rotation 6d [3:9] with respect to the start of the sequence, combine as relative position + relative rotation 6d (9 elements total), assign to same timestamp as out_column2
-        3. Binary classify the width value (>0.1 -> 1.0, else -> 0.0), shift the entire action_right sequence (all 10 elements) forward by forward_frames and overwrite action_right
+        3. Binary classify the width value (>0.1 -> 1.0, else -> 0.0), shift the entire action sequence (all 10 elements) forward by forward_frames and overwrite action
 
         Args:
+            arm: Which arm to process ("left" or "right")
             width_idx: Index of gripper width in action array
-            out_column1: Column name for state (9D if separated, 10D otherwise)
-            out_column2: Column name for relative state (always 9D)
+            out_column1_template: Template for column name for state (9D if separated, 10D otherwise)
+            out_column2_template: Template for column name for relative state (always 9D)
             forward_frames: Number of frames to shift forward
             separate_gripper: If True, split state (9D) and gripper (1D) into separate columns
-            gripper_column1: Column name for gripper when separated
+            gripper_column1_template: Template for column name for gripper when separated
         """
         if not self.parquet_files:
             logging.error("No parquet files loaded. Please call load_data first.")
@@ -399,12 +479,17 @@ class DataProcessor:
         if forward_frames < 0:
             raise ValueError("forward_frames must be >= 0")
 
-        for parquet_file in tqdm(self.parquet_files, desc="Processing action_right"):
+        action_col = f"action_{arm}"
+        out_column1 = out_column1_template.format(suffix=arm)
+        out_column2 = out_column2_template.format(suffix=arm)
+        gripper_column1 = gripper_column1_template.format(suffix=arm)
+
+        for parquet_file in tqdm(self.parquet_files, desc=f"Processing {action_col}"):
             try:
                 df = pd.read_parquet(parquet_file)
 
-                if "action_right" not in df.columns:
-                    logging.warning(f"No action_right column found in {parquet_file}")
+                if action_col not in df.columns:
+                    logging.warning(f"No {action_col} column found in {parquet_file}")
                     continue
 
                 n = len(df)
@@ -427,7 +512,7 @@ class DataProcessor:
                         return np.array([x]), float(x)  # scalar case
 
                 # Extract action components for all rows
-                action_components = df["action_right"].apply(_get_action_components)
+                action_components = df[action_col].apply(_get_action_components)
 
                 # Separate the first 9 elements and width values
                 first_9_elements = [comp[0] for comp in action_components]
@@ -503,7 +588,7 @@ class DataProcessor:
                     # Fallback for empty or insufficient data
                     df[out_column2] = [[0.0] * 9] * n
 
-                # Process 3: Shift entire action_right forward by forward_frames
+                # Process 3: Shift entire action forward by forward_frames
                 # Binary classification for gripper: >0.1 -> 1.0, else -> 0.0
                 processed_width_3 = (width_series > 0.1).astype(float)
 
@@ -523,7 +608,7 @@ class DataProcessor:
                 )
                 action_df["width"] = processed_width_3
 
-                # Shift the entire action_right (all 10 elements) forward by forward_frames
+                # Shift the entire action (all 10 elements) forward by forward_frames
                 shifted_action_df = action_df.shift(-forward_frames)
 
                 # Fill the last forward_frames positions with the last values
@@ -548,15 +633,15 @@ class DataProcessor:
                         f"After shift(-{forward_frames}) elem_0 (first 5): {shifted_action_df['elem_0'].head().tolist()}"
                     )
 
-                # Convert back to list format for action_right
-                updated_action_right = []
+                # Convert back to list format for action
+                updated_action = []
                 for i in range(len(shifted_action_df)):
                     row = shifted_action_df.iloc[i]
-                    # Reconstruct the 10-element action_right
+                    # Reconstruct the 10-element action
                     combined = [row[f"elem_{j}"] for j in range(9)] + [row["width"]]
-                    updated_action_right.append(combined)
+                    updated_action.append(combined)
 
-                df["action_right"] = updated_action_right
+                df[action_col] = updated_action
 
                 df.to_parquet(parquet_file, index=False)
                 logging.info(f"Saved: {parquet_file.name}")
@@ -583,7 +668,7 @@ class DataProcessor:
         # Update post_process flag
         self._update_post_process_flag()
 
-        logging.info("Action right processing completed!")
+        logging.info(f"Relative action {arm} processing completed!")
 
     def _add_feature_to_info(
         self,
@@ -637,43 +722,48 @@ class DataProcessor:
 
         logging.info("Updated post_process flag to True in info.json")
 
-    def _update_offset_to_action_right(self, action: np.ndarray):
+    def _update_offset_to_action(self, action: np.ndarray):
         """
-        Update the action_right column to be the absolute value of the action_right column.
+        Update the action column by applying an offset transformation.
         """
         action = Transform.from_rep(action, from_rep="rotation_6d")
 
-        tf_offset_umi_2 = Transform(
+        tf_offset = Transform(
             rotation=Rotation.identity(),
             translation=np.array(
                 [
-                    self.cfg.action_right_offset.x_offset,
-                    self.cfg.action_right_offset.y_offset,
-                    self.cfg.action_right_offset.z_offset,
+                    self.cfg.action_offset.x_offset,
+                    self.cfg.action_offset.y_offset,
+                    self.cfg.action_offset.z_offset,
                 ]
             ),
         )
-        new_action = action * tf_offset_umi_2
+        new_action = action * tf_offset
         new_action = new_action.to_rep(to_rep="rotation_6d")
 
         return np.array(new_action)
 
-    def apply_offset_to_all_action_right(self):
+    def apply_offset_to_action(self, arm: str):
         """
-        Apply the _update_offset_to_action_right transformation to all action_right data.
+        Apply the offset transformation to all action data for a specific arm.
+
+        Args:
+            arm: Which arm to process ("left" or "right")
         """
         if not self.parquet_files:
             logging.error("No parquet files loaded. Please call load_data first.")
             return
 
+        action_col = f"action_{arm}"
+
         for parquet_file in tqdm(
-            self.parquet_files, desc="Applying offset to action_right transformation"
+            self.parquet_files, desc=f"Applying offset to {action_col} transformation"
         ):
             try:
                 df = pd.read_parquet(parquet_file)
 
-                if "action_right" not in df.columns:
-                    logging.warning(f"No action_right column found in {parquet_file}")
+                if action_col not in df.columns:
+                    logging.warning(f"No {action_col} column found in {parquet_file}")
                     continue
 
                 n = len(df)
@@ -681,26 +771,22 @@ class DataProcessor:
                     df.to_parquet(parquet_file, index=False)
                     continue
 
-                # Apply the transformation to each action_right
-                def _update_action_right_row(row):
-                    action_right = row["action_right"]
-                    if isinstance(action_right, (list, tuple, np.ndarray)):
+                # Apply the transformation to each action
+                def _update_action_row(row):
+                    action = row[action_col]
+                    if isinstance(action, (list, tuple, np.ndarray)):
                         # Convert to numpy array if it's not already
-                        action_array = np.array(action_right[:-1])
+                        action_array = np.array(action[:-1])
                         # Apply the transformation
-                        updated_action = self._update_offset_to_action_right(
-                            action_array
-                        )
-                        updated_action = np.concatenate(
-                            [updated_action, [action_right[-1]]]
-                        )
+                        updated_action = self._update_offset_to_action(action_array)
+                        updated_action = np.concatenate([updated_action, [action[-1]]])
                         return updated_action.tolist()
                     else:
                         # If it's already a scalar, return as is
-                        return action_right
+                        return action
 
-                # Apply the update to action_right column
-                df["action_right"] = df.apply(_update_action_right_row, axis=1)
+                # Apply the update to action column
+                df[action_col] = df.apply(_update_action_row, axis=1)
 
                 df.to_parquet(parquet_file, index=False)
                 logging.info(f"Saved: {parquet_file.name}")
@@ -708,10 +794,16 @@ class DataProcessor:
             except Exception as e:
                 logging.error(f"Error processing {parquet_file.name}: {e}")
 
-        logging.info("Offset to action_right transformation completed!")
+        logging.info(f"Offset to {action_col} transformation completed!")
 
         # Update post_process flag
         self._update_post_process_flag()
+
+    def process_ik_reachability(self, ik_solver: IKSolver, num_processes: int = 5):
+        """
+        Process the ik reachability of the data.
+        """
+        pass
 
 
 if __name__ == "__main__":
