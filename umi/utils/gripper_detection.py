@@ -2,19 +2,19 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-23 14:43:00
+LastEditTime: 2025-10-30 18:26:44
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/gripper_detection.py
 Description: Optimized real-time gripper detection with hardware integration
 """
 
-import numpy as np
 import cv2
 import time
-from termcolor import colored
-from collections import deque
 import threading
-from typing import Optional, Tuple
+import numpy as np
+from collections import deque
+from termcolor import colored
 from dataclasses import dataclass
+from typing import Optional, Tuple
 from robot_data_collection.umi.hardware.gripper import UmiGripper, BaseGripper
 from robot_data_collection.umi.hardware.camera import (
     BaseCamera,

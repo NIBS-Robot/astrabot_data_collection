@@ -8,11 +8,11 @@ Description: Data processor with dataclass-based configuration for optional post
 """
 
 import json
-import logging
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
 from pathlib import Path
+from loguru import logger
 
 from robot_common.constants import (
     ACTION_PREFIX,
@@ -40,8 +40,8 @@ class DataProcessor:
         self.info_file = data_path / "meta" / "info.json"
         self._validate_if_data_was_processed()
         self.parquet_files = sorted(list(data_path.rglob("*.parquet")))
-        logging.info(f"Found {len(self.parquet_files)} parquet files")
-        logging.info(f"File names: {[f.name for f in self.parquet_files]}")
+        logger.info(f"Found {len(self.parquet_files)} parquet files")
+        logger.info(f"File names: {[f.name for f in self.parquet_files]}")
 
         # Auto-detect available action columns
         self._detect_action_columns()
@@ -51,7 +51,7 @@ class DataProcessor:
     def _detect_action_columns(self):
         """Detect which action columns (action_left, action_right) exist in the data"""
         if not self.parquet_files:
-            logging.warning("No parquet files to detect action columns from")
+            logger.warning("No parquet files to detect action columns from")
             return
 
         # Check the first parquet file to see what columns exist
@@ -64,12 +64,10 @@ class DataProcessor:
             detected.append("right")
 
         self.detected_arms = detected
-        logging.info(
-            f"Detected action columns: {['action_' + arm for arm in detected]}"
-        )
+        logger.info(f"Detected action columns: {['action_' + arm for arm in detected]}")
 
         if not detected:
-            logging.warning("No action_left or action_right columns found in data")
+            logger.warning("No action_left or action_right columns found in data")
 
     def _get_arms_to_process(self, config_arms: str) -> list:
         """
@@ -88,7 +86,7 @@ class DataProcessor:
         elif config_arms in self.detected_arms:
             return [config_arms]
         else:
-            logging.warning(
+            logger.warning(
                 f"Requested arm '{config_arms}' not found in data. Detected: {self.detected_arms}"
             )
             return []
@@ -185,7 +183,7 @@ class DataProcessor:
         - State is direct: larger state value -> larger gripper width
         """
         if not self.parquet_files:
-            logging.error("No parquet files loaded. Please call load_data first.")
+            logger.error("No parquet files loaded. Please call load_data first.")
             return
 
         state_min, state_max = gripper_state_range
@@ -206,7 +204,7 @@ class DataProcessor:
                 ]
 
                 if not action_columns and not state_columns:
-                    logging.warning(
+                    logger.warning(
                         f"No action or state columns found in {parquet_file}"
                     )
                     continue
@@ -265,7 +263,7 @@ class DataProcessor:
 
                     df[col] = df[col].apply(_process_action_gripper)
                     modified = True
-                    logging.info(
+                    logger.info(
                         f"Processed action column: {col} (binary={if_binary_action})"
                     )
 
@@ -316,20 +314,20 @@ class DataProcessor:
 
                     df[col] = df[col].apply(_process_state_gripper)
                     modified = True
-                    logging.info(
+                    logger.info(
                         f"Processed state column: {col} (binary={if_binary_state})"
                     )
 
                 if modified:
                     df.to_parquet(parquet_file, index=False)
-                    logging.info(f"Saved: {parquet_file.name}")
+                    logger.info(f"Saved: {parquet_file.name}")
 
             except Exception as e:
-                logging.error(
+                logger.error(
                     f"Error processing gripper normalization in {parquet_file.name}: {e}"
                 )
 
-        logging.info("Gripper normalization completed!")
+        logger.info("Gripper normalization completed!")
 
         # Update post_process flag
         self._update_post_process_flag()
@@ -357,7 +355,7 @@ class DataProcessor:
             gripper_column_template: Template for column name for gripper when separated
         """
         if not self.parquet_files:
-            logging.error("No parquet files loaded. Please call load_data first.")
+            logger.error("No parquet files loaded. Please call load_data first.")
             return
 
         if forward_frames < 0:
@@ -374,7 +372,7 @@ class DataProcessor:
                 df = pd.read_parquet(parquet_file)
 
                 if action_col not in df.columns:
-                    logging.warning(f"No {action_col} column found in {parquet_file}")
+                    logger.warning(f"No {action_col} column found in {parquet_file}")
                     continue
 
                 n = len(df)
@@ -425,19 +423,19 @@ class DataProcessor:
                 df[action_col] = shifted_action
 
                 df.to_parquet(parquet_file, index=False)
-                logging.info(f"Saved: {parquet_file.name}")
+                logger.info(f"Saved: {parquet_file.name}")
 
             except Exception as e:
-                logging.error(f"Error processing {parquet_file.name}: {e}")
+                logger.error(f"Error processing {parquet_file.name}: {e}")
 
-        logging.info(f"Adding post_process key to info.json")
+        logger.info(f"Adding post_process key to info.json")
 
         # Add feature information to info.json
         if separate_gripper:
             # Add separate features for state (9D) and gripper (1D)
             self._add_feature_to_info(out_column, shape=[9], rep="rotation_6d")
             self._add_feature_to_info(gripper_column, shape=[1], rep=None)
-            logging.info(f"Split into {out_column} (9D) and {gripper_column} (1D)")
+            logger.info(f"Split into {out_column} (9D) and {gripper_column} (1D)")
         else:
             # Add combined feature (10D)
             self._add_feature_to_info(out_column, shape=[10], rep="rotation_6d")
@@ -445,7 +443,7 @@ class DataProcessor:
         # Update post_process flag
         self._update_post_process_flag()
 
-        logging.info(f"Absolute action {arm} processing completed!")
+        logger.info(f"Absolute action {arm} processing completed!")
 
     def process_rel_action(
         self,
@@ -473,7 +471,7 @@ class DataProcessor:
             gripper_column1_template: Template for column name for gripper when separated
         """
         if not self.parquet_files:
-            logging.error("No parquet files loaded. Please call load_data first.")
+            logger.error("No parquet files loaded. Please call load_data first.")
             return
 
         if forward_frames < 0:
@@ -489,7 +487,7 @@ class DataProcessor:
                 df = pd.read_parquet(parquet_file)
 
                 if action_col not in df.columns:
-                    logging.warning(f"No {action_col} column found in {parquet_file}")
+                    logger.warning(f"No {action_col} column found in {parquet_file}")
                     continue
 
                 n = len(df)
@@ -594,11 +592,11 @@ class DataProcessor:
 
                 # Debug: Log original vs processed width for first few entries
                 if len(processed_width_3) > 0:
-                    logging.debug(f"File: {parquet_file.name}")
-                    logging.debug(
+                    logger.debug(f"File: {parquet_file.name}")
+                    logger.debug(
                         f"Original width (first 5): {width_series.head().tolist()}"
                     )
-                    logging.debug(
+                    logger.debug(
                         f"Processed width (first 5): {processed_width_3.head().tolist()}"
                     )
 
@@ -626,10 +624,10 @@ class DataProcessor:
 
                 # Debug: Log shift effect
                 if len(shifted_action_df) > 0:
-                    logging.debug(
+                    logger.debug(
                         f"After shift(-{forward_frames}) width (first 5): {shifted_action_df['width'].head().tolist()}"
                     )
-                    logging.debug(
+                    logger.debug(
                         f"After shift(-{forward_frames}) elem_0 (first 5): {shifted_action_df['elem_0'].head().tolist()}"
                     )
 
@@ -644,12 +642,12 @@ class DataProcessor:
                 df[action_col] = updated_action
 
                 df.to_parquet(parquet_file, index=False)
-                logging.info(f"Saved: {parquet_file.name}")
+                logger.info(f"Saved: {parquet_file.name}")
 
             except Exception as e:
-                logging.error(f"Error processing {parquet_file.name}: {e}")
+                logger.error(f"Error processing {parquet_file.name}: {e}")
 
-        logging.info(f"Adding post_process key to info.json")
+        logger.info(f"Adding post_process key to info.json")
 
         # Add feature information to info.json for output columns
         if separate_gripper:
@@ -657,7 +655,7 @@ class DataProcessor:
             self._add_feature_to_info(out_column1, shape=[9], rep="rotation_6d")
             # gripper_column1: [gripper(1)] = 1 element
             self._add_feature_to_info(gripper_column1, shape=[1], rep=None)
-            logging.info(f"Split into {out_column1} (9D) and {gripper_column1} (1D)")
+            logger.info(f"Split into {out_column1} (9D) and {gripper_column1} (1D)")
         else:
             # out_column1: [position(3) + rotation_6d(6) + gripper(1)] = 10 elements
             self._add_feature_to_info(out_column1, shape=[10], rep="rotation_6d")
@@ -668,7 +666,7 @@ class DataProcessor:
         # Update post_process flag
         self._update_post_process_flag()
 
-        logging.info(f"Relative action {arm} processing completed!")
+        logger.info(f"Relative action {arm} processing completed!")
 
     def _add_feature_to_info(
         self,
@@ -706,7 +704,7 @@ class DataProcessor:
         with open(self.info_file, "w") as f:
             json.dump(info, f, indent=4)
 
-        logging.info(f"Added feature '{feature_name}' to info.json (rep={rep})")
+        logger.info(f"Added feature '{feature_name}' to info.json (rep={rep})")
 
     def _update_post_process_flag(self):
         """
@@ -720,7 +718,7 @@ class DataProcessor:
         with open(self.info_file, "w") as f:
             json.dump(info, f, indent=4)
 
-        logging.info("Updated post_process flag to True in info.json")
+        logger.info("Updated post_process flag to True in info.json")
 
     def _update_offset_to_action(self, action: np.ndarray):
         """
@@ -751,7 +749,7 @@ class DataProcessor:
             arm: Which arm to process ("left" or "right")
         """
         if not self.parquet_files:
-            logging.error("No parquet files loaded. Please call load_data first.")
+            logger.error("No parquet files loaded. Please call load_data first.")
             return
 
         action_col = f"action_{arm}"
@@ -763,7 +761,7 @@ class DataProcessor:
                 df = pd.read_parquet(parquet_file)
 
                 if action_col not in df.columns:
-                    logging.warning(f"No {action_col} column found in {parquet_file}")
+                    logger.warning(f"No {action_col} column found in {parquet_file}")
                     continue
 
                 n = len(df)
@@ -789,12 +787,12 @@ class DataProcessor:
                 df[action_col] = df.apply(_update_action_row, axis=1)
 
                 df.to_parquet(parquet_file, index=False)
-                logging.info(f"Saved: {parquet_file.name}")
+                logger.info(f"Saved: {parquet_file.name}")
 
             except Exception as e:
-                logging.error(f"Error processing {parquet_file.name}: {e}")
+                logger.error(f"Error processing {parquet_file.name}: {e}")
 
-        logging.info(f"Offset to {action_col} transformation completed!")
+        logger.info(f"Offset to {action_col} transformation completed!")
 
         # Update post_process flag
         self._update_post_process_flag()
@@ -807,10 +805,6 @@ class DataProcessor:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
-    )
-
     # init processor
     cfg = DataProcessorCfg()
     processor = DataProcessor(cfg)
