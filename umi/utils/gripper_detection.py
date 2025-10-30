@@ -346,16 +346,56 @@ class GripperDetector:
             # ArUco detection
             corners, ids, _ = self.detector.detectMarkers(image)
 
-            if ids is None or len(ids) < 2:
+            if ids is None or len(ids) == 0:
                 if debug:
-                    print(colored("Less than two ArUco markers detected.", "red"))
+                    print(colored("No ArUco markers detected.", "red"))
+                return self.interpolator.get_smoothed_state(), 0.0
+
+            # Filter markers to only include the expected tag IDs
+            expected_tag_ids = []
+            if self.left_tag is not None:
+                expected_tag_ids.append(self.left_tag.tag_id)
+            if self.right_tag is not None:
+                expected_tag_ids.append(self.right_tag.tag_id)
+
+            if len(expected_tag_ids) != 2:
+                if debug:
+                    print(
+                        colored(
+                            "GripperDetector requires both left_tag and right_tag to be configured.",
+                            "red",
+                        )
+                    )
+                return self.interpolator.get_smoothed_state(), 0.0
+
+            # Find corners and indices for the expected tags
+            filtered_corners = []
+            filtered_ids = []
+            for i, marker_id in enumerate(ids.flatten()):
+                if marker_id in expected_tag_ids:
+                    filtered_corners.append(corners[i])
+                    filtered_ids.append(marker_id)
+
+            if len(filtered_ids) < 2:
+                if debug:
+                    detected_ids = ids.flatten().tolist()
+                    print(
+                        colored(
+                            f"Less than two expected ArUco markers detected. "
+                            f"Expected: {expected_tag_ids}, Detected: {detected_ids}",
+                            "red",
+                        )
+                    )
                 return self.interpolator.get_smoothed_state(), 0.0
 
             # Pose estimation
             try:
                 # Use solvePnP for pose estimation (OpenCV 4.7+ replacement)
                 rvecs, tvecs = [], []
-                for corner in corners:
+                valid_corners = []
+                valid_ids = []
+
+                for corner, marker_id in zip(filtered_corners[:2], filtered_ids[:2]):
                     # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
                     object_points = np.array(
                         [
@@ -372,20 +412,27 @@ class GripperDetector:
                     if success:
                         rvecs.append(rvec)
                         tvecs.append(tvec)
+                        valid_corners.append(corner)
+                        valid_ids.append(marker_id)
 
                 # Convert to numpy arrays for compatibility
                 rvecs = np.array(rvecs) if rvecs else np.array([])
                 tvecs = np.array(tvecs) if tvecs else np.array([])
+
                 if len(tvecs) < 2:
                     if debug:
                         print(
                             colored(
-                                "Failed to estimate pose for at least 2 markers.", "red"
+                                "Failed to estimate pose for at least 2 expected markers.",
+                                "red",
                             )
                         )
                     return self.interpolator.get_smoothed_state(), 0.0
 
                 tvec1, tvec2 = tvecs[0][0], tvecs[1][0]
+                # Update corners and ids for debug visualization
+                corners = valid_corners
+                ids = np.array(valid_ids).reshape(-1, 1)
             except Exception as e:
                 if debug:
                     print(colored(f"Error in pose estimation: {e}", "red"))
