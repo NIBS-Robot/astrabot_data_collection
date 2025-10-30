@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-29 19:43:23
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-29 20:41:28
+LastEditTime: 2025-10-29 20:48:03
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/ik_solver.py
 Description: IK class for generic arm
 """
@@ -38,7 +38,7 @@ class IKSolver:
         self.ee_frame_id = ee_frame_id
 
     @classmethod
-    def from_urdf(cls, cfg: IKSolverCfg) -> "IKSolver":
+    def from_config(cls, cfg: IKSolverCfg) -> "IKSolver":
         try:
             model = pin.buildModelFromUrdf(cfg.urdf_path)
             data = pin.Data(model)
@@ -70,7 +70,7 @@ if __name__ == "__main__":
         ),
         end_effector_link="link7",
     )
-    solver = IKSolver.from_urdf(cfg)
+    solver = IKSolver.from_config(cfg)
 
     # test single ik
     q, converged = solver.single_ik([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])

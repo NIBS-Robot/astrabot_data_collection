@@ -8,6 +8,7 @@ Description: Configuration for data processor
 
 """
 
+from pathlib import Path
 from dataclasses import dataclass, field
 from robot_common.constants import (
     RIGHT_SUFFIX,
@@ -18,7 +19,7 @@ from robot_data_collection.umi.hardware.gripper import (
     UmiGripper,
     BaseGripper,
 )
-from robot_data_collection.umi.utils.ik_solver import IKSolver
+from robot_data_collection.umi.utils.ik_solver import IKSolver, IKSolverCfg
 
 
 @dataclass
@@ -87,7 +88,17 @@ class IkReachabilityCfg:
     """Configuration for IK reachability"""
 
     enabled: bool = True
-    ik_solver: IKSolver = field(default_factory=IKSolver)
+    num_processes: int = 5
+    ik_solver: IKSolver = field(
+        default_factory=lambda: IKSolver.from_config(
+            IKSolverCfg(
+                urdf_path=Path(
+                    "projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf"
+                ),
+                end_effector_link="link7",
+            )
+        )
+    )
 
 
 @dataclass
