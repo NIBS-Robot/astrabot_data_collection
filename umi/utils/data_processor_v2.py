@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 18:43:54
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-03 00:35:43
+LastEditTime: 2025-11-03 10:16:32
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_v2.py
 Description:
 
@@ -141,38 +141,38 @@ class DataProcessor:
             json.dump(self.info_json, f, indent=4)
         logger.info("Updated info.json")
 
-    def _load_tasks_jsonl(self) -> tuple[list[dict], dict[int, dict]]:
-        """Load tasks.jsonl and create episode mapping
+    def _load_episodes_jsonl(self) -> tuple[list[dict], dict[int, dict]]:
+        """Load episodes.jsonl and create episode mapping
 
         Returns:
-            tasks: List of all task entries
-            episode_to_task: Mapping from episode_index to task entry
+            episodes: List of all episode entries
+            episode_to_meta: Mapping from episode_index to episode metadata
         """
-        tasks_jsonl_path = self.data_path / "meta" / "tasks.jsonl"
+        episodes_jsonl_path = self.data_path / "meta" / "episodes.jsonl"
 
-        if not tasks_jsonl_path.exists():
-            logger.warning(f"tasks.jsonl not found at {tasks_jsonl_path}")
+        if not episodes_jsonl_path.exists():
+            logger.warning(f"episodes.jsonl not found at {episodes_jsonl_path}")
             return [], {}
 
-        tasks = []
-        with open(tasks_jsonl_path, "r") as f:
+        episodes = []
+        with open(episodes_jsonl_path, "r") as f:
             for line in f:
-                tasks.append(json.loads(line))
+                episodes.append(json.loads(line))
 
-        episode_to_task = {}
-        for task in tasks:
-            episode_idx = task.get("episode_index")
+        episode_to_meta = {}
+        for episode in episodes:
+            episode_idx = episode.get("episode_index")
             if episode_idx is not None:
-                episode_to_task[episode_idx] = task
+                episode_to_meta[episode_idx] = episode
 
-        return tasks, episode_to_task
+        return episodes, episode_to_meta
 
-    def _save_tasks_jsonl(self, tasks: list[dict]):
-        """Save tasks to tasks.jsonl"""
-        tasks_jsonl_path = self.data_path / "meta" / "tasks.jsonl"
-        with open(tasks_jsonl_path, "w") as f:
-            for task in tasks:
-                f.write(json.dumps(task) + "\n")
+    def _save_episodes_jsonl(self, episodes: list[dict]):
+        """Save episodes to episodes.jsonl"""
+        episodes_jsonl_path = self.data_path / "meta" / "episodes.jsonl"
+        with open(episodes_jsonl_path, "w") as f:
+            for episode in episodes:
+                f.write(json.dumps(episode) + "\n")
 
     def _extract_episode_index(self, parquet_file: Path) -> int:
         """Extract episode index from parquet filename
@@ -503,22 +503,23 @@ class DataProcessor:
         """Process IK reachability
 
         Checks if all action poses in each episode can be solved by IK.
-        If any pose fails, marks the episode as "fail" in tasks.jsonl.
+        If any pose fails, marks the episode as "fail" in episodes.jsonl.
         """
-        # Load tasks
-        tasks, episode_to_task = self._load_tasks_jsonl()
-        if not tasks:
-            logger.warning("Skipping IK reachability check (no tasks found)")
+        # Load episodes
+        episodes, episode_to_meta = self._load_episodes_jsonl()
+        if not episodes:
+            logger.warning("Skipping IK reachability check (no episodes.jsonl found)")
             return
 
         failed_episodes = []
+        missing_episodes = []
 
         # Check each parquet file
         for parquet_file in tqdm(self.parquet_files, desc="Checking IK reachability"):
             episode_idx = self._extract_episode_index(parquet_file)
 
-            if episode_idx not in episode_to_task:
-                logger.warning(f"Episode {episode_idx} not found in tasks.jsonl")
+            if episode_idx not in episode_to_meta:
+                missing_episodes.append(episode_idx)
                 continue
 
             df = pd.read_parquet(parquet_file)
@@ -528,14 +529,22 @@ class DataProcessor:
             # Check IK for each arm
             if self._check_episode_ik(df, episode_idx, cfg):
                 failed_episodes.append(episode_idx)
-                self._mark_episode_failed(episode_to_task[episode_idx], episode_idx)
+                self._mark_episode_failed(episode_to_meta[episode_idx], episode_idx)
 
-        # Save updated tasks
+        # Log summary
+        if missing_episodes:
+            logger.warning(
+                f"{len(missing_episodes)}/{len(self.parquet_files)} episodes not found in episodes.jsonl "
+                f"(first few: {missing_episodes[:5]})"
+            )
+
+        # Save updated episodes
         if failed_episodes:
-            self._save_tasks_jsonl(tasks)
+            self._save_episodes_jsonl(episodes)
             logger.info(
                 f"IK reachability check completed. Failed episodes: {len(failed_episodes)}/{len(self.parquet_files)}"
             )
+            logger.info(f"Failed episode indices: {failed_episodes}")
         else:
             logger.info("IK reachability check completed. All episodes passed.")
 
@@ -579,12 +588,14 @@ class DataProcessor:
 
         return False
 
-    def _mark_episode_failed(self, task: dict, episode_idx: int):
-        """Mark episode as failed in task entry"""
-        if "frame_labels" in task and "skill" in task["frame_labels"]:
-            skill_quality = task["frame_labels"]["skill"].get("skill_quality", [])
+    def _mark_episode_failed(self, episode_meta: dict, episode_idx: int):
+        """Mark episode as failed in episode metadata"""
+        if "frame_labels" in episode_meta and "skill" in episode_meta["frame_labels"]:
+            skill_quality = episode_meta["frame_labels"]["skill"].get(
+                "skill_quality", []
+            )
             if skill_quality:
-                task["frame_labels"]["skill"]["skill_quality"] = [
+                episode_meta["frame_labels"]["skill"]["skill_quality"] = [
                     "fail" for _ in skill_quality
                 ]
                 logger.info(

@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 20:20:56
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-03 00:36:18
+LastEditTime: 2025-11-03 10:21:14
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_cfg_v2.py
 Description: Configuration for data processor v2
 """
@@ -90,7 +90,7 @@ class IkReachabilityCfg:
     num_processes: int = 5
     solver_cfg: IKSolverCfg = field(
         default_factory=lambda: IKSolverCfg(
-            urdf_path="projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf",
+            urdf_path="/home/house3/junhao/rndcode/projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf",
             end_effector_link="link7",
         )
     )
