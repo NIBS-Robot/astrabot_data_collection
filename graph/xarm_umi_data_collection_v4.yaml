@@ -50,8 +50,8 @@ nodes:
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: umi-room
-        LIVEKIT_IDENTITY: UMI # default is 'robot-daemon'
-        RUST_LOG: info,robot-daemon=debug # observability
+        LIVEKIT_IDENTITY: UMI
+        RUST_LOG: info,robot-daemon=debug
         TOKIO_WORKER_THREADS: 5
 
 
@@ -88,22 +88,6 @@ nodes:
         - Fun_JS_left_push_right
         - Fun_JS_left_push_left
 
-# ================Camera publishers===============
-  # - id: left_wrist_camera
-  #   custom:
-  #     source: ../../robot_common/dora_nodes/sensors/webcam_node.py
-  #     inputs:
-  #       tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
-  #       # stop: keyboard/esc
-  #       stop: teleop/Fun_Button_B
-  #     outputs:
-  #       - image
-  #     envs:
-  #       CAMERA_ID: 0
-  #       IMAGE_WIDTH: 640
-  #       IMAGE_HEIGHT: 480
-  #       FPS: 60
-  #       VISUALIZE: 1
 
   - id: right_wrist_camera
     custom:
@@ -127,7 +111,7 @@ nodes:
         # status_smooth: teleop/Fun_JS_right_push_up
         # status_fail: teleop/Fun_JS_right_push_down
         # status_corrected: teleop/Fun_JS_right_push_left
-      source: ../../robot_data_collection/node/umi/umi_state_node_v2.py
+      source: ../../robot_data_collection/node/umi/umi_processor_node.py
       inputs:
         action: teleop/Action_R # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_right_wrist_camera: right_wrist_camera/image
@@ -135,8 +119,8 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_Button_B
       outputs:
-        # - umi_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in umi gripper frame
-        - robot_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_state # 3 + 3 + 1 (pose + quat + original gripper width) in umi gripper frame
+        - umi_action # 3 + 3 + 1 (pose + quat + gripper action) in umi gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_right
@@ -149,7 +133,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/33
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_right: umi_right_action_processor/robot_state
+        action_right: umi_right_action_processor/umi_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict

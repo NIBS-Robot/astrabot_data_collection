@@ -118,7 +118,7 @@ nodes:
 # ================Action processor===============
   - id: umi_left_action_processor
     custom:
-      source: ../../robot_data_collection/node/umi/umi_state_node_v2.py
+      source: ../../robot_data_collection/node/umi/umi_processor_node.py
       inputs:
         action: teleop/Action_L # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_left_wrist_camera: left_wrist_camera/image
@@ -126,7 +126,8 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_Button_Y
       outputs:
-        - robot_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_state # 3 + 3 + 1 (pose + quat + gripper) in umi gripper frame
+        - umi_action # 3 + 3 + 1 (pose + quat + gripper) in umi gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_left
@@ -134,7 +135,7 @@ nodes:
 
   - id: umi_right_action_processor
     custom:
-      source: ../../robot_data_collection/node/umi/umi_state_node_v2.py
+      source: ../../robot_data_collection/node/umi/umi_processor_node.py
       inputs:
         action: teleop/Action_R # 3 + 4 + 1 (pose + quat + gripper)
         observation_images_right_wrist_camera: right_wrist_camera/image
@@ -142,7 +143,8 @@ nodes:
         # stop: keyboard/esc
         stop: teleop/Fun_Button_Y
       outputs:
-        - robot_state # 3 + 3 + 1 (pose + zyx_euler + gripper) in robot gripper frame
+        - umi_state # 3 + 3 + 1 (pose + quat + original gripper width) in umi gripper frame
+        - umi_action # 3 + 3 + 1 (pose + quat + gripper action) in umi gripper frame
       envs:
         IF_DETECT_GRIPPER: 1
         QUEST_UMI_TYPE: quest_umi_right
@@ -156,8 +158,8 @@ nodes:
         tick: dora/timer/millis/33
         observation_images_left_wrist_camera: left_wrist_camera/image
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_left: umi_left_action_processor/robot_state
-        action_right: umi_right_action_processor/robot_state
+        action_left: umi_left_action_processor/umi_state
+        action_right: umi_right_action_processor/umi_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict

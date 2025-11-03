@@ -1,19 +1,16 @@
 """
 Author: junhao.tu junhao.tu@astrabot.com
-Date: 2025-10-29 19:37:10
+Date: 2025-10-30 20:20:56
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-30 18:03:01
-FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_cfg.py
-Description: Configuration for data processor
-
+LastEditTime: 2025-11-03 00:36:18
+FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_cfg_v2.py
+Description: Configuration for data processor v2
 """
 
-from pathlib import Path
+from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Literal
 from robot_common.constants import (
-    # LEFT_SUFFIX,
-    # RIGHT_SUFFIX,
     OBS_STATE_PREFIX,
     OBS_STATE_GRIPPER,
 )
@@ -26,55 +23,46 @@ from robot_data_collection.umi.utils.ik_solver import IKSolver, IKSolverCfg
 
 @dataclass
 class ActionOffsetCfg:
-    """Configuration for absolute action transformation (works for any arm)"""
+    """Configuration for absolute action transformation"""
 
     enabled: bool = False
-    x_offset: float = 0.0
-    y_offset: float = 0.0
-    z_offset: float = 0.0
-    # Which arms to apply this to: "left", "right", "both", or "auto" (auto-detect)
-    arms: Literal["left", "right", "both", "auto"] = "auto"
+    left_offset: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    right_offset: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
 @dataclass
 class ActionRelativeProcessingCfg:
-    """Configuration for action relative processing (works for any arm)"""
+    """Configuration for action relative processing"""
 
     enabled: bool = False
-    width_idx: int = -1
-    # Suffix will be auto-generated based on detected arms (e.g., "left", "right")
-    # These are templates - {suffix} will be replaced with actual arm suffix
-    out_column1_template: str = f"{OBS_STATE_PREFIX}_{{suffix}}"
-    out_column2_template: str = f"{OBS_STATE_PREFIX}_{{suffix}}_wrt_start"
-    gripper_column1_template: str = f"{OBS_STATE_GRIPPER}_{{suffix}}"
     forward_frames: int = 5
     separate_gripper: bool = True
-    # Which arms to apply this to: "left", "right", "both", or "auto" (auto-detect)
-    arms: Literal["left", "right", "both", "auto"] = "auto"
+    width_idx: int = -1
+    gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
+    abs_state_key: str = f"{OBS_STATE_PREFIX}_{{suffix}}"
+    rel_state_key: str = f"{OBS_STATE_PREFIX}_{{suffix}}_wrt_start"
+    abs_gripper_width_key: str = f"{OBS_STATE_GRIPPER}_{{suffix}}"
 
 
 @dataclass
 class ActionAbsoluteProcessingCfg:
-    """Configuration for action absolute processing (works for any arm)"""
+    """Configuration for action absolute processing"""
 
-    enabled: bool = False
-    width_idx: int = -1
-    # Suffix will be auto-generated based on detected arms
-    out_column_template: str = f"{OBS_STATE_PREFIX}_{{suffix}}"
-    gripper_column_template: str = f"{OBS_STATE_GRIPPER}_{{suffix}}"
-    forward_frames: int = 1
+    enabled: bool = True
+    forward_frames: int = 0
     separate_gripper: bool = True
-    # Which arms to apply this to: "left", "right", "both", or "auto" (auto-detect)
-    arms: Literal["left", "right", "both", "auto"] = "auto"
+    width_idx: int = -1
+    gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
+    abs_state_key: str = f"{OBS_STATE_PREFIX}_{{suffix}}"
+    abs_gripper_width_key: str = f"{OBS_STATE_GRIPPER}_{{suffix}}"
 
 
 @dataclass
 class GripperNormalizationCfg:
     """Configuration for gripper width normalization"""
 
-    enabled: bool = True
+    enabled: bool = False
     if_binary_state: bool = False
-    only_flip_action: bool = True
     if_binary_action: bool = False
 
     gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
@@ -100,36 +88,38 @@ class IkReachabilityCfg:
 
     enabled: bool = True
     num_processes: int = 5
-    left_ik_solver: IKSolver = field(
-        default_factory=lambda: IKSolver.from_config(
-            IKSolverCfg(
-                urdf_path=Path(
-                    "projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf"
-                ),
-                end_effector_link="link7",
-            )
+    solver_cfg: IKSolverCfg = field(
+        default_factory=lambda: IKSolverCfg(
+            urdf_path="projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf",
+            end_effector_link="link7",
         )
     )
-    right_ik_solver: IKSolver = field(
-        default_factory=lambda: IKSolver.from_config(
-            IKSolverCfg(
-                urdf_path=Path(
-                    "projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf"
-                ),
-                end_effector_link="link7",
-            )
-        )
-    )
+
+    # IK solvers are initialized lazily
+    _left_ik_solver: IKSolver | None = field(default=None, init=False, repr=False)
+    _right_ik_solver: IKSolver | None = field(default=None, init=False, repr=False)
+
+    @property
+    def left_ik_solver(self) -> IKSolver:
+        """Lazy initialization of left IK solver"""
+        if self._left_ik_solver is None:
+            self._left_ik_solver = IKSolver.from_config(self.solver_cfg)
+        return self._left_ik_solver
+
+    @property
+    def right_ik_solver(self) -> IKSolver:
+        """Lazy initialization of right IK solver"""
+        if self._right_ik_solver is None:
+            self._right_ik_solver = IKSolver.from_config(self.solver_cfg)
+        return self._right_ik_solver
 
 
 @dataclass
 class DataProcessorCfg:
     """Main configuration for data processor with optional post-processing methods"""
 
-    # Data loading
     force_reprocess: bool = True
 
-    # Post-processing configurations (now generalized for any arm)
     action_offset: ActionOffsetCfg = field(default_factory=ActionOffsetCfg)
 
     action_relative_processing: ActionRelativeProcessingCfg = field(
@@ -145,8 +135,6 @@ class DataProcessorCfg:
     )
 
     ik_reachability: IkReachabilityCfg = field(default_factory=IkReachabilityCfg)
-
-    # Additional processing can be added here as new dataclass fields
 
     def __post_init__(self):
         if (

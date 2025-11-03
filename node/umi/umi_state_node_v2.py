@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-24 11:01:33
+LastEditTime: 2025-10-31 18:12:38
 FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_state_node_v2.py
 Description:
 """
@@ -20,6 +20,8 @@ from robot_data_collection.umi.common.state_utils import (
     umi_state_to_robot_state,
 )
 import numpy as np
+from copy import deepcopy
+from robot_common.data_types import RotationRepr
 
 
 def main():
@@ -108,8 +110,13 @@ def main():
                         # fallback
                         # print(f"[umi_action_processor_node] Sending action: {action}")
                         node.send_output("umi_state", pa.array(state))
-                    robot_state = umi_state_to_robot_state(state, data_type="quat")
+                    robot_state = umi_state_to_robot_state(
+                        state, rotation_repr=RotationRepr.QUAT
+                    )
+                    robbot_action = deepcopy(robot_state)
+                    robbot_action[-1] = 1 - robbot_action[-1]
                     node.send_output("robot_state", pa.array(robot_state))
+                    node.send_output("robot_action", pa.array(robbot_action))
                     # print(f"[umi_action_processor_node] Sending robot_action: {robot_action}")
             elif dora_id == "stop":
                 break
