@@ -38,6 +38,8 @@ nodes:
         data/data.boardcast: recorder/data_collection_instruction
         data/states_joint_angle_left: left_ik_solver/joint_angle
         data/states_joint_angle_right: right_ik_solver/joint_angle
+        data/ik_available_left: left_ik_solver/ik_available
+        data/ik_available_right: right_ik_solver/ik_available
       outputs:
         # Format ('type_name/topic_name')
         # 'type_name/' is automatically prefixed by the retriever backend
@@ -234,6 +236,7 @@ nodes:
         stop: teleop/Fun_Button_Y
       outputs:
         - joint_angle
+        - ik_available
 
   - id: right_ik_solver
     custom:
@@ -244,3 +247,4 @@ nodes:
         stop: teleop/Fun_Button_Y
       outputs:
         - joint_angle
+        - ik_available

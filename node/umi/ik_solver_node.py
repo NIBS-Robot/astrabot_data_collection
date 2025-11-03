@@ -44,6 +44,7 @@ def main():
                     logger.warning("IK solver did not converge")
 
                 node.send_output("joint_angle", pa.array(q))
+                node.send_output("ik_available", pa.array(converged))
 
 
 if __name__ == "__main__":
