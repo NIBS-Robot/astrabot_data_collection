@@ -36,6 +36,8 @@ nodes:
       source: ../../../target/release/robot_daemon
       inputs:
         data/data.boardcast: recorder/data_collection_instruction
+        data/states_joint_angle_left: left_ik_solver/joint_angle
+        data/states_joint_angle_right: right_ik_solver/joint_angle
       outputs:
         # Format ('type_name/topic_name')
         # 'type_name/' is automatically prefixed by the retriever backend
@@ -221,3 +223,24 @@ nodes:
   #       - shift_r
   #     envs:
   #       NODE_ID: keyboard
+
+# ================IK Solver Node===============
+  - id: left_ik_solver
+    custom:
+      source: ../../robot_data_collection/umi/dataset/node/ik_solver_node.py
+      inputs:
+        target_pose: umi_left_action_processor/umi_action
+        tick: dora/timer/millis/10
+        stop: teleop/Fun_Button_Y
+      outputs:
+        - joint_angle
+
+  - id: right_ik_solver
+    custom:
+      source: ../../robot_data_collection/umi/dataset/node/ik_solver_node.py
+      inputs:
+        target_pose: umi_right_action_processor/umi_action
+        tick: dora/timer/millis/10
+        stop: teleop/Fun_Button_Y
+      outputs:
+        - joint_angle

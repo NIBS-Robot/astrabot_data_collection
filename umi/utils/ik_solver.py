@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-29 19:43:23
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-03 00:48:46
+LastEditTime: 2025-11-03 10:51:23
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/ik_solver.py
 Description: IK class for generic arm
 """
@@ -20,7 +20,8 @@ class IKSolverCfg:
 
     urdf_path: str = ""
     end_effector_link: str = "link7"
-
+    from_rep: str = "rotation_6d"
+    unit = "mm"
     max_iterations: int = 1000
     num_retries: int = 5
     lr: float = 0.1
@@ -63,8 +64,13 @@ class IKSolver:
         """
 
         # Convert rotation_6d to SE3
-        tf = Transform.from_rep(target_pose, from_rep="rotation_6d")
-        translation = tf.translation / 1000.0
+        tf = Transform.from_rep(target_pose, from_rep=cfg.from_rep)
+        if cfg.unit == "mm":
+            translation = tf.translation / 1000.0
+        elif cfg.unit == "m":
+            translation = tf.translation
+        else:
+            raise ValueError(f"Invalid unit: {cfg.unit}")
         rot_matrix = tf.rotation.as_matrix()
         oMdes = pin.SE3(rot_matrix, translation)
 
@@ -146,8 +152,13 @@ class IKSolver:
         # Solve remaining poses using previous solution as warm start
         for target_pose in target_pose_list[1:]:
             # Convert rotation_6d to SE3
-            tf = Transform.from_rep(target_pose, from_rep="rotation_6d")
-            translation = tf.translation / 1000.0
+            tf = Transform.from_rep(target_pose, from_rep=cfg.from_rep)
+            if cfg.unit == "mm":
+                translation = tf.translation / 1000.0
+            elif cfg.unit == "m":
+                translation = tf.translation
+            else:
+                raise ValueError(f"Invalid unit: {cfg.unit}")
             rot_matrix = tf.rotation.as_matrix()
             oMdes = pin.SE3(rot_matrix, translation)
 
