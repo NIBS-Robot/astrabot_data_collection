@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-29 19:43:23
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-03 00:35:32
+LastEditTime: 2025-11-03 00:48:46
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/ik_solver.py
 Description: IK class for generic arm
 """
@@ -11,7 +11,7 @@ import numpy as np
 import pinocchio as pin
 from loguru import logger
 from dataclasses import dataclass
-from robot_common.utils.transform_util import Transform
+from robot_common.utils.transform_util import Rotation, Transform
 
 
 @dataclass
@@ -210,7 +210,7 @@ if __name__ == "__main__":
     )
     test_tf2 = Transform(
         rotation=Rotation.identity(),
-        translation=np.array([417.340576171875, -137.3197784423828, 410.46728515625]),
+        translation=np.array([817.340576171875, -137.3197784423828, 410.46728515625]),
     )
 
     pose1 = test_tf1.to_rep(to_rep="rotation_6d")
