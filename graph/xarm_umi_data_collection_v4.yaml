@@ -169,7 +169,7 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        # RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_pick_place_coffee_20251024/xarm_umi/xarm_umi:pick_place_coffee/dataset_2025-10-24_15-17-38/
+        RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_twisting_bottle_cap_20251104/xarm_umi/xarm_umi:twisting_bottle_cap/dataset_2025-11-04_12-57-28
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-24_15-17-38
         ROBOT_TYPE: xarm_umi
@@ -184,7 +184,7 @@ nodes:
         FPS: 30
         # Vault configuration for LakeFS credentials
         VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
-        LIVE_UPLOAD: 0
+        LIVE_UPLOAD: 1
 
 # ================IK Solver Node===============
   - id: ik_solver
