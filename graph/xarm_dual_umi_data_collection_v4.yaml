@@ -229,7 +229,7 @@ nodes:
 # ================IK Solver Node===============
   - id: left_ik_solver
     custom:
-      source: ../../robot_data_collection/umi/dataset/node/ik_solver_node.py
+      source: ../../robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
       inputs:
         target_pose: umi_left_action_processor/umi_action
         tick: dora/timer/millis/10
@@ -240,10 +240,10 @@ nodes:
 
   - id: right_ik_solver
     custom:
-      source: ../../robot_data_collection/umi/dataset/node/ik_solver_node.py
+      source: ../../robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
       inputs:
         target_pose: umi_right_action_processor/umi_action
-        tick: dora/timer/millis/10
+        tick: dora/timer/millis/100
         stop: teleop/Fun_Button_Y
       outputs:
         - joint_angle

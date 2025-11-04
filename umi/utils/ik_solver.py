@@ -21,7 +21,7 @@ class IKSolverCfg:
     urdf_path: str = ""
     end_effector_link: str = "link7"
     from_rep: str = "rotation_6d"
-    unit = "mm"
+    unit: str = "mm"
     max_iterations: int = 1000
     num_retries: int = 5
     lr: float = 0.1
