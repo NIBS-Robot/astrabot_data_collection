@@ -135,7 +135,8 @@ nodes:
       inputs:
         tick: dora/timer/millis/33
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_right: umi_right_action_processor/umi_action
+        umi_action_right: umi_right_action_processor/umi_action
+        robot_action_right: motion_generator/robot_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
@@ -172,7 +173,7 @@ nodes:
         # RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_pick_place_coffee_20251024/xarm_umi/xarm_umi:pick_place_coffee/dataset_2025-10-24_15-17-38/
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-24_15-17-38
-        ROBOT_TYPE: xarm_umi
+        ROBOT_TYPE: xarm_umi_calibration
         SKILL_CONFIG: ../config/xarm_umi/xarm_umi_coffee_machine.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi
         COLLECTOR_NAME: jinhong
@@ -189,13 +190,33 @@ nodes:
 # ================Circule Motion generation===============
   - id: motion_generator
     custom:
-      source: ../../robot_common/dora_nodes/motion_generator/motion_generator_node.py
+      source: ../../robot_data_collection/node/umi/motion_generator_node.py
       inputs:
         tick: dora/timer/millis/33
         stop: teleop/Fun_Button_B
       outputs:
-        - motion
+        - robot_action
       envs:
-        MOTION_TYPE: circule
-        CIRCLE_RADIUS: 0.1
-        CIRCLE_SPEED: 0.1
+        MOTION_TYPE: circle
+
+# ==========Right arm control Node==========
+  - id: control_right
+    custom:
+      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+      inputs:
+        action: motion_generator/robot_action
+        state_tick: dora/timer/millis/20 # Publish state at 50Hz.
+        reset: teleop/Button_Y
+        stop: keyboard/esc
+      outputs:
+        - joint_angle
+        - ee_pose
+        - gripper_position
+        - action
+      envs:
+        XARM_IP: 192.168.10.239 # TODO: specify the ip address.
+        TELEOP_MODE: 0
+        NODE_ID: control_right
+        ENABLE_WSG: 0
+        WSG_IP: 192.168.10.242
+        WSG_PORT: 1000
