@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:52:39
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-30 18:04:22
+LastEditTime: 2025-11-04 14:23:12
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_data_configs.py
 Description:
 """
@@ -32,6 +32,28 @@ from robot_common.data_transform_fn import (
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr, RotationRepr
+
+
+@DataTransformConfig.register_subclass("xarm_umi_calibration")
+@dataclass
+class XarmUmiCalibrationDataCfg(DataTransformConfig):
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.EULER,
+                        to_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
+            }
+        )
+    )
 
 
 @DataTransformConfig.register_subclass("xarm_umi")

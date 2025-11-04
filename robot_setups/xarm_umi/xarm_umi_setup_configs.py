@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:47:04
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-30 17:59:47
+LastEditTime: 2025-11-04 14:29:21
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_setup_configs.py
 Description:
 
@@ -36,6 +36,7 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiVisualAbsStateDeployConfig,
     XarmUmiDualVisualOnlyConfig,
     XarmUmiDualVisualOnlyDeployConfig,
+    XarmUmiCalibrationConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
@@ -46,6 +47,7 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiVisualAbsStateDeployDataCfg,
     XarmUmiDualVisualOnlyDataCfg,
     XarmUmiDualVisualOnlyDeployDataCfg,
+    XarmUmiCalibrationDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform_fn import DataTransformConfig
@@ -149,4 +151,17 @@ class XarmUmiDualVisualOnlyDeploySetupConfig(RobotSetupConfig):
     robot: RobotConfig = field(default_factory=XarmUmiDualVisualOnlyDeployConfig)
     data_transform: DataTransformConfig = field(
         default_factory=XarmUmiDualVisualOnlyDeployDataCfg
+    )
+
+
+@RobotSetupConfig.register_subclass("xarm_umi_calibration")
+@dataclass
+class XarmUmiCalibrationSetupConfig(RobotSetupConfig):
+    """
+    The task config for UMI collection with single gripper observation.
+    """
+
+    robot: RobotConfig = field(default_factory=XarmUmiCalibrationConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmUmiCalibrationDataCfg
     )
