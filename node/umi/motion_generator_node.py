@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-11-04 14:37:38
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-04 15:09:57
+LastEditTime: 2025-11-04 15:50:23
 FilePath: /rndcode/projects/robot_data_collection/node/umi/motion_generator_node.py
 Description:
 
@@ -29,7 +29,7 @@ dataset_manager = DatasetManager(
 rel_data_dir = "xarm_dual/xarm_dual:coffee_serve/dataset_2025-11-04_14-33-04/"
 full_data_dir = dataset_manager.get_dataset(rel_data_dir)
 
-parquet_file = sorted(list(full_data_dir.rglob("*.parquet")))[0]
+parquet_file = sorted(list(full_data_dir.rglob("*.parquet")))[1]
 df = pd.read_parquet(parquet_file, columns=["action_right"])
 robot_action_abs = np.stack(df["action_right"].values)
 robot_action_abs = robot_action_abs[:, :9]
@@ -45,10 +45,15 @@ def main():
     node = Node()
     action_index = 0
     total_actions = len(robot_actions)
+    started = False
 
     for event in node:
         if event["type"] == "INPUT":
-            if event["id"] == "tick":
+            if event["id"] == "start":
+                started = True
+                print(f"Started! Ready to send {total_actions} actions")
+
+            if event["id"] == "tick" and started:
                 if action_index < total_actions:
                     current_action = robot_actions[action_index]
                     node.send_output("robot_action", pa.array(current_action))
@@ -56,8 +61,11 @@ def main():
                     action_index += 1
                 else:
                     print(f"All {total_actions} actions have been sent")
+
             if event["id"] == "stop":
                 print("Stop")
+                started = False
+                action_index = 0
 
 
 if __name__ == "__main__":

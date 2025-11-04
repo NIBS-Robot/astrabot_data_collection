@@ -193,6 +193,7 @@ nodes:
       source: ../../robot_data_collection/node/umi/motion_generator_node.py
       inputs:
         tick: dora/timer/millis/33
+        start: teleop/Button_X
         stop: teleop/Fun_Button_B
       outputs:
         - robot_action
