@@ -212,11 +212,12 @@ class LeRobotDatasetMetadata:
 
     @cached_property
     def _hub_version(self) -> str | None:
-        return (
-            None
-            if self.local_files_only
-            else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
-        )
+        # return (
+        #     None
+        #     if self.local_files_only
+        #     else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
+        # )
+        return None
 
     @property
     def _version(self) -> str:
