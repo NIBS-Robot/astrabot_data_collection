@@ -186,22 +186,6 @@ nodes:
         VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
         LIVE_UPLOAD: 0
 
-# ================Keyboard Node===============
-  # - id: keyboard
-  #   custom:
-  #     source: ../../robot_common/dora_nodes/keyboard/keyboard_r_node.py
-  #     inputs:
-  #       tick: dora/timer/millis/5
-  #     outputs:
-  #       - space
-  #       - backspace
-  #       - ctrl_l
-  #       - esc
-  #       - shift_l
-  #       - shift_r
-  #     envs:
-  #       NODE_ID: keyboard
-
 # ================IK Solver Node===============
   - id: ik_solver
     custom:
