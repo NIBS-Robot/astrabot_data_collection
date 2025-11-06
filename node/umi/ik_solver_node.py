@@ -2,8 +2,8 @@
 Author: zhexin.shen jefferyshen1015@gmail.com
 Date: 2025-11-03 16:56:38
 LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-11-03 18:31:26
-FilePath: /rndcode/projects/robot_data_collection/node/umi/ik_solver_node.py
+LastEditTime: 2025-11-04 15:50:17
+FilePath: /rndcode/projects/robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
 Description: 
 
 '''
@@ -29,7 +29,7 @@ def main():
         urdf_path="/home/qtus-szx/workspace/jinhong/rndcode/projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf",
         end_effector_link="link7",
         from_rep="quat",
-        unit="m",
+        unit="mm",
     )
     solver = IKSolver.from_config(cfg)
 
