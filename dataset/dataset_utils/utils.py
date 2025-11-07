@@ -1,9 +1,9 @@
 """
 Author: Adapted from LeRobot.
 Date: 2025-05-09 02:22:06
-LastEditors: junhao.tu
-LastEditTime: 2025-06-23 01:58:55
-FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_utils/utils.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-11-07 11:08:25
+FilePath: /rndcode/projects/robot_common/dataset/dataset_utils/utils.py
 Description:
 - Define all the constants and utils for the LeRobotDataset.
 - Added some customized metas, e.g. prompt augmentations, skill grounding, etc.
@@ -34,9 +34,11 @@ from robot_common.constants import (
     OBS_PREFIX,
 )
 from collections.abc import Iterator
-from typing import Any, Dict, List, Set, Tuple, Union
+from typing import Any, Dict, List, Set
 from datasets.table import embed_table_storage
-from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
+from robot_common.skills.skill_metadata import (
+    SkillMetadata,
+)  # TODO(code): change where this is placed.
 from huggingface_hub import DatasetCard, DatasetCardData, HfApi
 from robot_common.data_types import (
     ImageStatsPreset,
@@ -71,7 +73,7 @@ DEFAULT_PARQUET_PATH = (
 DEFAULT_IMAGE_PATH = (
     "images/{image_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.jpg"
 )
-DEFAULT_DEPTH_PATH = "depth/chunk-{episode_chunk:03d}/{depth_key}/episode_{episode_index:06d}.svo2" # TODO: Determine this.
+DEFAULT_DEPTH_PATH = "depth/chunk-{episode_chunk:03d}/{depth_key}/episode_{episode_index:06d}.svo2"  # TODO: Determine this.
 
 DATASET_CARD_TEMPLATE = """
 ---
@@ -243,7 +245,13 @@ def load_tasks(local_dir: Path) -> Dict[int, str]:
     Returns:
         Dict: Dictionary mapping task_index to task string
     """
-    tasks = load_jsonlines(local_dir / TASKS_PATH)
+    tasks_file = local_dir / TASKS_PATH
+    if not tasks_file.exists():
+        # tasks.jsonl is optional - tasks are stored in episodes metadata
+        logging.warning(f"Tasks file not found: {tasks_file}. Returning empty dict.")
+        return {}
+
+    tasks = load_jsonlines(tasks_file)
     # Return a dictionary with task_index as key and task string as value
     return {
         item["task_index"]: item["task"]
@@ -683,34 +691,52 @@ def filter_frame_indices(
             skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
                 "breakpoints"
             ]
-            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_quality"]
+            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"][
+                "skill_quality"
+            ]
             skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
         except Exception as e:
-            logging.warning(f"Error loading skill labels for episode {ep_idx}: {e}. Omitting this episode.")
+            logging.warning(
+                f"Error loading skill labels for episode {ep_idx}: {e}. Omitting this episode."
+            )
             continue
 
         # assert len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1, \
         #     f"Skill qualities, ids, and breakpoints must have the same length. " \
         #     f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}."
         if not len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1:
-            logging.warning(f"Skill qualities, ids, and breakpoints must have the same length. "
+            logging.warning(
+                f"Skill qualities, ids, and breakpoints must have the same length. "
                 f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}. "
-                f"Omitting this episode.")
+                f"Omitting this episode."
+            )
             continue
 
-        skill_breakpoints = [from_idx] + [segment+from_idx for segment in skill_breakpoints] + [to_idx]
+        skill_breakpoints = (
+            [from_idx]
+            + [segment + from_idx for segment in skill_breakpoints]
+            + [to_idx]
+        )
         # logging.info(f"skill_breakpoints: {skill_breakpoints}")
         for i, (skill_id, skill_quality) in enumerate(zip(skill_ids, skill_qualities)):
-            is_selected_quality = (select_skill_quality is None) or (skill_quality in select_skill_quality)
-            is_selected_skill_id = (select_skill_ids is None) or (skill_id in select_skill_ids)
+            is_selected_quality = (select_skill_quality is None) or (
+                skill_quality in select_skill_quality
+            )
+            is_selected_skill_id = (select_skill_ids is None) or (
+                skill_id in select_skill_ids
+            )
             if is_selected_quality and is_selected_skill_id:
                 this_skill_start_idx = skill_breakpoints[i]
                 this_skill_end_idx = skill_breakpoints[i + 1]
                 # Check if the skill has overlap with the valid range.
-                if max(this_skill_start_idx, from_idx) < min(this_skill_end_idx, to_idx):
+                if max(this_skill_start_idx, from_idx) < min(
+                    this_skill_end_idx, to_idx
+                ):
                     this_skill_start_idx = max(this_skill_start_idx, from_idx)
                     this_skill_end_idx = min(this_skill_end_idx, to_idx)
-                    frame_indices.extend(list(range(this_skill_start_idx, this_skill_end_idx)))
+                    frame_indices.extend(
+                        list(range(this_skill_start_idx, this_skill_end_idx))
+                    )
                     # logging.info(f"Adding range from {skill_breakpoints[i]} to {skill_breakpoints[i + 1]}")
     return frame_indices
 
@@ -1007,6 +1033,7 @@ class IterableNamespace(SimpleNamespace):
     def keys(self):
         return vars(self).keys()
 
+
 def init_logging(
     log_file: Path | None = None,
     display_pid: bool = False,
@@ -1022,14 +1049,18 @@ def init_logging(
             pid_str = f"[PID: {os.getpid()}]"
             message = f"{record.levelname} {pid_str} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
         else:
-            message = f"{record.levelname} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
+            message = (
+                f"{record.levelname} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
+            )
         return message
 
     formatter = logging.Formatter()
     formatter.format = custom_format
 
     logger = logging.getLogger()
-    logger.setLevel(logging.NOTSET)  # Set the logger to the lowest level to capture all messages
+    logger.setLevel(
+        logging.NOTSET
+    )  # Set the logger to the lowest level to capture all messages
 
     # Remove unused default handlers
     for handler in logger.handlers[:]:
