@@ -104,16 +104,17 @@ class DataBufferNodeV3(DoraNode):
     def on_tick(self, _event: Dict[str, Any]) -> None:
         # Only publish on tick when recording is active and buffer is full
         if not self.record_episode_start:
-            print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
+            # print("[obs_buffer_node] !!!!!!Waiting for recorder to start (press SPACE to start recording)...")
             return
-        print(f"[DataBufferNode] Buffer is full: {self.data_buffer.is_buffer_full}")
         if not self.data_buffer.is_buffer_full:
-            print("[obs_buffer_node] !!!!!!Waiting for recorder buffer to be full...")
-            print(f"[obs_buffer_node] {self.data_buffer.get_unfilled_buffers()}")
+            unfilled = self.data_buffer.get_unfilled_buffers()
+            print(f"[obs_buffer_node] Waiting for {len(unfilled)} buffers to be filled:")
+            for key in unfilled:
+                print(f"  - Missing: {key}")
             return
         frame = self.data_buffer.get_last()  # Flattened data
         this_frame_time_us = int(time.time() * 1e6)
-        print(f"[DataBufferNode] Sending obs_dict: {frame}")
+        # print(f"[DataBufferNode] Sending obs_dict: {frame}")
         self.send_output(
             "obs_dict_recorder",
             pa.array([frame]),
@@ -146,7 +147,7 @@ class DataBufferNodeV3(DoraNode):
             return
         frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
-        print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
+        # print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
         self.send_output(
             "obs_dict_policy",
             pa.array([frame]),

@@ -67,6 +67,7 @@ def main():
             if dora_id == "teleop_mode":
                 if event["value"][0].as_py():
                     teleop_mode = not teleop_mode
+                print(f"[human_inter_data_buffer_node] teleop_mode: {teleop_mode}")
             elif dora_id in buffer_features.keys():
                 # print(event)
                 value = event["value"].to_numpy()
@@ -99,6 +100,7 @@ def main():
             #     data_buffer.reset()
             elif dora_id == "reset":
                 data_buffer.reset()
+                teleop_mode = False
             elif dora_id == "stop":
                 break
     print("[obs_buffer_node] Stopped.")
