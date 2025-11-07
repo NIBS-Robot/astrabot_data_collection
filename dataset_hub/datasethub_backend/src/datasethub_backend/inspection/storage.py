@@ -3,7 +3,7 @@
 import json
 import logging
 from typing import Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 import io
 
 from ..config import get_storage
@@ -41,7 +41,7 @@ class InspectionStorage:
                 episodes_processed = result.get("total_episodes", 0)
 
             metadata = {
-                "computed_at": datetime.utcnow().isoformat(),
+                "computed_at": datetime.now(timezone.utc).isoformat(),
                 "computation_time": computation_time,
                 "episodes_processed": episodes_processed,
                 "dataset_path": dataset_path,

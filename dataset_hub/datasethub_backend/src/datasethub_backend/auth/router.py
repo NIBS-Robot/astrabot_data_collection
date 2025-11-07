@@ -6,15 +6,13 @@ from typing import Optional
 import secrets
 import json
 import base64
-from .models import UserCreate, User
-from .database import user_db
+from .models import User
 from .utils import (
     create_access_token,
     verify_token,
     ACCESS_TOKEN_EXPIRE_MINUTES,
 )
 from .sso import AuthentikSSO
-from ..database import SessionDep
 from ..config import get_config
 
 
@@ -26,24 +24,15 @@ sso_states: dict = {}
 
 
 async def get_current_user(
-    session: SessionDep, credentials: HTTPAuthorizationCredentials = Depends(security)
+    credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> User:
-    """Get current authenticated user from JWT token."""
+    """Get current authenticated user from JWT token (no database needed)."""
     token_data = verify_token(credentials.credentials)
 
-    db_user = user_db.get_user_by_email(session, token_data.email)
-    if db_user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found"
-        )
-
     user = User(
-        id=db_user.id,
-        email=db_user.email,
-        username=db_user.username,
-        full_name=db_user.full_name,
-        is_active=db_user.is_active,
-        created_at=db_user.created_at,
+        email=token_data.email,
+        username=token_data.username,
+        full_name=token_data.full_name,
     )
     return user
 
@@ -118,10 +107,9 @@ async def sso_login(request: Request):
 @auth_router.get("/sso/callback")
 async def sso_callback(
     code: str,
-    session: SessionDep,
     state: Optional[str] = None,
 ):
-    """Handle SSO callback from Authentik and redirect to frontend."""
+    """Handle SSO callback from Authentik and redirect to frontend (no database needed)."""
     config = get_config()
     frontend_url = config.frontend_url
 
@@ -139,26 +127,26 @@ async def sso_callback(
 
         sso_client = get_sso_client()
 
-        # Process the login and get user info
+        # Process the login and get user info from SSO
         sso_user = await sso_client.process_login(code)
 
-        # Check if user exists in database
-        db_user = user_db.get_user_by_email(session, sso_user.email)
+        # Extract user info from SSO response
+        username = sso_user.email.split("@")[0]  # Use email prefix as username
+        full_name = (
+            sso_user.display_name
+            or f"{sso_user.first_name} {sso_user.last_name}".strip()
+            or username
+        )
 
-        if not db_user:
-            # Create new user from SSO data
-            user_create = UserCreate(
-                email=sso_user.email,
-                username=sso_user.email.split("@")[0],  # Use email prefix as username
-                full_name=sso_user.display_name
-                or f"{sso_user.first_name} {sso_user.last_name}".strip(),
-            )
-            db_user = user_db.create_user(session, user_create)
-
-        # Create access token
+        # Create access token with all user info embedded
         access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(
-            data={"sub": db_user.email}, expires_delta=access_token_expires
+            data={
+                "sub": sso_user.email,
+                "username": username,
+                "full_name": full_name,
+            },
+            expires_delta=access_token_expires,
         )
 
         # Redirect to frontend with token and user info in URL fragment
@@ -166,14 +154,9 @@ async def sso_callback(
 
         # Create user object for frontend
         user_data = {
-            "id": db_user.id,
-            "email": db_user.email,
-            "username": db_user.username,
-            "full_name": db_user.full_name,
-            "is_active": db_user.is_active,
-            "created_at": db_user.created_at.isoformat()
-            if db_user.created_at
-            else None,
+            "email": sso_user.email,
+            "username": username,
+            "full_name": full_name,
         }
 
         # Encode the data to pass in URL
