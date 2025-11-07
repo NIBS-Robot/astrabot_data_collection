@@ -56,6 +56,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     quality_filter: List[str] = field(
         default_factory=lambda: ["smooth", "corrected"],
     )
+    quality_sample_ratio: Optional[List[float]] = None
     skill_id_filter: List[str] | None = None
     # Image augmentation config.
     image_transforms: ImageAugmentationMixtureConfig = field(
@@ -110,6 +111,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             cache_frame_size=self.cache_frame_size,
             cache_video_workers=self.cache_video_workers,
             quality_filter=self.quality_filter,
+            quality_sample_ratio=self.quality_sample_ratio,
             skill_id_filter=self.skill_id_filter,
             normalize_images=self.normalize_images,
             long_horizon_training=long_horizon_training,
@@ -122,7 +124,6 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
 @BaseDatasetConfig.register_subclass("lerobot_multi")
 @dataclass
 class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
-
     datasets: List[TrainLeRobotDatasetConfig]
 
     # Single dataset settings that will be shared across all datasets.
@@ -130,10 +131,10 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     """Load metadata from the dataset. Override the single dataset setting."""
     load_prompt: bool | None = None
     """Load prompt from the dataset. Override the single dataset setting."""
-    
+
     use_prompt_augmentation: bool = False
     """Use prompt augmentation."""
-    
+
     task_skill_prompt_ratio: float | None = None
     """
     The ratio of using task description over skill description.
@@ -149,9 +150,11 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
     normalize_images: bool = True  # Whether to normalize the images from 0-255 to 0-1.
 
     # Multi-dataset settings.
-    load_padding_mask: bool | None = None  # If set to None, will be determined by the dataset.
+    load_padding_mask: bool | None = (
+        None  # If set to None, will be determined by the dataset.
+    )
     select_stats_from_datasets: List[int] | None = None
-    uncommon_feature_handling: str  = "fill"
+    uncommon_feature_handling: str = "fill"
     percentile_mixing_method: str = "min_max"
     dataset_sampling_weights: List[float] | None = None
     balance_dataset_weights: bool = False
@@ -166,8 +169,9 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         # Override the configs.
         assert len(self.datasets) > 0, "At least one dataset is required."
         if self.dataset_sampling_weights is not None:
-            assert len(self.datasets) == len(self.dataset_sampling_weights), \
+            assert len(self.datasets) == len(self.dataset_sampling_weights), (
                 "The number of datasets and sampling weights must match."
+            )
         for dataset_config in self.datasets:
             # Override the configs, so that we don't need to pass them to each dataset instance.
             dataset_config.load_additional_info = self.load_additional_info
@@ -200,6 +204,7 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
         **kwargs,
     ):
         from policy_learning.dataset.lerobot_dataset_training import LeRobotMultiDataset
+
         # TODO: We have a strong assumption here that the dataset postprocess is the same for all datasets,
         # The postprocessing is applied in the LeRobotMultiDataset class, after doing the potential remapping and feature filling / discarding.
         # TODO: We should support different postprocess for different datasets.
@@ -225,7 +230,8 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
             ignore_feature_keys=robot_setup_config.ignore_feature_keys,
             seed=self.seed,
         )
-        
+
+
 # @BaseDatasetConfig.register_subclass("train_mimic")
 # @dataclass(frozen=True)
 # class TrainMimicDatasetConfig(BaseDatasetConfig):
@@ -233,57 +239,57 @@ class TrainLeRobotMultiDatasetConfig(BaseDatasetConfig):
 #     Configuration for RoboMimic/MimicGen datasets.
 #     """
 
-    # # Dataset paths and splits
-    # data_path: str = "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet"
-    # video_path: str = "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4"
-    # splits: Dict[str, str] = field(default_factory=lambda: {"train": "0:10"})
+# # Dataset paths and splits
+# data_path: str = "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet"
+# video_path: str = "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4"
+# splits: Dict[str, str] = field(default_factory=lambda: {"train": "0:10"})
 
-    # # Video configuration
-    # fps: int = 20
-    # video_backend: str = "decord"
-    # cache_frame_size: Optional[tuple[int, int]] = None
-    # cache_video_workers: int = 4
+# # Video configuration
+# fps: int = 20
+# video_backend: str = "decord"
+# cache_frame_size: Optional[tuple[int, int]] = None
+# cache_video_workers: int = 4
 
-    # # Image augmentation
-    # image_transforms: ImageAugmentationMixtureConfig = field(
-    #     default_factory=ImageAugmentationMixtureConfig
-    # )
+# # Image augmentation
+# image_transforms: ImageAugmentationMixtureConfig = field(
+#     default_factory=ImageAugmentationMixtureConfig
+# )
 
-    # # Feature configuration
-    # features: Dict[str, Dict] = field(default_factory=dict)
+# # Feature configuration
+# features: Dict[str, Dict] = field(default_factory=dict)
 
-    # def build(
-    #     self,
-    #     dataset_postprocess: Callable | None = None,
-    #     n_obs_steps: int | None = None,
-    #     action_horizon: int | None = None,
-    #     sample_fps: float | None = None,
-    #     use_relative_action: bool | None = None,
-    #     pi0: bool = False,
-    #     action_relative_to_pose: Dict[str, str] | None = None,
-    # ):
-    #     from robot_learning.dataset.mimic_dataset import MimicDataset
-    #     from policy_learning.training.torchvision_util import ImageTransforms
+# def build(
+#     self,
+#     dataset_postprocess: Callable | None = None,
+#     n_obs_steps: int | None = None,
+#     action_horizon: int | None = None,
+#     sample_fps: float | None = None,
+#     use_relative_action: bool | None = None,
+#     pi0: bool = False,
+#     action_relative_to_pose: Dict[str, str] | None = None,
+# ):
+#     from robot_learning.dataset.mimic_dataset import MimicDataset
+#     from policy_learning.training.torchvision_util import ImageTransforms
 
-    #     image_augmentation = ImageTransforms(self.image_transforms)
+#     image_augmentation = ImageTransforms(self.image_transforms)
 
-    #     return MimicDataset(
-    #         repo_id=self.repo_id,
-    #         root=self.root,
-    #         data_path=self.data_path,
-    #         video_path=self.video_path,
-    #         splits=self.splits,
-    #         fps=self.fps,
-    #         image_augmentation=image_augmentation,
-    #         dataset_postprocess=dataset_postprocess,
-    #         n_obs_steps=n_obs_steps,
-    #         action_horizon=action_horizon,
-    #         sample_fps=sample_fps,
-    #         use_relative_action=use_relative_action,
-    #         pi0=pi0,
-    #         action_relative_to_pose=action_relative_to_pose,
-    #         video_backend=self.video_backend,
-    #         cache_frame_size=self.cache_frame_size,
-    #         cache_video_workers=self.cache_video_workers,
-    #         features=self.features
-    #     )
+#     return MimicDataset(
+#         repo_id=self.repo_id,
+#         root=self.root,
+#         data_path=self.data_path,
+#         video_path=self.video_path,
+#         splits=self.splits,
+#         fps=self.fps,
+#         image_augmentation=image_augmentation,
+#         dataset_postprocess=dataset_postprocess,
+#         n_obs_steps=n_obs_steps,
+#         action_horizon=action_horizon,
+#         sample_fps=sample_fps,
+#         use_relative_action=use_relative_action,
+#         pi0=pi0,
+#         action_relative_to_pose=action_relative_to_pose,
+#         video_backend=self.video_backend,
+#         cache_frame_size=self.cache_frame_size,
+#         cache_video_workers=self.cache_video_workers,
+#         features=self.features
+#     )
