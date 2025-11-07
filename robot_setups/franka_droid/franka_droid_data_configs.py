@@ -4,7 +4,7 @@ Simple pass-through transforms for DROID dataset.
 """
 
 from dataclasses import dataclass, field
-from robot_common.data_transform_fn import (
+from robot_common.data_transform.data_transform_fn import (
     DataTransform,
     DataTransformConfig,
     EmptyDataTransform,

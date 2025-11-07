@@ -22,7 +22,7 @@ from robot_common.constants import (
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
 )
-from robot_common.data_structs import ActionType
+from robot_common.data_types import ActionType
 from robot_common.robot_setups.robot_configs import RobotConfig
 
 
