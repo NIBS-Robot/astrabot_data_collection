@@ -9,7 +9,8 @@ Description:
 
 import logging
 import random
-import tempfile
+
+# import tempfile
 from functools import cached_property
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -77,6 +78,7 @@ class LeRobotDatasetMetadata:
         load_skill_metadata: bool = False,
         meta_dict: Optional[Dict[str, Any]] = None,
         original_root: str | Path | None = None,  # For LakeFS handling
+        force_cache_sync: bool = False,
     ):
         """Metadata for a LeRobotDataset.
 
@@ -86,6 +88,8 @@ class LeRobotDatasetMetadata:
             local_files_only (bool, optional): If `True`, avoid downloading the file and
                 return the path to the local cached file if it exists.
             load_skills (bool): If `True`, load the skill metadata from the dataset.
+            force_cache_sync (bool, optional): Flag to sync and refresh local files first.
+                If True, will force redownload of metadata. Defaults to False.
         """
         if meta_dict is not None:
             self.info = meta_dict["info"]
@@ -112,15 +116,12 @@ class LeRobotDatasetMetadata:
             if is_lakefs_path(str(original_root)):
                 print(f"Setting up LakeFS resume from: {original_root}")
                 # Create a temporary local directory for LakeFS files
-
-                temp_dir = tempfile.mkdtemp(prefix="lakefs_resume_")
-                local_temp_root = Path(temp_dir)
-
+                local_temp_root = Path(LEROBOT_HOME / "lakefs_cache" / repo_id)
                 # Download metadata from LakeFS to the temporary directory
                 self.lakefs_info = setup_lakefs_resume(
                     str(original_root), local_temp_root
                 )
-                self.root = local_temp_root  # Use the local temporary directory
+                self.root = local_temp_root  # Use the local cache directory
                 print(f"Using local temporary directory: {self.root}")
 
                 # Debug: Check what files were downloaded
@@ -145,10 +146,22 @@ class LeRobotDatasetMetadata:
                 # Standard local path handling
                 self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
 
-            self.info = load_info(self.root)  # Dataset info
-            self.stats = load_stats(self.root)  # Data stats for normalization
-            self.tasks = load_tasks(self.root)  # Tasks
-            self.episodes = load_episodes(self.root)  # Episodes
+            try:  # TODO(zhexin): use a streaming logic to load the metadata.
+                if force_cache_sync:
+                    raise FileNotFoundError
+                self.info = load_info(self.root)  # Dataset info
+                self.stats = load_stats(self.root)  # Data stats for normalization
+                self.tasks = load_tasks(self.root)  # Tasks
+                self.episodes = load_episodes(self.root)  # Episodes
+            except (FileNotFoundError, NotADirectoryError):
+                # If force_cache_sync is True or files don't exist, pull from repo
+                (self.root / "meta").mkdir(exist_ok=True, parents=True)
+                self.pull_from_repo(allow_patterns="meta/")
+                # Now load the metadata after pulling
+                self.info = load_info(self.root)  # Dataset info
+                self.stats = load_stats(self.root)  # Data stats for normalization
+                self.tasks = load_tasks(self.root)  # Tasks
+                self.episodes = load_episodes(self.root)  # Episodes
 
             # self.skill_ids = load_skill_ids(self.root)  # load list of skill identifiers.
             # # Update additional grounded skills if provided
