@@ -9,7 +9,8 @@ Description:
 
 import logging
 import random
-import tempfile
+
+# import tempfile
 from functools import cached_property
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -20,7 +21,9 @@ from robot_common.constants import (
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
-from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): correct this.
+from robot_common.skills.skill_metadata import (
+    SkillMetadata,
+)  # TODO(code): correct this.
 from robot_common.data_types import DatasetEpisodeQuality
 from huggingface_hub import snapshot_download
 from robot_common.dataset.dataset_utils.utils import (
@@ -105,19 +108,22 @@ class LeRobotDatasetMetadata:
             self.repo_id = repo_id  # something like "qtus/reach_tape_xarm"
             self.original_root = original_root
             self.local_files_only = local_files_only
-            self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
-            #print(f"original_root: {original_root}")
+            self.lakefs_info = (
+                None  # Will store LakeFS information if using LakeFS path
+            )
+            # print(f"original_root: {original_root}")
             # Handle LakeFS paths
             if is_lakefs_path(str(original_root)):
-                
                 print(f"Setting up LakeFS resume from: {original_root}")
                 # Create a temporary local directory for LakeFS files
                 local_temp_root = Path(LEROBOT_HOME / "lakefs_cache" / repo_id)
                 # Download metadata from LakeFS to the temporary directory
-                self.lakefs_info = setup_lakefs_resume(str(original_root), local_temp_root)
+                self.lakefs_info = setup_lakefs_resume(
+                    str(original_root), local_temp_root
+                )
                 self.root = local_temp_root  # Use the local cache directory
                 print(f"Using local temporary directory: {self.root}")
-                
+
                 # Debug: Check what files were downloaded
                 print(f"DEBUG: Checking contents of {self.root}")
                 if self.root.exists():
@@ -126,7 +132,7 @@ class LeRobotDatasetMetadata:
                         print(f"DEBUG: Found file/dir: {item}")
                 else:
                     print(f"DEBUG: Root directory does not exist!")
-                
+
                 # Check specifically for meta directory and info.json
                 meta_dir = self.root / "meta"
                 info_file = meta_dir / "info.json"
@@ -140,8 +146,7 @@ class LeRobotDatasetMetadata:
                 # Standard local path handling
                 self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
 
-                
-            try: # TODO(zhexin): use a streaming logic to load the metadata.
+            try:  # TODO(zhexin): use a streaming logic to load the metadata.
                 if force_cache_sync:
                     raise FileNotFoundError
                 self.info = load_info(self.root)  # Dataset info
@@ -181,7 +186,9 @@ class LeRobotDatasetMetadata:
             # TODO: This needs to be refactored.
             self.task_augmentations = load_prompt_augmentations(self.root)
             self.action_stats = load_action_stats(self.root)
-            self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
+            self.env_meta = load_env_meta(
+                self.root
+            )  # only valid for simulation datasets.
 
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
@@ -279,11 +286,7 @@ class LeRobotDatasetMetadata:
     def state_keys(self) -> list[str]:
         """Keys to access state modalities."""
         # This is the keys to access state modalities
-        return [
-            key
-            for key in self.features.keys()
-            if key.startswith(OBS_STATE_PREFIX)
-        ]
+        return [key for key in self.features.keys() if key.startswith(OBS_STATE_PREFIX)]
 
     @property
     def pose_keys(self) -> list[str]:
@@ -502,7 +505,7 @@ class LeRobotDatasetMetadata:
     ) -> str:
         """
         Get task description from the episode metadata's task field.
-        
+
         Args:
             ep_index (int): The (real) index of the episode to get the task description for.
         Returns:
@@ -516,7 +519,15 @@ class LeRobotDatasetMetadata:
         use_augmentation: bool = False,
     ) -> str:
         """Get the skill description for a given skill ID."""
-        return self.skills[skill_id].get_minimal_prompt(random_choice=use_augmentation)
+        # Strip any "_recover" suffixes (can appear multiple times)
+        # e.g., "xarm_dual.place_item_on_location_23e7d825_recover_recover" -> "xarm_dual.place_item_on_location_23e7d825"
+        clean_skill_id = skill_id
+        while clean_skill_id.endswith("_recover"):
+            clean_skill_id = clean_skill_id[: -len("_recover")]
+
+        return self.skills[clean_skill_id].get_minimal_prompt(
+            random_choice=use_augmentation
+        )
 
     # def get_prompts_from_skill_sequence(
     #     self,
@@ -704,10 +715,7 @@ class LeRobotDatasetMetadata:
             logging.error(f"Error writing video info: {e}, skipping...")
 
     def _calculate_skill_frames(
-        self,
-        skill_sequence: List[str],
-        breakpoints: List[int],
-        episode_length: int
+        self, skill_sequence: List[str], breakpoints: List[int], episode_length: int
     ) -> Dict[str, int]:
         """
         Calculate frame count for each skill in an episode.
@@ -747,9 +755,7 @@ class LeRobotDatasetMetadata:
         return skill_frames
 
     def _update_skill_statistics(
-        self,
-        episode_metadata: Dict[str, Any],
-        episode_length: int
+        self, episode_metadata: Dict[str, Any], episode_length: int
     ) -> None:
         """
         Update skill statistics in info.json when saving an episode.
@@ -782,9 +788,9 @@ class LeRobotDatasetMetadata:
             try:
                 skill_yaml_path = self.root / SKILLS_PATH / f"{skill_id}.yaml"
                 if skill_yaml_path.exists():
-                    with open(skill_yaml_path, 'r') as f:
+                    with open(skill_yaml_path, "r") as f:
                         skill_data = yaml.safe_load(f)
-                        instruction = skill_data.get('instruction')
+                        instruction = skill_data.get("instruction")
                         if instruction:
                             skill_id_to_instruction[skill_id] = instruction
                         else:
@@ -798,7 +804,9 @@ class LeRobotDatasetMetadata:
                 skill_id_to_instruction[skill_id] = skill_id
 
         # Calculate frames per skill in this episode
-        skill_frames = self._calculate_skill_frames(skill_sequence, breakpoints, episode_length)
+        skill_frames = self._calculate_skill_frames(
+            skill_sequence, breakpoints, episode_length
+        )
 
         # Update statistics for each skill in this episode
         for skill_id, frames in skill_frames.items():
@@ -808,7 +816,7 @@ class LeRobotDatasetMetadata:
             if instruction not in self.info["skills"]:
                 self.info["skills"][instruction] = {
                     "episode_nums": 0,
-                    "num_of_frames": 0
+                    "num_of_frames": 0,
                 }
 
             # Increment episode count (this skill appears in this episode)
