@@ -51,8 +51,8 @@ class XarmUmiCalibrationConfig(RobotConfig):
             ),
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_robot": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.QUAT,
-                shape=(8,),
+                rep=PoseControlRepr.EULER,
+                shape=(7,),
                 fps=200,
             ),
         }
@@ -61,7 +61,8 @@ class XarmUmiCalibrationConfig(RobotConfig):
     # The mapping of the action to the pose to calculate the relative action.
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_umi": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_umi",
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_robot": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_robot",
         }
     )
 

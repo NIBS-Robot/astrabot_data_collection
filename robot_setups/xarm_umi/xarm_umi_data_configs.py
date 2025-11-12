@@ -40,15 +40,21 @@ class XarmUmiCalibrationDataCfg(DataTransformConfig):
     sensor_preprocessor: DataTransform = field(
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
-                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_robot": [
                     ActionConversionTransform(
-                        from_repr=PoseControlRepr.QUAT,
-                        to_repr=PoseControlRepr.EULER,
-                        to_kwargs={
+                        from_repr=PoseControlRepr.EULER,
+                        from_kwargs={
                             "seq": "ZYX",
-                            "degrees": False,
+                            "degrees": True,
                             "euler_in_rpy": True,
                         },
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                    )
+                ],
+                f"{ACTION_PREFIX}_{RIGHT_SUFFIX}_umi": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.QUAT,
+                        to_repr=PoseControlRepr.ROTATION_6D,
                     )
                 ],
             }
