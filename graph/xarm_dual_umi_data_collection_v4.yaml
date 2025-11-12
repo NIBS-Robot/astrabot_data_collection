@@ -25,7 +25,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_twisting_bottle_cap.yaml
+        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_sweeping.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi_dual
 
 # ================Quest publishers===============
@@ -97,7 +97,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: 9
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -113,7 +113,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 6
+        CAMERA_ID: 1
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -162,7 +162,7 @@ nodes:
         tick: dora/timer/millis/33
         observation_images_left_wrist_camera: left_wrist_camera/image
         observation_images_right_wrist_camera: right_wrist_camera/image
-        action_left: umi_left_action_processor/umi_state
+        action_left: umi_left_action_processor/umi_action
         action_right: umi_right_action_processor/umi_action
         episode_status: recorder/episode_status
       outputs:
@@ -193,18 +193,18 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        #RESUME_PATH: lakefs://us-dataset/dataset_xarm_dual_restaurant_packing_20250916/xarm_dual/xarm_dual:restaurant_packing/dataset_2025-09-16_11-14-37
+        RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_sweeping_20251112/xarm_umi_dual/xarm_umi_dual:sweeping/dataset_2025-11-12_13-21-13
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-03_20-12-02
         ROBOT_TYPE: xarm_umi_dual
-        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_twisting_bottle_cap.yaml
+        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_sweeping.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi_dual
         COLLECTOR_NAME: jinhong
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 0
-        TASK_ID: xarm_umi_dual:twisting_bottle_cap
+        TASK_ID: xarm_umi_dual:sweeping
         FPS: 30
         # Vault configuration for LakeFS credentials
         VAULT_ADDR: https://vault.tail44e147.ts.net:8200/

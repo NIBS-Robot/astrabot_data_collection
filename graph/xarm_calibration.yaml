@@ -36,8 +36,8 @@ nodes:
       source: ../../../target/release/robot_daemon
       inputs:
         data/data.boardcast: recorder/data_collection_instruction
-        data/states_joint_angle_right: ik_solver/joint_angle
-        data/ik_available_right: ik_solver/ik_available
+        # data/states_joint_angle_right: ik_solver/joint_angle
+        # data/ik_available_right: ik_solver/ik_available
       outputs:
         # Format ('type_name/topic_name')
         # 'type_name/' is automatically prefixed by the retriever backend
@@ -135,14 +135,14 @@ nodes:
       inputs:
         tick: dora/timer/millis/33
         observation_images_right_wrist_camera: right_wrist_camera/image
-        umi_action_right: umi_right_action_processor/umi_action
-        robot_action_right: motion_generator/robot_action
+        action_right_umi: umi_right_action_processor/umi_action
+        action_right_robot: motion_generator/robot_action
         episode_status: recorder/episode_status
       outputs:
         - obs_dict
       envs:
         MODE: data_collection
-        ROBOT_TYPE: xarm_umi
+        ROBOT_TYPE: xarm_umi_calibration
         DATA_RETRIVAL_LATENCY: "0.001"
 
   - id: recorder
@@ -203,12 +203,12 @@ nodes:
 # ==========Right arm control Node==========
   - id: control_right
     custom:
-      source: ../../common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
+      source: ../../robot_common/robot_setups/xarm_wsg/xarm_wsg_control_node.py
       inputs:
         action: motion_generator/robot_action
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
-        reset: teleop/Button_Y
-        stop: keyboard/esc
+        reset: teleop/Button_B
+        stop: teleop/Fun_Button_B
       outputs:
         - joint_angle
         - ee_pose
@@ -221,3 +221,22 @@ nodes:
         ENABLE_WSG: 0
         WSG_IP: 192.168.10.242
         WSG_PORT: 1000
+
+
+  # - id: control_right
+  #   custom:
+  #     source: ../../robot_common/robot_setups/xarm/nodes/xarm_dual_control_node.py
+  #     inputs:
+  #       action: motion_generator/robot_action
+  #       state_tick: dora/timer/millis/20 # Publish state at 50Hz.
+  #       reset: teleop/Button_B
+  #       stop: teleop/Fun_Button_B
+  #     outputs:
+  #       - joint_angle
+  #       - ee_pose
+  #       - gripper_position
+  #       - action # 3 + 3 + 1 (pose + quat + gripper)
+  #     envs:
+  #       XARM_IP: 192.168.10.239 # TODO: specify the ip address.
+  #       TELEOP_MODE: 0
+  #       IS_G2_GRIPPER: 0

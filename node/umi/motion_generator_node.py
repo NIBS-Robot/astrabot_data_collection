@@ -32,6 +32,7 @@ full_data_dir = dataset_manager.get_dataset(rel_data_dir)
 parquet_file = sorted(list(full_data_dir.rglob("*.parquet")))[1]
 df = pd.read_parquet(parquet_file, columns=["action_right"])
 robot_action_abs = np.stack(df["action_right"].values)
+gripper = robot_action_abs[:, -1:]  # Save the last element (gripper)
 robot_action_abs = robot_action_abs[:, :9]
 robot_action_abs_tf = Transform.from_rep(
     robot_action_abs, from_rep=RotationRepr.ROTATION_6D
@@ -39,6 +40,8 @@ robot_action_abs_tf = Transform.from_rep(
 robot_actions = robot_action_abs_tf.to_rep(
     to_rep=RotationRepr.EULER, seq="ZYX", degrees=True, euler_in_rpy=True
 )
+print(robot_actions.shape)
+robot_actions = np.concatenate([robot_actions, gripper], axis=1)  # Append gripper back
 
 
 def main():
@@ -56,7 +59,8 @@ def main():
             if event["id"] == "tick" and started:
                 if action_index < total_actions:
                     current_action = robot_actions[action_index]
-                    node.send_output("robot_action", pa.array(current_action))
+                    node.send_output("robot_action", pa.array(current_action), metadata={"is_valid": True})
+                    print(f"Sent action: {current_action}")
                     print(f"Sent action {action_index + 1}/{total_actions}")
                     action_index += 1
                 else:

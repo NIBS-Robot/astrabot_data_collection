@@ -49,15 +49,25 @@ class BaseGripper(draccus.ChoiceRegistry):
         ) * (1 - normalized_width)
 
 
+# @BaseGripper.register_subclass("umi_gripper")
+# @dataclass
+# class UmiGripper(BaseGripper):
+#     gripper_action_max: float = field(default=1.0)
+#     gripper_action_min: float = field(default=0.0)
+#     gripper_width_max: float = field(default=85.0)
+#     gripper_width_min: float = field(default=0.0)
+#     gripper_tag_offset: float = field(default=42.0)
+#     gripper_tag_width_factor: float = field(default=127 / 85)
 @BaseGripper.register_subclass("umi_gripper")
 @dataclass
 class UmiGripper(BaseGripper):
     gripper_action_max: float = field(default=1.0)
     gripper_action_min: float = field(default=0.0)
-    gripper_width_max: float = field(default=85.0)
+    gripper_width_max: float = field(default=80.0)
     gripper_width_min: float = field(default=0.0)
-    gripper_tag_offset: float = field(default=42.0)
-    gripper_tag_width_factor: float = field(default=127 / 85)
+    gripper_tag_offset: float = field(default=38.0)
+    gripper_tag_width_factor: float = field(default=118 / 80)
+
 
 
 @BaseGripper.register_subclass("wsg_gripper")
