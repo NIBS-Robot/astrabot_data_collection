@@ -23,7 +23,7 @@ services:
       - "8000:8000"
     environment:
       # Redis Configuration (required for multi-instance)
-      REDIS_HOST: redis
+      REDIS_HOST: datasethub-redis
       REDIS_PORT: 6379
       REDIS_DB: 0
       REDIS_MAX_CONNECTIONS: 50
@@ -118,3 +118,5 @@ volumes:
 networks:
   datasethub-network:
     driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: 1280

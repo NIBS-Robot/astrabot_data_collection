@@ -22,7 +22,7 @@ export default function Home() {
     return (
       <div className="min-h-screen bg-gray-100">
         <Header />
-        <div className="flex items-center justify-center h-64">
+        <div className="flex items-center justify-center h-64 pt-16">
           <div className="text-gray-600">Loading...</div>
         </div>
       </div>
@@ -37,7 +37,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gray-100">
       <Header />
-      <div className="p-4">
+      <div className="p-4 pt-20">
         <div className="max-w-7xl mx-auto">
           <main className="bg-white rounded-lg shadow-sm" style={{ height: 'calc(100vh - 250px)' }}>
             <FileBrowser />
