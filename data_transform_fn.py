@@ -9,6 +9,7 @@ Description:
 2.  All the transforms should be frozen dataclasses that can be serialized;
     Can also be called as functions.
 """
+
 import copy
 import torch
 import random
@@ -27,6 +28,7 @@ from robot_common.data_structs import PoseGripperAction
 ArrayType = np.ndarray | torch.Tensor
 MaybeDict = Dict | None
 
+
 # ============================== Base Data Transform Interface ==============================
 @dataclass(frozen=True)
 class DataTransform(draccus.ChoiceRegistry):
@@ -35,10 +37,14 @@ class DataTransform(draccus.ChoiceRegistry):
 
     If defining a costomized transform, you should inherit from this class.
     """
+
     # _exclude_from_meta: bool = False
 
-    def __call__(self, data: Dict, metadata: MaybeDict = None, **kwargs) -> Dict | Tuple[Dict, MaybeDict]:
+    def __call__(
+        self, data: Dict, metadata: MaybeDict = None, **kwargs
+    ) -> Dict | Tuple[Dict, MaybeDict]:
         raise NotImplementedError("Subclass must implement __call__")
+
 
 @DataTransform.register_subclass("none")
 @dataclass(frozen=True)
@@ -97,6 +103,7 @@ class DictMatchedTransform(DataTransform):
 
     Strict mapping from key to transform.
     """
+
     transform_fn: Dict[str, List[DataTransform]] = field(default_factory=dict)
     # If True, will not raise error if the key is not found in the data.
     tolerant_missing_keys: bool = True
@@ -176,24 +183,18 @@ class DictModalityTransform(DataTransform):
     }
     """
 
-    transform_fn: Dict[str, List[DataTransform]] = field(
-        default_factory=dict
-    )
+    transform_fn: Dict[str, List[DataTransform]] = field(default_factory=dict)
     # If True, will not raise error if the key is not found in the data.
     tolerant_missing_keys: bool = True
 
-    def __call__(
-        self,
-        data: Dict[str, ArrayType],
-        **kwargs
-    ) -> Dict[str, ArrayType]:
-        
+    def __call__(self, data: Dict[str, ArrayType], **kwargs) -> Dict[str, ArrayType]:
         for modality, fn_list in self.transform_fn.items():
             for key in data.keys():
                 if key.startswith(modality):
                     for fn in fn_list:
                         data[key] = fn(data[key], **kwargs)
         return data
+
 
 # ============================== Pose conversion Transform ==============================
 # Provide a unified interface for pose conversion by wrapping the Transform.convert.
@@ -223,7 +224,7 @@ class PoseConversionTransform(DataTransform):
         to_tensor = isinstance(data, torch.Tensor)
         if not to_tensor:
             data = np.asarray(data)
-        
+
         # Handle batched quaternion input (e.g. shape (4, 2, 4))
         if len(data.shape) > 2:
             # Process each batch separately
@@ -242,7 +243,7 @@ class PoseConversionTransform(DataTransform):
                 )
                 converted_torch = torch.from_numpy(converted).to(data.device)
                 converted_batches.append(converted_torch)
-            
+
             # Stack the converted batches
             if to_tensor:
                 return torch.stack(converted_batches)
@@ -380,6 +381,7 @@ class EEFActionOutputTransform(DataTransform):
     As they basically initialize a Transform class and then convert the action,
     we can aviod initializing the Transform class twice.
     """
+
     from_repr: RotationRepr | str
     from_kwargs: Dict = field(default_factory=dict)
     to_repr: RotationRepr | str | None = None
@@ -396,7 +398,7 @@ class EEFActionOutputTransform(DataTransform):
         action_pose_mapping: Dict[str, Transform] | None = None,
         interpolation_num: int | None = None,
         action_slice: tuple[int, int] | None = None,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         This transform is used to convert the action output to the desired representation for robot to execute.
@@ -419,10 +421,13 @@ class EEFActionOutputTransform(DataTransform):
         if self.split_pattern is not None:
             for action_key_to_slice, pattern in self.split_pattern.items():
                 original_action = data.pop(action_key_to_slice)
-                assert len(original_action.shape) == 2, \
+                assert len(original_action.shape) == 2, (
                     "Action should be two dimensional of shape (steps, action_dim)"
+                )
                 for action_key, slice_range in pattern.items():
-                    data[action_key] = original_action[:, slice_range[0]:slice_range[1]]
+                    data[action_key] = original_action[
+                        :, slice_range[0] : slice_range[1]
+                    ]
         for action_key in list(data.keys()):
             if not action_key.startswith(ACTION_PREFIX):
                 continue
@@ -450,7 +455,9 @@ class EEFActionOutputTransform(DataTransform):
                 )
 
             if action_slice is not None:
-                action_array_processed = action_array_processed[action_slice[0]:action_slice[1]]
+                action_array_processed = action_array_processed[
+                    action_slice[0] : action_slice[1]
+                ]
 
             data[action_key] = action_array_processed
         return data
@@ -483,6 +490,7 @@ class RandomMaskingTransform(DataTransform):
     """
     Randomly mask the action.
     """
+
     mask_prob: float
     mask_value: float = 0.0
 
@@ -537,8 +545,11 @@ class MapDictTransform(DataTransform):
     concat_axis: Dict = field(default_factory=dict)  # Axis for concatenation
 
     def _process_value(
-            self, pattern_value: str | tuple | Dict | bool | np.bool_, data: Dict, prefix: str = ""
-            ) -> Any:
+        self,
+        pattern_value: str | tuple | Dict | bool | np.bool_,
+        data: Dict,
+        prefix: str = "",
+    ) -> Any:
         if isinstance(pattern_value, str):
             if pattern_value not in data:
                 return None  # Return None for missing keys
@@ -553,17 +564,17 @@ class MapDictTransform(DataTransform):
                 # If no axis specified, use all elements as keys and default to -1
                 keys_to_concat = pattern_value
                 concat_axis = -1
-            
+
             # Convert all values to numpy arrays for consistent concatenation
             # Skip missing keys
             arrays = []
             for key in keys_to_concat:
                 if key in data:
                     arrays.append(np.asarray(data[key]))
-            
+
             if len(arrays) == 0:
                 return None  # Return None if no valid keys found
-            
+
             return np.concatenate(arrays, axis=concat_axis)
         elif isinstance(pattern_value, Dict):
             result = {}
@@ -678,7 +689,9 @@ class RepackDictTransform(DataTransform):
                     # This is a hack to avoid popping the same key multiple times.
                     if pattern not in data:
                         if not self.tolerant_missing_keys:
-                            raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
+                            raise ValueError(
+                                f"Key {pattern} not found in data, data keys: {data.keys()}"
+                            )
                         else:
                             continue
                     popped_data_backup[pattern] = data.pop(pattern)
@@ -699,7 +712,9 @@ class RepackDictTransform(DataTransform):
                     if key not in data:
                         # TODO: This handle - add to exclude list.
                         if not self.tolerant_missing_keys:
-                            raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
+                            raise ValueError(
+                                f"Key {key} not found in data, data keys: {data.keys()}"
+                            )
                         else:
                             if self.exclude is None:
                                 excluded_keys.add(key)
@@ -723,7 +738,10 @@ class RepackDictTransform(DataTransform):
                 output[output_key] = torch.cat(arrays, dim=concat_axis)
             else:
                 output[output_key] = np.concatenate(arrays, axis=concat_axis)
-        output = {**data, **output}  # output must be after data to update keys with the same name.
+        output = {
+            **data,
+            **output,
+        }  # output must be after data to update keys with the same name.
         return output
 
     def get_composed_keys(self) -> Dict[str, tuple[str, ...]]:
@@ -760,16 +778,13 @@ class SplitDictTransform(DataTransform):
 
     pattern: Dict[str, Dict[str, str]] = field(default_factory=dict)
     transform_fn: Dict = field(default_factory=dict)
-    
 
     def _parse_slice(self, slice_str: str) -> slice:
         """Convert string slice representation 'start:end' to slice object"""
         start, end = map(int, slice_str.split(":"))
         return slice(start, end)
 
-    def _split_array(
-        self, array: ArrayType, splits: Dict[str, str]
-    ) -> Dict:
+    def _split_array(self, array: ArrayType, splits: Dict[str, str]) -> Dict:
         result = {}
         for new_key, slice_str in splits.items():
             slice_obj = self._parse_slice(slice_str)
@@ -820,9 +835,7 @@ class SplitArrayTransform(DataTransform):
         start, end = map(int, slice_str.split(":"))
         return slice(start, end)
 
-    def _split_array(
-        self, array: ArrayType, splits: Dict[str, str]
-    ) -> Dict:
+    def _split_array(self, array: ArrayType, splits: Dict[str, str]) -> Dict:
         result = {}
         for new_key, slice_str in splits.items():
             slice_obj = self._parse_slice(slice_str)
@@ -883,7 +896,9 @@ class ToNumpyTransform(DataTransform):
                 data[key] = self.__call__(value)
         return data
 
+
 # ============================== Noise Data Augmentation ==============================
+
 
 @DataTransform.register_subclass("add_noise")
 @dataclass(frozen=True)
@@ -894,16 +909,17 @@ class AddNoiseTransform(DataTransform):
 
     noise_level: float  # Create A Gaussian Noise with this std.
 
-    def __call__(self, data: torch.Tensor, eval_mode: bool = False, **kwargs) -> torch.Tensor:
+    def __call__(
+        self, data: torch.Tensor, eval_mode: bool = False, **kwargs
+    ) -> torch.Tensor:
         if eval_mode:
             return data
         data_min = torch.min(data)
         data_max = torch.max(data)
-        
+
         noise = torch.randn_like(data) * self.noise_level
         data = torch.clamp(data + noise, data_min, data_max)
         return data
-
 
 
 # ============================== Image Transform Config ==============================
@@ -931,8 +947,9 @@ class ImagePaddingResize(DataTransform):
     pad_mode: str = "top"
 
     def __post_init__(self):
-        assert self.target_shape is not None or self.pad_square is not None, \
+        assert self.target_shape is not None or self.pad_square is not None, (
             "Either target_shape or pad_square must be provided"
+        )
         if self.pad_mode not in ["top", "center", "bottom"]:
             raise ValueError(
                 f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
@@ -943,7 +960,7 @@ class ImagePaddingResize(DataTransform):
         is_numpy = isinstance(img, np.ndarray)
         if is_numpy:
             img = torch.from_numpy(img)
-        
+
         # # Check input dimensions
         # if img.ndim != 4:
         #     raise ValueError(f"(b,c,h,w) expected, but {img.shape}")
@@ -955,7 +972,9 @@ class ImagePaddingResize(DataTransform):
         # Calculate resize dimensions maintaining aspect ratio
         if self.target_shape is not None:
             target_shape = self.target_shape
-            ratio = max(cur_width / self.target_shape[1], cur_height / self.target_shape[0])
+            ratio = max(
+                cur_width / self.target_shape[1], cur_height / self.target_shape[0]
+            )
             resized_height = int(cur_height / ratio)
             resized_width = int(cur_width / ratio)
             if resized_height != cur_height or resized_width != cur_width:
@@ -999,7 +1018,7 @@ class ImagePaddingResize(DataTransform):
         # Convert back to numpy if input was numpy
         if is_numpy:
             padded_img = padded_img.numpy()
-        
+
         return padded_img
 
 
@@ -1035,6 +1054,56 @@ class ImageRandomRotation(DataTransform):
             )
         else:
             return img
+
+
+@DataTransform.register_subclass("image_fixed_crop")
+@dataclass(frozen=True)
+class ImageFixedCrop(DataTransform):
+    """
+    Crop an image to a fixed region (deterministic, no randomness).
+    The image should be in (c,h,w) format or (b,c,h,w) format.
+
+    Args:
+        crop_region: Tuple of (top, left, height, width) specifying the crop region
+                     If None, uses height_range and width_range
+        height_range: Tuple of (start, end) for height slice (e.g., (0, 400) keeps rows 0-400)
+        width_range: Tuple of (start, end) for width slice (e.g., (0, 640) keeps columns 0-640)
+    """
+
+    crop_region: tuple[int, int, int, int] | None = None  # (top, left, height, width)
+    height_range: tuple[int, int] | None = None  # (start, end)
+    width_range: tuple[int, int] | None = None  # (start, end)
+
+    def __post_init__(self):
+        if self.crop_region is None and (
+            self.height_range is None or self.width_range is None
+        ):
+            raise ValueError(
+                "Either crop_region or both height_range and width_range must be provided"
+            )
+
+    def __call__(self, img: ArrayType, **kwargs) -> ArrayType:
+        # Convert numpy array to torch tensor if needed
+        is_numpy = isinstance(img, np.ndarray)
+        if is_numpy:
+            img = torch.from_numpy(img)
+
+        if self.crop_region is not None:
+            top, left, height, width = self.crop_region
+            cropped_img = v2.functional.crop(img, top, left, height, width)
+        else:
+            # Use height_range and width_range
+            h_start, h_end = self.height_range
+            w_start, w_end = self.width_range
+            height = h_end - h_start
+            width = w_end - w_start
+            cropped_img = v2.functional.crop(img, h_start, w_start, height, width)
+
+        # Convert back to numpy if input was numpy
+        if is_numpy:
+            cropped_img = cropped_img.numpy()
+
+        return cropped_img
 
 
 @DataTransform.register_subclass("image_random_crop")
@@ -1103,11 +1172,11 @@ class ImageRandomCrop(DataTransform):
         # Apply resize if needed
         if self.output_shape:
             img = v2.functional.resize(img, size=self.output_shape)
-        
+
         # Convert back to numpy if input was numpy
         if is_numpy:
             img = img.numpy()
-        
+
         return img
 
 
@@ -1117,9 +1186,10 @@ class ClipValueTransform(DataTransform):
     """
     Clip the value of the tensor to a given range.
     """
+
     min_value: float
     max_value: float
-    
+
     def __call__(
         self,
         data: torch.Tensor | np.ndarray,
@@ -1135,6 +1205,7 @@ class ClipValueTransform(DataTransform):
             return np.clip(data, self.min_value, self.max_value)
         else:
             raise ValueError(f"Unsupported data type: {type(data)}")
+
 
 # @dataclass(frozen=True)
 # class ImageCroppingResize(DataTransform):
@@ -1155,9 +1226,9 @@ class ClipValueTransform(DataTransform):
 class AddFieldsTransform(DataTransform):
     """
     Add new fields to the data dictionary.
-    
+
     This transform allows adding constant values or computed values to the data dictionary.
-    
+
     Example:
         # Add constant fields
         transform = AddFieldsTransform(
@@ -1169,7 +1240,7 @@ class AddFieldsTransform(DataTransform):
                 }
             }
         )
-        
+
         # Add computed fields using functions
         transform = AddFieldsTransform(
             fields={
@@ -1178,12 +1249,13 @@ class AddFieldsTransform(DataTransform):
             }
         )
     """
+
     fields: Dict[str, Any]
-    
+
     def __call__(self, data: Dict, **kwargs) -> Dict:
         # Create a copy of the data to avoid modifying the original
         result = copy.copy(data)
-        
+
         # Add new fields
         for key, value in self.fields.items():
             if callable(value):
@@ -1192,7 +1264,7 @@ class AddFieldsTransform(DataTransform):
             else:
                 # Otherwise use the value directly
                 result[key] = value
-            
+
         return result
 
 
@@ -1214,14 +1286,18 @@ class DataTransformConfig(draccus.ChoiceRegistry):
     # 1. Sensor Preprocessor
     # Process the raw sensor data, including:
     #   - Rotation Repr conversion, if applicable.
-    sensor_preprocessor: DataTransform | None = field(default_factory=EmptyDataTransform)
+    sensor_preprocessor: DataTransform | None = field(
+        default_factory=EmptyDataTransform
+    )
     # 2. Dataset Postprocessor
     # Process the data coming out of LeRobot Dataset.
     # Should not change the structure of the data struct.
     #   - Image Resizing, cropping, etc. Augmentations are applied in dataset, not here.
     #   - repr conversion, if applicable.
     #   - action relativity processing, if applicable.
-    dataset_postprocessor: DataTransform | None = field(default_factory=EmptyDataTransform)
+    dataset_postprocessor: DataTransform | None = field(
+        default_factory=EmptyDataTransform
+    )
     # 3. Model Preprocessor
     # Process the data coming inside of Model.
     #   - Repacking the observation dictionary.
@@ -1272,6 +1348,7 @@ class OverrideDataTransformConfig(DataTransformConfig):
     """
     Override the current transform with another transform.
     """
+
     sensor_preprocessor: DataTransform | None = None
     dataset_postprocessor: DataTransform | None = None
     model_preprocessor: DataTransform | None = None

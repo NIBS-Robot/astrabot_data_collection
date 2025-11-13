@@ -23,9 +23,9 @@ from robot_common.data_transform_fn import (
     DictMatchedTransform,
     ActionConversionTransform,
     DataTransformConfig,
-    ImagePaddingResize,
     RepackDictTransform,
     ImageRandomCrop,
+    ImageFixedCrop,
     # DictSharedTransform,
     PoseConversionTransform,
     EEFActionOutputTransform,
@@ -108,9 +108,7 @@ class XarmUmiVisualOnlyDataCfg(DataTransformConfig):
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
@@ -171,9 +169,7 @@ class XarmUmiVisualOnlyDeployDataCfg(DataTransformConfig):
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
@@ -247,9 +243,7 @@ class XarmUmiVisualAbsStateDataCfg(DataTransformConfig):
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
@@ -315,9 +309,7 @@ class XarmUmiVisualAbsStateDeployDataCfg(DataTransformConfig):
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
@@ -419,17 +411,13 @@ class XarmUmiDualVisualOnlyDataCfg(DataTransformConfig):
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
                 ],
                 f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
@@ -513,17 +501,13 @@ class XarmUmiDualVisualOnlyDeployDataCfg(DataTransformConfig):
         default_factory=lambda: DictMatchedTransform(
             transform_fn={
                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
                 ],
                 f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera": [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    ),
+                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
