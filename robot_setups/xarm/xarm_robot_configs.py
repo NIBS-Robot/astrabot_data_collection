@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 21:44:23
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-07 18:34:07
-FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/xarm_robot_configs.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-11-13 16:44:40
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm/xarm_robot_configs.py
 Description:
 1. Xarm related configs.
 """
@@ -235,8 +235,8 @@ class XarmDualConfig(RobotConfig):
     # The mapping of the action to the pose to calculate the relative action.
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {
-            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
-            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
         }
     )
 
