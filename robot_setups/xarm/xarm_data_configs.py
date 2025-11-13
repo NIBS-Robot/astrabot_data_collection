@@ -20,7 +20,7 @@ from robot_common.constants import (
     RIGHT_SUFFIX,
     PROMPT_PREFIX
 )
-from robot_common.data_transform_fn import (
+from robot_common.data_transform.data_transform_fn import (
     # Outer Wrappers
     DataTransform,
     DictMatchedTransform,

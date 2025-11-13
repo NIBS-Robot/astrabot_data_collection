@@ -13,7 +13,8 @@ import numpy as np
 from matplotlib import pyplot as plt
 from scipy.spatial.transform import Rotation
 from robot_common.utils.transform_util import Transform
-from robot_common.data_structs import PoseGripperAction, PoseControlRepr
+from robot_common.action_structs import PoseGripperAction
+from robot_common.data_types import PoseControlRepr
 
 
 def plot_specific_transform(ax, R, translation):
