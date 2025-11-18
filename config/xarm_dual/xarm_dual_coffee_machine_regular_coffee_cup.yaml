@@ -156,12 +156,12 @@ features:
     names: null
 task_id: xarm_dual:coffee_machine
 skill_ids:
-  - xarm_dual.pick_up_item_246b2190 # regular coffee cup
-  - xarm_dual.place_item_on_location_f2836da7 # in the coffee machine near the center of the robot head camera
+  # - xarm_dual.pick_up_item_246b2190 # regular coffee cup
+  # - xarm_dual.place_item_on_location_f2836da7 # in the coffee machine near the center of the robot head camera
   - xarm_dual.open_coffee_machine_e12d9de2
   - xarm_dual.pick_up_item_70687bec # coffee capsule
   - xarm_dual.place_item_on_location_23e7d825 # in the coffee machine near the center of the robot head camera
   - xarm_dual.close_coffee_machine_820aab55
-  - xarm_dual.pick_up_item_246b2190 # regular coffee cup
-  - xarm_dual.place_item_on_location_1343e4e4
+  # - xarm_dual.pick_up_item_246b2190 # regular coffee cup
+  # - xarm_dual.place_item_on_location_1343e4e4
 
