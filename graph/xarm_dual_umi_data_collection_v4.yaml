@@ -25,7 +25,7 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_sweeping.yaml
+        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_twisting_bottle_cap.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi_dual
 
 # ================Quest publishers===============
@@ -36,10 +36,10 @@ nodes:
       source: ../../../target/release/robot_daemon
       inputs:
         data/data.boardcast: recorder/data_collection_instruction
-        data/states_joint_angle_left: left_ik_solver/joint_angle
-        data/states_joint_angle_right: right_ik_solver/joint_angle
-        data/ik_available_left: left_ik_solver/ik_available
-        data/ik_available_right: right_ik_solver/ik_available
+        # data/states_joint_angle_left: left_ik_solver/joint_angle
+        # data/states_joint_angle_right: right_ik_solver/joint_angle
+        # data/ik_available_left: left_ik_solver/ik_available
+        # data/ik_available_right: right_ik_solver/ik_available
       outputs:
         # Format ('type_name/topic_name')
         # 'type_name/' is automatically prefixed by the retriever backend
@@ -97,7 +97,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 9
+        CAMERA_ID: 4
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -113,7 +113,7 @@ nodes:
       outputs:
         - image
       envs:
-        CAMERA_ID: 1
+        CAMERA_ID: 0
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 60
@@ -193,21 +193,21 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_sweeping_20251112/xarm_umi_dual/xarm_umi_dual:sweeping/dataset_2025-11-12_13-21-13
+        RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_twisting_bottle_cap_20251118/xarm_umi_dual/xarm_umi_dual:twisting_bottle_cap/dataset_2025-11-18_11-19-30
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-03_20-12-02
         ROBOT_TYPE: xarm_umi_dual
-        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_sweeping.yaml
+        SKILL_CONFIG: ../config/xarm_umi_dual/xarm_umi_dual_twisting_bottle_cap.yaml
         SKILL_LIBRARY_PATH: ../../robot_common/skills/skill_library/xarm_umi_dual
-        COLLECTOR_NAME: jinhong
+        COLLECTOR_NAME: yuchin
         VIDEO_ENCODE_METHOD: cv2
         IMAGE_WRITER_THREADS: 16
         SEND_INSTRUCTION: 1
         USE_DEPTH: 0
-        TASK_ID: xarm_umi_dual:sweeping
+        TASK_ID: xarm_umi_dual:twisting_bottle_cap
         FPS: 30
         # Vault configuration for LakeFS credentials
-        VAULT_ADDR: https://vault.tail44e147.ts.net:8200/
+        VAULT_ADDR: https://vault.tail44e147.ts.net/
         LIVE_UPLOAD: 1
 
 # ================Keyboard Node===============
@@ -227,24 +227,24 @@ nodes:
   #       NODE_ID: keyboard
 
 # ================IK Solver Node===============
-  - id: left_ik_solver
-    custom:
-      source: ../../robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
-      inputs:
-        target_pose: umi_left_action_processor/umi_action
-        tick: dora/timer/millis/10
-        stop: teleop/Fun_Button_Y
-      outputs:
-        - joint_angle
-        - ik_available
+  # - id: left_ik_solver
+  #   custom:
+  #     source: ../../robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
+  #     inputs:
+  #       target_pose: umi_left_action_processor/umi_action
+  #       tick: dora/timer/millis/10
+  #       stop: teleop/Fun_Button_Y
+  #     outputs:
+  #       - joint_angle
+  #       - ik_available
 
-  - id: right_ik_solver
-    custom:
-      source: ../../robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
-      inputs:
-        target_pose: umi_right_action_processor/umi_action
-        tick: dora/timer/millis/100
-        stop: teleop/Fun_Button_Y
-      outputs:
-        - joint_angle
-        - ik_available
+  # - id: right_ik_solver
+  #   custom:
+  #     source: ../../robot_data_collection/umi/dataset/node/umi/ik_solver_node.py
+  #     inputs:
+  #       target_pose: umi_right_action_processor/umi_action
+  #       tick: dora/timer/millis/100
+  #       stop: teleop/Fun_Button_Y
+  #     outputs:
+  #       - joint_angle
+  #       - ik_available
