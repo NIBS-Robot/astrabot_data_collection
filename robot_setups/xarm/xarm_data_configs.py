@@ -39,7 +39,6 @@ from robot_common.data_transform.data_transform_fn import (
     EEFActionOutputTransform,
     ClipValueTransform,
     RandomMaskingTransform,
-    ImageFixedCrop,
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr, RotationRepr
@@ -172,7 +171,10 @@ class XarmDualDataCfg(DataTransformConfig):
                     f"{OBS_IMAGE_PREFIX}_left_eye",
                     f"{OBS_IMAGE_PREFIX}_chest",
                 ): [
-                    ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
+                    # ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    ),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     ),
