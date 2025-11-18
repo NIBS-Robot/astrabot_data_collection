@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 20:20:56
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-03 10:21:14
+LastEditTime: 2025-11-18 17:28:57
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_cfg_v2.py
 Description: Configuration for data processor v2
 """
@@ -48,7 +48,7 @@ class ActionRelativeProcessingCfg:
 class ActionAbsoluteProcessingCfg:
     """Configuration for action absolute processing"""
 
-    enabled: bool = True
+    enabled: bool = False
     forward_frames: int = 0
     separate_gripper: bool = True
     width_idx: int = -1

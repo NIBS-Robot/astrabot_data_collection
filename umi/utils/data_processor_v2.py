@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 18:43:54
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-03 10:16:32
+LastEditTime: 2025-11-18 17:39:52
 FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_v2.py
 Description:
 
@@ -590,6 +590,11 @@ class DataProcessor:
 
     def _mark_episode_failed(self, episode_meta: dict, episode_idx: int):
         """Mark episode as failed in episode metadata"""
+        # Update top-level quality field
+        if "quality" in episode_meta:
+            episode_meta["quality"] = "fail"
+
+        # Update frame_labels.skill.skill_quality
         if "frame_labels" in episode_meta and "skill" in episode_meta["frame_labels"]:
             skill_quality = episode_meta["frame_labels"]["skill"].get(
                 "skill_quality", []
