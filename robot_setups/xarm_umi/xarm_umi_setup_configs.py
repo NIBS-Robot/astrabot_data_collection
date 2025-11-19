@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-24 15:47:04
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-04 14:29:21
+LastEditTime: 2025-11-18 22:34:05
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm_umi/xarm_umi_setup_configs.py
 Description:
 
@@ -37,6 +37,7 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_robot_configs import (
     XarmUmiDualVisualOnlyConfig,
     XarmUmiDualVisualOnlyDeployConfig,
     XarmUmiCalibrationConfig,
+    AstrabotConfig,
 )
 from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDataCfg,
@@ -48,6 +49,7 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     XarmUmiDualVisualOnlyDataCfg,
     XarmUmiDualVisualOnlyDeployDataCfg,
     XarmUmiCalibrationDataCfg,
+    AstrabotDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
 from robot_common.data_transform.data_transform_fn import DataTransformConfig
@@ -165,3 +167,13 @@ class XarmUmiCalibrationSetupConfig(RobotSetupConfig):
     data_transform: DataTransformConfig = field(
         default_factory=XarmUmiCalibrationDataCfg
     )
+
+@RobotSetupConfig.register_subclass("astrabot")
+@dataclass
+class AstrabotSetupConfig(RobotSetupConfig):
+    """
+    The task config for Astrabot collection with arms only observation.
+    """
+
+    robot: RobotConfig = field(default_factory=AstrabotConfig)
+    data_transform: DataTransformConfig = field(default_factory=AstrabotDataCfg)
