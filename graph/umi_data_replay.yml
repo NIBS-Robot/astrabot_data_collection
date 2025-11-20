@@ -22,6 +22,7 @@ nodes:
         LAKEFS_ROOT_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_unfolding_napkin_align_base_20251119
         REL_DATA_DIR: xarm_umi_dual/xarm_umi_dual:unfolding_napkin_align_base_ik
         EPISODE_ID: 50
+        MODE: "relative" # "relative" or "absolute"
 
   # ================Robot Control Node===============
   - id: control_left
@@ -38,7 +39,7 @@ nodes:
       - action
     env:
       XARM_IP: 192.168.10.238
-      TELEOP_MODE: 0
+      TELEOP_MODE: 1
       IS_G2_GRIPPER: 1
 
   - id: control_right
@@ -55,7 +56,7 @@ nodes:
       - action
     env:
       XARM_IP: 192.168.10.239
-      TELEOP_MODE: 0
+      TELEOP_MODE: 1
 
   # ================Keyboard Node===============
   - id: keyboard
@@ -71,4 +72,3 @@ nodes:
         - shift_r
         - esc
         - alt_r
-
