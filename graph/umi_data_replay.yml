@@ -11,17 +11,17 @@ nodes:
     custom:
       source: ../../robot_data_collection/node/umi/umi_data_replayer_node.py
       inputs:
-        tick: dora/timer/millis/33
+        tick: dora/timer/millis/50
         stop: keyboard/esc
         replay_toggle: keyboard/space
         reset: keyboard/shift_r
       outputs:
-        - action_left: action_left
-        - action_right: action_right
+        - action_left
+        - action_right
       envs:
-        LAKEFS_ROOT_PATH: lakefs://us-dataset/dataset_xarm_dual_coffee_serve_20251104
-        REL_DATA_DIR: xarm_dual/xarm_dual:coffee_serve/dataset_2025-11-04_14-33-04/
-        EPISODE_ID: 10
+        LAKEFS_ROOT_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_unfolding_napkin_align_base_20251119
+        REL_DATA_DIR: xarm_umi_dual/xarm_umi_dual:unfolding_napkin_align_base_ik
+        EPISODE_ID: 50
 
   # ================Robot Control Node===============
   - id: control_left
@@ -60,13 +60,15 @@ nodes:
   # ================Keyboard Node===============
   - id: keyboard
     custom:
-      source: ../../dora_node/keyboard/keyboard_node.py
+      source: ../../robot_common/dora_nodes/keyboard/keyboard_r_node.py
       inputs:
         tick: dora/timer/millis/5
       outputs:
         - space
+        - delete
         - backspace
-        - ctrl_l
-        - esc
-        - shift_l
+        - ctrl_r
         - shift_r
+        - esc
+        - alt_r
+

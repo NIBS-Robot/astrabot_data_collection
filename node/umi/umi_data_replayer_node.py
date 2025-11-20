@@ -43,7 +43,7 @@ left_gripper, right_gripper = action_left[:, -1:], action_right[:, -1:]
 left_action, right_action = action_left[:, :9], action_right[:, :9]
 
 action_left_tf = Transform.convert(
-    action_left,
+    left_action,
     from_rep="rotation_6d",
     to_rep="euler",
     seq="ZYX",
@@ -51,7 +51,7 @@ action_left_tf = Transform.convert(
     euler_in_rpy=True,
 )
 action_right_tf = Transform.convert(
-    action_right,
+    right_action,
     from_rep="rotation_6d",
     to_rep="euler",
     seq="ZYX",
