@@ -2,9 +2,9 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 18:43:54
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-18 17:39:52
-FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_v2.py
-Description:
+LastEditTime: 2025-11-24 12:03:20
+FilePath: /rndcode/projects/robot_data_collection/umi/dataset/data_postprocessor.py
+Description: Data postprocessor for UMI dataset
 
 """
 
@@ -24,13 +24,15 @@ from robot_common.constants import (
     RIGHT_SUFFIX,
 )
 from robot_common.utils.transform_util import Transform, Rotation
-from robot_data_collection.umi.utils.data_processor_cfg_v2 import DataProcessorCfg
+from robot_data_collection.umi.dataset.configs.data_postprocessor_cfg import (
+    DataPostProcessorCfg,
+)
 
 
-class DataProcessor:
-    """Data processor for UMI dataset"""
+class DataPostProcessor:
+    """Data postprocessor for UMI dataset"""
 
-    def __init__(self, cfg: DataProcessorCfg):
+    def __init__(self, cfg: DataPostProcessorCfg):
         self.cfg = cfg
         self.info_path = Path()
         self.info_json = {}

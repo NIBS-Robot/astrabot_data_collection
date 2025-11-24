@@ -2,8 +2,8 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-11-18 12:36:09
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-18 13:58:57
-FilePath: /rndcode/projects/robot_data_collection/umi/utils/raw_data_reader.py
+LastEditTime: 2025-11-24 11:37:53
+FilePath: /rndcode/projects/robot_data_collection/umi/dataset/data_preprocessor.py
 Description:
 
 """
@@ -27,7 +27,7 @@ from robot_common.data_transform.utils import convert_feature_meta_to_lerobot_fe
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
 
 
-class RawDataReader:
+class DataPreProcessor:
     """
     Processor for offline dataset with multi-camera support and flexible configuration.
     """

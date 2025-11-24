@@ -2,14 +2,16 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 20:20:56
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-18 17:28:57
-FilePath: /rndcode/projects/robot_data_collection/umi/utils/data_processor_cfg_v2.py
-Description: Configuration for data processor v2
+LastEditTime: 2025-11-24 12:23:55
+FilePath: /rndcode/projects/robot_data_collection/umi/dataset/configs/data_postprocessor_cfg.py
+Description: Configuration for data postprocessor
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from dataclasses import dataclass, field
+
 from robot_common.constants import (
     OBS_STATE_PREFIX,
     OBS_STATE_GRIPPER,
@@ -19,6 +21,20 @@ from robot_data_collection.umi.hardware.gripper import (
     BaseGripper,
 )
 from robot_data_collection.umi.utils.ik_solver import IKSolver, IKSolverCfg
+from robot_data_collection.umi.dataset.configs.data_cfg import BaseDataCfg
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[5]
+_DEFAULT_URDF_PATH = (
+    _REPO_ROOT
+    / "projects"
+    / "robot_common"
+    / "robot_setups"
+    / "xarm"
+    / "assets"
+    / "urdf"
+    / "xarm7.urdf"
+)
 
 
 @dataclass
@@ -90,7 +106,7 @@ class IkReachabilityCfg:
     num_processes: int = 5
     solver_cfg: IKSolverCfg = field(
         default_factory=lambda: IKSolverCfg(
-            urdf_path="/home/house3/junhao/rndcode/projects/robot_common/robot_setups/xarm/assets/urdf/xarm7.urdf",
+            urdf_path=str(_DEFAULT_URDF_PATH),
             end_effector_link="link7",
         )
     )
@@ -115,8 +131,8 @@ class IkReachabilityCfg:
 
 
 @dataclass
-class DataProcessorCfg:
-    """Main configuration for data processor with optional post-processing methods"""
+class DataPostProcessorCfg(BaseDataCfg):
+    """Main configuration for data postprocessor with optional post-processing methods"""
 
     force_reprocess: bool = True
 
@@ -136,7 +152,7 @@ class DataProcessorCfg:
 
     ik_reachability: IkReachabilityCfg = field(default_factory=IkReachabilityCfg)
 
-    def __post_init__(self):
+    def validate(self):
         if (
             self.action_absolute_processing.enabled
             and self.action_relative_processing.enabled
@@ -144,3 +160,10 @@ class DataProcessorCfg:
             raise AssertionError(
                 "action_absolute_processing and action_relative_processing cannot be enabled at the same time"
             )
+
+
+if __name__ == "__main__":
+    cfg = DataPostProcessorCfg()
+    cfg.save("data_postprocessor_cfg.json")
+    cfg = DataPostProcessorCfg.load("data_postprocessor_cfg.json")
+    print(cfg)
