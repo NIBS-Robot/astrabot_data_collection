@@ -106,3 +106,7 @@ CLIP_IMAGE_STATS = {
     "mean": [[[0.48145466]], [[0.4578275]], [[0.40821073]]],  # (c,1,1)
     "std": [[[0.26862954]], [[0.26130258]], [[0.2757771]]],  # (c,1,1)
 }
+
+# ============================== UMI dataset related constants ==============================
+QUEST_UMI_TYPE_LEFT = "quest_umi_left"
+QUEST_UMI_TYPE_RIGHT = "quest_umi_right"
