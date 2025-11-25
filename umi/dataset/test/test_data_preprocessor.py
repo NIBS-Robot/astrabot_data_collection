@@ -1,14 +1,17 @@
 import argparse
 from loguru import logger
 from robot_data_collection.umi.dataset.data_preprocessor import DataPreProcessor
-from robot_data_collection.umi.dataset.configs.data_preprocessor_cfg import DataPreProcessorCfg
+from robot_data_collection.umi.dataset.configs.data_preprocessor_cfg import (
+    DataPreProcessorCfg,
+)
 from robot_data_collection.umi.utils.gripper_detector import GripperDetectionConfig
 from robot_data_collection.umi.dataset.configs.data_preprocessor_cfg import (
-        DataFrameAlignmentCfg,
-        GripperWidthDetectionCfg,
-        ActionFormatConversionCfg,
-        MetadataGenerationCfg,
-    )
+    DataFrameAlignmentCfg,
+    GripperWidthDetectionCfg,
+    ActionFormatConversionCfg,
+    MetadataGenerationCfg,
+)
+
 
 def parse_test_args():
     parser = argparse.ArgumentParser()
@@ -16,56 +19,54 @@ def parse_test_args():
         "--data_path",
         type=str,
         default="projects/robot_data_collection/umi/dataset/test_umi_data",
-        help="Path to the offline UMI data directory"
+        help="Path to the offline UMI data directory",
     )
     parser.add_argument(
         "--fps",
         type=int,
         default=30,
-        help="Target FPS for frame alignment (default: 30)"
+        help="Target FPS for frame alignment (default: 30)",
     )
     parser.add_argument(
         "--tolerance_s",
         type=float,
         default=0.02,
-        help="Timestamp matching tolerance in seconds (default: 0.02)"
+        help="Timestamp matching tolerance in seconds (default: 0.02)",
     )
     parser.add_argument(
         "--num_workers",
         type=int,
         default=4,
-        help="Number of threads for parallel processing (default: 4)"
+        help="Number of threads for parallel processing (default: 4)",
     )
     parser.add_argument(
-        "--no_frame_alignment",
-        action="store_true",
-        help="Disable frame alignment"
+        "--no_frame_alignment", action="store_true", help="Disable frame alignment"
     )
     parser.add_argument(
         "--no_gripper_detection",
         action="store_true",
-        help="Disable gripper width detection"
+        help="Disable gripper width detection",
     )
     parser.add_argument(
         "--no_action_conversion",
         action="store_true",
-        help="Disable action format conversion"
+        help="Disable action format conversion",
     )
     parser.add_argument(
         "--no_metadata_generation",
         action="store_true",
-        help="Disable metadata generation"
+        help="Disable metadata generation",
     )
     parser.add_argument(
         "--debug_gripper",
         action="store_true",
-        help="Enable gripper detection debug mode (shows visualization)"
+        help="Enable gripper detection debug mode (shows visualization)",
     )
     parser.add_argument(
         "--force_reprocess",
         action="store_true",
         default=True,
-        help="Force reprocessing even if data was already processed"
+        help="Force reprocessing even if data was already processed",
     )
     return parser.parse_args()
 
@@ -110,7 +111,7 @@ def main(args: argparse.Namespace):
             chunk_size=1000,
         ),
     )
-    
+
     logger.info(f"Configuration: {cfg}")
     try:
         preprocessor = DataPreProcessor(cfg)
@@ -118,8 +119,10 @@ def main(args: argparse.Namespace):
     except Exception as e:
         logger.error(f"Error during preprocessing: {e}")
         import traceback
+
         traceback.print_exc()
         exit(1)
+
 
 if __name__ == "__main__":
     args = parse_test_args()

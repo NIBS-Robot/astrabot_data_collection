@@ -1,0 +1,24 @@
+arguments:
+    objects_grounding:
+        trash: The trash on the floor
+        floor: The floor surface
+        broom: The broom tool
+        dustpan: The dustpan tool
+        left hand: left hand with soft finger
+        right hand: right hand with soft finger
+grounded: true
+initial_condition: (<trash> is on <floor>)
+instruction: sweep <trash> from <floor> using <broom> and collect it with <dustpan>
+metadata:
+    author: Data Collection System
+    original_skill_id: xarm_umi_dual.sweep_trash
+    tags:
+    - sweep
+    - cleaning
+    - manipulation
+    - dual_arm
+robot_type: xarm_umi_dual
+skill_description: sweep trash from the floor using broom and collect with dustpan
+skill_id: xarm_umi_dual.sweep_trash_84c1h8f
+terminal_conditions_set: (<trash> is collected in <dustpan>)
+

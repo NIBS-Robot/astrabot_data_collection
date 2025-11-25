@@ -28,14 +28,16 @@ from robot_common.constants import (
 @dataclass
 class DataFrameAlignmentCfg:
     """Configuration for data frame alignment
-    
+
     Aligns timestamps across multiple data sources (cameras, poses) using episode metadata.
     Uses multi-threading for parallel processing of different data sources.
     """
 
     enabled: bool = True
     fps: int = 30  # Target FPS for alignment
-    tolerance_s: float = 0.02  # Timestamp matching tolerance in seconds (2 frames at 30Hz)
+    tolerance_s: float = (
+        0.02  # Timestamp matching tolerance in seconds (2 frames at 30Hz)
+    )
     num_workers: int = 4  # Number of threads for parallel processing
     interpolate_missing: bool = True  # Whether to interpolate missing frames
 
@@ -43,10 +45,10 @@ class DataFrameAlignmentCfg:
 @dataclass
 class GripperWidthDetectionCfg:
     """Configuration for gripper width detection
-    
+
     Detects gripper width from wrist camera images using ArUco markers.
     Converts detected width to gripper action value [0, 1].
-    
+
     Only action_keys_with_gripper will have gripper detection applied.
     Other actions (e.g., action_head) will be converted without gripper.
     """
@@ -54,21 +56,25 @@ class GripperWidthDetectionCfg:
     enabled: bool = True
     # Actions that need gripper detection (will be 10D: xyz + rotation_6d + gripper)
     action_keys_with_gripper: list[str] = field(
-        default_factory=lambda: [f"{ACTION_PREFIX}_{LEFT_SUFFIX}", 
-                                 f"{ACTION_PREFIX}_{RIGHT_SUFFIX}"]
+        default_factory=lambda: [
+            f"{ACTION_PREFIX}_{LEFT_SUFFIX}",
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}",
+        ]
     )
     # Actions without gripper (will be 9D: xyz + rotation_6d)
     action_keys_without_gripper: list[str] = field(
         default_factory=lambda: [f"{ACTION_PREFIX}_{HEAD_SUFFIX}"]
     )
     camera_keys_for_gripper: list[str] = field(
-        default_factory=lambda: [f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera", 
-                                 f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera"]
+        default_factory=lambda: [
+            f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist_camera",
+            f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist_camera",
+        ]
     )
     quest_umi_types: list[str] = field(
         default_factory=lambda: [QUEST_UMI_TYPE_LEFT, QUEST_UMI_TYPE_RIGHT]
     )
-    
+
     gripper_detection_config: GripperDetectionConfig = field(
         default_factory=lambda: GripperDetectionConfig(
             debug_mode=False,
@@ -85,7 +91,7 @@ class GripperWidthDetectionCfg:
 @dataclass
 class ActionFormatConversionCfg:
     """Configuration for action format conversion
-    
+
     Converts action from 7D [xyz, quaternion] to 10D [xyz, rotation_6d, gripper]
     """
 
@@ -97,7 +103,7 @@ class ActionFormatConversionCfg:
 @dataclass
 class MetadataGenerationCfg:
     """Configuration for metadata generation
-    
+
     Generates info.json and updates episodes.jsonl format to match LeRobot standard.
     """
 
@@ -110,7 +116,7 @@ class MetadataGenerationCfg:
 @dataclass
 class DataPreProcessorCfg(BaseDataCfg):
     """Main configuration for data preprocessor
-    
+
     Processing Pipeline:
     1. Frame alignment: Align timestamps across multiple data sources
     2. Gripper width detection: Detect gripper width from wrist camera images
@@ -147,13 +153,13 @@ class DataPreProcessorCfg(BaseDataCfg):
             num_with_gripper = len(self.gripper_detection.action_keys_with_gripper)
             num_cameras = len(self.gripper_detection.camera_keys_for_gripper)
             num_quest_umi = len(self.gripper_detection.quest_umi_types)
-            
+
             if num_with_gripper != num_cameras:
                 raise ValueError(
                     f"Number of action_keys_with_gripper ({num_with_gripper}) must match "
                     f"number of camera_keys_for_gripper ({num_cameras})"
                 )
-            
+
             if num_with_gripper != num_quest_umi:
                 raise ValueError(
                     f"Number of action_keys_with_gripper ({num_with_gripper}) must match "

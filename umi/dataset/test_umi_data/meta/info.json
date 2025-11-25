@@ -1,0 +1,139 @@
+{
+    "codebase_version": "v2.0",
+    "robot_type": "xarm_umi_dual",
+    "total_episodes": 5,
+    "total_frames": 2233,
+    "total_tasks": 1,
+    "total_videos": 15,
+    "total_chunks": 1,
+    "chunks_size": 1000,
+    "fps": 30,
+    "splits": {
+        "train": "0:5"
+    },
+    "data_path": "data/chunk-{episode_chunk:03d}/episode-{episode_index:06d}.parquet",
+    "video_path": "videos/chunk-{episode_chunk:03d}/{video_key}/episode-{episode_index:06d}.mp4",
+    "depth_path": null,
+    "features": {
+        "action_right": {
+            "dtype": "float32",
+            "shape": [
+                10
+            ],
+            "rep": "rotation_6d",
+            "names": null
+        },
+        "action_left": {
+            "dtype": "float32",
+            "shape": [
+                10
+            ],
+            "rep": "rotation_6d",
+            "names": null
+        },
+        "action_head": {
+            "dtype": "float32",
+            "shape": [
+                9
+            ],
+            "rep": "rotation_6d",
+            "names": null
+        },
+        "timestamp": {
+            "dtype": "float32",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "frame_index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "episode_index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "task_index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "task_id": {
+            "dtype": "string",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "skill_id": {
+            "dtype": "string",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "observation_images_left_eye_camera": {
+            "dtype": "video",
+            "shape": [
+                480,
+                640,
+                3
+            ],
+            "names": [
+                "height",
+                "width",
+                "channel"
+            ]
+        },
+        "observation_images_left_wrist_camera": {
+            "dtype": "video",
+            "shape": [
+                480,
+                640,
+                3
+            ],
+            "names": [
+                "height",
+                "width",
+                "channel"
+            ]
+        },
+        "observation_images_right_wrist_camera": {
+            "dtype": "video",
+            "shape": [
+                480,
+                640,
+                3
+            ],
+            "names": [
+                "height",
+                "width",
+                "channel"
+            ]
+        }
+    },
+    "skills": {
+        "xarm_umi_dual.sweep_trash_84c1h8f": {
+            "episode_nums": 5,
+            "num_of_frames": 2233
+        }
+    },
+    "post_process": false,
+    "pre_process": true
+}
