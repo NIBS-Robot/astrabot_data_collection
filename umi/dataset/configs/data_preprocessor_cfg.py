@@ -165,3 +165,9 @@ class DataPreProcessorCfg(BaseDataCfg):
                     f"Number of action_keys_with_gripper ({num_with_gripper}) must match "
                     f"number of quest_umi_types ({num_quest_umi})"
                 )
+
+if __name__ == "__main__":
+    cfg = DataPreProcessorCfg()
+    cfg.save("data_preprocessor_cfg.json")
+    cfg = DataPreProcessorCfg.load("data_preprocessor_cfg.json")
+    print(cfg)
