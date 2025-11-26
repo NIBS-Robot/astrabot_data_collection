@@ -13,7 +13,7 @@ import random
 # import tempfile
 from functools import cached_property
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, TYPE_CHECKING
 import os
 import yaml
 from robot_common.constants import (
@@ -56,9 +56,12 @@ from robot_common.dataset.dataset_utils.utils import (
 from robot_common.dataset.dataset_utils.video_utils import (
     get_video_info,
 )
-from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 import shutil
 from robot_data_collection.lakefs_utils import is_lakefs_path, setup_lakefs_resume
+
+if TYPE_CHECKING:
+    from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+
 
 
 CODEBASE_VERSION = "v2.0"
@@ -847,7 +850,7 @@ class LeRobotDatasetMetadata:
         fps: int,
         root: str | Path | None = None,
         robot_type: str | None = None,  # Override the robot type from the robot setup.
-        task_setup: RobotSetupConfig | None = None,
+        task_setup: "RobotSetupConfig | None" = None,
         features: dict | None = None,  # Override the features from the robot setup.
         use_videos: bool = True,
         use_depth: bool = False,
