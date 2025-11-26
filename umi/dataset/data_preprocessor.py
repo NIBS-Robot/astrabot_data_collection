@@ -10,32 +10,26 @@ Description:
 
 from __future__ import annotations
 
+import cv2
 import json
 import shutil
 import numpy as np
 import pandas as pd
-import yaml
 from tqdm import tqdm
 from pathlib import Path
 from loguru import logger
 from datetime import datetime
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import cv2
+# from collections import defaultdict
+# from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from robot_common.utils.transform_util import Transform, Rotation
-from robot_common.constants import (
-    ACTION_PREFIX,
-    LEFT_SUFFIX,
-    RIGHT_SUFFIX,
-)
+from robot_common.utils.transform_util import Transform
 from robot_data_collection.umi.dataset.configs.data_preprocessor_cfg import (
     DataPreProcessorCfg,
 )
 from robot_data_collection.umi.hardware import QuestUmi
 from robot_data_collection.umi.utils.gripper_detector import (
     GripperDetector,
-    GripperDetectionConfig,
+    # GripperDetectionConfig,
 )
 from robot_data_collection.umi.utils.time_aligned_buffer import TimeAlignedBuffer
 
@@ -401,13 +395,16 @@ class DataPreProcessor:
         )
 
         # Skip alignment if not needed
-        if not self.cfg.frame_alignment.interpolate_missing or len(df) == expected_frames:
+        if (
+            not self.cfg.frame_alignment.interpolate_missing
+            or len(df) == expected_frames
+        ):
             return df
 
         # Use TimeAlignedBuffer for robust alignment
         buffer = TimeAlignedBuffer(
             target_fps=self.cfg.frame_alignment.fps,
-            tolerance_s=self.cfg.frame_alignment.tolerance_s
+            tolerance_s=self.cfg.frame_alignment.tolerance_s,
         )
 
         # Add timestamp column if not present
@@ -420,10 +417,17 @@ class DataPreProcessor:
         alignable_columns = []
         for col in df.columns:
             # Skip metadata columns that should not be interpolated
-            if col in ["timestamp", "frame_index", "episode_index", "index", 
-                       "task_id", "skill_id", "task_index"]:
+            if col in [
+                "timestamp",
+                "frame_index",
+                "episode_index",
+                "index",
+                "task_id",
+                "skill_id",
+                "task_index",
+            ]:
                 continue
-            
+
             # Only align action columns and gripper columns
             if col.startswith("action_") or col.startswith("gripper_"):
                 alignable_columns.append(col)
@@ -431,30 +435,34 @@ class DataPreProcessor:
                 buffer.add_batch(col, df["timestamp"].tolist(), df[col].tolist())
 
         # Align all streams
-        aligned_data = buffer.align_all(num_workers=self.cfg.frame_alignment.num_workers)
+        aligned_data = buffer.align_all(
+            num_workers=self.cfg.frame_alignment.num_workers
+        )
 
         if not aligned_data:
-            logger.warning(f"Episode {episode_idx}: No data aligned, returning original")
+            logger.warning(
+                f"Episode {episode_idx}: No data aligned, returning original"
+            )
             return df
 
         # Reconstruct DataFrame from aligned data
         new_df = pd.DataFrame()
-        
+
         # Add aligned columns (actions and gripper data)
         for stream_name, (timestamps, values) in aligned_data.items():
             new_df[stream_name] = values
-        
+
         # Add timestamp and frame_index from aligned data
         first_timestamps = list(aligned_data.values())[0][0]
         new_df["timestamp"] = first_timestamps
         new_df["frame_index"] = np.arange(len(first_timestamps))
-        
+
         # Copy metadata columns (same value for all frames in an episode)
         metadata_cols = ["episode_index", "task_index", "task_id", "skill_id"]
         for col in metadata_cols:
             if col in df.columns:
                 new_df[col] = df[col].iloc[0]
-        
+
         logger.debug(
             f"Episode {episode_idx}: Aligned {len(alignable_columns)} columns, "
             f"copied {len(metadata_cols)} metadata columns"
@@ -462,18 +470,17 @@ class DataPreProcessor:
 
         return new_df
 
-
     def _detect_gripper_widths(
         self, df: pd.DataFrame, episode_idx: int
     ) -> pd.DataFrame:
         """Detect gripper width from videos and store as separate columns
-        
+
         This should be called BEFORE frame alignment to ensure frame count matches video.
         Adds gripper_width and gripper_action columns for each arm.
         """
         video_dir = self.data_path / "videos"
         chunk_idx = episode_idx // 1000
-        
+
         # Detect gripper for each arm
         for action_key, detector_info in self.gripper_detectors.items():
             if action_key not in df.columns:
@@ -481,10 +488,10 @@ class DataPreProcessor:
                     f"Action key {action_key} not found in dataframe, skipping gripper detection"
                 )
                 continue
-            
+
             detector = detector_info["detector"]
             camera_key = detector_info["camera_key"]
-            
+
             # Find video file for this camera
             video_path = (
                 video_dir
@@ -500,16 +507,18 @@ class DataPreProcessor:
                     / camera_key
                     / f"episode_{episode_idx:06d}.mp4"
                 )
-            
+
             # Generate column names for gripper data
             gripper_width_col = f"gripper_width_{action_key.split('_')[-1]}"
             gripper_action_col = f"gripper_action_{action_key.split('_')[-1]}"
-            
+
             if not video_path.exists():
                 logger.warning(
                     f"Video file not found: {video_path}, using default gripper values"
                 )
-                df[gripper_width_col] = detector.interpolator.config.default_gripper_state
+                df[gripper_width_col] = (
+                    detector.interpolator.config.default_gripper_state
+                )
                 df[gripper_action_col] = 0.5
             else:
                 # Read video and detect gripper width for each frame
@@ -518,9 +527,9 @@ class DataPreProcessor:
                 video_frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
                 video_fps = cap.get(cv2.CAP_PROP_FPS)
                 cap.release()
-                
+
                 parquet_frame_count = len(df)
-                
+
                 # Check if video and parquet frame counts match
                 if video_frame_count != parquet_frame_count:
                     logger.warning(
@@ -528,12 +537,12 @@ class DataPreProcessor:
                         f"video={video_frame_count}, parquet={parquet_frame_count}, "
                         f"video_fps={video_fps:.1f}"
                     )
-                
+
                 # Detect gripper from video
                 gripper_widths, gripper_actions = self._detect_gripper_from_video(
                     video_path, detector, video_frame_count
                 )
-                
+
                 # Align gripper data to parquet frames using interpolation
                 if len(gripper_widths) != parquet_frame_count:
                     logger.info(
@@ -545,44 +554,44 @@ class DataPreProcessor:
                     gripper_actions = self._interpolate_gripper_data(
                         gripper_actions, parquet_frame_count
                     )
-                
+
                 df[gripper_width_col] = gripper_widths
                 df[gripper_action_col] = gripper_actions
                 logger.info(
                     f"Detected gripper for {action_key}: added columns {gripper_width_col}, {gripper_action_col}"
                 )
-        
+
         return df
-    
+
     def _interpolate_gripper_data(
         self, gripper_data: list[float], target_frames: int
     ) -> list[float]:
         """Interpolate gripper data to match target frame count
-        
+
         Args:
             gripper_data: Original gripper data
             target_frames: Target number of frames
-            
+
         Returns:
             Interpolated gripper data
         """
         if len(gripper_data) == target_frames:
             return gripper_data
-        
+
         # Create source and target indices
         source_indices = np.linspace(0, len(gripper_data) - 1, len(gripper_data))
         target_indices = np.linspace(0, len(gripper_data) - 1, target_frames)
-        
+
         # Interpolate
         interpolated = np.interp(target_indices, source_indices, gripper_data)
-        
+
         return interpolated.tolist()
-    
+
     def _convert_actions_with_gripper_data(
         self, df: pd.DataFrame, episode_idx: int
     ) -> pd.DataFrame:
         """Convert action format using pre-detected gripper data
-        
+
         This should be called AFTER frame alignment.
         Reads gripper data from columns and combines with actions.
         """
@@ -593,10 +602,10 @@ class DataPreProcessor:
                     f"Action key {action_key} not found in dataframe, skipping"
                 )
                 continue
-            
+
             # Get corresponding gripper action column
             gripper_action_col = f"gripper_action_{action_key.split('_')[-1]}"
-            
+
             if gripper_action_col not in df.columns:
                 logger.warning(
                     f"Gripper action column {gripper_action_col} not found, using default"
@@ -604,16 +613,14 @@ class DataPreProcessor:
                 gripper_actions = [0.5] * len(df)
             else:
                 gripper_actions = df[gripper_action_col].tolist()
-            
+
             # Convert actions from 7D to 10D (with gripper)
             new_actions = self._convert_action_with_gripper(
                 df[action_key], gripper_actions
             )
             df[action_key] = new_actions
-            logger.info(
-                f"Converted {action_key} from 7D to 10D with gripper data"
-            )
-        
+            logger.info(f"Converted {action_key} from 7D to 10D with gripper data")
+
         # Process actions without gripper
         for action_key in self.cfg.gripper_detection.action_keys_without_gripper:
             if action_key not in df.columns:
@@ -621,18 +628,18 @@ class DataPreProcessor:
                     f"Action key {action_key} not found in dataframe, skipping"
                 )
                 continue
-            
+
             # Convert actions from 7D to 9D (without gripper)
             new_actions = self._convert_action_without_gripper(df[action_key])
             df[action_key] = new_actions
             logger.info(f"Converted {action_key} from 7D to 9D (no gripper)")
-        
+
         # Remove temporary gripper columns
-        gripper_cols = [col for col in df.columns if col.startswith('gripper_')]
+        gripper_cols = [col for col in df.columns if col.startswith("gripper_")]
         if gripper_cols:
             df = df.drop(columns=gripper_cols)
             logger.debug(f"Removed temporary gripper columns: {gripper_cols}")
-        
+
         return df
 
     def _convert_action_with_gripper(
@@ -755,7 +762,7 @@ class DataPreProcessor:
 
         frame_idx = 0
         successful_detections = 0
-        
+
         # Read ALL frames from video (not limited by expected_frames)
         while cap.isOpened():
             ret, frame = cap.read()
@@ -779,7 +786,7 @@ class DataPreProcessor:
             frame_idx += 1
 
         cap.release()
-        
+
         # Log warning if no frames detected
         if not gripper_widths:
             logger.warning(f"No frames detected from video {video_path.name}")
@@ -789,9 +796,7 @@ class DataPreProcessor:
             )
 
         # Log detection statistics
-        success_rate = (
-            (successful_detections / frame_idx * 100) if frame_idx > 0 else 0
-        )
+        success_rate = (successful_detections / frame_idx * 100) if frame_idx > 0 else 0
         avg_confidence = np.mean(confidences) if confidences else 0
         width_range = (min(gripper_widths), max(gripper_widths))
         action_range = (min(gripper_actions), max(gripper_actions))
@@ -801,18 +806,14 @@ class DataPreProcessor:
             f"  Detected frames: {frame_idx}, Expected: {expected_frames}, Success rate: {success_rate:.1f}%"
         )
         logger.info(f"  Avg confidence: {avg_confidence:.3f}")
-        logger.info(
-            f"  Width range: [{width_range[0]:.1f}, {width_range[1]:.1f}] mm"
-        )
-        logger.info(
-            f"  Action range: [{action_range[0]:.3f}, {action_range[1]:.3f}]"
-        )
+        logger.info(f"  Width range: [{width_range[0]:.1f}, {width_range[1]:.1f}] mm")
+        logger.info(f"  Action range: [{action_range[0]:.3f}, {action_range[1]:.3f}]")
 
         if success_rate < 50:
             logger.warning(
                 f"Low gripper detection success rate ({success_rate:.1f}%) for {video_path.name}"
             )
-        
+
         if frame_idx != expected_frames:
             logger.info(
                 f"Frame count mismatch: detected {frame_idx} frames, expected {expected_frames}. "
@@ -926,7 +927,7 @@ class DataPreProcessor:
                     features[col] = {"dtype": "int64", "shape": [1], "names": None}
                 elif col in ["task_id", "skill_id"]:
                     features[col] = {"dtype": "string", "shape": [1], "names": None}
-        
+
         # Add video features for all observation_images based on video_keys
         for video_key in video_keys:
             features[video_key] = {
@@ -934,14 +935,14 @@ class DataPreProcessor:
                 "shape": [480, 640, 3],
                 "names": ["height", "width", "channel"],
             }
-        
+
         # Generate skills statistics from episodes
         skills = {}
         for episode in episodes:
             frame_labels = episode.get("frame_labels", {})
             skill_info = frame_labels.get("skill", {})
             skill_sequence = skill_info.get("skill_sequence", [])
-            
+
             # Count frames and episodes for each skill
             for skill_id in skill_sequence:
                 if skill_id not in skills:
