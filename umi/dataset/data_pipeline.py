@@ -2,11 +2,12 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-11-25 17:22:12
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-26 01:26:43
+LastEditTime: 2025-11-26 01:29:31
 FilePath: /rndcode/projects/robot_data_collection/umi/dataset/data_pipeline.py
-Description: 
+Description: Data pipeline for UMI dataset
 
 """
+from __future__ import annotations
 
 from loguru import logger
 from typing import Literal
