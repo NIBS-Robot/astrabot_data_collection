@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-11-25 17:22:12
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-26 00:22:47
+LastEditTime: 2025-11-26 01:26:43
 FilePath: /rndcode/projects/robot_data_collection/umi/dataset/data_pipeline.py
 Description: 
 
@@ -11,6 +11,7 @@ Description:
 from loguru import logger
 from typing import Literal
 from dataclasses import dataclass, field
+from robot_data_collection.umi.dataset.configs.data_cfg import BaseDataCfg
 from robot_data_collection.umi.common.lakefs_utils import (
     DatasetManager,
     DatasetManagerCfg,
@@ -26,15 +27,23 @@ from robot_data_collection.umi.dataset.data_postprocessor import (
 
 
 @dataclass
-class DataPipelineCfg:
+class DataPipelineCfg(BaseDataCfg):
     mode: Literal["online", "offline"] = "offline"
-    relative_data_dir: str = "dataset_2025-11-24 18-27-24 higherBiterate" 
+    relative_data_dir: str | None = None
+    upload_ret_path: str | None = None
     dataset_manager_cfg: DatasetManagerCfg = field(
         default_factory=lambda: DatasetManagerCfg(dataset_root="lakefs://us-dataset/xarm_umi/")
     )
     data_preprocessor_cfg: DataPreProcessorCfg = field(default_factory=DataPreProcessorCfg)
     data_postprocessor_cfg: DataPostProcessorCfg = field(default_factory=DataPostProcessorCfg)
     enable_postprocessor: bool = True
+
+    def validate(self):
+        """Validate configuration consistency"""
+        if self.mode not in ["online", "offline"]:
+            raise ValueError(f"Invalid mode: {self.mode}")
+        if not self.relative_data_dir:
+            raise ValueError("relative_data_dir is required")
 
 def main(cfg: DataPipelineCfg):
     """
@@ -46,6 +55,7 @@ def main(cfg: DataPipelineCfg):
     """
     logger.info(f"Running data pipeline in {cfg.mode} mode")
     
+    # Get the full data directory
     dataset_manager = DatasetManager(cfg=cfg.dataset_manager_cfg)
     full_data_dir = dataset_manager.get_dataset(cfg.relative_data_dir)
     logger.info(f"Full data directory: {full_data_dir}")
@@ -68,12 +78,20 @@ def main(cfg: DataPipelineCfg):
     else:
         logger.info("Skipping data postprocessing (disabled)")
     
+    # Upload the processed data to lakefs
+    if cfg.upload_ret_path:
+        dataset_manager.upload_dataset(full_data_dir, cfg.upload_ret_path)
+        logger.info(f"Data uploaded to {cfg.upload_ret_path}")
+    else:
+        logger.info("Skipping data upload (no upload_ret_path provided)")
+    
     logger.info("Data pipeline complete")
 
 if __name__ == "__main__":
     cfg = DataPipelineCfg(
         mode="offline",
         relative_data_dir="dataset_2025-11-24 18-27-24 higherBiterate",
+        upload_ret_path="dataset_2025-11-24 18-27-24 higherBiterate processed",
         dataset_manager_cfg=DatasetManagerCfg(dataset_root="lakefs://us-dataset/xarm_umi/"),
         data_preprocessor_cfg=DataPreProcessorCfg(),
         data_postprocessor_cfg=DataPostProcessorCfg(),
