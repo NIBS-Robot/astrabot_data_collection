@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-11 16:29:16
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-11 17:50:35
-FilePath: /code/projects/robot_learning/robot_learning/common/data_transform_fn.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-11-26 20:03:20
+FilePath: /rndcode/projects/robot_common/data_transform/data_transform_fn.py
 Description:
 1.  Unified data transform interface for all kinds of data.
 2.  All the transforms should be frozen dataclasses that can be serialized;
@@ -416,6 +416,8 @@ class EEFActionOutputTransform(DataTransform):
         Returns:
             Dict[str, Any]: _description_
         """
+        # Here: raw output dictionary from the model.
+        # The action can be a composite action, or action that is already split into multiple actions.
         if self.split_pattern is not None:
             for action_key_to_slice, pattern in self.split_pattern.items():
                 original_action = data.pop(action_key_to_slice)
@@ -423,7 +425,11 @@ class EEFActionOutputTransform(DataTransform):
                     "Action should be two dimensional of shape (steps, action_dim)"
                 for action_key, slice_range in pattern.items():
                     data[action_key] = original_action[:, slice_range[0]:slice_range[1]]
+        
+        # Here: The action shuold have been split into multiple actions.
         for action_key in list(data.keys()):
+            # TODO: What if the action is not a pose-gripper action?
+            # Expand this afterwards.
             if not action_key.startswith(ACTION_PREFIX):
                 continue
             this_action = data.pop(action_key)
