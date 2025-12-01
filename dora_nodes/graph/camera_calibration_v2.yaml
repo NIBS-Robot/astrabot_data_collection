@@ -1,18 +1,15 @@
 nodes:
-  - id: robot_livekit
+  - id: robot_daemon
     custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: ../../../../target/release/livekit-bridge
+      build: cargo build -p robot-daemon -r
+      source: ../../../../target/release/robot_daemon
       inputs:
-        tick: dora/timer/millis/33
         stop: keyboard/esc
-        video_images_top_wrist: top_wrist_camera/image
-        video_images_bot_wrist: bot_wrist_camera/image
-        data_states_joint_angle_right: control_right/joint_angle
-        data_states_ee_pose_right: control_right/ee_pose
-        data_states_gripper_position_right: control_right/gripper_position
+        data/states_joint_angle_right: control_right/joint_angle
+        data/states_ee_pose_right: control_right/ee_pose
+        data/states_gripper_position_right: control_right/gripper_position
       outputs:
-        - teleop_TABLE_XARM
+        - data/teleop_byte_TABLE_XARM
       envs:
         RUST_LOG: info
         FPS: 30
@@ -22,6 +19,7 @@ nodes:
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: dual-room
         LIVEKIT_IDENTITY: TABLE_XARM
+        LIVEKIT_URL: ws://192.168.10.18:7880
 
   - id: teleop
     custom:
@@ -29,7 +27,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: keyboard/esc
-        teleop_raw_data: robot_livekit/teleop_TABLE_XARM
+        teleop_raw_data: robot_daemon/data/teleop_byte_TABLE_XARM
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -40,42 +38,15 @@ nodes:
         - Button_B
         - Button_X
         - Button_Y
-        - Button_RJS
-        - Button_LJS
-      # Pressed to switch the gripper pose (true, false)
-        - Button_Trigger_R
-        - Button_Trigger_L
-      # Touch Buttons: Boolean
-        - Button_Touch_A
-        - Button_Touch_B
-        - Button_Touch_X
-        - Button_Touch_Y
-        - Button_Touch_RJS
-        - Button_Touch_LJS
-        - Button_Touch_IndexTrigger_R
-        - Button_Touch_IndexTrigger_L
-      # Axes: Float
-        - Axis_IndexTrigger_R
-        - Axis_IndexTrigger_L
-        - Axis_HandTrigger_R
-        - Axis_HandTrigger_L
-        - Axis_RJS
-        - Axis_LJS
-      # Safety and Status
-        - isSafe_R
-        - isSafe_L
-      # Pose to Calibration Base
-        - Pose_to_CalibrationBase_R
-        - Pose_to_CalibrationBase_L
-        - Pose_to_CalibrationBase_Head
-      # Function States
-        - Function_Calibrate
-        - Function_CurrentMode
-        - Fun_status_corrected
-        - Fun_status_abort
-        - Fun_status_smooth
-        - Fun_status_fail
-        - Fun_exit
+      # for mode two signals
+        - Fun_Button_A
+        - Fun_Button_B
+        - Fun_Button_X
+        - Fun_Button_Y
+        - Fun_JS_right_push_up
+        - Fun_JS_right_push_down
+        - Fun_JS_right_push_right
+        - Fun_JS_right_push_left
 
   # ==========Control Node==========
   - id: control_right
@@ -138,18 +109,18 @@ nodes:
         - top_intrinsics
         - bot_intrinsics
       envs:
-        # Top camera intrinsics (fx, fy, cx, cy, distortion coefficients)
-        TOP_FX: 600.0  # TODO: Calibrate and update these values
-        TOP_FY: 600.0
-        TOP_CX: 320.0
-        TOP_CY: 240.0
-        TOP_DIST_COEFFS: "0.0,0.0,0.0,0.0,0.0"
-        # Bottom camera intrinsics
-        BOT_FX: 600.0  # TODO: Calibrate and update these values
-        BOT_FY: 600.0
-        BOT_CX: 320.0
-        BOT_CY: 240.0
-        BOT_DIST_COEFFS: "0.0,0.0,0.0,0.0,0.0"
+        # Top camera intrinsics (from top_camera_intrinsics.json)
+        TOP_FX: "180.34"
+        TOP_FY: "177.24"
+        TOP_CX: "291.79"
+        TOP_CY: "216.30"
+        TOP_DIST_COEFFS: "-0.246241,-0.528912,-0.023919,0.009874,0.492010"
+        # Bottom camera intrinsics (from bot_camera_intrinsics.json)
+        BOT_FX: "227.87"
+        BOT_FY: "245.81"
+        BOT_CX: "350.31"
+        BOT_CY: "202.77"
+        BOT_DIST_COEFFS: "-0.412228,0.212415,0.003974,0.007299,-0.065663"
 
   # ================Keyboard Node===============
   - id: keyboard
@@ -180,6 +151,7 @@ nodes:
       outputs:
         - calibration_result
       envs:
+        CAMERA_NAME: top_wrist  # Unique name for this camera
         CALIBRATION_TYPE: eye_in_hand  # Top camera is eye-in-hand
         TAG_SIZE: 50  # AprilTag size in millimeters
         VISUALIZE: 1
@@ -194,11 +166,12 @@ nodes:
         image: bot_wrist_camera/image
         intrinsics: camera_intrinsics_provider/bot_intrinsics
         robot_pose: control_right/ee_pose
-        capture_trigger: teleop/Button_B  # Button B captures for bottom camera
-        calibrate_trigger: teleop/Button_Y  # Button Y calibrates bottom camera
+        capture_trigger: teleop/Button_A  # Button A captures for bottom camera
+        calibrate_trigger: teleop/Button_X  # Button X calibrates bottom camera
       outputs:
         - calibration_result
       envs:
+        CAMERA_NAME: bot_wrist  # Unique name for this camera
         CALIBRATION_TYPE: eye_in_hand  # Bottom camera is eye-in-hand
         TAG_SIZE: 50  # AprilTag size in millimeters
         VISUALIZE: 1
