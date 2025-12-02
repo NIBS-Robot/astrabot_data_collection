@@ -20,7 +20,7 @@ from robot_common.robot_setups.xarm.xarm_robot_configs import (
     XarmMobileDualConfig,
     XarmMobileDualMaskConfig,
 )
-from robot_common.data_transform.data_transform_fn import DataTransformConfig
+from robot_common.data_transform import DataTransformConfig
 from robot_common.robot_setups.xarm.xarm_data_configs import (
     XarmDataCfg,
     XarmDualDataCfg,

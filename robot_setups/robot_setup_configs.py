@@ -14,7 +14,7 @@ from typing import Dict, List
 from dataclasses import dataclass, field
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
-from robot_common.data_transform.data_transform_fn import DataTransformConfig
+from robot_common.data_transform import DataTransformConfig
 # from robot_planning.task.task_manager import TaskManager
 # from robot_planning.task.task_metadata import TaskMetadata
 from functools import cached_property
