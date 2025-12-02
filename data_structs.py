@@ -38,6 +38,9 @@ class DictStruct:
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
+    def to_dict(self) -> Dict[str, Any]:
+        return self.as_dict()
+
     def keys(self) -> List[str]:
         return list(self.__dict__.keys())
 

@@ -9,18 +9,22 @@ Description:
 
 import logging
 import random
-import tempfile
+
+# import tempfile
 from functools import cached_property
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, TYPE_CHECKING
 import os
 import yaml
 from robot_common.constants import (
     OBS_STATE_PREFIX,
+    OBS_STATE_FLAT,
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
-from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): correct this.
+from robot_common.skills.skill_metadata import (
+    SkillMetadata,
+)  # TODO(code): correct this.
 from robot_common.data_types import DatasetEpisodeQuality
 from huggingface_hub import snapshot_download
 from robot_common.dataset.dataset_utils.utils import (
@@ -52,9 +56,12 @@ from robot_common.dataset.dataset_utils.utils import (
 from robot_common.dataset.dataset_utils.video_utils import (
     get_video_info,
 )
-from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 import shutil
 from robot_data_collection.lakefs_utils import is_lakefs_path, setup_lakefs_resume
+
+if TYPE_CHECKING:
+    from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+
 
 
 CODEBASE_VERSION = "v2.0"
@@ -75,6 +82,7 @@ class LeRobotDatasetMetadata:
         load_skill_metadata: bool = False,
         meta_dict: Optional[Dict[str, Any]] = None,
         original_root: str | Path | None = None,  # For LakeFS handling
+        force_cache_sync: bool = False,
     ):
         """Metadata for a LeRobotDataset.
 
@@ -84,6 +92,8 @@ class LeRobotDatasetMetadata:
             local_files_only (bool, optional): If `True`, avoid downloading the file and
                 return the path to the local cached file if it exists.
             load_skills (bool): If `True`, load the skill metadata from the dataset.
+            force_cache_sync (bool, optional): Flag to sync and refresh local files first.
+                If True, will force redownload of metadata. Defaults to False.
         """
         if meta_dict is not None:
             self.info = meta_dict["info"]
@@ -102,22 +112,22 @@ class LeRobotDatasetMetadata:
             self.repo_id = repo_id  # something like "qtus/reach_tape_xarm"
             self.original_root = original_root
             self.local_files_only = local_files_only
-            self.lakefs_info = None  # Will store LakeFS information if using LakeFS path
-            #print(f"original_root: {original_root}")
+            self.lakefs_info = (
+                None  # Will store LakeFS information if using LakeFS path
+            )
+            # print(f"original_root: {original_root}")
             # Handle LakeFS paths
             if is_lakefs_path(str(original_root)):
-                
                 print(f"Setting up LakeFS resume from: {original_root}")
                 # Create a temporary local directory for LakeFS files
-                import tempfile
-                temp_dir = tempfile.mkdtemp(prefix="lakefs_resume_")
-                local_temp_root = Path(temp_dir)
-                
+                local_temp_root = Path(LEROBOT_HOME / "lakefs_cache" / repo_id)
                 # Download metadata from LakeFS to the temporary directory
-                self.lakefs_info = setup_lakefs_resume(str(original_root), local_temp_root)
-                self.root = local_temp_root  # Use the local temporary directory
+                self.lakefs_info = setup_lakefs_resume(
+                    str(original_root), local_temp_root
+                )
+                self.root = local_temp_root  # Use the local cache directory
                 print(f"Using local temporary directory: {self.root}")
-                
+
                 # Debug: Check what files were downloaded
                 print(f"DEBUG: Checking contents of {self.root}")
                 if self.root.exists():
@@ -126,7 +136,7 @@ class LeRobotDatasetMetadata:
                         print(f"DEBUG: Found file/dir: {item}")
                 else:
                     print(f"DEBUG: Root directory does not exist!")
-                
+
                 # Check specifically for meta directory and info.json
                 meta_dir = self.root / "meta"
                 info_file = meta_dir / "info.json"
@@ -140,11 +150,22 @@ class LeRobotDatasetMetadata:
                 # Standard local path handling
                 self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id
 
-                
-            self.info = load_info(self.root)  # Dataset info
-            self.stats = load_stats(self.root)  # Data stats for normalization
-            self.tasks = load_tasks(self.root)  # Tasks
-            self.episodes = load_episodes(self.root)  # Episodes
+            try:  # TODO(zhexin): use a streaming logic to load the metadata.
+                if force_cache_sync:
+                    raise FileNotFoundError
+                self.info = load_info(self.root)  # Dataset info
+                self.stats = load_stats(self.root)  # Data stats for normalization
+                self.tasks = load_tasks(self.root)  # Tasks
+                self.episodes = load_episodes(self.root)  # Episodes
+            except (FileNotFoundError, NotADirectoryError):
+                # If force_cache_sync is True or files don't exist, pull from repo
+                (self.root / "meta").mkdir(exist_ok=True, parents=True)
+                self.pull_from_repo(allow_patterns="meta/")
+                # Now load the metadata after pulling
+                self.info = load_info(self.root)  # Dataset info
+                self.stats = load_stats(self.root)  # Data stats for normalization
+                self.tasks = load_tasks(self.root)  # Tasks
+                self.episodes = load_episodes(self.root)  # Episodes
 
             # self.skill_ids = load_skill_ids(self.root)  # load list of skill identifiers.
             # # Update additional grounded skills if provided
@@ -169,7 +190,9 @@ class LeRobotDatasetMetadata:
             # TODO: This needs to be refactored.
             self.task_augmentations = load_prompt_augmentations(self.root)
             self.action_stats = load_action_stats(self.root)
-            self.env_meta = load_env_meta(self.root)  # only valid for simulation datasets.
+            self.env_meta = load_env_meta(
+                self.root
+            )  # only valid for simulation datasets.
 
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
@@ -200,11 +223,12 @@ class LeRobotDatasetMetadata:
 
     @cached_property
     def _hub_version(self) -> str | None:
-        return (
-            None
-            if self.local_files_only
-            else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
-        )
+        # return (
+        #     None
+        #     if self.local_files_only
+        #     else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
+        # )
+        return None
 
     @property
     def _version(self) -> str:
@@ -266,10 +290,10 @@ class LeRobotDatasetMetadata:
     def state_keys(self) -> list[str]:
         """Keys to access state modalities."""
         # This is the keys to access state modalities
+        # Support both hierarchical (observation_states_*) and flat (observation.state) patterns
         return [
-            key
-            for key in self.features.keys()
-            if key.startswith(OBS_STATE_PREFIX)
+            key for key in self.features.keys() 
+            if key.startswith(OBS_STATE_PREFIX) or key.startswith(OBS_STATE_FLAT)
         ]
 
     @property
@@ -489,7 +513,7 @@ class LeRobotDatasetMetadata:
     ) -> str:
         """
         Get task description from the episode metadata's task field.
-        
+
         Args:
             ep_index (int): The (real) index of the episode to get the task description for.
         Returns:
@@ -503,7 +527,15 @@ class LeRobotDatasetMetadata:
         use_augmentation: bool = False,
     ) -> str:
         """Get the skill description for a given skill ID."""
-        return self.skills[skill_id].get_minimal_prompt(random_choice=use_augmentation)
+        # Strip any "_recover" suffixes (can appear multiple times)
+        # e.g., "xarm_dual.place_item_on_location_23e7d825_recover_recover" -> "xarm_dual.place_item_on_location_23e7d825"
+        clean_skill_id = skill_id
+        while clean_skill_id.endswith("_recover"):
+            clean_skill_id = clean_skill_id[: -len("_recover")]
+
+        return self.skills[clean_skill_id].get_minimal_prompt(
+            random_choice=use_augmentation
+        )
 
     # def get_prompts_from_skill_sequence(
     #     self,
@@ -691,10 +723,7 @@ class LeRobotDatasetMetadata:
             logging.error(f"Error writing video info: {e}, skipping...")
 
     def _calculate_skill_frames(
-        self,
-        skill_sequence: List[str],
-        breakpoints: List[int],
-        episode_length: int
+        self, skill_sequence: List[str], breakpoints: List[int], episode_length: int
     ) -> Dict[str, int]:
         """
         Calculate frame count for each skill in an episode.
@@ -734,9 +763,7 @@ class LeRobotDatasetMetadata:
         return skill_frames
 
     def _update_skill_statistics(
-        self,
-        episode_metadata: Dict[str, Any],
-        episode_length: int
+        self, episode_metadata: Dict[str, Any], episode_length: int
     ) -> None:
         """
         Update skill statistics in info.json when saving an episode.
@@ -769,9 +796,9 @@ class LeRobotDatasetMetadata:
             try:
                 skill_yaml_path = self.root / SKILLS_PATH / f"{skill_id}.yaml"
                 if skill_yaml_path.exists():
-                    with open(skill_yaml_path, 'r') as f:
+                    with open(skill_yaml_path, "r") as f:
                         skill_data = yaml.safe_load(f)
-                        instruction = skill_data.get('instruction')
+                        instruction = skill_data.get("instruction")
                         if instruction:
                             skill_id_to_instruction[skill_id] = instruction
                         else:
@@ -785,7 +812,9 @@ class LeRobotDatasetMetadata:
                 skill_id_to_instruction[skill_id] = skill_id
 
         # Calculate frames per skill in this episode
-        skill_frames = self._calculate_skill_frames(skill_sequence, breakpoints, episode_length)
+        skill_frames = self._calculate_skill_frames(
+            skill_sequence, breakpoints, episode_length
+        )
 
         # Update statistics for each skill in this episode
         for skill_id, frames in skill_frames.items():
@@ -795,7 +824,7 @@ class LeRobotDatasetMetadata:
             if instruction not in self.info["skills"]:
                 self.info["skills"][instruction] = {
                     "episode_nums": 0,
-                    "num_of_frames": 0
+                    "num_of_frames": 0,
                 }
 
             # Increment episode count (this skill appears in this episode)
@@ -821,7 +850,7 @@ class LeRobotDatasetMetadata:
         fps: int,
         root: str | Path | None = None,
         robot_type: str | None = None,  # Override the robot type from the robot setup.
-        task_setup: RobotSetupConfig | None = None,
+        task_setup: "RobotSetupConfig | None" = None,
         features: dict | None = None,  # Override the features from the robot setup.
         use_videos: bool = True,
         use_depth: bool = False,
