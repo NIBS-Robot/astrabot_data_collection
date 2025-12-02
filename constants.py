@@ -32,6 +32,8 @@ STATE_NAME = "states"
 # feature prefix to determine the observation type.
 # Robot state key prefix, e.g. "observation_states_ee_pose"
 OBS_STATE_PREFIX = f"{OBS_PREFIX}_{STATE_NAME}"
+# Flat state key pattern (used in datasets like DROID), e.g. "observation.state"
+OBS_STATE_FLAT = f"{OBS_PREFIX}.state"
 # Image key prefix, e.g. "observation_images_d455"
 OBS_IMAGE_PREFIX = f"{OBS_PREFIX}_{IMAGE_NAME}"
 ACTION_PREFIX = f"{ACTION}"  # Action key prefix, e.g. "action_left", or simply "action"

@@ -22,6 +22,7 @@ from robot_common.dataset.dataset_utils.video_utils import (
 )
 
 
+
 class VideoSharedCache:
     def __init__(self, size=None, max_cache_size=5):
         """
@@ -608,3 +609,4 @@ class VideoFileCache:
             # Convert to torch tensor
             query_frames[key] = torch.from_numpy(frames)
         return query_frames
+

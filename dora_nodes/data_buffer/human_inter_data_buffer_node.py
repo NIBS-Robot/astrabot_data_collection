@@ -9,7 +9,6 @@ Description:
 """
 
 import dora
-import yaml
 import os
 import time
 import pyarrow as pa
@@ -23,6 +22,7 @@ from robot_common.dora_nodes.data_buffer.shared_memory.data_ring_buffer import (
 def main():
     # ============================Env var setup============================
     data_buffer_mode = DataBufferMode(os.getenv("MODE", "data_collection"))
+    print(f"[human_inter_data_buffer_node] Data buffer mode: {data_buffer_mode}")
     obs_step = int(os.getenv("OBS_STEP", "1"))  # Must be specified for deployment.
     robot_type = str(os.getenv("ROBOT_TYPE"))
     sample_fps = float(
@@ -34,7 +34,9 @@ def main():
 
     # ======================Task setup init============================
     # Acquire the task setup config.
-    task_setup_config: RobotSetupConfig = RobotSetupConfig.get_choice_class(robot_type)()
+    task_setup_config: RobotSetupConfig = RobotSetupConfig.get_choice_class(
+        robot_type
+    )()
     # Acquire the sensor features - buffering raw data.
     buffer_features = (
         task_setup_config.sensor_features
@@ -65,8 +67,9 @@ def main():
             if dora_id == "teleop_mode":
                 if event["value"][0].as_py():
                     teleop_mode = not teleop_mode
+                print(f"[human_inter_data_buffer_node] teleop_mode: {teleop_mode}")
             elif dora_id in buffer_features.keys():
-                #print(event)
+                # print(event)
                 value = event["value"].to_numpy()
                 data_buffer.put(key=dora_id, value=value)
             # ====================Tick is the sampling timer====================
@@ -77,7 +80,7 @@ def main():
                     # Not in teleop mode, do not publish the buffer.
                     continue
                 frame = data_buffer.get_last()  # Get data involving the actions.
-                #print(f"[obs_buffer_node] frame: {frame}")
+                # print(f"[obs_buffer_node] frame: {frame}")
                 node.send_output("obs_dict_recorder", pa.array([frame]))
             # ====================Replan trigger====================
             # This is used to sample the latest multi-timestep frames during replan.
@@ -97,6 +100,7 @@ def main():
             #     data_buffer.reset()
             elif dora_id == "reset":
                 data_buffer.reset()
+                teleop_mode = False
             elif dora_id == "stop":
                 break
     print("[obs_buffer_node] Stopped.")
