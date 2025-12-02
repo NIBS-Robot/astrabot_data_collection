@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:46:26
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 18:26:06
+LastEditTime: 2025-12-02 20:43:55
 FilePath: /rndcode/projects/robot_common/data_transform/array_transforms.py
 Description: 
 
@@ -95,7 +95,7 @@ class RandomMaskingTransform(DataTransform):
     mask_prob: float
     mask_value: float = 0.0
 
-    def __call__(self, data: ArrayType, eval_mode: bool = False) -> ArrayType:
+    def __call__(self, data: ArrayType, eval_mode: bool = False, **kwargs) -> ArrayType:
         """
         Randomly mask the action.
         """

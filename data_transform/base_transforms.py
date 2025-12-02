@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:47:28
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 16:53:32
+LastEditTime: 2025-12-02 21:03:28
 FilePath: /rndcode/projects/robot_common/data_transform/base_transforms.py
 Description: 
 
@@ -36,6 +36,9 @@ class DataTransform(draccus.ChoiceRegistry):
     If defining a costomized transform, you should inherit from this class.
     """
     # _exclude_from_meta: bool = False
+    # TODO: Let's add input keys here.
+    # So the Dict transforms can be applied to the corresponding keys in the data dictionary.
+    # input_keys: List[str] = field(default_factory=list)
 
     def __call__(self, data: Dict, metadata: MaybeDict = None, **kwargs) -> Dict | Tuple[Dict, MaybeDict]:
         raise NotImplementedError("Subclass must implement __call__")
@@ -111,7 +114,7 @@ class DictMatchedTransform(DataTransform):
                     continue
 
             for fn in fn_list:
-                data[key] = fn(data[key], **kwargs)
+                data[key] = fn(data=data.get(key), data_dict=data, **kwargs)
         return data
 
 
@@ -142,7 +145,7 @@ class DictSharedTransform(DataTransform):
                             continue
                     if isinstance(fn_list, List):
                         for fn in fn_list:
-                            data[key] = fn(data[key], **kwargs)
+                            data[key] = fn(data=data.get(key), data_dict=data, **kwargs)
                     else:
                         raise ValueError(f"Unsupported fn_list type: {type(fn_list)}")
             elif isinstance(keys, str):
@@ -153,7 +156,7 @@ class DictSharedTransform(DataTransform):
                         else:
                             continue
                     for fn in fn_list:
-                        data[keys] = fn(data[keys], **kwargs)
+                        data[keys] = fn(data=data.get(keys), data_dict=data, **kwargs)
                 else:
                     raise ValueError(f"Unsupported fn_list type: {type(fn_list)}")
             else:
@@ -188,13 +191,15 @@ class DictModalityTransform(DataTransform):
         data: Dict[str, ArrayType],
         **kwargs
     ) -> Dict[str, ArrayType]:
-        
+
         for modality, fn_list in self.transform_fn.items():
             for key in data.keys():
                 if key.startswith(modality):
                     for fn in fn_list:
-                        data[key] = fn(data[key], **kwargs)
+                        data[key] = fn(data=data[key], **kwargs)
+
         return data
+
 
 @DataTransform.register_subclass("split_array")
 @dataclass(frozen=True)

@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:42:17
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 16:56:25
+LastEditTime: 2025-12-02 20:48:20
 FilePath: /rndcode/projects/robot_common/data_transform/image_transforms.py
 Description: 
 
@@ -56,19 +56,19 @@ class ImagePaddingResize(DataTransform):
                 f"Invalid pad_mode: {self.pad_mode}. Must be one of: center, top, bottom"
             )
 
-    def __call__(self, img: ArrayType, **kwargs) -> ArrayType:
+    def __call__(self, data: ArrayType, **kwargs) -> ArrayType:
         # Convert numpy array to torch tensor if needed
-        is_numpy = isinstance(img, np.ndarray)
+        is_numpy = isinstance(data, np.ndarray)
         if is_numpy:
-            img = torch.from_numpy(img)
+            data = torch.from_numpy(data)
         
         # # Check input dimensions
-        # if img.ndim != 4:
-        #     raise ValueError(f"(b,c,h,w) expected, but {img.shape}")
+        # if data.ndim != 4:
+        #     raise ValueError(f"(b,c,h,w) expected, but {data.shape}")
         try:
-            cur_height, cur_width = img.shape[-2:]  # (h, w)
+            cur_height, cur_width = data.shape[-2:]  # (h, w)
         except Exception as e:
-            print(f"img.shape: {img.shape}")
+            print(f"data.shape: {data.shape}")
             raise e
         # Calculate resize dimensions maintaining aspect ratio
         if self.target_shape is not None:
@@ -78,15 +78,15 @@ class ImagePaddingResize(DataTransform):
             resized_width = int(cur_width / ratio)
             if resized_height != cur_height or resized_width != cur_width:
                 resized_img = v2.functional.resize(
-                    img, size=(resized_height, resized_width)
+                    data, size=(resized_height, resized_width)
                 )
             else:
-                resized_img = img
+                resized_img = data
         elif self.pad_square:
             target_shape = (max(cur_height, cur_width), max(cur_height, cur_width))
             resized_height = cur_height
             resized_width = cur_width
-            resized_img = img
+            resized_img = data
 
         # Calculate total padding needed
         pad_height = max(0, int(target_shape[0] - resized_height))
@@ -134,25 +134,25 @@ class ImageRandomRotation(DataTransform):
 
     def __call__(
         self,
-        img: ArrayType,
+        data: ArrayType,
         *,
         eval_mode: bool = False,
         **kwargs,
     ) -> ArrayType:
         if eval_mode:
-            return img
+            return data
         # Randomly sample a float between the two degrees
         angle = random.uniform(self.degrees[0], self.degrees[1])
         if abs(angle) > 0.1:
             return v2.functional.rotate(
-                img,
+                data,
                 angle,
                 v2.InterpolationMode(self.interpolation),
                 expand=False,
                 fill=self.fill,
             )
         else:
-            return img
+            return data
 
 
 @DataTransform.register_subclass("image_random_crop")
@@ -178,20 +178,20 @@ class ImageRandomCrop(DataTransform):
     random_crop: bool = True
 
     def __call__(
-        self, img: ArrayType, *, eval_mode: bool = False, **kwargs
+        self, data: ArrayType, *, eval_mode: bool = False, **kwargs
     ) -> ArrayType:
         # Convert numpy array to torch tensor if needed
-        is_numpy = isinstance(img, np.ndarray)
+        is_numpy = isinstance(data, np.ndarray)
         if is_numpy:
-            img = torch.from_numpy(img)
+            data = torch.from_numpy(data)
 
-        input_shape = tuple(img.shape[-2:])
+        input_shape = tuple(data.shape[-2:])
         # Apply crop based on eval flag
         if not eval_mode and self.random_crop:
             if self.crop_square:
                 # Center crop the image to square.
                 square_side = min(input_shape)
-                img = v2.functional.center_crop(img, (square_side, square_side))
+                data = v2.functional.center_crop(data, (square_side, square_side))
                 input_shape = (square_side, square_side)
             # Calculate crop shape once
             crop_shape = (
@@ -199,10 +199,10 @@ class ImageRandomCrop(DataTransform):
                 int(input_shape[1] * self.crop_ratio),
             )
             # Use functional interface instead of creating transform objects
-            img = v2.functional.crop(
-                img,
-                top=random.randint(0, img.shape[-2] - crop_shape[0] + 1),
-                left=random.randint(0, img.shape[-1] - crop_shape[1] + 1),
+            data = v2.functional.crop(
+                data,
+                top=random.randint(0, data.shape[-2] - crop_shape[0] + 1),
+                left=random.randint(0, data.shape[-1] - crop_shape[1] + 1),
                 height=crop_shape[0],
                 width=crop_shape[1],
             )
@@ -217,13 +217,13 @@ class ImageRandomCrop(DataTransform):
                     int(input_shape[0] * self.crop_ratio),
                     int(input_shape[1] * self.crop_ratio),
                 )
-            img = v2.functional.center_crop(img, crop_shape)
+            data = v2.functional.center_crop(data, crop_shape)
         # Apply resize if needed
         if self.output_shape:
-            img = v2.functional.resize(img, size=self.output_shape)
+            data = v2.functional.resize(data, size=self.output_shape)
         
         # Convert back to numpy if input was numpy
         if is_numpy:
-            img = img.numpy()
+            data = data.numpy()
         
-        return img
+        return data

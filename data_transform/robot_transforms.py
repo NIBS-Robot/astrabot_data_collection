@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:42:32
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 19:46:30
+LastEditTime: 2025-12-02 22:22:03
 FilePath: /rndcode/projects/robot_common/data_transform/robot_transforms.py
 Description: 
 
@@ -60,7 +60,7 @@ class PoseConversionTransform(DataTransform):
                     to_rep=self.to_repr,
                     from_kwargs=self.from_kwargs,
                     to_kwargs=self.to_kwargs,
-                    **self.kwargs,  # TODO: deprecate this
+                    # **self.kwargs,  # TODO: deprecate this
                 )
                 converted_torch = torch.from_numpy(converted).to(data.device)
                 converted_batches.append(converted_torch)
@@ -79,7 +79,7 @@ class PoseConversionTransform(DataTransform):
                     to_rep=self.to_repr,
                     from_kwargs=self.from_kwargs,
                     to_kwargs=self.to_kwargs,
-                    **self.kwargs,  # TODO: deprecate this
+                    # **self.kwargs,  # TODO: deprecate this
                 )
             else:
                 # Move tensor to CPU before conversion
@@ -90,7 +90,7 @@ class PoseConversionTransform(DataTransform):
                     to_rep=self.to_repr,
                     from_kwargs=self.from_kwargs,
                     to_kwargs=self.to_kwargs,
-                    **self.kwargs,  # TODO: deprecate this
+                    # **self.kwargs,  # TODO: deprecate this
                 )
                 # Move back to original device if needed
                 if to_tensor:
@@ -121,7 +121,7 @@ class ActionConversionTransform(DataTransform):
             to_rep=self.to_repr,
             from_kwargs=self.from_kwargs,
             to_kwargs=self.to_kwargs,
-            **self.kwargs,  # TODO: deprecate this
+            # **self.kwargs,  # TODO: deprecate this
         )
         return torch.from_numpy(result) if to_tensor else result
 
@@ -146,18 +146,47 @@ class ToRelativePoseTransform(DataTransform):
     from_kwargs: Dict = field(default_factory=dict)
     # to_kwargs: Dict = field(default_factory=dict)
 
-    def __call__(self, data: Dict[str, ArrayType], **kwargs):
-        this_pose = Transform.from_rep(
-            data[self.pose],
-            from_rep=self.from_repr,
-            **self.from_kwargs
+    def __call__(self, data_dict: Dict[str, ArrayType], **kwargs):
+        # HACK: We assume that the parent pose is the last step of observation pose
+        # and the rotation only takes one dimension.
+        this_pose_array = data_dict[self.pose]
+        is_tensor = isinstance(this_pose_array, torch.Tensor)
+        is_batched = this_pose_array.ndim > 2
+        
+        parent_pose_array = data_dict[self.parent_pose][..., [-1], :]
+
+        if is_batched:
+            if is_tensor:
+                # (B, 1, tf_dim) -> (B, n_steps, tf_dim)
+                parent_pose_array = parent_pose_array.repeat(1, this_pose_array.shape[-2], 1)
+            else:
+                # is numpy
+                parent_pose_array = np.repeat(parent_pose_array, this_pose_array.shape[-2], axis=-2)
+        # print("parent_pose_array", parent_pose_array.shape)
+        # print("this_pose_array", this_pose_array.shape)
+
+        relative_pose_array = (
+            Transform.from_rep(
+                this_pose_array,  # (B, n_steps, tf_dim)
+                from_rep=self.from_repr,
+                **self.from_kwargs
+            )
+            .to_relative(
+                Transform.from_rep(
+                    parent_pose_array,  # (B, n_steps, tf_dim)
+                    from_rep=self.from_repr,
+                    **self.from_kwargs
+                )
+            )
+            .to_rep(
+                self.from_repr,
+                **self.from_kwargs
+            )
         )
-        parent_pose = Transform.from_rep(
-            data[self.parent_pose],
-            from_rep=self.from_repr,
-            **self.from_kwargs
-        )
-        return this_pose.to_relative(parent_pose).to_rep(self.from_repr, **self.from_kwargs)
+        if is_tensor:
+            return torch.from_numpy(relative_pose_array)
+        else:
+            return relative_pose_array
 
 
 # @dataclass(frozen=True)
@@ -230,6 +259,7 @@ class ToRelativePoseTransform(DataTransform):
 @DataTransform.register_subclass("eef_action_output")
 @dataclass(frozen=True)
 class EEFActionOutputTransform(DataTransform):
+    
     """
     TODO(refactor): Experimental transform that compose repr conversion and relativity.
 

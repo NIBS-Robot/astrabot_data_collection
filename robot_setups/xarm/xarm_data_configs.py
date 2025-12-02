@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-20 13:58:09
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 17:45:28
+LastEditTime: 2025-12-02 21:12:48
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm/xarm_data_configs.py
 Description:
 
@@ -23,7 +23,7 @@ from robot_common.constants import (
 from robot_common.data_transform import (
     # Outer Wrappers
     DataTransform,
-    DictMatchedTransform,
+    # DictMatchedTransform,
     DictSharedTransform,
     ActionConversionTransform,
     PoseConversionTransform,
@@ -216,7 +216,7 @@ class XarmDualDataCfg(DataTransformConfig):
 
 @DataTransformConfig.register_subclass("xarm_dual_mutual_rel_pose")
 @dataclass
-class XarmDualDataCrossRelativePoseCfg(DataTransformConfig):
+class XarmDualMutualRelativePoseDataCfg(DataTransformConfig):
     # Conversion of the two rotation repr from raw sensor data.
     sensor_preprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
@@ -267,18 +267,20 @@ class XarmDualDataCrossRelativePoseCfg(DataTransformConfig):
                     )
                 ],
                 (
-                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}_wrt_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
                 ): [
                     ToRelativePoseTransform(
                         from_repr=RotationRepr.ROTATION_6D,
+                        pose=f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
                         parent_pose=f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                     )
                 ],
                 (
-                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}_wrt_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                 ): [
                     ToRelativePoseTransform(
                         from_repr=RotationRepr.ROTATION_6D,
+                        pose=f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                         parent_pose=f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
                     )
                 ],
@@ -291,10 +293,8 @@ class XarmDualDataCrossRelativePoseCfg(DataTransformConfig):
             pattern={
                 OBS_STATE_PREFIX: (
                     f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
-                    f"{OBS_STATE_JOINT}_{LEFT_SUFFIX}",
                     f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}",
                     f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
-                    f"{OBS_STATE_JOINT}_{RIGHT_SUFFIX}",
                     f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
                     -1,
                 ),

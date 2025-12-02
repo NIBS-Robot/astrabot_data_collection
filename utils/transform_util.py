@@ -2,7 +2,7 @@
 Author: I don't know
 Date: 2025-01-06 13:33:09
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 20:28:51
+LastEditTime: 2025-12-02 22:03:23
 FilePath: /rndcode/projects/robot_common/utils/transform_util.py
 Description: Transform class for rigid spatial transform between coordinate systems in 3D space.
 Change log:
@@ -252,7 +252,7 @@ class Transform(object):
             if self.batch_dims is not None:
                 transform_matrix = np.zeros((*self.batch_dims, 4, 4), dtype=np.double)
                 transform_matrix[..., :3, :3] = rot_matrix.reshape(*self.batch_dims, 3, 3)
-                transform_matrix[..., :3, 3] = self.translation
+                transform_matrix[..., :3, 3] = self.translation.reshape(*self.batch_dims, 3)
                 transform_matrix[..., 3, 3] = 1.0
                 return transform_matrix
             else:
@@ -272,7 +272,7 @@ class Transform(object):
         """Compose this transform with another."""
         rotation = self.rotation * other.rotation
         translation = self.rotation.apply(other.translation) + self.translation
-        return self.__class__(rotation, translation)
+        return self.__class__(rotation, translation, self.batch_dims)
 
     def transform_point(self, point):
         return self.rotation.apply(point) + self.translation
@@ -284,56 +284,56 @@ class Transform(object):
         """Compute the inverse of this transform."""
         rotation = self.rotation.inv()
         translation = -rotation.apply(self.translation)
-        return self.__class__(rotation, translation)
+        return self.__class__(rotation, translation, self.batch_dims)
 
-    @classmethod
-    def from_matrix(cls, m):
-        """Initialize from a 4x4 matrix."""
-        rotation = R.from_matrix(m[..., :3, :3])
-        translation = m[..., :3, 3]
-        return cls(rotation, translation)
+    # @classmethod
+    # def from_matrix(cls, m):
+    #     """Initialize from a 4x4 matrix."""
+    #     rotation = R.from_matrix(m[..., :3, :3])
+    #     translation = m[..., :3, 3]
+    #     return cls(rotation, translation)
 
     # ===== Avoid using these methods in data processing and policy learning
     # : order not compatible with our representation.====
-    @classmethod
-    def from_dict(cls, dictionary):
-        """
-        TODO: not maintained.
-        """
-        rotation = R.from_quat(dictionary["rotation"])
-        translation = np.asarray(dictionary["translation"])
-        return cls(rotation, translation)
+    # @classmethod
+    # def from_dict(cls, dictionary):
+    #     """
+    #     TODO: not maintained.
+    #     """
+    #     rotation = R.from_quat(dictionary["rotation"])
+    #     translation = np.asarray(dictionary["translation"])
+    #     return cls(rotation, translation)
 
-    @classmethod
-    def from_list(cls, list):
-        """
-        TODO: not maintained.
-        """
-        rotation = R.from_quat(list[:4])
-        translation = list[4:]
-        return cls(rotation, translation)
+    # @classmethod
+    # def from_list(cls, list):
+    #     """
+    #     TODO: not maintained.
+    #     """
+    #     rotation = R.from_quat(list[:4])
+    #     translation = list[4:]
+    #     return cls(rotation, translation)
 
-    def to_dict(self):
-        """
-        TODO: not maintained.
-        Serialize Transform object into a dictionary of quat and translation.
-        {
-            "rotation": [x, y, z, w],
-            "translation": [x, y, z],
-        }
-        """
-        return {
-            "rotation": self.rotation.as_quat().tolist(),
-            "translation": self.translation.tolist(),
-        }
+    # def to_dict(self):
+    #     """
+    #     TODO: not maintained.
+    #     Serialize Transform object into a dictionary of quat and translation.
+    #     {
+    #         "rotation": [x, y, z, w],
+    #         "translation": [x, y, z],
+    #     }
+    #     """
+    #     return {
+    #         "rotation": self.rotation.as_quat().tolist(),
+    #         "translation": self.translation.tolist(),
+    #     }
 
-    def to_list(self):
-        """TODO: not maintained.
+    # def to_list(self):
+    #     """TODO: not maintained.
 
-        Returns:
-            _type_: _description_
-        """
-        return np.r_[self.rotation.as_quat(), self.translation]
+    #     Returns:
+    #         _type_: _description_
+    #     """
+    #     return np.r_[self.rotation.as_quat(), self.translation]
 
     # =====================================================
 
@@ -481,6 +481,9 @@ class Transform(object):
                 assert tf.shape[-1] == 6, (
                     f"transform must be (n_action_steps, 6) for euler angles. Got: {tf.shape}"
                 )
+                
+                if tf.ndim > 2:
+                    tf, batch_dims = cls._flatten_non_rotation_dims(tf, to_dim=tf.ndim - 1)
                 if kwargs["euler_in_rpy"]:
                     # Order of euler angles is rpy in the arr.
                     # Very common for the states we get from robot.
@@ -490,8 +493,6 @@ class Transform(object):
                     # to conform to the seq order.
                     rot_array = tf[..., :3]
                 # Take care of the step dimension.
-                if tf.ndim > 2:
-                    rot_array, batch_dims = cls._flatten_non_rotation_dims(rot_array, to_dim=tf.ndim - 1)
                 rotation = R.from_euler(
                     kwargs["seq"],
                     rot_array,
@@ -503,9 +504,9 @@ class Transform(object):
                 assert tf.shape[-1] == 9, (
                     "action must be (n_action_steps, 9) for rotation_6d"
                 )
-                rot_array = tf[..., 3:9]
                 if tf.ndim > 2:
-                    rot_array, batch_dims = cls._flatten_non_rotation_dims(rot_array, to_dim=tf.ndim - 1)
+                    tf, batch_dims = cls._flatten_non_rotation_dims(tf, to_dim=tf.ndim - 1)
+                rot_array = tf[..., 3:9]
                 mtx = rot_6d_to_mtx(rot_array)
                 return cls(rotation=R.from_matrix(mtx), translation=tf[..., :3], batch_dims=batch_dims)
             case RotationRepr.QUAT:
@@ -514,17 +515,17 @@ class Transform(object):
                 )
                 # assert action.shape[1] == 7, "action must be (n_action_steps, 7) for quaternion"
                 # assert pose.shape[1] == 7, "pose must be (n_pose_steps, 7) for quaternion"
-                rot_array = tf[..., 3:7]
                 if tf.ndim > 2:
-                    rot_array, batch_dims = cls._flatten_non_rotation_dims(rot_array, to_dim=tf.ndim - 1)
+                    tf, batch_dims = cls._flatten_non_rotation_dims(tf, to_dim=tf.ndim - 1)
+                rot_array = tf[..., 3:7]
                 return cls(rotation=R.from_quat(rot_array), translation=tf[..., :3], batch_dims=batch_dims)
             case RotationRepr.MATRIX:
                 assert tf.shape[-2:] == (4, 4), "action must be (n_action_steps, 4, 4) for matrix"
                 # assert action.shape[1:] == (4, 4), "action must be (n_action_steps, 4, 4) for matrix"
                 # assert pose.shape[1:] == (4, 4), "pose must be (n_pose_steps, 4, 4) for matrix"
-                rot_array = tf[..., :3, :3]
                 if tf.ndim > 3:
-                    rot_array, batch_dims = cls._flatten_non_rotation_dims(rot_array, to_dim=tf.ndim - 2)
+                    tf, batch_dims = cls._flatten_non_rotation_dims(tf, to_dim=tf.ndim - 2)
+                rot_array = tf[..., :3, :3]
                 return cls(
                     rotation=R.from_matrix(rot_array), translation=tf[..., :3, 3], batch_dims=batch_dims
                 )
@@ -532,9 +533,9 @@ class Transform(object):
                 assert tf.shape[-1] == 6, (
                     f"action must be (n_action_steps, 6) for rotvec, got {tf.shape}"
                 )
-                rot_array = tf[..., 3:6]
                 if tf.ndim > 2:
-                    rot_array, batch_dims = cls._flatten_non_rotation_dims(rot_array, to_dim=tf.ndim - 1)
+                    tf, batch_dims = cls._flatten_non_rotation_dims(tf, to_dim=tf.ndim - 1)
+                rot_array = tf[..., 3:6]
                 return cls(
                     rotation=R.from_rotvec(rot_array), translation=tf[..., :3], batch_dims=batch_dims
                 )
@@ -591,11 +592,10 @@ class Transform(object):
                 raise ValueError(
                     f"Invalid to_rep: {to_rep}, must be one of ['euler', 'quat', 'matrix', 'rotation_6d', 'axis_angle']"
                 )
+        tf_array = np.concatenate([self.translation, rotation], axis=-1)
         if self.batch_dims is not None:
-            rotation = rotation.reshape(*self.batch_dims, -1)
-        # print(rotation.shape)
-        # print(self.translation.shape)
-        return np.concatenate([self.translation, rotation], axis=-1)
+            tf_array = tf_array.reshape(*self.batch_dims, -1)
+        return tf_array
 
     @classmethod
     def convert(

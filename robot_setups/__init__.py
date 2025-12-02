@@ -1,8 +1,8 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-17 12:08:59
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-02 21:35:04
 FilePath: /rndcode/projects/robot_common/robot_setups/__init__.py
 Description:
 
@@ -29,17 +29,13 @@ from robot_common.robot_setups.robot_configs import (
 from robot_common.robot_setups.robot_setup_configs import (
     RobotSetupConfig,
 )
-
-
 from robot_common.robot_setups.xarm.xarm_setup_configs import (
-    XarmWsgSetupConfig,
+    # XarmWsgSetupConfig,
     XarmDualSetupConfig,
     # XarmWsgJointSetupConfig,
     XarmMobileDualSetupConfig,
     XarmMobileDualMaskSetupConfig,
 )
-
-
 from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiSetupConfig,
     XarmUmiDeploySetupConfig,
@@ -65,12 +61,9 @@ from robot_common.robot_setups.astrabot.astrabot_data_configs import (
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_task_configs import (
     SimAstrabotTaskConfig,
 )
-
-
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_robot_configs import (
     SimAstrabotConfig,
 )
-
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_data_configs import (
     SimAstrabotDataCfg,
 )
@@ -78,14 +71,13 @@ from robot_common.robot_setups.sim_astrabot.sim_astrabot_data_configs import (
 from robot_common.robot_setups.franka_droid.franka_droid_setup_configs import (
     FrankaDroidSetupConfig,
 )
-
 from robot_common.robot_setups.franka_droid.franka_droid_robot_configs import (
     FrankaDroidConfig,
 )
-
 from robot_common.robot_setups.franka_droid.franka_droid_data_configs import (
     FrankaDroidDataCfg,
 )
+
 
 __all__ = [
     "SensorFeaturesConfig",
