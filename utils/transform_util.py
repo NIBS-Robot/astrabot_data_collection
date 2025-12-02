@@ -2,7 +2,7 @@
 Author: I don't know
 Date: 2025-01-06 13:33:09
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 20:24:21
+LastEditTime: 2025-12-02 20:28:51
 FilePath: /rndcode/projects/robot_common/utils/transform_util.py
 Description: Transform class for rigid spatial transform between coordinate systems in 3D space.
 Change log:
@@ -475,6 +475,7 @@ class Transform(object):
         Returns:
             Transform: Transform object
         """
+        batch_dims = None
         match from_rep:
             case RotationRepr.EULER:
                 assert tf.shape[-1] == 6, (
