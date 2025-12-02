@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:42:32
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 16:58:33
+LastEditTime: 2025-12-02 19:46:30
 FilePath: /rndcode/projects/robot_common/data_transform/robot_transforms.py
 Description: 
 
@@ -39,7 +39,7 @@ class PoseConversionTransform(DataTransform):
     from_kwargs: Dict = field(default_factory=dict)
     to_kwargs: Dict = field(default_factory=dict)
     # Additional kwargs for the conversion.
-    kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
+    # kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
 
     def __call__(self, data: ArrayType, **kwargs):
         to_tensor = isinstance(data, torch.Tensor)
@@ -111,7 +111,7 @@ class ActionConversionTransform(DataTransform):
     to_repr: RotationRepr | str | None = None
     from_kwargs: Dict = field(default_factory=dict)
     to_kwargs: Dict = field(default_factory=dict)
-    kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
+    # kwargs: Dict = field(default_factory=dict)  # TODO: deprecate this
 
     def __call__(self, data: ArrayType, **kwargs):
         to_tensor = isinstance(data, torch.Tensor)
@@ -131,15 +131,35 @@ class ActionConversionTransform(DataTransform):
 class ToRelativePoseTransform(DataTransform):
     """
     Convert the pose to the relative pose.
-    """
-    from_repr: RotationRepr | str
-    parent_pose: str
-    to_repr: RotationRepr | str | None = None
-    from_kwargs: Dict = field(default_factory=dict)
-    to_kwargs: Dict = field(default_factory=dict)
 
-    def __call__(self, data: ArrayType, **kwargs):
-        ...
+    Args:
+        data (Dict[str, ArrayType]): The data dictionary containing the pose and parent pose to convert.
+        **kwargs: Additional arguments.
+
+    Returns:
+        Dict[str, ArrayType]: The converted data.
+    """
+    pose: str
+    parent_pose: str
+    from_repr: RotationRepr | str
+    # to_repr: RotationRepr | str | None = None
+    from_kwargs: Dict = field(default_factory=dict)
+    # to_kwargs: Dict = field(default_factory=dict)
+
+    def __call__(self, data: Dict[str, ArrayType], **kwargs):
+        this_pose = Transform.from_rep(
+            data[self.pose],
+            from_rep=self.from_repr,
+            **self.from_kwargs
+        )
+        parent_pose = Transform.from_rep(
+            data[self.parent_pose],
+            from_rep=self.from_repr,
+            **self.from_kwargs
+        )
+        return this_pose.to_relative(parent_pose).to_rep(self.from_repr, **self.from_kwargs)
+
+
 # @dataclass(frozen=True)
 # class ActionRelativityTransform(DataTransform):
 #     """

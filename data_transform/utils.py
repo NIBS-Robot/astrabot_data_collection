@@ -25,17 +25,62 @@ from robot_common.data_transform.robot_transforms import (
     ActionConversionTransform,
     EEFActionOutputTransform,
 )
+from robot_common.data_transform.array_transforms import (
+    AddNoiseTransform,
+)
 
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.constants import RotationRepr, PoseControlRepr
 # from robot_common.utils.dict_util import dict_getattr_nested
 from robot_common.constants import (
-    OBS_STATE_POSE,
     ACTION,
+    OBS_STATE_POSE,
+    OBS_STATE_PREFIX,
 )
 from robot_common.utils.pytorch_util import dict_getattr_nested
 from robot_common.data_types import FeatureType, ActionType
 from robot_common.dataset.dataset_utils.utils import DEFAULT_FEATURES
+
+
+DictTransformType = DictMatchedTransform | DictSharedTransform
+
+
+def stat_keys_changed_after_transform(
+    dataset_postprocessor: DataTransform
+) -> List[str]:
+    """
+    Used to resolve if the dataset_postprocessor is applied on any low-dim state keys,
+    which will affect the data distribution
+    and hence the normalization stats need to be updated in LeRobot Training Dataset.
+
+    This function would look for the transforms that are applied on the low-dim state keys,
+    i.e., the keys with the `OBS_STATE_PREFIX` prefix.
+
+    Returns:
+        List[str]: The list of low-dim state keys that are affected by the dataset_postprocessor.
+    """
+    if not isinstance(dataset_postprocessor, DictTransformType):
+        # Only the two types of dictionary transforms are supported.
+        return []
+    keys_affected = []
+    # Exclude transforms that does not affect the data distribution.
+    excluded_transforms = [
+        AddNoiseTransform,
+    ]
+    for keys, tfs in dataset_postprocessor.transform_fn.items():
+        if isinstance(keys, str):
+            keys = (keys,)
+        for this_key in keys:
+            if this_key.startswith(OBS_STATE_PREFIX):
+                # Resolve the tfs
+                if not isinstance(tfs, list):
+                    tfs = [tfs]
+                for tf in tfs:
+                    if tf.__class__ not in excluded_transforms:
+                        # Determine that the tf will affect the data distribution.
+                        keys_affected.append(this_key)
+                        break
+    return keys_affected
 
 
 def resolve_output_repr(
@@ -69,10 +114,16 @@ def resolve_updated_key_repr(
             this_to_repr = None
             if isinstance(tfs, list):
                 for tf in tfs:
-                    if isinstance(tf, PoseConversionTransform | ActionConversionTransform | EEFActionOutputTransform):
+                    if isinstance(
+                        tf,
+                        PoseConversionTransform | ActionConversionTransform | EEFActionOutputTransform
+                    ):
                         this_to_repr = tf.to_repr
             else:
-                if isinstance(tfs, PoseConversionTransform | ActionConversionTransform | EEFActionOutputTransform):
+                if isinstance(
+                    tfs,
+                    PoseConversionTransform | ActionConversionTransform | EEFActionOutputTransform
+                ):
                     this_to_repr = tfs.to_repr
             if this_to_repr is not None:
                 if isinstance(applied_key, str):
