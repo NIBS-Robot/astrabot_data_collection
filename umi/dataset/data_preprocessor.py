@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-11-24 12:02:49
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-24 20:00:01
+LastEditTime: 2025-12-01 12:46:07
 FilePath: /rndcode/projects/robot_data_collection/umi/dataset/data_preprocessor.py
 Description:
 
@@ -963,8 +963,8 @@ class DataPreProcessor:
             "chunks_size": self.cfg.metadata_generation.chunk_size,
             "fps": self.cfg.frame_alignment.fps,
             "splits": {"train": f"0:{len(episodes)}"},
-            "data_path": "data/chunk-{episode_chunk:03d}/episode-{episode_index:06d}.parquet",
-            "video_path": "videos/chunk-{episode_chunk:03d}/{video_key}/episode-{episode_index:06d}.mp4",
+            "data_path": "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet",
+            "video_path": "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4",
             "depth_path": None,
             "features": features,
             "skills": skills,

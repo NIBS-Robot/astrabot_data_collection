@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-10-30 20:20:56
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-24 12:23:55
+LastEditTime: 2025-12-02 17:39:33
 FilePath: /rndcode/projects/robot_data_collection/umi/dataset/configs/data_postprocessor_cfg.py
 Description: Configuration for data postprocessor
 """
@@ -13,6 +13,10 @@ from pathlib import Path
 from dataclasses import dataclass, field
 
 from robot_common.constants import (
+    ACTION_PREFIX,
+    LEFT_SUFFIX,
+    RIGHT_SUFFIX,
+    HEAD_SUFFIX,
     OBS_STATE_PREFIX,
     OBS_STATE_GRIPPER,
 )
@@ -64,7 +68,7 @@ class ActionRelativeProcessingCfg:
 class ActionAbsoluteProcessingCfg:
     """Configuration for action absolute processing"""
 
-    enabled: bool = False
+    enabled: bool = True
     forward_frames: int = 0
     separate_gripper: bool = True
     width_idx: int = -1
@@ -78,8 +82,12 @@ class GripperNormalizationCfg:
     """Configuration for gripper width normalization"""
 
     enabled: bool = False
+    normalize_action: bool = True  # Whether to normalize action gripper
+    normalize_state: bool = (
+        False  # Whether to normalize state gripper (False = keep original values)
+    )
     if_binary_state: bool = False
-    if_binary_action: bool = False
+    if_binary_action: bool = True
 
     gripper: BaseGripper = field(default_factory=lambda: UmiGripper())
     gripper_state_range: tuple = field(init=False)
@@ -91,7 +99,7 @@ class GripperNormalizationCfg:
             self.gripper.gripper_width_min,
             self.gripper.gripper_width_max,
         )
-        self.gripper_action_threshold = 0.7
+        self.gripper_action_threshold = 0.2
         self.gripper_action_range = (
             self.gripper.gripper_action_min,
             self.gripper.gripper_action_max,
@@ -131,6 +139,46 @@ class IkReachabilityCfg:
 
 
 @dataclass
+class RemoveKeyCfg:
+    """Configuration for removing unwanted data columns
+
+    This removes entire columns from the dataset after all processing is complete.
+    Useful for cleaning up intermediate columns or unused data.
+    """
+
+    enabled: bool = False
+    remove_keys: list[str] = field(
+        default_factory=lambda: [
+            f"{ACTION_PREFIX}_{HEAD_SUFFIX}",
+            f"{OBS_STATE_PREFIX}_{HEAD_SUFFIX}",
+        ]
+    )
+
+
+@dataclass
+class ExtractKeyCfg:
+    """Configuration for extracting specific indices from data columns
+
+    This extracts only specified indices from array-type columns.
+    For example, extracting only the gripper value (index -1) from action arrays.
+
+    Example:
+        extract_dict = {
+            "action_left": [-1],  # Extract only last element (gripper)
+            "action_right": [0, 1, 2],  # Extract first 3 elements (x, y, z)
+        }
+    """
+
+    enabled: bool = False
+    extract_dict: dict[str, list[int]] = field(
+        default_factory=lambda: {
+            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": [-1],
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": [-1],
+        }
+    )
+
+
+@dataclass
 class DataPostProcessorCfg(BaseDataCfg):
     """Main configuration for data postprocessor with optional post-processing methods"""
 
@@ -151,6 +199,10 @@ class DataPostProcessorCfg(BaseDataCfg):
     )
 
     ik_reachability: IkReachabilityCfg = field(default_factory=IkReachabilityCfg)
+
+    # additional operations
+    remove_key: RemoveKeyCfg = field(default_factory=RemoveKeyCfg)
+    extract_key: ExtractKeyCfg = field(default_factory=ExtractKeyCfg)
 
     def validate(self):
         if (
