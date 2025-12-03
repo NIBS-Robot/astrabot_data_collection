@@ -97,7 +97,10 @@ def resolve_output_repr(
     else:
         update_reps = resolve_updated_key_repr(transform)
     for key, new_repr in update_reps.items():
-        features[key]["rep"] = new_repr
+        if key in features:
+            features[key]["rep"] = new_repr
+        else:
+            logging.warning(f"Key {key} not found in the features, assuming it's explicitly excluded.")
     return features
 
 

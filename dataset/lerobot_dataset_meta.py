@@ -57,7 +57,7 @@ from robot_common.dataset.dataset_utils.video_utils import (
     get_video_info,
 )
 import shutil
-from robot_data_collection.lakefs_utils import is_lakefs_path, setup_lakefs_resume
+from robot_common.utils.lakefs_utils import is_lakefs_path, setup_lakefs_resume
 
 if TYPE_CHECKING:
     from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig

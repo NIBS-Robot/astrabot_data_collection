@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang
 Date: 2025-03-31 09:39:29
-LastEditors: junhao.tu
-LastEditTime: 2025-06-06 06:46:08
-FilePath: /code/projects/robot_learning/robot_learning/dataset/dataset_configs.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-03 18:03:10
+FilePath: /rndcode/projects/robot_common/dataset/dataset_configs.py
 Description:
 - Trian dataset config.
 - Record dataset config for data collection - TODO.
@@ -31,20 +31,20 @@ class BaseDatasetConfig(draccus.ChoiceRegistry, abc.ABC):
         pass
 
 
-@dataclass
-class RecordLeRobotDatasetConfig:
-    repo_id: str = "base_dataset"
-    root: Optional[str] = None
-    episodes: list[int] | None = None
-    fps: int = 30
-    use_videos: bool = True
-    local_files_only: bool = True
-    use_imagenet_stats: bool = False
-    tolerance_s: float = 1e-3
-    video_backend: str = "pyav"
-    debug_sampling: bool = True
-    # As per lerobot's suggestion to use 4 threads per camera.
-    image_writer_threads_per_camera: int = 4
+# @dataclass
+# class RecordLeRobotDatasetConfig:
+#     repo_id: str = "base_dataset"
+#     root: Optional[str] = None
+#     episodes: list[int] | None = None
+#     fps: int = 30
+#     use_videos: bool = True
+#     local_files_only: bool = True
+#     use_imagenet_stats: bool = False
+#     tolerance_s: float = 1e-3
+#     video_backend: str = "pyav"
+#     debug_sampling: bool = True
+#     # As per lerobot's suggestion to use 4 threads per camera.
+#     image_writer_threads_per_camera: int = 4
 
 
 @BaseDatasetConfig.register_subclass("lerobot")

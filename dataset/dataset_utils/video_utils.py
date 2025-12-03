@@ -1,9 +1,9 @@
 """
 Author: Adapted from LeRobot
 Date: 2025-01-14 15:47:06
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-05-27 16:07:13
-FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_utils/video_utils.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-03 17:51:16
+FilePath: /rndcode/projects/robot_common/dataset/dataset_utils/video_utils.py
 Description:
 
 """
@@ -495,7 +495,7 @@ class VideoDecoderCache:
 
                 if is_lakefs and self._storage_options:
                     # For LakeFS paths, use LakeFSIOWrapper
-                    from robot_data_collection.lakefs_utils import LakeFSIOWrapper, LakeFSManager
+                    from robot_common.utils.lakefs_utils import LakeFSIOWrapper, LakeFSManager
 
                     # Parse lakefs path
                     repository, branch, file_path = LakeFSManager.parse_lakefs_path(video_path_str)
