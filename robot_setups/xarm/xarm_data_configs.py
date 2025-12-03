@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-20 13:58:09
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-03 01:50:26
+LastEditTime: 2025-12-03 04:35:04
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm/xarm_data_configs.py
 Description:
 
@@ -258,15 +258,21 @@ class XarmDualMutualRelativePoseDataCfg(DataTransformConfig):
                 (
                     f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
                     f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
-                    f"{OBS_IMAGE_PREFIX}_right_eye",
-                    # f"{OBS_IMAGE_PREFIX}_left_eye",
-                    f"{OBS_IMAGE_PREFIX}_chest",
+                    # f"{OBS_IMAGE_PREFIX}_right_eye",
+                    # # f"{OBS_IMAGE_PREFIX}_left_eye",
+                    # f"{OBS_IMAGE_PREFIX}_chest",
                 ): [
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
                     ImageRandomCrop(
                         output_shape=(224, 224),
                         crop_ratio=0.9,
                         crop_square=True,
-                    )
+                        random_crop=True,
+                    ),
                 ],
                 (
                     f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
