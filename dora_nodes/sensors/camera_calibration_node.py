@@ -28,21 +28,24 @@ CALIBRATION_TYPE = str(os.getenv("CALIBRATION_TYPE", EYE_IN_HAND))
 print(f"CALIBRATION_TYPE: {CALIBRATION_TYPE}")
 # Tag size in millimeters (If using apriltag for calibration)
 TAG_SIZE = float(os.getenv("TAG_SIZE", "50"))
+# Camera name for distinguishing multiple cameras
+CAMERA_NAME = str(os.getenv("CAMERA_NAME", "camera"))
 
 
 class CameraCalibration:
-    def __init__(self, calibration_type=None):
+    def __init__(self, calibration_type=None, camera_name=None):
         # Initialize camera matrix and distortion from the first received intrinsics
         self.camera_matrix = None
         self.dist_coeffs = None
         self.calibrator = None
 
-        # Set calibration type
+        # Set calibration type and camera name
         self.calibration_type = calibration_type or CALIBRATION_TYPE
-        print(f"Initialized with calibration type: {self.calibration_type}")
+        self.camera_name = camera_name or CAMERA_NAME
+        print(f"Initialized camera '{self.camera_name}' with calibration type: {self.calibration_type}")
 
-        # Create directory for saving calibration data
-        self.save_dir = os.path.join(os.getcwd(), "calibration_data")
+        # Create directory for saving calibration data (separate per camera)
+        self.save_dir = os.path.join(os.getcwd(), f"calibration_data_{self.camera_name}")
         self.image_dir = os.path.join(self.save_dir, "images")
         self.pose_dir = os.path.join(self.save_dir, "poses")
         os.makedirs(self.image_dir, exist_ok=True)
@@ -52,6 +55,7 @@ class CameraCalibration:
         self.image_count = 0
         self.current_image = None
         self.robot_poses = []
+        self.last_quality_metrics = None
 
         # Fixed transformation from tag to end-effector (used for eye-to-hand calibration)
         # This could be configured via environment variables if needed
@@ -140,17 +144,51 @@ class CameraCalibration:
             )
             result_description = f"Camera to {self.calibration_type} transformation"
 
-            # Save calibration results
+            # Compute calibration quality
+            quality_metrics = self.calibrator.compute_calibration_quality(
+                transformation, self.calibration_type
+            )
+
+            # Print quality metrics
+            print("\n" + "=" * 60)
+            print("CALIBRATION QUALITY METRICS")
+            print("=" * 60)
+            print(f"  Quality Assessment: {quality_metrics['quality']}")
+            print(f"  Number of poses used: {quality_metrics['num_pose_pairs']}")
+            print(f"  Number of comparisons: {quality_metrics['num_comparisons']}")
+            print(f"  Mean rotation error: {quality_metrics['mean_rotation_error_deg']:.3f} degrees")
+            print(f"  Max rotation error: {quality_metrics['max_rotation_error_deg']:.3f} degrees")
+            print(f"  Mean translation error: {quality_metrics['mean_translation_error_mm']:.3f} mm")
+            print(f"  Max translation error: {quality_metrics['max_translation_error_mm']:.3f} mm")
+            print("=" * 60)
+
+            if quality_metrics['quality'] == "EXCELLENT":
+                print("Excellent calibration! Results are highly reliable.")
+            elif quality_metrics['quality'] == "GOOD":
+                print("Good calibration. Results should be reliable for most applications.")
+            elif quality_metrics['quality'] == "ACCEPTABLE":
+                print("Acceptable calibration. Consider recapturing with more diverse poses.")
+            else:
+                print("Warning: Poor calibration quality. Recommend recapturing with:")
+                print("  - More images (15-20 recommended)")
+                print("  - More diverse robot poses")
+                print("  - Better lighting conditions")
+                print("  - Ensuring tag is fully visible in all frames")
+            print("")
+
+            # Save calibration results with quality metrics
             output_file = os.path.join(
                 self.save_dir, f"{self.calibration_type}_calibration.json"
             )
             self.calibrator.save_calibration(
-                output_file, transformation, self.calibration_type
+                output_file, transformation, self.calibration_type, quality_metrics
             )
 
             print(f"{result_description} matrix:")
+            print(transformation)
 
-            # Return the transformation for sending through Dora
+            # Return both transformation and quality metrics
+            self.last_quality_metrics = quality_metrics
             return transformation
 
         except Exception as e:
