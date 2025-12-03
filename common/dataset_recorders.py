@@ -22,7 +22,7 @@ from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDataset
 from robot_common.data_transform.utils import convert_feature_meta_to_lerobot_features
 from enum import Enum
 import lakefs
-from robot_data_collection.lakefs_utils import is_lakefs_path
+from robot_common.utils.lakefs_utils import is_lakefs_path
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {

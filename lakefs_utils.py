@@ -724,7 +724,7 @@ def lakefs_to_http_url(lakefs_path: str, expiration: int = 3600) -> str:
         HTTP presigned URL string
         
     Example:
-        >>> from robot_data_collection.lakefs_utils import lakefs_to_http_url
+        >>> from robot_common.utils.lakefs_utils import lakefs_to_http_url
         >>> http_url = lakefs_to_http_url("lakefs://repo/main/video.mp4")
         >>> # http_url can now be used with any HTTP-compatible tool
     """
@@ -1206,7 +1206,7 @@ def register_lakefs_filesystem():
     to use our custom implementation that loads credentials from Vault.
 
     Example:
-        >>> from robot_data_collection.lakefs_utils import register_lakefs_filesystem
+        >>> from robot_common.utils.lakefs_utils import register_lakefs_filesystem
         >>> register_lakefs_filesystem()
         >>>
         >>> # Now you can use lakefs:// URLs

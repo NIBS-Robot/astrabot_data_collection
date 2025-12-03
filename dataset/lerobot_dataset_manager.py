@@ -33,7 +33,7 @@ import mimetypes
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from robot_common.dataset.base_dataset import BaseDataset
 import lakefs
-from robot_data_collection.lakefs_utils import (
+from robot_common.utils.lakefs_utils import (
     is_lakefs_path,
     sanitize_branch_name,
     get_or_create_branch,
