@@ -18,6 +18,7 @@ import os
 import yaml
 from robot_common.constants import (
     OBS_STATE_PREFIX,
+    OBS_STATE_FLAT,
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
@@ -222,11 +223,12 @@ class LeRobotDatasetMetadata:
 
     @cached_property
     def _hub_version(self) -> str | None:
-        return (
-            None
-            if self.local_files_only
-            else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
-        )
+        # return (
+        #     None
+        #     if self.local_files_only
+        #     else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
+        # )
+        return None
 
     @property
     def _version(self) -> str:
@@ -288,7 +290,11 @@ class LeRobotDatasetMetadata:
     def state_keys(self) -> list[str]:
         """Keys to access state modalities."""
         # This is the keys to access state modalities
-        return [key for key in self.features.keys() if key.startswith(OBS_STATE_PREFIX)]
+        # Support both hierarchical (observation_states_*) and flat (observation.state) patterns
+        return [
+            key for key in self.features.keys() 
+            if key.startswith(OBS_STATE_PREFIX) or key.startswith(OBS_STATE_FLAT)
+        ]
 
     @property
     def pose_keys(self) -> list[str]:
