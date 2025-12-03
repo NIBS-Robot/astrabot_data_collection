@@ -45,7 +45,7 @@ from robot_common.dataset.dataset_utils.utils import DEFAULT_FEATURES
 DictTransformType = DictMatchedTransform | DictSharedTransform
 
 
-def stat_keys_changed_after_transform(
+def keys_affected_after_transform(
     dataset_postprocessor: DataTransform
 ) -> List[str]:
     """

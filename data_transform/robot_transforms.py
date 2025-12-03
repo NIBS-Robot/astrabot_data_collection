@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:42:32
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 22:22:03
+LastEditTime: 2025-12-03 01:49:16
 FilePath: /rndcode/projects/robot_common/data_transform/robot_transforms.py
 Description: 
 
@@ -142,6 +142,7 @@ class ToRelativePoseTransform(DataTransform):
     pose: str
     parent_pose: str
     from_repr: RotationRepr | str
+    stepwise_relative: bool = False
     # to_repr: RotationRepr | str | None = None
     from_kwargs: Dict = field(default_factory=dict)
     # to_kwargs: Dict = field(default_factory=dict)
@@ -152,19 +153,20 @@ class ToRelativePoseTransform(DataTransform):
         this_pose_array = data_dict[self.pose]
         is_tensor = isinstance(this_pose_array, torch.Tensor)
         is_batched = this_pose_array.ndim > 2
-        
-        parent_pose_array = data_dict[self.parent_pose][..., [-1], :]
+        if not self.stepwise_relative:
+            # Relative to the latest timestep of the parent pose. (Default)
+            parent_pose_array = data_dict[self.parent_pose][..., [-1], :]  # (B, 1, tf_dim)
 
-        if is_batched:
-            if is_tensor:
-                # (B, 1, tf_dim) -> (B, n_steps, tf_dim)
-                parent_pose_array = parent_pose_array.repeat(1, this_pose_array.shape[-2], 1)
-            else:
-                # is numpy
-                parent_pose_array = np.repeat(parent_pose_array, this_pose_array.shape[-2], axis=-2)
-        # print("parent_pose_array", parent_pose_array.shape)
-        # print("this_pose_array", this_pose_array.shape)
-
+            if is_batched:
+                if is_tensor:
+                    # (B, 1, tf_dim) -> (B, n_steps, tf_dim)
+                    parent_pose_array = parent_pose_array.repeat(1, this_pose_array.shape[-2], 1)
+                else:
+                    # is numpy
+                    parent_pose_array = np.repeat(parent_pose_array, this_pose_array.shape[-2], axis=-2)
+        else:
+            # Relative to the corresponding timestep of the parent pose.
+            parent_pose_array = data_dict[self.parent_pose]  # (B, n_steps, tf_dim)
         relative_pose_array = (
             Transform.from_rep(
                 this_pose_array,  # (B, n_steps, tf_dim)

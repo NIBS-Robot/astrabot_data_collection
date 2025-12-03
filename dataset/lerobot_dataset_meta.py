@@ -2,7 +2,7 @@
 Author: Adapted from LeRobotDataset
 Date: 2025-01-14 15:47:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-11-26 23:56:32
+LastEditTime: 2025-12-02 23:00:57
 FilePath: /rndcode/projects/robot_common/dataset/lerobot_dataset_meta.py
 Description:
 """
@@ -51,6 +51,7 @@ from robot_common.dataset.dataset_utils.utils import (
     update_grounded_skills,
     load_prompt_augmentations,
     load_action_stats,
+    load_extra_stats,
 )
 from robot_common.dataset.dataset_utils.video_utils import (
     get_video_info,
@@ -189,6 +190,7 @@ class LeRobotDatasetMetadata:
             # TODO: This needs to be refactored.
             self.task_augmentations = load_prompt_augmentations(self.root)
             self.action_stats = load_action_stats(self.root)
+            self.extra_stats = load_extra_stats(self.root)
             self.env_meta = load_env_meta(
                 self.root
             )  # only valid for simulation datasets.

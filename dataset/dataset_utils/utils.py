@@ -1,9 +1,9 @@
 """
 Author: Adapted from LeRobot.
 Date: 2025-05-09 02:22:06
-LastEditors: junhao.tu
-LastEditTime: 2025-06-23 01:58:55
-FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_utils/utils.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-03 04:14:00
+FilePath: /rndcode/projects/robot_common/dataset/dataset_utils/utils.py
 Description:
 - Define all the constants and utils for the LeRobotDataset.
 - Added some customized metas, e.g. prompt augmentations, skill grounding, etc.
@@ -61,6 +61,7 @@ STATS_PATH = "meta/stats.json"
 TASKS_PATH = "meta/tasks.jsonl"
 # Customized Metas.
 ACTION_STATS_PATH = "meta/action_stats.json"
+EXTRA_STATS_PATH = "meta/processed_data_stats.json"
 ENV_METADATA_PATH = "meta/env_meta.jsonl"
 SKILLS_PATH = "meta/skills"
 PROMPT_AUGMENTATIONS_PATH = "meta/prompt_augmentations.json"
@@ -236,6 +237,17 @@ def load_action_stats(local_dir: Path) -> Dict[str, List[Dict]] | None:
     if not (local_dir / ACTION_STATS_PATH).exists():
         return None
     stats = load_json(local_dir / ACTION_STATS_PATH)
+    # stats = {key: torch.tensor(value) for key, value in flatten_dict(stats).items()}
+    return stats
+
+
+def load_extra_stats(local_dir: Path) -> Dict[str, List[Dict]] | None:
+    """
+    Load action stats from action_stats.json file, if any.
+    """
+    if not (local_dir / EXTRA_STATS_PATH).exists():
+        return None
+    stats = load_json(local_dir / EXTRA_STATS_PATH)
     # stats = {key: torch.tensor(value) for key, value in flatten_dict(stats).items()}
     return stats
 
