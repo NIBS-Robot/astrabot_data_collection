@@ -1,9 +1,9 @@
 """
 Author: I don't know
 Date: 2025-01-06 13:33:09
-LastEditors: Junhao Tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-04 14:25:00
-FilePath: /rndcode/projects/common/utils/transform_util.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-11-18 23:42:53
+FilePath: /rndcode/projects/robot_common/utils/transform_util.py
 Description: Transform class for rigid spatial transform between coordinate systems in 3D space.
 Change log:
     1. Add from_rep and to_rep methods, mainly added Euler angle support.
@@ -38,7 +38,7 @@ def mtx_to_rot_6d(mtx):
     """Convert rotation matrix to rotation_6d.
 
     Args:
-        mtx (np.ndarray): (n_action_steps, 4, 4) or (4, 4)
+        mtx (np.ndarray): (n_action_steps, 3, 3) or (3, 3)
     Returns:
         np.ndarray: (n_action_steps, 6) or (6)
     """
@@ -64,7 +64,7 @@ def rot_6d_to_mtx(rot_6d: np.ndarray) -> np.ndarray:
     Args:
         rot_6d (np.ndarray): (n_action_steps, 6) or (6)
     Returns:
-        np.ndarray: (n_action_steps, 4, 4) or (4, 4)
+        np.ndarray: (n_action_steps, 3, 3) or (3, 3)
     """
     # TODO: Check if this is correct.
     rot_6d = rot_6d[..., np.newaxis, :]
