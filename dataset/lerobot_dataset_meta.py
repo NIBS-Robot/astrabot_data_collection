@@ -1,9 +1,9 @@
 """
 Author: Adapted from LeRobotDataset
 Date: 2025-01-14 15:47:06
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-06-06 20:10:27
-FilePath: /code/projects/robot_learning/robot_learning/dataset/common/lerobot_dataset_meta.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-11-26 23:56:32
+FilePath: /rndcode/projects/robot_common/dataset/lerobot_dataset_meta.py
 Description:
 """
 

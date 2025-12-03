@@ -13,16 +13,19 @@ from collections import OrderedDict
 import torch
 import numpy as np
 
-from robot_common.data_transform.data_transform_fn import (
+from robot_common.data_transform.base_transforms import (
     DataTransform,
     DictMatchedTransform,
     DictSharedTransform,
     RepackDictTransform,
     CompositeDataTransform,
+)
+from robot_common.data_transform.robot_transforms import (
     PoseConversionTransform,
     ActionConversionTransform,
     EEFActionOutputTransform,
 )
+
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.constants import RotationRepr, PoseControlRepr
 # from robot_common.utils.dict_util import dict_getattr_nested
@@ -178,9 +181,16 @@ def dataset_to_policy_features(
             # HACK: We need more careful handling of the dtype, but it's not a big deal for now.
             dtype = next(iter(component_meta.values()))["dtype"]
         policy_feature_shapes[composed_key].dtype = dtype
-    action_meta = policy_feature_shapes.pop(ACTION)
-    action_meta["rep"] = action_repr  # TODO: This is not needed to be honest.
-    return policy_feature_shapes, {ACTION: action_meta}
+    if ACTION in policy_feature_shapes:
+        action_meta = policy_feature_shapes.pop(ACTION)
+        action_meta["rep"] = action_repr  # TODO: This is not needed to be honest.
+        action_feature_shapes = {ACTION: action_meta}
+    else:
+        action_feature_shapes = {
+            k: v for k, v in policy_feature_shapes.items()
+            if k.startswith(ACTION)
+        }
+    return policy_feature_shapes, action_feature_shapes
 
 
 def init_dummy_features(

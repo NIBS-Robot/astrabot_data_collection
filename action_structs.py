@@ -32,7 +32,7 @@ class ActionPredictionOutput(DictStruct):
     """
     Model output struct for the policy.
     """
-    action: torch.Tensor
+    action: torch.Tensor | Dict[str, torch.Tensor]
     # NOTE: Experimental.
     # The ideal here is that the output repr of the action can be get here.
     rep: PoseControlRepr | None = None
