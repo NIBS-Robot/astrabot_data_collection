@@ -101,6 +101,8 @@ class SingleDataRingBuffer:
             np.ndarray: [n_steps, *shape]
         """
         # Determines the indices to sample from depending on the frequency of the sensor.
+        if self.valid_count == 0:
+            return None
 
         sample_indeces = (self.head - 1 + self.delta_indices) % self.max_length
         # Note: this copy is necessary cuz we are using zero-copy.
@@ -247,7 +249,7 @@ class MultiDataRingBuffer:
         """
         Get the observation from the buffer.
         """
-        return {key: self.obs_buffers[key].get() for key in self.observation_keys}
+        return {key: self.obs_buffers[key].get() for key in self.observation_keys if self.obs_buffers[key].valid_count > 0}
 
     def get_action(self):
         """

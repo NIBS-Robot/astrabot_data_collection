@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-01-18 00:20:08
-LastEditors: Si-Yuan siyuan.huang@astrabot.com
-LastEditTime: 2025-10-16 14:08:49
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-12-04 14:38:46
 FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
 Description:
 1. Multi-observation ring buffer using new DoraNode convention.
@@ -50,6 +50,11 @@ class DataBufferNodeV3(DoraNode):
         robot_type = self.get_env("ROBOT_TYPE", cast=str, required=True)
         sample_fps = self.get_env("SAMPLE_FPS", cast=float, default=0.0)  # Must be specified now.
         data_retrival_latency = self.get_env("DATA_RETRIVAL_LATENCY", cast=float, default=0.01)
+        self.tolerant_missing_features = self.get_env("TOLERANT_MISSING_FEATURES", cast=bool, default=False)
+        if self.tolerant_missing_features:
+            print("[data_buffer_node] Tolerant buffer empty is enabled.")
+        else:
+            print("[data_buffer_node] Tolerant buffer empty is disabled.")
 
         # ======================Task setup init============================
         # Acquire the task setup config.
@@ -142,12 +147,12 @@ class DataBufferNodeV3(DoraNode):
     @register_callback("replan_trigger")
     def on_replan_trigger(self, _event: Dict[str, Any]) -> None:
         # Takes about 0.003s
-        if not self.data_buffer.is_observation_full:
-            #print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
+        if not self.data_buffer.is_observation_full and not self.tolerant_missing_features:
+            print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
             return
         frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
-        # print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
+        print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
         self.send_output(
             "obs_dict_policy",
             pa.array([frame]),
