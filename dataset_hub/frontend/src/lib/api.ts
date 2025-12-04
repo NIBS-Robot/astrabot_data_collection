@@ -1,6 +1,8 @@
 import { DirectoryListingResponse, ApiError, DatasetResponse, EpisodeResponse, UpdateEpisodeRequest, UpdateEpisodeResponse, AllEpisodesResponse, BulkUpdateEpisodesRequest, BulkUpdateEpisodesResponse, User, BranchCreateRequest, BranchCreateResponse, BranchListResponse, BranchInfo, CommitHistoryResponse, CommitDetailsResponse, RepoListResponse, RepoInspectionType, RepoComputeRequest, RepoInspectionStatusResponse, RepoInspectionResultResponse, RepoInspectionListItem, DatasetSummaryMeta } from '@/types/api';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+// Use relative URLs by default - works with reverse proxy routing /api/* to backend
+// For development without proxy, set NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 
 class ApiClient {
   private baseUrl: string;
@@ -37,9 +39,19 @@ class ApiClient {
     return headers;
   }
 
+  // Build URL that works with both absolute base URLs and relative paths
+  private buildUrl(path: string, params?: Record<string, string>): string {
+    const url = this.baseUrl ? `${this.baseUrl}/${path}` : `/${path}`;
+    if (params && Object.keys(params).length > 0) {
+      const searchParams = new URLSearchParams(params);
+      return `${url}?${searchParams.toString()}`;
+    }
+    return url;
+  }
+
   async listRepositories(): Promise<RepoListResponse> {
-    const url = new URL('api/v1/repos/list', this.baseUrl);
-    const response = await fetch(url.toString(), { method: 'GET', headers: this.getHeaders() });
+    const url = this.buildUrl('api/v1/repos/list');
+    const response = await fetch(url, { method: 'GET', headers: this.getHeaders() });
     if (!response.ok) {
       const error: ApiError = await response.json();
       throw new Error(error.detail || `HTTP ${response.status}`);
@@ -48,10 +60,8 @@ class ApiClient {
   }
 
   async listDirectory(path: string, recursive: boolean = false): Promise<DirectoryListingResponse> {
-    const url = new URL(`api/v1/files/${path}`, this.baseUrl);
-    url.searchParams.set('recursive', recursive.toString());
-
-    const response = await fetch(url.toString());
+    const url = this.buildUrl(`api/v1/files/${path}`, { recursive: recursive.toString() });
+    const response = await fetch(url);
 
     if (!response.ok) {
       const error: ApiError = await response.json();
@@ -63,10 +73,9 @@ class ApiClient {
 
   async getFileStreamUrl(path: string): Promise<string> {
     // Fetch presigned URL for direct S3 access (better performance for videos)
-    const url = new URL(`api/v1/files/${path}/stream-presigned`, this.baseUrl);
-    url.searchParams.set('redirect', 'false');
+    const url = this.buildUrl(`api/v1/files/${path}/stream-presigned`, { redirect: 'false' });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -87,22 +96,21 @@ class ApiClient {
 
   // Parquet files use backend streaming for consistent ETag handling
   getParquetStreamUrl(path: string): string {
-    return `${this.baseUrl}/api/v1/files/${path}/stream`;
+    return this.buildUrl(`api/v1/files/${path}/stream`);
   }
 
   getParquetStreamUrlWithDataset(datasetPath: string, relativePath: string): string {
-    return `${this.baseUrl}/api/v1/files/${datasetPath}/${relativePath}/stream`;
+    return this.buildUrl(`api/v1/files/${datasetPath}/${relativePath}/stream`);
   }
 
   // Legacy method for direct backend streaming if needed
   getDirectStreamUrl(path: string): string {
-    return `${this.baseUrl}/api/v1/files/${path}/stream`;
+    return this.buildUrl(`api/v1/files/${path}/stream`);
   }
 
   async getDataset(path: string): Promise<DatasetResponse> {
-    const url = new URL(`api/v1/dataset/${path}`, this.baseUrl);
-
-    const response = await fetch(url.toString());
+    const url = this.buildUrl(`api/v1/dataset/${path}`);
+    const response = await fetch(url);
 
     if (!response.ok) {
       const error: ApiError = await response.json();
@@ -113,9 +121,8 @@ class ApiClient {
   }
 
   async getEpisode(datasetPath: string, episodeId: string): Promise<EpisodeResponse> {
-    const url = new URL(`api/v1/dataset/${datasetPath}/episodes/${episodeId}`, this.baseUrl);
-
-    const response = await fetch(url.toString());
+    const url = this.buildUrl(`api/v1/dataset/${datasetPath}/episodes/${episodeId}`);
+    const response = await fetch(url);
 
     if (!response.ok) {
       const error: ApiError = await response.json();
@@ -126,9 +133,8 @@ class ApiClient {
   }
 
   async getAllEpisodes(datasetPath: string): Promise<AllEpisodesResponse> {
-    const url = new URL(`api/v1/dataset/${datasetPath}/episodes`, this.baseUrl);
-
-    const response = await fetch(url.toString());
+    const url = this.buildUrl(`api/v1/dataset/${datasetPath}/episodes`);
+    const response = await fetch(url);
 
     if (!response.ok) {
       const error: ApiError = await response.json();
@@ -139,9 +145,9 @@ class ApiClient {
   }
 
   async updateEpisode(datasetPath: string, episodeId: string, updateData: UpdateEpisodeRequest): Promise<UpdateEpisodeResponse> {
-    const url = new URL(`api/v1/dataset/${datasetPath}/episodes/${episodeId}`, this.baseUrl);
+    const url = this.buildUrl(`api/v1/dataset/${datasetPath}/episodes/${episodeId}`);
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(updateData),
@@ -156,9 +162,9 @@ class ApiClient {
   }
 
   async bulkUpdateEpisodes(datasetPath: string, updateData: BulkUpdateEpisodesRequest): Promise<BulkUpdateEpisodesResponse> {
-    const url = new URL(`api/v1/dataset/${datasetPath}/episodes/bulk`, this.baseUrl);
+    const url = this.buildUrl(`api/v1/dataset/${datasetPath}/episodes/bulk`);
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(updateData),
@@ -175,9 +181,9 @@ class ApiClient {
   // Authentication methods (SSO only)
 
   async getProfile(): Promise<User> {
-    const url = new URL('api/v1/auth/profile', this.baseUrl);
+    const url = this.buildUrl('api/v1/auth/profile');
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -195,10 +201,10 @@ class ApiClient {
       return { valid: false };
     }
 
-    const url = new URL('api/v1/auth/verify', this.baseUrl);
+    const url = this.buildUrl('api/v1/auth/verify');
 
     try {
-      const response = await fetch(url.toString(), {
+      const response = await fetch(url, {
         method: 'POST',
         headers: this.getHeaders(),
       });
@@ -219,10 +225,9 @@ class ApiClient {
 
   // Branch management methods
   async createBranch(repo: string, request: BranchCreateRequest): Promise<BranchCreateResponse> {
-    const url = new URL('api/v1/branches/create', this.baseUrl);
-    url.searchParams.set('repo', repo);
+    const url = this.buildUrl('api/v1/branches/create', { repo });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(request),
@@ -237,13 +242,13 @@ class ApiClient {
   }
 
   async listBranches(repo: string, prefix?: string): Promise<BranchListResponse> {
-    const url = new URL('api/v1/branches/list', this.baseUrl);
-    url.searchParams.set('repo', repo);
+    const params: Record<string, string> = { repo };
     if (prefix) {
-      url.searchParams.set('prefix', prefix);
+      params.prefix = prefix;
     }
+    const url = this.buildUrl('api/v1/branches/list', params);
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -257,10 +262,9 @@ class ApiClient {
   }
 
   async getBranch(repo: string, branchName: string): Promise<BranchInfo> {
-    const url = new URL(`api/v1/branches/${branchName}`, this.baseUrl);
-    url.searchParams.set('repo', repo);
+    const url = this.buildUrl(`api/v1/branches/${branchName}`, { repo });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -274,14 +278,13 @@ class ApiClient {
   }
 
   async getCommitHistory(repo: string, branchName: string, datasetPath?: string, limit: number = 50): Promise<CommitHistoryResponse> {
-    const url = new URL(`api/v1/branches/${branchName}/commits`, this.baseUrl);
-    url.searchParams.set('repo', repo);
+    const params: Record<string, string> = { repo, limit: limit.toString() };
     if (datasetPath) {
-      url.searchParams.set('dataset_path', datasetPath);
+      params.dataset_path = datasetPath;
     }
-    url.searchParams.set('limit', limit.toString());
+    const url = this.buildUrl(`api/v1/branches/${branchName}/commits`, params);
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -295,10 +298,9 @@ class ApiClient {
   }
 
   async getCommitDetails(repo: string, branchName: string, commitId: string): Promise<CommitDetailsResponse> {
-    const url = new URL(`api/v1/branches/${branchName}/commits/${commitId}`, this.baseUrl);
-    url.searchParams.set('repo', repo);
+    const url = this.buildUrl(`api/v1/branches/${branchName}/commits/${commitId}`, { repo });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -313,8 +315,8 @@ class ApiClient {
 
   // Repo Inspection API methods
   async getRepoInspectionTypes(): Promise<RepoInspectionType[]> {
-    const url = new URL('api/repo_inspection/types', this.baseUrl);
-    const response = await fetch(url.toString(), {
+    const url = this.buildUrl('api/repo_inspection/types');
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -328,8 +330,8 @@ class ApiClient {
   }
 
   async computeRepoInspection(request: RepoComputeRequest): Promise<RepoInspectionStatusResponse> {
-    const url = new URL('api/repo_inspection/compute', this.baseUrl);
-    const response = await fetch(url.toString(), {
+    const url = this.buildUrl('api/repo_inspection/compute');
+    const response = await fetch(url, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(request),
@@ -344,12 +346,13 @@ class ApiClient {
   }
 
   async getRepoInspectionStatus(repo: string, branch: string, inspectionType: string): Promise<RepoInspectionStatusResponse> {
-    const url = new URL('api/repo_inspection/status', this.baseUrl);
-    url.searchParams.set('repo', repo);
-    url.searchParams.set('branch', branch);
-    url.searchParams.set('inspection_type', inspectionType);
+    const url = this.buildUrl('api/repo_inspection/status', {
+      repo,
+      branch,
+      inspection_type: inspectionType,
+    });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -363,12 +366,13 @@ class ApiClient {
   }
 
   async getRepoInspectionResult(repo: string, branch: string, inspectionType: string): Promise<RepoInspectionResultResponse> {
-    const url = new URL('api/repo_inspection/result', this.baseUrl);
-    url.searchParams.set('repo', repo);
-    url.searchParams.set('branch', branch);
-    url.searchParams.set('inspection_type', inspectionType);
+    const url = this.buildUrl('api/repo_inspection/result', {
+      repo,
+      branch,
+      inspection_type: inspectionType,
+    });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -382,11 +386,9 @@ class ApiClient {
   }
 
   async listRepoInspections(repo: string, branch: string): Promise<RepoInspectionListItem[]> {
-    const url = new URL('api/repo_inspection/list', this.baseUrl);
-    url.searchParams.set('repo', repo);
-    url.searchParams.set('branch', branch);
+    const url = this.buildUrl('api/repo_inspection/list', { repo, branch });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -400,12 +402,13 @@ class ApiClient {
   }
 
   async deleteRepoInspectionResult(repo: string, branch: string, inspectionType: string): Promise<{ message: string }> {
-    const url = new URL('api/repo_inspection/result', this.baseUrl);
-    url.searchParams.set('repo', repo);
-    url.searchParams.set('branch', branch);
-    url.searchParams.set('inspection_type', inspectionType);
+    const url = this.buildUrl('api/repo_inspection/result', {
+      repo,
+      branch,
+      inspection_type: inspectionType,
+    });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'DELETE',
       headers: this.getHeaders(),
     });
@@ -419,11 +422,9 @@ class ApiClient {
   }
 
   async getDatasetSummary(repo: string, branch: string): Promise<DatasetSummaryMeta> {
-    const url = new URL('api/repo_inspection/dataset_summary', this.baseUrl);
-    url.searchParams.set('repo', repo);
-    url.searchParams.set('branch', branch);
+    const url = this.buildUrl('api/repo_inspection/dataset_summary', { repo, branch });
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'GET',
       headers: this.getHeaders(),
     });
@@ -443,13 +444,13 @@ class ApiClient {
     commitMessage?: string,
     branch: string = 'main'
   ): Promise<{ success: boolean; path: string; size: number; commit_id?: string; message: string }> {
-    const url = new URL(`api/v1/files/${path}/edit-parquet`, this.baseUrl);
+    const params: Record<string, string> = { branch };
     if (commitMessage) {
-      url.searchParams.set('commit_message', commitMessage);
+      params.commit_message = commitMessage;
     }
-    url.searchParams.set('branch', branch);
+    const url = this.buildUrl(`api/v1/files/${path}/edit-parquet`, params);
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(sqlStatements),
@@ -471,11 +472,11 @@ class ApiClient {
     branch: string = 'main',
     onProgress?: (loaded: number, total: number) => void
   ): Promise<{ success: boolean; path: string; size: number; commit_id?: string; message: string }> {
-    const url = new URL(`api/v1/files/${path}/upload`, this.baseUrl);
+    const params: Record<string, string> = { branch };
     if (commitMessage) {
-      url.searchParams.set('commit_message', commitMessage);
+      params.commit_message = commitMessage;
     }
-    url.searchParams.set('branch', branch);
+    const url = this.buildUrl(`api/v1/files/${path}/upload`, params);
 
     const formData = new FormData();
     formData.append('file', file);
@@ -522,7 +523,7 @@ class ApiClient {
       });
 
       // Setup request
-      xhr.open('PUT', url.toString());
+      xhr.open('PUT', url);
 
       // Set authorization header if token exists
       if (this.token) {
