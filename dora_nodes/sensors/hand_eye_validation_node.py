@@ -102,7 +102,15 @@ class HandEyeValidator:
         u = fx * x_cam / z_cam + cx
         v = fy * y_cam / z_cam + cy
 
-        return u, v, z_cam
+        return abs(u), abs(v), z_cam
+    
+    def print_debug_info(self):
+        """Print calibration details for debugging."""
+        print(f"\n[{self.camera_name}] Calibration Debug Info:")
+        print(f"  T_ee_to_camera:\n{self.T_ee_to_camera}")
+        print(f"  Camera matrix:\n{self.camera_matrix}")
+        print(f"  Distortion coeffs: {self.dist_coeffs}")
+        print(f"  Fingertip offset: {self.T_ee_to_fingertip[2,3]*1000:.1f}mm\n")
 
     def visualize(self, image: np.ndarray, ee_pose_6d: np.ndarray) -> np.ndarray:
         """
@@ -116,66 +124,112 @@ class HandEyeValidator:
             Annotated image
         """
         img_vis = image.copy()
+        img_height, img_width = image.shape[:2]
 
         # Project fingertip
         u, v, depth = self.project_fingertip(ee_pose_6d)
 
         if u is not None:
             u_int, v_int = int(u), int(v)
+            
+            # Check if projection is within image bounds (with margin)
+            margin = 50
+            in_bounds = (-margin < u < img_width + margin) and (-margin < v < img_height + margin)
 
-            # Draw crosshair at projected location
-            color = (0, 255, 0)  # Green
-            thickness = 2
-            size = 20
+            if in_bounds:
+                # Draw crosshair at projected location
+                color = (0, 255, 0)  # Green
+                thickness = 2
+                size = 20
 
-            # Draw cross
-            cv2.line(img_vis, (u_int - size, v_int), (u_int + size, v_int), color, thickness)
-            cv2.line(img_vis, (u_int, v_int - size), (u_int, v_int + size), color, thickness)
+                # Draw cross
+                cv2.line(img_vis, (u_int - size, v_int), (u_int + size, v_int), color, thickness)
+                cv2.line(img_vis, (u_int, v_int - size), (u_int, v_int + size), color, thickness)
 
-            # Draw circle
-            cv2.circle(img_vis, (u_int, v_int), size, color, thickness)
+                # Draw circle
+                cv2.circle(img_vis, (u_int, v_int), size, color, thickness)
 
-            # Add text labels
-            cv2.putText(
-                img_vis,
-                f"Fingertip (projected)",
-                (u_int + size + 5, v_int - 5),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                color,
-                2
-            )
+                # Add text labels
+                cv2.putText(
+                    img_vis,
+                    f"Fingertip (projected)",
+                    (u_int + size + 5, v_int - 5),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    color,
+                    2
+                )
 
-            cv2.putText(
-                img_vis,
-                f"Depth: {depth*1000:.1f}mm",
-                (u_int + size + 5, v_int + 20),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                color,
-                2
-            )
+                cv2.putText(
+                    img_vis,
+                    f"Depth: {depth*1000:.1f}mm",
+                    (u_int + size + 5, v_int + 20),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    color,
+                    2
+                )
 
-            cv2.putText(
-                img_vis,
-                f"Pixel: ({u:.1f}, {v:.1f})",
-                (u_int + size + 5, v_int + 40),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                color,
-                2
-            )
+                cv2.putText(
+                    img_vis,
+                    f"Pixel: ({u:.1f}, {v:.1f})",
+                    (u_int + size + 5, v_int + 40),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    color,
+                    2
+                )
+            else:
+                # Projection is outside image bounds
+                cv2.putText(
+                    img_vis,
+                    f"Fingertip OUT OF BOUNDS",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 0, 255),
+                    2
+                )
+                cv2.putText(
+                    img_vis,
+                    f"Projected: ({u:.0f}, {v:.0f}) | Image: {img_width}x{img_height}",
+                    (10, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 0, 255),
+                    2
+                )
+                cv2.putText(
+                    img_vis,
+                    f"Depth: {depth*1000:.1f}mm",
+                    (10, 90),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 0, 255),
+                    2
+                )
+                print(f"[{self.camera_name}] OUT OF BOUNDS: u={u:.1f}, v={v:.1f}, depth={depth*1000:.1f}mm")
         else:
             # Point behind camera
             cv2.putText(
                 img_vis,
-                "Fingertip behind camera",
+                "Fingertip BEHIND CAMERA",
                 (10, 30),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.7,
                 (0, 0, 255),
                 2
             )
+            cv2.putText(
+                img_vis,
+                f"Depth: {depth*1000:.1f}mm (negative)",
+                (10, 60),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 0, 255),
+                2
+            )
+            print(f"[{self.camera_name}] BEHIND CAMERA: depth={depth*1000:.1f}mm")
 
         # Add camera name
         cv2.putText(
@@ -217,6 +271,10 @@ def main():
         fingertip_offset=FINGERTIP_OFFSET
     )
 
+    # Print debug info for both cameras
+    validator_top.print_debug_info()
+    validator_bot.print_debug_info()
+
     print("\nValidation node ready!")
     print("Move the robot and check if the green crosshair matches the actual fingertip.")
     print("="*60 + "\n")
@@ -232,6 +290,7 @@ def main():
     # State tracking
     latest_images = {'top': None, 'bot': None}
     latest_ee_pose = None
+    frame_count = 0
 
     for event in node:
         if event["type"] == "INPUT":
@@ -272,6 +331,14 @@ def main():
 
             # Visualize when we have both images and pose
             if VISUALIZE and latest_ee_pose is not None:
+                frame_count += 1
+                
+                # Print debug info every 30 frames
+                if frame_count % 30 == 1:
+                    print(f"\n[Frame {frame_count}] EE Pose: {latest_ee_pose}")
+                    print(f"  Top image: {latest_images['top'].shape if latest_images['top'] is not None else 'None'}")
+                    print(f"  Bot image: {latest_images['bot'].shape if latest_images['bot'] is not None else 'None'}")
+                
                 if latest_images['top'] is not None:
                     img_top_vis = validator_top.visualize(
                         latest_images['top'],

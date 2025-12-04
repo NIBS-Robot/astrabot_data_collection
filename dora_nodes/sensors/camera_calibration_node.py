@@ -18,7 +18,7 @@ from robot_common.utils.camera_calibrate import (
     EYE_IN_HAND,
     EYE_TO_HAND,
 )
-from scipy.spatial.transform import Rotation
+from robot_common.utils.transform_util import Transform
 import pyarrow as pa
 
 # Create and show window
@@ -64,20 +64,14 @@ class CameraCalibration:
         )
 
     def pose_to_matrix(self, pose):
-        """Convert 6D pose (x,y,z,rx,ry,rz) to 4x4 transformation matrix"""
+        """Convert 6D pose (x,y,z,roll,pitch,yaw) to 4x4 transformation matrix
+        
+        Note: xArm returns poses as [x, y, z, roll, pitch, yaw] where the Euler
+        angles follow the ZYX (Roll-Pitch-Yaw) convention and are in reversed order.
+        """
         # Create translation vector
-        translation = pose[:3]
-
-        # Convert euler angles (rx,ry,rz) to rotation matrix
-        rotation = Rotation.from_euler("xyz", pose[3:], degrees=False)
-        rotation_matrix = rotation.as_matrix()
-
-        # Create 4x4 transformation matrix
-        transform = np.eye(4)
-        transform[:3, :3] = rotation_matrix
-        transform[:3, 3] = translation
-
-        return transform
+        transform = Transform.from_rep(pose, from_rep="euler", to_rep="matrix", seq="ZYX", degrees=False, euler_in_rpy=True)
+        return transform.as_matrix()
 
     def capture_frame(self):
         """Capture and save current frame and robot pose"""
@@ -93,11 +87,9 @@ class CameraCalibration:
             if self.robot_poses:
                 # Create a mutable copy of the pose array
                 robot_pose_6d = np.array(self.robot_poses[-1], dtype=np.float64)
+                print(f"robot_pose_pos+ypr: {robot_pose_6d}")
                 robot_pose_6d[:3] /= 1000  # convert to meter
-                # Create a copy for display with rotations in degrees
-                display_pose = robot_pose_6d.copy()
-                display_pose[3:] = np.degrees(display_pose[3:])
-                print(f"Robot pose 6d (xyz in meters, rpy in degrees):\n{display_pose}")
+                #print(f"robot_pose_6d: {robot_pose_6d}")
                 # Convert 6D pose to 4x4 matrix
                 robot_pose_matrix = self.pose_to_matrix(robot_pose_6d)
                 pose_path = os.path.join(self.pose_dir, f"pose_{timestamp}.npy")
@@ -134,6 +126,7 @@ class CameraCalibration:
             success = self.calibrator.add_pose_pair(
                 image, robot_pose, target_size=TAG_SIZE / 1000
             )
+            assert TAG_SIZE == 100, "TAG_SIZE must be 100"
             if not success:
                 print(f"Failed to detect AprilTag in {img_file}")
                 continue
@@ -218,6 +211,42 @@ class CameraCalibration:
             print("Invalid tag to end-effector transformation")
             return False
 
+    def visualize_frame(self, image):
+        """Visualize the current frame with AprilTag detection highlighted in red"""
+        if self.calibrator is None:
+            # Show image without detection visualization
+            cv2.imshow(f"Camera Calibration - {self.camera_name}", image)
+            return
+        
+        # Use the calibrator's visualization method
+        vis_image = self.calibrator.visualize_detection(
+            image, target_size=TAG_SIZE / 1000
+        )
+        
+        # Add status text
+        cv2.putText(
+            vis_image,
+            f"Captured: {self.image_count} images",
+            (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 0),
+            2
+        )
+        
+        cv2.putText(
+            vis_image,
+            f"Press 'c' to capture, 'q' to quit",
+            (10, 60),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 255),
+            2
+        )
+        
+        cv2.imshow(f"Camera Calibration - {self.camera_name}", vis_image)
+        cv2.waitKey(1)
+
 
 def main():
     calibration = CameraCalibration()
@@ -233,6 +262,10 @@ def main():
                     image_data = event["value"].to_numpy()
                     image = image_data.reshape(shape)
                     calibration.current_image = image
+                    
+                    # Visualize with AprilTag detection if enabled
+                    if VISUALIZE:
+                        calibration.visualize_frame(image)
 
                 except Exception as e:
                     print(f"Error processing image: {str(e)}")
@@ -254,6 +287,11 @@ def main():
                     K = np.array([[fx, 0, ppx], [0, fy, ppy], [0, 0, 1]])
                     calibration.camera_matrix = K
                     calibration.dist_coeffs = dist_coeffs
+                    
+                    # Initialize calibrator for visualization
+                    if calibration.calibrator is None:
+                        calibration.calibrator = HandEyeCalibrator(K, dist_coeffs)
+                        print(f"Initialized calibrator for {calibration.camera_name}")
 
                 except Exception as e:
                     print(f"Error processing intrinsics: {str(e)}")

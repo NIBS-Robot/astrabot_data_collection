@@ -124,7 +124,7 @@ nodes:
         ee_pose: control_right/ee_pose
       outputs: []
       envs:
-        VISUALIZE: 1
-        FINGERTIP_OFFSET: 0.245  # Distance from end-effector to fingertip in meters (245mm)
+        VISUALIZE: "1"
+        FINGERTIP_OFFSET: "0.245"  # Distance from end-effector to fingertip in meters (245mm)
         TOP_CALIB_PATH: calibration_data_top_wrist/eye_in_hand_calibration.json
         BOT_CALIB_PATH: calibration_data_bot_wrist/eye_in_hand_calibration.json
