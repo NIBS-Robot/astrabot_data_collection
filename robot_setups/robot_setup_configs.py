@@ -65,6 +65,20 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         return cls.get_choice_class(robot_type)(**kwargs)
 
     @cached_property
+    def all_sensor_features(self) -> Dict[str, PolicyFeatureMeta]:
+        """
+        The all features including the `observation` and `action` features.
+        """
+        if self.ext_sensor is None:
+            feature: Dict[str, PolicyFeatureMeta] = self.robot.features
+        else:
+            feature: Dict[str, PolicyFeatureMeta] = {
+                **self.ext_sensor.obs_features,
+                **self.robot.features,
+            }
+        return feature
+
+    @cached_property
     def sensor_features(self) -> Dict[str, PolicyFeatureMeta]:
         """
         The all features including the `observation` and `action` features.
