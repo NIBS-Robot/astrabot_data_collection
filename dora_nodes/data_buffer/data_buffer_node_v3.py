@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-01-18 00:20:08
-LastEditors: Si-Yuan siyuan.huang@astrabot.com
-LastEditTime: 2025-10-16 14:08:49
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-12-04 14:56:05
 FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
 Description:
 1. Multi-observation ring buffer using new DoraNode convention.
@@ -11,6 +11,7 @@ Description:
 '''
 
 import time
+import json
 import numpy as np
 import pyarrow as pa
 from copy import deepcopy
@@ -50,7 +51,10 @@ class DataBufferNodeV3(DoraNode):
         robot_type = self.get_env("ROBOT_TYPE", cast=str, required=True)
         sample_fps = self.get_env("SAMPLE_FPS", cast=float, default=0.0)  # Must be specified now.
         data_retrival_latency = self.get_env("DATA_RETRIVAL_LATENCY", cast=float, default=0.01)
-
+        
+        ignore_keys = self.get_env("IGNORE_KEYS", cast=str, default="[]")
+        ignore_keys = json.loads(ignore_keys)
+        # print(f"[data_buffer_node] Ignore keys: {ignore_keys}")
         # ======================Task setup init============================
         # Acquire the task setup config.
         try:
@@ -72,6 +76,8 @@ class DataBufferNodeV3(DoraNode):
                 self.buffer_features = task_setup_config.obs_features
             case _:
                 raise ValueError(f"Invalid data buffer mode: {self.data_buffer_mode}")
+        
+        self.buffer_features = {key: value for key, value in self.buffer_features.items() if key not in ignore_keys}
 
         print("--------------------------------")
         print("[data_buffer_node] buffer features: ")
@@ -143,11 +149,11 @@ class DataBufferNodeV3(DoraNode):
     def on_replan_trigger(self, _event: Dict[str, Any]) -> None:
         # Takes about 0.003s
         if not self.data_buffer.is_observation_full:
-            #print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
+            print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
             return
         frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
-        # print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
+        print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
         self.send_output(
             "obs_dict_policy",
             pa.array([frame]),

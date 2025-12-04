@@ -245,6 +245,21 @@ class Transform(object):
         self.translation = np.asarray(translation, np.double)
         self.batch_dims = batch_dims
 
+    @property
+    def num_steps(self):
+        """
+        Get the number of steps in the transform.
+
+        This is used in the interpolation of the transform
+        """
+        if self.batch_dims is not None:
+            return self.batch_dims[-1]
+        else:
+            if self.rotation.single:
+                return 0
+            else:
+                return len(self.rotation)
+
     def as_matrix(self):
         """Represent as a 4x4 matrix."""
         rot_matrix = self.rotation.as_matrix()
