@@ -77,14 +77,6 @@ export function useParquetData(options: UseParquetDataOptions = {}): ParquetData
 
         console.log(`Fetching parquet from URL (attempt ${attempt + 1}/${maxAttempts}):`, url.substring(0, 100));
 
-        // Validate URL format
-        try {
-          new URL(url);
-        } catch {
-          console.error('Invalid URL format:', url);
-          throw new Error(`Invalid URL format: ${url.substring(0, 100)}`);
-        }
-
         // First, get the file size with a GET request instead of HEAD
         let response;
         try {
