@@ -11,7 +11,8 @@ export default function LoginForm() {
     setError('');
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'}/api/v1/auth/sso/login`);
+      // Use relative URL - works with reverse proxy routing /api/* to backend
+      const response = await fetch('/api/v1/auth/sso/login');
       const data = await response.json();
 
       if (data.auth_url) {
