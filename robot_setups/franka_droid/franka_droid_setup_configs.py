@@ -11,7 +11,7 @@ from robot_common.robot_setups.franka_droid.franka_droid_robot_configs import (
 from robot_common.robot_setups.franka_droid.franka_droid_data_configs import (
     FrankaDroidDataCfg,
 )
-from robot_common.data_transform.data_transform_fn import DataTransformConfig
+from robot_common.data_transform import DataTransformConfig
 from robot_common.robot_setups.robot_configs import RobotConfig
 
 

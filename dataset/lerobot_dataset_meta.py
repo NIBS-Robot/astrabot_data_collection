@@ -1,9 +1,9 @@
 """
 Author: Adapted from LeRobotDataset
 Date: 2025-01-14 15:47:06
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-06-06 20:10:27
-FilePath: /code/projects/robot_learning/robot_learning/dataset/common/lerobot_dataset_meta.py
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-12-05 16:47:55
+FilePath: /rndcode/projects/robot_common/dataset/lerobot_dataset_meta.py
 Description:
 """
 
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 from robot_common.constants import (
     OBS_STATE_PREFIX,
+    OBS_STATE_FLAT,
     ACTION_PREFIX,
     OBS_STATE_POSE,
 )
@@ -60,6 +61,10 @@ from robot_common.dataset.dataset_utils.video_utils import (
 )
 import shutil
 from robot_data_collection.lakefs_utils import is_lakefs_path, setup_lakefs_resume
+
+if TYPE_CHECKING:
+    from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+
 
 
 CODEBASE_VERSION = "v2.0"
@@ -221,11 +226,12 @@ class LeRobotDatasetMetadata:
 
     @cached_property
     def _hub_version(self) -> str | None:
-        return (
-            None
-            if self.local_files_only
-            else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
-        )
+        # return (
+        #     None
+        #     if self.local_files_only
+        #     else get_hub_safe_version(self.repo_id, CODEBASE_VERSION)
+        # )
+        return None
 
     @property
     def _version(self) -> str:
@@ -287,7 +293,11 @@ class LeRobotDatasetMetadata:
     def state_keys(self) -> list[str]:
         """Keys to access state modalities."""
         # This is the keys to access state modalities
-        return [key for key in self.features.keys() if key.startswith(OBS_STATE_PREFIX)]
+        # Support both hierarchical (observation_states_*) and flat (observation.state) patterns
+        return [
+            key for key in self.features.keys() 
+            if key.startswith(OBS_STATE_PREFIX) or key.startswith(OBS_STATE_FLAT)
+        ]
 
     @property
     def pose_keys(self) -> list[str]:
@@ -843,7 +853,7 @@ class LeRobotDatasetMetadata:
         fps: int,
         root: str | Path | None = None,
         robot_type: str | None = None,  # Override the robot type from the robot setup.
-        task_setup: "RobotSetupConfig | None" = None,  # type: ignore[name-defined]
+        task_setup: "RobotSetupConfig | None" = None,
         features: dict | None = None,  # Override the features from the robot setup.
         use_videos: bool = True,
         use_depth: bool = False,

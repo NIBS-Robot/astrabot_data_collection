@@ -52,7 +52,7 @@ from robot_common.robot_setups.xarm_umi.xarm_umi_data_configs import (
     AstrabotDataCfg,
 )
 from robot_common.robot_setups.robot_configs import RobotConfig
-from robot_common.data_transform.data_transform_fn import DataTransformConfig
+from robot_common.data_transform import DataTransformConfig
 from dataclasses import dataclass, field
 
 

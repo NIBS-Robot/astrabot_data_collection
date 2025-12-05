@@ -2,7 +2,7 @@
 Author: I don't know
 Date: 2025-01-06 13:33:09
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-06 15:02:07
+LastEditTime: 2025-12-05 16:48:02
 FilePath: /rndcode/projects/robot_common/utils/transform_util.py
 Description: Transform class for rigid spatial transform between coordinate systems in 3D space.
 Change log:
@@ -38,7 +38,7 @@ def mtx_to_rot_6d(mtx):
     """Convert rotation matrix to rotation_6d.
 
     Args:
-        mtx (np.ndarray): (n_action_steps, 4, 4) or (4, 4)
+        mtx (np.ndarray): (n_action_steps, 3, 3) or (3, 3)
     Returns:
         np.ndarray: (n_action_steps, 6) or (6)
     """
@@ -64,7 +64,7 @@ def rot_6d_to_mtx(rot_6d: np.ndarray) -> np.ndarray:
     Args:
         rot_6d (np.ndarray): (n_action_steps, 6) or (6)
     Returns:
-        np.ndarray: (n_action_steps, 4, 4) or (4, 4)
+        np.ndarray: (n_action_steps, 3, 3) or (3, 3)
     """
     # TODO: Check if this is correct.
     rot_6d = rot_6d[..., np.newaxis, :]

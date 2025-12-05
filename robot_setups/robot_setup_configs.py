@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 11:21:26
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-02-21 13:18:53
-FilePath: /code/policy_learning_pipline/robot_learning/task/task_configs.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-11-26 23:56:52
+FilePath: /rndcode/projects/robot_common/robot_setups/robot_setup_configs.py
 Description:
 1. This is currently a simple version to convert the original task config to the new task config.
 2. We will need to take planning elements into account in the future.
@@ -14,11 +14,7 @@ from typing import Dict, List
 from dataclasses import dataclass, field
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.robot_setups import RobotConfig, SensorFeaturesConfig
-from robot_common.data_transform.data_transform_fn import DataTransformConfig
-from robot_common.data_transform.utils import (
-    transform_feature_meta,
-    dataset_to_policy_features,
-)
+from robot_common.data_transform import DataTransformConfig
 # from robot_planning.task.task_manager import TaskManager
 # from robot_planning.task.task_metadata import TaskMetadata
 from functools import cached_property
@@ -95,6 +91,9 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         The all features including the `observation` and `action` features.
         This can be used to create the dataset feature meta for lerobot dataset.
         """
+        from robot_common.data_transform.utils import (
+            transform_feature_meta,
+        )
         return transform_feature_meta(
             self.sensor_features,
             self.data_transform.sensor_preprocessor,
@@ -107,6 +106,10 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         The all features including the `observation` and `action` features after the transform.
         This can be used to create the dataset feature meta for lerobot dataset.
         """
+        from robot_common.data_transform.utils import (
+            transform_feature_meta,
+            # dataset_to_policy_features,
+        )
         return transform_feature_meta(
             self.dataset_features,  # Will not include the ignored features.
             self.data_transform.dataset_postprocessor,
@@ -120,6 +123,10 @@ class RobotSetupConfig(draccus.ChoiceRegistry):
         """
         The features of the task that can be used to create the policy.
         """
+        from robot_common.data_transform.utils import (
+            # transform_feature_meta,
+            dataset_to_policy_features,
+        )
         return dataset_to_policy_features(
             self.post_dataset_features,
             self.data_transform.model_preprocessor,
