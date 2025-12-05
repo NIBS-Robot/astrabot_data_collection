@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-11-24 12:02:49
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-12-01 12:46:07
+LastEditTime: 2025-12-05 16:43:41
 FilePath: /rndcode/projects/robot_data_collection/umi/dataset/data_preprocessor.py
 Description:
 
@@ -301,7 +301,7 @@ class DataPreProcessor:
         # Parse timestamp strings to datetime and convert to relative seconds
         if "timestamp" in df.columns and isinstance(df["timestamp"].iloc[0], str):
             # Parse timestamp strings
-            timestamps = pd.to_datetime(df["timestamp"], format="%Y-%m-%d %H-%M-%S.%f")
+            timestamps = pd.to_datetime(df["timestamp"], format="%Y-%m-%d %H:%M:%S.%f")
             # Convert to relative seconds from episode start
             start_time = timestamps.iloc[0]
             df["timestamp"] = (
