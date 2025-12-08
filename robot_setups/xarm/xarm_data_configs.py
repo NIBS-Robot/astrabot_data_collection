@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-20 13:58:09
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-04 16:17:56
+LastEditTime: 2025-12-08 04:25:53
 FilePath: /rndcode/projects/robot_common/robot_setups/xarm/xarm_data_configs.py
 Description:
 
@@ -258,6 +258,7 @@ class XarmDualMutualRelativePoseDataCfg(DataTransformConfig):
                 (
                     f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
                     f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
                     # f"{OBS_IMAGE_PREFIX}_right_eye",
                     # # f"{OBS_IMAGE_PREFIX}_left_eye",
                     # f"{OBS_IMAGE_PREFIX}_chest",
@@ -274,6 +275,10 @@ class XarmDualMutualRelativePoseDataCfg(DataTransformConfig):
                         crop_ratio=0.9,
                         crop_square=True,
                         random_crop=True,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
                     ),
                 ],
                 (
@@ -406,6 +411,70 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                     ),
                     ImageRandomCrop(
                         output_shape=(224, 224),
+                        crop_ratio=0.90,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ImageRandomRotation(
+                        degrees=(-5.0, 5.0),
+                        interpolation="bilinear",
+                        fill=0.0,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                ): [
+                    # ImagePaddingResize(
+                    #     target_shape=(224, 224),
+                    #     pad_value=0.0,
+                    #     pad_mode="center",
+                    # ),
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_dual_pi0_mutual_rel_pose")
+@dataclass
+class XarmDualPI0TorchMutualRelPoseDataCfg(XarmDualDataCfg):
+    """Data transform aligned with openpi, with mutual relative pose."""
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                ): [
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
                         crop_ratio=0.95,
                         crop_square=True,
                         random_crop=True,
@@ -433,6 +502,26 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                         min_value=0.0,
                         max_value=1.0,
                     ),
+                ],
+                (
+                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                ): [
+                    ToRelativePoseTransform(
+                        from_repr=RotationRepr.ROTATION_6D,
+                        pose=f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                        parent_pose=f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                        stepwise_relative=True,
+                    )
+                ],
+                (
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                ): [
+                    ToRelativePoseTransform(
+                        from_repr=RotationRepr.ROTATION_6D,
+                        pose=f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                        parent_pose=f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                        stepwise_relative=True,
+                    )
                 ],
             },
             tolerant_missing_keys=True,
