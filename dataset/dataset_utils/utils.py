@@ -258,7 +258,13 @@ def load_tasks(local_dir: Path) -> Dict[int, str]:
     Returns:
         Dict: Dictionary mapping task_index to task string
     """
-    tasks = load_jsonlines(local_dir / TASKS_PATH)
+    tasks_file = local_dir / TASKS_PATH
+    if not tasks_file.exists():
+        # tasks.jsonl is optional - tasks are stored in episodes metadata
+        logging.warning(f"Tasks file not found: {tasks_file}. Returning empty dict.")
+        return {}
+
+    tasks = load_jsonlines(tasks_file)
     # Return a dictionary with task_index as key and task string as value
     return {
         item["task_index"]: item["task"]

@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang
 Date: 2025-02-14 01:08:20
-LastEditors: junhao.tu
-LastEditTime: 2025-07-10 05:28:07
-FilePath: /robot_learning/robot_learning/common/constants.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-08 17:05:28
+FilePath: /rndcode/projects/robot_common/constants.py
 Description:
 
 Avoid hard-coding stuff in the codebase.
@@ -13,14 +13,19 @@ For lerobot dataset path related constants, see `common.dataset.dataset_utils.ut
 
 import os
 import robot_common
+
 # import numpy as np
 from robot_common.data_types import PoseControlRepr, RotationRepr
 
 
 LIB_DIR = os.path.dirname(robot_common.__file__)  # TODO(code): correct this.
 
-SKILL_LIBRARY_DIR = os.path.join(LIB_DIR, "planning", "skill", "skill_library")  # TODO(code): correct this.
-TASK_LIBRARY_DIR = os.path.join(LIB_DIR, "planning", "task", "task_library")  # TODO(code): correct this.
+SKILL_LIBRARY_DIR = os.path.join(
+    LIB_DIR, "planning", "skill", "skill_library"
+)  # TODO(code): correct this.
+TASK_LIBRARY_DIR = os.path.join(
+    LIB_DIR, "planning", "task", "task_library"
+)  # TODO(code): correct this.
 
 # ============================== Feature key naming conventions ==============================
 OBS_PREFIX = "observation"
@@ -32,6 +37,8 @@ STATE_NAME = "states"
 # feature prefix to determine the observation type.
 # Robot state key prefix, e.g. "observation_states_ee_pose"
 OBS_STATE_PREFIX = f"{OBS_PREFIX}_{STATE_NAME}"
+# Flat state key pattern (used in datasets like DROID), e.g. "observation.state"
+OBS_STATE_FLAT = f"{OBS_PREFIX}.state"  # TODO: What is the use of this?
 # Image key prefix, e.g. "observation_images_d455"
 OBS_IMAGE_PREFIX = f"{OBS_PREFIX}_{IMAGE_NAME}"
 ACTION_PREFIX = f"{ACTION}"  # Action key prefix, e.g. "action_left", or simply "action"
@@ -40,7 +47,7 @@ PROMPT_PREFIX = "task"  # For VLM / VLAs.
 # e.g. "observation_states_ee_pose_left"
 OBS_STATE_POSE = f"{OBS_STATE_PREFIX}_ee_pose"
 OBS_STATE_JOINT = f"{OBS_STATE_PREFIX}_joint_angle"
-OBS_STATE_GRIPPER = f"{OBS_STATE_PREFIX}_gripper_position"
+OBS_STATE_GRIPPER = f"{OBS_STATE_PREFIX}_gripper"
 
 PAD_MASK_PREFIX = "padding_mask"
 
@@ -106,3 +113,7 @@ CLIP_IMAGE_STATS = {
     "mean": [[[0.48145466]], [[0.4578275]], [[0.40821073]]],  # (c,1,1)
     "std": [[[0.26862954]], [[0.26130258]], [[0.2757771]]],  # (c,1,1)
 }
+
+# ============================== UMI dataset related constants ==============================
+QUEST_UMI_TYPE_LEFT = "quest_umi_left"
+QUEST_UMI_TYPE_RIGHT = "quest_umi_right"
