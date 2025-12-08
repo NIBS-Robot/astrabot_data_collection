@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-07-14 12:43:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 20:18:12
-FilePath: /rndcode/projects/robot_data_collection/dataset_recorders.py
+LastEditTime: 2025-11-18 12:13:00
+FilePath: /rndcode/projects/robot_data_collection/common/dataset_recorders.py
 Description:
 - Refactored dataset recorder using the new config system. - v.07/14/2025
 """
@@ -227,7 +227,7 @@ class LeRobotDatasetRecorder:
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
                 task_id=self.task_id,
-                live_upload=live_upload
+                live_upload=live_upload,
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
             self.episode_saved = self.dataset.meta.info["total_episodes"]
@@ -297,7 +297,7 @@ class LeRobotDatasetRecorder:
         """Add a frame to the current episode."""
         if not self.episode_start:
             return
-        #print("[dataset_recorder] Adding frame: ", obs_dict.keys())
+        # print("[dataset_recorder] Adding frame: ", obs_dict.keys())
         for key in obs_dict.keys():
             # Recover to original shape.
             obs_dict[key] = obs_dict[key].reshape(self.raw_features[key].shape)

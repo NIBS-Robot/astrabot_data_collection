@@ -2,68 +2,74 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 18:26:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-20 16:25:11
-FilePath: /rndcode/projects/robot_data_collection/umi/scripts/gripper_detection.py
+LastEditTime: 2025-11-03 00:36:30
+FilePath: /rndcode/projects/robot_data_collection/umi/utils/gripper_detector.py
 Description: Optimized real-time gripper detection with hardware integration
 """
 
-import numpy as np
 import cv2
 import time
-from termcolor import colored
-from collections import deque
 import threading
-from typing import Optional, Tuple
+import numpy as np
+from collections import deque
+from termcolor import colored
 from dataclasses import dataclass
-from robot_data_collection.umi.hardware.gripper import UmiGripper, BaseGripper
-from robot_data_collection.umi.hardware.camera import (
-    BaseCamera,
-)
-from robot_data_collection.umi.hardware.tag import BaseArucoTag
-from robot_data_collection.umi.hardware.quest_umi import QuestUmiLeft, QuestUmiRight
+from typing import Optional, Tuple
 from robot_data_collection.umi.common.cv_utils import image_check
+from robot_data_collection.umi.hardware import (
+    BaseCamera,
+    BaseArucoTag,
+    # BaseGripper,
+    # UmiGripper,
+    QuestUmi,
+    QuestUmiLeft,
+    QuestUmiRight,
+)
 
 
 @dataclass
 class GripperDetectionConfig:
-    """Configuration for gripper detection system."""
+    """Configuration for gripper detection."""
+
+    debug_mode: bool = False
+    enable_performance_monitoring: bool = False
 
     tag_size: float = 16.0
     buffer_size: int = 30
-    max_change_rate: float = 2.0
+    max_change_rate: float = 50.0
     default_gripper_state: float = 0.0
-    interpolation_window: float = 0.1
-    enable_performance_monitoring: bool = False
-    debug_mode: bool = False
+    interpolation_window: float = 0.01
     confidence_threshold: float = 0.01  # Variance threshold for confidence
 
 
 class RealTimeGripperInterpolator:
     """
     Optimized real-time interpolator for gripper state with hardware integration.
+
+    Note: gripper_state represents absolute gripper width in millimeters (mm).
     """
 
     def __init__(
         self,
         config: GripperDetectionConfig,
-        gripper_hardware: Optional[UmiGripper] = None,
+        quest_umi: Optional[QuestUmi] = None,
     ):
         """
         Initialize the gripper interpolator with hardware configuration.
 
         Args:
             config: Detection configuration
-            gripper_hardware: Hardware gripper configuration (uses default if None)
+            quest_umi: QuestUmi instance (uses default if None)
         """
         self.config = config
-        self.gripper_hardware = gripper_hardware or UmiGripper()
+        self.quest_umi = quest_umi
 
         # State buffers with pre-allocated memory for better performance
         self.gripper_buffer = deque(maxlen=config.buffer_size)
         self.timestamp_buffer = deque(maxlen=config.buffer_size)
         self.confidence_buffer = deque(maxlen=config.buffer_size)
 
-        # Current state
+        # Current state (gripper width in mm)
         self.current_gripper_state = config.default_gripper_state
         self.last_update_time = time.time()
         self.last_valid_detection_time = time.time()
@@ -91,12 +97,12 @@ class RealTimeGripperInterpolator:
         Update the interpolator with a new gripper state and confidence.
 
         Args:
-            new_gripper_state: New detected gripper state
+            new_gripper_state: New detected gripper width in mm
             timestamp: Current timestamp (uses time.time() if None)
             confidence: Detection confidence [0, 1]
 
         Returns:
-            float: Interpolated gripper state
+            float: Interpolated gripper width in mm
         """
         if timestamp is None:
             timestamp = time.time()
@@ -193,21 +199,20 @@ class RealTimeGripperInterpolator:
             self.last_performance_log = current_time
 
     def get_smoothed_state(self) -> float:
-        """Get the current smoothed gripper state."""
+        """Get the current smoothed gripper width in mm."""
         with self.lock:
             return self.current_gripper_state
 
     def get_gripper_width(self) -> float:
-        """Get the current gripper width in mm."""
-        with self.lock:
-            return self.gripper_hardware.get_gripper_width(self.current_gripper_state)
+        """Get the current gripper width in mm (alias for get_smoothed_state)."""
+        return self.get_smoothed_state()
 
-    def get_detection_confidence(self) -> float:
-        """Get the average confidence of recent detections."""
+    def get_gripper_action(self) -> float:
+        """Get the current gripper action [0, 1] (requires quest_umi)."""
+        if self.quest_umi is None:
+            raise ValueError("quest_umi is required to convert width to action")
         with self.lock:
-            if len(self.confidence_buffer) == 0:
-                return 0.0
-            return np.mean(list(self.confidence_buffer)[-10:])  # Last 10 detections
+            return self.quest_umi.get_gripper_action(self.current_gripper_state)
 
     def reset(self, gripper_state: Optional[float] = None):
         """Reset the interpolator to a specific state."""
@@ -234,7 +239,7 @@ class GripperDetector:
         camera: BaseCamera,
         left_tag: Optional["BaseArucoTag"] = None,
         right_tag: Optional["BaseArucoTag"] = None,
-        gripper: Optional["BaseGripper"] = None,
+        quest_umi: Optional[QuestUmi] = None,
     ):
         """
         Initialize gripper detector.
@@ -249,7 +254,7 @@ class GripperDetector:
         self.camera = camera
         self.left_tag = left_tag
         self.right_tag = right_tag
-        self.interpolator = RealTimeGripperInterpolator(config)
+        self.interpolator = RealTimeGripperInterpolator(config, quest_umi)
 
         # Use tag size from tag configuration if available
         if left_tag is not None:
@@ -269,7 +274,7 @@ class GripperDetector:
     @classmethod
     def from_quest_umi(
         cls,
-        quest_umi: QuestUmiLeft | QuestUmiRight,
+        quest_umi: QuestUmi,
         config: Optional[GripperDetectionConfig] = None,
     ) -> "GripperDetector":
         """
@@ -298,7 +303,119 @@ class GripperDetector:
             camera=quest_umi.camera,
             left_tag=quest_umi.tag_left,
             right_tag=quest_umi.tag_right,
+            quest_umi=quest_umi,
         )
+
+    @image_check(shape=(..., 3))
+    def detect_gripper(
+        self,
+        image: np.ndarray,
+        timestamp: Optional[float] = None,
+        debug: Optional[bool] = None,
+    ) -> Tuple[float, float]:
+        """
+        Detect gripper state from image with confidence.
+        60 frame takes 0.047 seconds at i9-13900K
+
+        Args:
+            image: Input image
+            timestamp: Current timestamp
+            debug: Override debug mode
+
+        Returns:
+            Tuple[float, float]: (gripper_width_mm, confidence)
+            - gripper_width_mm: Smoothed gripper width in millimeters
+            - confidence: Detection confidence [0, 1]
+        """
+        debug = debug if debug is not None else self.config.debug_mode
+
+        try:
+            # Get camera parameters
+            K, D = self._get_camera_params(image.shape)
+
+            # ArUco detection
+            corners, ids, _ = self.detector.detectMarkers(image)
+            if ids is None or len(ids) == 0:
+                self._log_detection_error("No ArUco markers detected.", debug)
+                return self._return_fallback_state()
+
+            # Get and validate expected tag IDs
+            expected_tag_ids = self._get_expected_tag_ids()
+            if expected_tag_ids is None:
+                self._log_detection_error(
+                    "GripperDetector requires both left_tag and right_tag to be configured.",
+                    debug,
+                )
+                return self._return_fallback_state()
+
+            # Filter markers to expected tags
+            filtered_corners, filtered_ids = self._filter_markers(
+                corners, ids, expected_tag_ids
+            )
+
+            if len(filtered_ids) < 2:
+                detected_ids = ids.flatten().tolist()
+                self._log_detection_error(
+                    f"Less than two expected ArUco markers detected. "
+                    f"Expected: {expected_tag_ids}, Detected: {detected_ids}",
+                    debug,
+                )
+                return self._return_fallback_state()
+
+            # Estimate marker poses
+            try:
+                rvecs, tvecs, valid_corners, valid_ids = self._estimate_marker_poses(
+                    filtered_corners, filtered_ids, K, D
+                )
+
+                if len(tvecs) < 2:
+                    self._log_detection_error(
+                        "Failed to estimate pose for at least 2 expected markers.",
+                        debug,
+                    )
+                    return self._return_fallback_state()
+
+            except Exception as e:
+                self._log_detection_error(f"Error in pose estimation: {e}", debug)
+                return self._return_fallback_state()
+
+            # Calculate gripper width from marker distance
+            try:
+                gripper_width, tag_distance = self._calculate_gripper_state_from_poses(
+                    tvecs
+                )
+                confidence = self._calculate_detection_confidence(
+                    valid_corners, tag_distance
+                )
+
+            except Exception as e:
+                self._log_detection_error(f"Error in distance calculation: {e}", debug)
+                return self._return_fallback_state()
+
+            # Update interpolator and return smoothed width
+            smoothed_width = self.interpolator.update(
+                gripper_width, timestamp, confidence
+            )
+
+            if debug:
+                self._debug_visualization(
+                    image,
+                    valid_corners,
+                    np.array(valid_ids).reshape(-1, 1),
+                    rvecs,
+                    tvecs,
+                    tag_distance,
+                    gripper_width,
+                    smoothed_width,
+                )
+
+            return smoothed_width, confidence
+
+        except Exception as e:
+            self._log_detection_error(
+                f"Unexpected error in gripper detection: {e}", debug
+            )
+            return self._return_fallback_state()
 
     def _get_camera_params(
         self, image_shape: Tuple[int, int]
@@ -318,125 +435,129 @@ class GripperDetector:
 
         return self._camera_matrices[key], self._distortion_coefficients[key]
 
-    @image_check(shape=(..., 3))
-    def detect_gripper(
-        self,
-        image: np.ndarray,
-        timestamp: Optional[float] = None,
-        debug: Optional[bool] = None,
-    ) -> Tuple[float, float]:
+    def _get_expected_tag_ids(self) -> Optional[list[int]]:
         """
-        Detect gripper state from image with confidence.
-        60 frame takes 0.047 seconds at i9-13900K
-
-        Args:
-            image: Input image
-            timestamp: Current timestamp
-            debug: Override debug mode
+        Get list of expected tag IDs.
 
         Returns:
-            Tuple[float, float]: (gripper_state, confidence)
+            List of expected tag IDs, or None if not properly configured
         """
-        debug = debug if debug is not None else self.config.debug_mode
+        expected_tag_ids = []
+        if self.left_tag is not None:
+            expected_tag_ids.append(self.left_tag.tag_id)
+        if self.right_tag is not None:
+            expected_tag_ids.append(self.right_tag.tag_id)
 
-        try:
-            # Get camera parameters
-            K, D = self._get_camera_params(image.shape)
+        return expected_tag_ids if len(expected_tag_ids) == 2 else None
 
-            # ArUco detection
-            corners, ids, _ = self.detector.detectMarkers(image)
+    def _filter_markers(
+        self, corners: list, ids: np.ndarray, expected_tag_ids: list[int]
+    ) -> Tuple[list, list]:
+        """
+        Filter detected markers to only include expected tags.
 
-            if ids is None or len(ids) < 2:
-                if debug:
-                    print(colored("Less than two ArUco markers detected.", "red"))
-                return self.interpolator.get_smoothed_state(), 0.0
+        Args:
+            corners: All detected marker corners
+            ids: All detected marker IDs
+            expected_tag_ids: List of expected tag IDs
 
-            # Pose estimation
-            try:
-                # Use solvePnP for pose estimation (OpenCV 4.7+ replacement)
-                rvecs, tvecs = [], []
-                for corner in corners:
-                    # Define 3D object points for the marker (assuming marker is on XY plane at Z=0)
-                    object_points = np.array(
-                        [
-                            [-self.config.tag_size / 2, self.config.tag_size / 2, 0],
-                            [self.config.tag_size / 2, self.config.tag_size / 2, 0],
-                            [self.config.tag_size / 2, -self.config.tag_size / 2, 0],
-                            [-self.config.tag_size / 2, -self.config.tag_size / 2, 0],
-                        ],
-                        dtype=np.float32,
-                    )
+        Returns:
+            Tuple of (filtered_corners, filtered_ids)
+        """
+        filtered_corners = []
+        filtered_ids = []
+        for i, marker_id in enumerate(ids.flatten()):
+            if marker_id in expected_tag_ids:
+                filtered_corners.append(corners[i])
+                filtered_ids.append(marker_id)
+        return filtered_corners, filtered_ids
 
-                    # Solve PnP to get pose
-                    success, rvec, tvec = cv2.solvePnP(object_points, corner[0], K, D)
-                    if success:
-                        rvecs.append(rvec)
-                        tvecs.append(tvec)
-
-                # Convert to numpy arrays for compatibility
-                rvecs = np.array(rvecs) if rvecs else np.array([])
-                tvecs = np.array(tvecs) if tvecs else np.array([])
-                if len(tvecs) < 2:
-                    if debug:
-                        print(
-                            colored(
-                                "Failed to estimate pose for at least 2 markers.", "red"
-                            )
-                        )
-                    return self.interpolator.get_smoothed_state(), 0.0
-
-                tvec1, tvec2 = tvecs[0][0], tvecs[1][0]
-            except Exception as e:
-                if debug:
-                    print(colored(f"Error in pose estimation: {e}", "red"))
-                return self.interpolator.get_smoothed_state(), 0.0
-
-            # Distance calculation
-            try:
-                real_distance = (
-                    np.linalg.norm(tvec1 - tvec2)
-                    - self.interpolator.gripper_hardware.gripper_tag_offset
-                )
-
-                # Calculate gripper state using hardware configuration
-                gripper_state = self.interpolator.gripper_hardware.get_gripper_action(
-                    real_distance
-                )
-                gripper_state = np.clip(gripper_state, 0.0, 1.0)
-
-                # Calculate confidence based on marker detection quality
-                confidence = self._calculate_detection_confidence(
-                    corners, real_distance
-                )
-
-            except Exception as e:
-                if debug:
-                    print(colored(f"Error in distance calculation: {e}", "red"))
-                return self.interpolator.get_smoothed_state(), 0.0
-
-            # Update interpolator
-            smoothed_state = self.interpolator.update(
-                gripper_state, timestamp, confidence
+    def _get_marker_object_points(self) -> np.ndarray:
+        """Get 3D object points for ArUco marker (cached)."""
+        if not hasattr(self, "_marker_object_points"):
+            half_size = self.config.tag_size / 2
+            self._marker_object_points = np.array(
+                [
+                    [-half_size, half_size, 0],
+                    [half_size, half_size, 0],
+                    [half_size, -half_size, 0],
+                    [-half_size, -half_size, 0],
+                ],
+                dtype=np.float32,
             )
+        return self._marker_object_points
 
-            if debug:
-                self._debug_visualization(
-                    image,
-                    corners,
-                    ids,
-                    rvecs,
-                    tvecs,
-                    real_distance,
-                    gripper_state,
-                    smoothed_state,
-                )
+    def _estimate_marker_poses(
+        self,
+        corners: list,
+        marker_ids: list,
+        camera_matrix: np.ndarray,
+        distortion_coeffs: np.ndarray,
+    ) -> Tuple[list, list, list, list]:
+        """
+        Estimate 3D poses for detected markers.
 
-            return smoothed_state, confidence
+        Args:
+            corners: Marker corners in image
+            marker_ids: Marker IDs
+            camera_matrix: Camera intrinsic matrix
+            distortion_coeffs: Distortion coefficients
 
-        except Exception as e:
-            if debug:
-                print(colored(f"Unexpected error in gripper detection: {e}", "red"))
-            return self.interpolator.get_smoothed_state(), 0.0
+        Returns:
+            Tuple of (rvecs, tvecs, valid_corners, valid_ids)
+        """
+        rvecs, tvecs = [], []
+        valid_corners = []
+        valid_ids = []
+
+        object_points = self._get_marker_object_points()
+
+        for corner, marker_id in zip(corners[:2], marker_ids[:2]):
+            success, rvec, tvec = cv2.solvePnP(
+                object_points, corner[0], camera_matrix, distortion_coeffs
+            )
+            if success:
+                rvecs.append(rvec)
+                tvecs.append(tvec)
+                valid_corners.append(corner)
+                valid_ids.append(marker_id)
+
+        return rvecs, tvecs, valid_corners, valid_ids
+
+    def _calculate_gripper_state_from_poses(self, tvecs: list) -> Tuple[float, float]:
+        """
+        Calculate gripper state from marker poses.
+
+        Args:
+            tvecs: Translation vectors of the two markers
+
+        Returns:
+            Tuple of (gripper_width_mm, tag_distance_mm)
+            - gripper_width_mm: Actual gripper width in mm
+            - tag_distance_mm: Raw distance between tags in mm
+        """
+        tvec1, tvec2 = tvecs[0][0], tvecs[1][0]
+        tag_distance = np.linalg.norm(tvec1 - tvec2)
+
+        # Calculate actual gripper width by subtracting tag offset
+        gripper_tag_offset = self.interpolator.quest_umi.gripper.gripper_tag_offset
+        gripper_width = tag_distance - gripper_tag_offset
+
+        # Clip to valid range (0 to max gripper width)
+        min_width = self.interpolator.quest_umi.gripper.gripper_width_min
+        max_width = self.interpolator.quest_umi.gripper.gripper_width_max
+        gripper_width = np.clip(gripper_width, min_width, max_width)
+
+        return gripper_width, tag_distance
+
+    def _log_detection_error(self, message: str, debug: bool):
+        """Log detection error if debug mode is enabled."""
+        if debug:
+            print(colored(message, "red"))
+
+    def _return_fallback_state(self) -> Tuple[float, float]:
+        """Return current smoothed state with zero confidence."""
+        return self.interpolator.get_smoothed_state(), 0.0
 
     def _calculate_detection_confidence(self, corners: list, distance: float) -> float:
         """Calculate detection confidence based on marker quality and distance."""
@@ -470,9 +591,9 @@ class GripperDetector:
         ids: list,
         rvecs: list,
         tvecs: list,
-        distance: float,
-        raw_state: float,
-        smoothed_state: float,
+        tag_distance: float,
+        raw_width: float,
+        smoothed_width: float,
     ):
         """Debug visualization of gripper detection."""
         K, D = self._get_camera_params(image.shape)
@@ -488,7 +609,7 @@ class GripperDetector:
         cv2.line(vis, center1, center2, (0, 255, 0), 2)
         cv2.putText(
             vis,
-            f"{distance:.1f} mm",
+            f"Tag Dist: {tag_distance:.1f} mm",
             (center1[0] + 200, center1[1]),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.6,
@@ -496,10 +617,10 @@ class GripperDetector:
             2,
         )
 
-        # Add gripper state information to the image
+        # Add gripper width information to the image
         cv2.putText(
             vis,
-            f"Raw State: {raw_state:.2f}",
+            f"Raw Width: {raw_width:.1f} mm",
             (10, 30),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.7,
@@ -508,7 +629,7 @@ class GripperDetector:
         )
         cv2.putText(
             vis,
-            f"Smoothed State: {smoothed_state:.2f}",
+            f"Smoothed Width: {smoothed_width:.1f} mm",
             (10, 60),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.7,
@@ -516,9 +637,9 @@ class GripperDetector:
             2,
         )
 
-        print(colored(f"Detected gripper distance: {distance:.1f} mm", "green"))
-        print(colored(f"Raw gripper state: {raw_state:.2f}", "cyan"))
-        print(colored(f"Smoothed gripper state: {smoothed_state:.2f}", "cyan"))
+        print(colored(f"Tag distance: {tag_distance:.1f} mm", "green"))
+        print(colored(f"Raw gripper width: {raw_width:.1f} mm", "cyan"))
+        print(colored(f"Smoothed gripper width: {smoothed_width:.1f} mm", "cyan"))
 
         # Real-time display using OpenCV
         cv2.imshow("Gripper Detection Debug", vis)
@@ -529,41 +650,18 @@ class GripperDetector:
         cv2.destroyAllWindows()
 
 
-# Convenience functions for backward compatibility
-def detect_gripper_with_quest_umi(
-    image: np.ndarray,
-    quest_umi: QuestUmiLeft | QuestUmiRight,
-    if_debug: bool = False,
-    interpolator: Optional[RealTimeGripperInterpolator] = None,
-) -> float:
-    """
-    Detect gripper using QuestUmi configuration.
-
-    Args:
-        image: Input image
-        quest_umi: QuestUmi instance (left or right)
-        if_debug: Debug mode
-        interpolator: Interpolator instance
-
-    Returns:
-        float: Gripper state [0, 1]
-    """
-    # Create detector from QuestUmi
-    detector = GripperDetector.from_quest_umi(quest_umi)
-
-    # Use provided interpolator if available
-    if interpolator is not None:
-        detector.interpolator = interpolator
-
-    # Detect gripper
-    gripper_state, _ = detector.detect_gripper(image, debug=if_debug)
-
-    return gripper_state
-
-
 if __name__ == "__main__":
     # Example usage
-    config = GripperDetectionConfig(debug_mode=True)
+    # fast mode
+    config = GripperDetectionConfig(
+        debug_mode=True, max_change_rate=20, interpolation_window=0.01
+    )
+
+    # smooth mode
+    # config = GripperDetectionConfig(
+    #     debug_mode=True,
+    #     )
+
     detector = GripperDetector.from_quest_umi(QuestUmiLeft(), config)
     cap = cv2.VideoCapture(1)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -578,8 +676,8 @@ if __name__ == "__main__":
             print("Failed to read frame from camera. Exiting...")
             break
 
-        gripper_state, confidence = detector.detect_gripper(frame, debug=debug_mode)
-        print(f"Gripper state: {gripper_state:.3f}, confidence: {confidence:.3f}")
+        gripper_width, confidence = detector.detect_gripper(frame, debug=debug_mode)
+        print(f"Gripper width: {gripper_width:.1f} mm, confidence: {confidence:.3f}")
 
         # Handle key presses
         key = cv2.waitKey(1) & 0xFF

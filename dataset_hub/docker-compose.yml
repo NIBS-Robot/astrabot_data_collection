@@ -74,8 +74,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+      # Note: No NEXT_PUBLIC_API_BASE_URL arg needed - app uses relative URLs
+      # which work with the reverse proxy routing /api/* to backend
     container_name: datasethub-frontend
     ports:
       - "3000:3000"

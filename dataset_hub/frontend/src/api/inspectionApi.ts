@@ -1,6 +1,8 @@
 // API client for inspection functionality
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+// Use relative URLs by default - works with reverse proxy routing /api/* to backend
+// For development without proxy, set NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 
 export interface InspectionType {
   type: string;

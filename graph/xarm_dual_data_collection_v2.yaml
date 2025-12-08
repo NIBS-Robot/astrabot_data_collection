@@ -53,7 +53,7 @@ nodes:
     custom:
       source: ../node/teleop/teleop_livekit_node.py
       inputs:
-        tick: dora/timer/millis/5
+        tick: dora/timer/millis/100
         stop: keyboard/esc
         teleop_raw_data: robot_daemon/data/teleop_byte_TABLE_XARM
       outputs:

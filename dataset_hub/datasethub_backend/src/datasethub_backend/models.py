@@ -69,7 +69,7 @@ class EpisodeInfoMeta(BaseModel):
     length: int
     collector_name: str
     quality: DatasetEpisodeQuality
-    collection_time: str
+    collection_time: str | None = None
     frame_labels: FrameLabel
     start_end: StartEnd | None = None
     segments: dict[str, list[tuple[int, int]]] = Field(

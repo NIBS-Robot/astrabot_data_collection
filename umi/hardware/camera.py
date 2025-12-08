@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-14 10:00:00
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-14 10:00:00
+LastEditTime: 2025-11-02 20:13:46
 FilePath: /rndcode/projects/robot_data_collection/umi/hardware/camera.py
 Description:
 """

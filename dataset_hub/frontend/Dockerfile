@@ -21,9 +21,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Accept build arguments for Next.js public environment variables
-ARG NEXT_PUBLIC_API_BASE_URL
-ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# Note: NEXT_PUBLIC_API_BASE_URL is intentionally NOT set at build time
+# The app uses relative URLs (/api/*) by default, which works with reverse proxy
+# For development without proxy, set NEXT_PUBLIC_API_BASE_URL at build time
 
 # Build the application
 ENV NEXT_TELEMETRY_DISABLED=1

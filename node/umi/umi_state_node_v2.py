@@ -2,7 +2,7 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-07-23 16:36:35
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-10-09 13:36:16
+LastEditTime: 2025-10-31 18:12:38
 FilePath: /rndcode/projects/robot_data_collection/node/umi/umi_state_node_v2.py
 Description:
 """
@@ -20,6 +20,8 @@ from robot_data_collection.umi.common.state_utils import (
     umi_state_to_robot_state,
 )
 import numpy as np
+from copy import deepcopy
+from robot_common.data_types import RotationRepr
 
 
 def main():
@@ -46,9 +48,9 @@ def main():
     # Create gripper detection configuration
     gripper_config = GripperDetectionConfig(
         buffer_size=30,  # Keep more samples for 60Hz (0.5 seconds of data)
-        max_change_rate=2.0,  # Allow faster changes for 60Hz
+        max_change_rate=30.0,  # Allow faster changes for 60Hz
         default_gripper_state=0.0,
-        interpolation_window=0.1,  # Shorter window for faster response at 60Hz
+        interpolation_window=0.01,  # Shorter window for faster response at 60Hz
         enable_performance_monitoring=True,  # Monitor performance at 60Hz
         debug_mode=bool(int(os.getenv("GRIPPER_DEBUG_MODE", 0))),  # Optional debug mode
     )
@@ -108,8 +110,13 @@ def main():
                         # fallback
                         # print(f"[umi_action_processor_node] Sending action: {action}")
                         node.send_output("umi_state", pa.array(state))
-                    robot_state = umi_state_to_robot_state(state, data_type="quat")
+                    robot_state = umi_state_to_robot_state(
+                        state, rotation_repr=RotationRepr.QUAT
+                    )
+                    robbot_action = deepcopy(robot_state)
+                    robbot_action[-1] = 1 - robbot_action[-1]
                     node.send_output("robot_state", pa.array(robot_state))
+                    node.send_output("robot_action", pa.array(robbot_action))
                     # print(f"[umi_action_processor_node] Sending robot_action: {robot_action}")
             elif dora_id == "stop":
                 break

@@ -35,7 +35,10 @@ def load_environment(
             current_dir / ".env",
             current_dir.parent / ".env",
             current_dir.parent.parent / ".env",
-            Path(__file__).parent.parent.parent.parent / ".env",  # Project root
+            Path(__file__).parent.parent / ".env",  # umi directory
+            Path(__file__).parent.parent.parent
+            / ".env",  # robot_data_collection directory
+            Path(__file__).parent.parent.parent.parent / ".env",  # projects directory
         ]
 
         for path in search_paths:
