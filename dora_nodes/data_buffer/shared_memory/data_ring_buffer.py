@@ -214,6 +214,10 @@ class MultiDataRingBuffer:
         Check if all buffers are full.
         """
         if self._is_buffer_full is False:
+            for key, obs_buffer in self.obs_buffers.items():
+                if not obs_buffer.is_buffer_full:
+                    print(f"[data_ring_buffer] {key} is not full.")
+                    return False
             self._is_buffer_full = all(
                 [obs_buffer.is_buffer_full for obs_buffer in self.obs_buffers.values()]
             )
