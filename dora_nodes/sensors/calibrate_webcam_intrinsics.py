@@ -2,8 +2,14 @@
 Calibrate webcam intrinsics using checkerboard pattern.
 This provides the fx, fy, cx, cy, and distortion coefficients needed for hand-eye calibration.
 
+Supports both standard pinhole cameras and fisheye/wide-angle lenses.
+
 Usage:
+    # Standard camera
     python calibrate_webcam_intrinsics.py --camera /dev/video0 --width 640 --height 480
+
+    # Fisheye camera
+    python calibrate_webcam_intrinsics.py --camera /dev/video0 --fisheye --width 640 --height 480
 
 Instructions:
     1. Print a checkerboard pattern (e.g., 9x6 inner corners, 25mm squares)
@@ -50,6 +56,11 @@ def main():
         default="camera_intrinsics.json",
         help="Output JSON file",
     )
+    parser.add_argument(
+        "--fisheye",
+        action="store_true",
+        help="Use fisheye calibration model (for wide-angle/fisheye lenses)",
+    )
 
     args = parser.parse_args()
 
@@ -77,6 +88,7 @@ def main():
     print(f"Resolution: {args.width}x{args.height}")
     print(f"Checkerboard: {cb_width}x{cb_height} inner corners")
     print(f"Square size: {args.square_size} mm")
+    print(f"Calibration mode: {'FISHEYE' if args.fisheye else 'STANDARD (pinhole)'}")
     print("\n" + "=" * 60)
     print("INSTRUCTIONS:")
     print("  - Press SPACE to capture an image")
@@ -188,12 +200,49 @@ def main():
         return
 
     print(f"\n{'=' * 60}")
-    print(f"Computing calibration from {capture_count} images...")
+    print(f"Computing {'FISHEYE' if args.fisheye else 'STANDARD'} calibration from {capture_count} images...")
     print(f"{'=' * 60}\n")
 
-    ret, camera_matrix, dist_coeffs, rvecs, tvecs = cv2.calibrateCamera(
-        objpoints, imgpoints, gray.shape[::-1], None, None
-    )
+    image_size = gray.shape[::-1]
+    is_fisheye = args.fisheye
+
+    if is_fisheye:
+        # Fisheye calibration
+        # Prepare data in fisheye format
+        objpoints_fisheye = [objp.reshape(1, -1, 3).astype(np.float64) for objp in objpoints]
+        imgpoints_fisheye = [pts.reshape(1, -1, 2).astype(np.float64) for pts in imgpoints]
+
+        # Initialize matrices
+        camera_matrix = np.zeros((3, 3))
+        dist_coeffs = np.zeros((4, 1))  # Fisheye uses 4 coefficients (k1, k2, k3, k4)
+
+        # Calibration flags
+        calibration_flags = (
+            cv2.fisheye.CALIB_RECOMPUTE_EXTRINSIC
+            + cv2.fisheye.CALIB_CHECK_COND
+            + cv2.fisheye.CALIB_FIX_SKEW
+        )
+
+        try:
+            ret, camera_matrix, dist_coeffs, rvecs, tvecs = cv2.fisheye.calibrate(
+                objpoints_fisheye,
+                imgpoints_fisheye,
+                image_size,
+                camera_matrix,
+                dist_coeffs,
+                flags=calibration_flags,
+                criteria=(cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 1e-6),
+            )
+        except cv2.error as e:
+            print(f"✗ Fisheye calibration failed: {e}")
+            print("  Try capturing more images with the checkerboard in different positions.")
+            return
+
+    else:
+        # Standard pinhole calibration
+        ret, camera_matrix, dist_coeffs, rvecs, tvecs = cv2.calibrateCamera(
+            objpoints, imgpoints, image_size, None, None
+        )
 
     if not ret:
         print("✗ Calibration failed!")
@@ -203,7 +252,7 @@ def main():
     print("✓ Calibration successful!\n")
     print("Camera Matrix (K):")
     print(camera_matrix)
-    print("\nDistortion Coefficients:")
+    print(f"\nDistortion Coefficients ({'fisheye k1-k4' if is_fisheye else 'standard'}):")
     print(dist_coeffs.ravel())
 
     # Extract parameters
@@ -219,18 +268,29 @@ def main():
     print(f"  CX: {cx:.2f}")
     print(f"  CY: {cy:.2f}")
     print(f"  DIST_COEFFS: \"{','.join([f'{d:.6f}' for d in dist_list])}\"")
+    if is_fisheye:
+        print(f"  MODEL: fisheye")
     print(f"{'=' * 60}\n")
 
     # Calculate reprojection error
     mean_error = 0
-    for i in range(len(objpoints)):
-        imgpoints2, _ = cv2.projectPoints(
-            objpoints[i], rvecs[i], tvecs[i], camera_matrix, dist_coeffs
-        )
-        error = cv2.norm(imgpoints[i], imgpoints2, cv2.NORM_L2) / len(imgpoints2)
-        mean_error += error
+    if is_fisheye:
+        for i in range(len(objpoints_fisheye)):
+            imgpoints2, _ = cv2.fisheye.projectPoints(
+                objpoints_fisheye[i], rvecs[i], tvecs[i], camera_matrix, dist_coeffs
+            )
+            error = cv2.norm(imgpoints_fisheye[i], imgpoints2, cv2.NORM_L2) / len(imgpoints2)
+            mean_error += error
+        mean_error /= len(objpoints_fisheye)
+    else:
+        for i in range(len(objpoints)):
+            imgpoints2, _ = cv2.projectPoints(
+                objpoints[i], rvecs[i], tvecs[i], camera_matrix, dist_coeffs
+            )
+            error = cv2.norm(imgpoints[i], imgpoints2, cv2.NORM_L2) / len(imgpoints2)
+            mean_error += error
+        mean_error /= len(objpoints)
 
-    mean_error /= len(objpoints)
     print(f"Mean reprojection error: {mean_error:.3f} pixels")
     if mean_error < 0.5:
         print("✓ Excellent calibration quality!")
@@ -239,6 +299,16 @@ def main():
     else:
         print("⚠ Warning: High reprojection error. Consider recapturing images.")
 
+    # Sanity check focal lengths (only for standard model)
+    if not is_fisheye:
+        expected_fx_min = args.width * 0.6  # ~384 for 640 width
+        expected_fx_max = args.width * 1.5  # ~960 for 640 width
+        if fx < expected_fx_min or fx > expected_fx_max:
+            print(f"\n⚠ WARNING: Focal length fx={fx:.1f} seems unusual for {args.width}px width.")
+            print(f"  Expected range: {expected_fx_min:.0f} - {expected_fx_max:.0f}")
+            print("  This may indicate a fisheye/wide-angle lens. Try --fisheye flag.")
+            print("  Or double-check your --checkerboard parameter matches your pattern!")
+
     # Save to JSON
     intrinsics_data = {
         "camera_id": str(camera_id),
@@ -246,6 +316,7 @@ def main():
         "calibration_date": datetime.now().isoformat(),
         "num_images": capture_count,
         "reprojection_error": mean_error,
+        "model": "fisheye" if is_fisheye else "pinhole",
         "camera_matrix": {
             "fx": fx,
             "fy": fy,
@@ -267,35 +338,144 @@ def main():
     if captured_images:
         test_img = captured_images[0]
         h, w = test_img.shape[:2]
-        new_camera_matrix, roi = cv2.getOptimalNewCameraMatrix(
-            camera_matrix, dist_coeffs, (w, h), 1, (w, h)
-        )
-        undistorted = cv2.undistort(
-            test_img, camera_matrix, dist_coeffs, None, new_camera_matrix
-        )
 
-        # Stack images side by side
-        comparison = np.hstack((test_img, undistorted))
-        cv2.putText(
-            comparison,
-            "Original",
-            (10, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            1,
-            (0, 255, 0),
-            2,
-        )
-        cv2.putText(
-            comparison,
-            "Undistorted",
-            (w + 10, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            1,
-            (0, 255, 0),
-            2,
-        )
-        cv2.imshow("Before/After Undistortion", comparison)
-        cv2.waitKey(0)
+        if is_fisheye:
+            # Fisheye undistortion
+            # Create new camera matrix for undistortion (balance=0 crops to valid, balance=1 keeps all)
+            new_camera_matrix = cv2.fisheye.estimateNewCameraMatrixForUndistortRectify(
+                camera_matrix, dist_coeffs, (w, h), np.eye(3), balance=0.0
+            )
+            map1, map2 = cv2.fisheye.initUndistortRectifyMap(
+                camera_matrix, dist_coeffs, np.eye(3), new_camera_matrix, (w, h), cv2.CV_16SC2
+            )
+            undistorted_cropped = cv2.remap(
+                test_img, map1, map2, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT
+            )
+
+            # Also show with balance=0.5 for comparison
+            new_camera_matrix_full = cv2.fisheye.estimateNewCameraMatrixForUndistortRectify(
+                camera_matrix, dist_coeffs, (w, h), np.eye(3), balance=0.5
+            )
+            map1_full, map2_full = cv2.fisheye.initUndistortRectifyMap(
+                camera_matrix, dist_coeffs, np.eye(3), new_camera_matrix_full, (w, h), cv2.CV_16SC2
+            )
+            undistorted_balanced = cv2.remap(
+                test_img, map1_full, map2_full, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT
+            )
+
+            # Stack images side by side
+            comparison = np.hstack((test_img, undistorted_cropped))
+            cv2.putText(
+                comparison,
+                "Original (fisheye)",
+                (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 255, 0),
+                2,
+            )
+            cv2.putText(
+                comparison,
+                "Undistorted (cropped)",
+                (w + 10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 255, 0),
+                2,
+            )
+            cv2.imshow("Fisheye Undistortion", comparison)
+            print("Press any key to see balanced version, or 'q' to quit...")
+            key = cv2.waitKey(0) & 0xFF
+
+            if key != ord("q"):
+                comparison2 = np.hstack((test_img, undistorted_balanced))
+                cv2.putText(
+                    comparison2,
+                    "Original (fisheye)",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.putText(
+                    comparison2,
+                    "Undistorted (balanced)",
+                    (w + 10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.imshow("Fisheye Undistortion", comparison2)
+                cv2.waitKey(0)
+
+        else:
+            # Standard pinhole undistortion
+            # Method 1: Simple undistortion without new camera matrix (preserves size)
+            undistorted_simple = cv2.undistort(test_img, camera_matrix, dist_coeffs)
+
+            # Method 2: With alpha=0 (crops to valid region only, no black borders)
+            new_camera_matrix_crop, roi = cv2.getOptimalNewCameraMatrix(
+                camera_matrix, dist_coeffs, (w, h), 0, (w, h)
+            )
+            undistorted_cropped = cv2.undistort(
+                test_img, camera_matrix, dist_coeffs, None, new_camera_matrix_crop
+            )
+            # Apply ROI crop
+            x, y, roi_w, roi_h = roi
+            if roi_w > 0 and roi_h > 0:
+                undistorted_cropped = undistorted_cropped[y : y + roi_h, x : x + roi_w]
+                # Resize back to original size for comparison
+                undistorted_cropped = cv2.resize(undistorted_cropped, (w, h))
+
+            # Stack images side by side
+            comparison = np.hstack((test_img, undistorted_simple))
+            cv2.putText(
+                comparison,
+                "Original",
+                (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (0, 255, 0),
+                2,
+            )
+            cv2.putText(
+                comparison,
+                "Undistorted (simple)",
+                (w + 10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 255, 0),
+                2,
+            )
+            cv2.imshow("Before/After Undistortion", comparison)
+            print("Press any key to see cropped version, or 'q' to quit...")
+            key = cv2.waitKey(0) & 0xFF
+
+            if key != ord("q"):
+                comparison2 = np.hstack((test_img, undistorted_cropped))
+                cv2.putText(
+                    comparison2,
+                    "Original",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    1,
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.putText(
+                    comparison2,
+                    "Undistorted (cropped)",
+                    (w + 10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.imshow("Before/After Undistortion", comparison2)
+                cv2.waitKey(0)
+
         cv2.destroyAllWindows()
 
 

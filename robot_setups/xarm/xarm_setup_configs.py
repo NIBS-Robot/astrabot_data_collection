@@ -19,6 +19,7 @@ from robot_common.robot_setups.xarm.xarm_robot_configs import (
     XarmDualConfig,
     XarmMobileDualConfig,
     XarmMobileDualMaskConfig,
+    XarmTableTopDualWristCameraSingleXarmConfig,
 )
 from robot_common.data_transform import DataTransformConfig
 from robot_common.robot_setups.xarm.xarm_data_configs import (
@@ -29,6 +30,7 @@ from robot_common.robot_setups.xarm.xarm_data_configs import (
     XarmMobileDualMaskDataCfg,
     XarmDualPI0DataCfg,
     XarmMobileDualPI0JaxDataCfg,
+    XarmTableTopDualWristCameraSingleXarmDataCfg,
 )
 # from robot_common.data_structs import (
 #     PolicyFeatureMeta,
@@ -168,4 +170,17 @@ class XarmMobileDualPI0JaxSetupConfig(RobotSetupConfig):
 
     data_transform: DataTransformConfig = field(
         default_factory=XarmMobileDualPI0JaxDataCfg
+    )
+
+
+@RobotSetupConfig.register_subclass("xarm_table_top_dual_wrist_camera_single_xarm")
+@dataclass
+class XarmTableTopDualWristCameraSingleXarmSetupConfig(RobotSetupConfig):
+    """
+    The task config for single xArm with dual wrist cameras (top and bottom).
+    """
+
+    robot: RobotConfig = field(default_factory=XarmTableTopDualWristCameraSingleXarmConfig)
+    data_transform: DataTransformConfig = field(
+        default_factory=XarmTableTopDualWristCameraSingleXarmDataCfg
     )
