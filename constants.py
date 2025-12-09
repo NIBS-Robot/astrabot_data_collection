@@ -1,8 +1,8 @@
 """
 Author: Si-Yuan Huang
 Date: 2025-02-14 01:08:20
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-11-19 12:40:37
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-09 17:51:39
 FilePath: /rndcode/projects/robot_common/constants.py
 Description:
 
@@ -47,7 +47,7 @@ PROMPT_PREFIX = "task"  # For VLM / VLAs.
 # e.g. "observation_states_ee_pose_left"
 OBS_STATE_POSE = f"{OBS_STATE_PREFIX}_ee_pose"
 OBS_STATE_JOINT = f"{OBS_STATE_PREFIX}_joint_angle"
-OBS_STATE_GRIPPER = f"{OBS_STATE_PREFIX}_gripper"
+OBS_STATE_GRIPPER = f"{OBS_STATE_PREFIX}_gripper_position"
 
 PAD_MASK_PREFIX = "padding_mask"
 
