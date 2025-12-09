@@ -18,7 +18,7 @@ from robot_common.constants import (
     OBS_STATE_GRIPPER,
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
-    PROMPT_PREFIX
+    PROMPT_PREFIX,
 )
 from robot_common.data_transform import (
     # Outer Wrappers
@@ -171,9 +171,13 @@ class XarmDualDataCfg(DataTransformConfig):
                     f"{OBS_IMAGE_PREFIX}_left_eye",
                     f"{OBS_IMAGE_PREFIX}_chest",
                 ): [
+                    # ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    ),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
-                    )
+                    ),
                 ],
             },
             tolerant_missing_keys=True,
@@ -317,6 +321,7 @@ class XarmDualDataCrossRelativePoseCfg(DataTransformConfig):
 @dataclass
 class XarmDualPI0TorchMaskDataCfg(XarmDualDataCfg):
     """Data transform aligned with openpi."""
+
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
             transform_fn={
@@ -366,7 +371,7 @@ class XarmDualPI0TorchMaskDataCfg(XarmDualDataCfg):
                         mask_prob=0.5,
                         mask_value=0.0,
                     ),
-                ]
+                ],
             },
             tolerant_missing_keys=True,
         )
@@ -377,6 +382,7 @@ class XarmDualPI0TorchMaskDataCfg(XarmDualDataCfg):
 @dataclass
 class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
     """Data transform aligned with openpi."""
+
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
             transform_fn={
@@ -569,7 +575,6 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
 @DataTransformConfig.register_subclass("xarm_dual_points5")
 @dataclass
 class XarmDualPoints5DataCfg(XarmDualDataCfg):
-
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
             transform_fn={
@@ -586,10 +591,7 @@ class XarmDualPoints5DataCfg(XarmDualDataCfg):
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     )
                 ],
-                (
-                    f"{ACTION}_{LEFT_SUFFIX}",
-                    f"{ACTION}_{RIGHT_SUFFIX}"
-                ): [
+                (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.ROTATION_6D,
                         to_repr=PoseControlRepr.POINTS_5,

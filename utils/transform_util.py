@@ -1,8 +1,8 @@
 """
 Author: I don't know
 Date: 2025-01-06 13:33:09
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-11-18 23:42:53
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-12-05 16:48:02
 FilePath: /rndcode/projects/robot_common/utils/transform_util.py
 Description: Transform class for rigid spatial transform between coordinate systems in 3D space.
 Change log:
@@ -606,8 +606,7 @@ def geodesic_loss(
     if isinstance(R_target, np.ndarray):
         R_target = torch.from_numpy(R_target)
 
-    R_err = torch.matmul(
-        torch.transpose(R_pred, -2, -1), R_target)
+    R_err = torch.matmul(torch.transpose(R_pred, -2, -1), R_target)
 
     # Compute trace of R_err
     trace = torch.diagonal(R_err, dim1=-2, dim2=-1).sum(-1)  # (B,)
@@ -615,7 +614,7 @@ def geodesic_loss(
     # Compute geodesic distance using arccos((trace - 1) / 2)
     # Clamp to avoid numerical issues: valid range for acos is [-1, 1]
     cos_theta = (trace - 1) / 2
-    cos_theta = torch.clamp(cos_theta, -1.0+eps, 1.0-eps)
+    cos_theta = torch.clamp(cos_theta, -1.0 + eps, 1.0 - eps)
 
     loss = torch.acos(cos_theta)  # (B,)
 

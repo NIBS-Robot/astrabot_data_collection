@@ -1,11 +1,11 @@
-'''
+"""
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-14 16:25:52
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
 LastEditTime: 2025-09-03 19:55:10
 FilePath: /rndcode/projects/robot_common/data_transform_utils.py
 Description: Utilities for data transform for feature meta.
-'''
+"""
 
 import logging
 from typing import Dict, List, Any
@@ -28,6 +28,7 @@ from robot_common.data_transform.robot_transforms import (
 
 from robot_common.data_structs import PolicyFeatureMeta
 from robot_common.constants import RotationRepr, PoseControlRepr
+
 # from robot_common.utils.dict_util import dict_getattr_nested
 from robot_common.constants import (
     OBS_STATE_POSE,
@@ -52,7 +53,9 @@ def resolve_output_repr(
     else:
         update_reps = resolve_updated_key_repr(transform)
     for key, new_repr in update_reps.items():
-        features[key]["rep"] = new_repr
+        # Skip keys that don't exist (e.g., filtered by ignore_feature_keys)
+        if key in features:
+            features[key]["rep"] = new_repr
     return features
 
 
@@ -69,10 +72,20 @@ def resolve_updated_key_repr(
             this_to_repr = None
             if isinstance(tfs, list):
                 for tf in tfs:
-                    if isinstance(tf, PoseConversionTransform | ActionConversionTransform | EEFActionOutputTransform):
+                    if isinstance(
+                        tf,
+                        PoseConversionTransform
+                        | ActionConversionTransform
+                        | EEFActionOutputTransform,
+                    ):
                         this_to_repr = tf.to_repr
             else:
-                if isinstance(tfs, PoseConversionTransform | ActionConversionTransform | EEFActionOutputTransform):
+                if isinstance(
+                    tfs,
+                    PoseConversionTransform
+                    | ActionConversionTransform
+                    | EEFActionOutputTransform,
+                ):
                     this_to_repr = tfs.to_repr
             if this_to_repr is not None:
                 if isinstance(applied_key, str):
@@ -90,9 +103,11 @@ def resolve_composed_keys(
     Resolve the composed keys and their corresponding tuples in the data dictionary.
     We have an assumption here that there is only one RepackDictTransform in the transform chain.
     """
+
     def exclude_any(pattern: tuple, exclude_keys: tuple) -> tuple:
-        banned = set(exclude_keys)          # O(m)
+        banned = set(exclude_keys)  # O(m)
         return tuple(x for x in pattern if x not in banned)  # O(n)
+
     composed_keys = {}
     exclude_keys = None
     if isinstance(transform, RepackDictTransform):
@@ -105,11 +120,12 @@ def resolve_composed_keys(
                 exclude_keys = tf.exclude
                 break
     if exclude_keys is not None and len(exclude_keys) > 0:
-        for output_key, pattern in composed_keys.items():
+        # Iterate over a list copy to avoid "dictionary changed size during iteration" error
+        for output_key, pattern in list(composed_keys.items()):
             filtered_pattern = exclude_any(pattern, exclude_keys)
-            if (
-                len(filtered_pattern) == 0
-                or (len(filtered_pattern) == 1 and isinstance(filtered_pattern[0], int | float))
+            if len(filtered_pattern) == 0 or (
+                len(filtered_pattern) == 1
+                and isinstance(filtered_pattern[0], int | float)
             ):
                 # This is the only key exists in the pattern, hence remove the output key.
                 composed_keys.pop(output_key)
@@ -137,7 +153,11 @@ def transform_feature_meta(
     if not isinstance(data_transform, list):
         data_transform = [data_transform]
     processed_obs_dict = update_feature_meta_after_transform(
-        features, data_transform, is_tensor=is_tensor, steps=steps, batch_size=batch_size,
+        features,
+        data_transform,
+        is_tensor=is_tensor,
+        steps=steps,
+        batch_size=batch_size,
     )[-1]
 
     features = resolve_output_repr(
@@ -174,7 +194,9 @@ def dataset_to_policy_features(
             dtype = post_dataset_features[component_keys]["dtype"]
         else:
             for i in range(len(component_keys) - 1):
-                component_meta[component_keys[i]] = post_dataset_features[component_keys[i]]
+                component_meta[component_keys[i]] = post_dataset_features[
+                    component_keys[i]
+                ]
                 if hasattr(component_meta[component_keys[i]], "rep"):
                     action_repr = component_meta[component_keys[i]].rep
             policy_feature_shapes[composed_key].compose = component_meta
@@ -256,9 +278,8 @@ def update_feature_meta_after_transform(
     # logging.info(f"Dataset postprocessor: {features}")
     dummy_obs_dict = init_dummy_features(features, is_tensor, batch_size, steps)
     feature_metas = []
-    
-    for tf in data_transform:
 
+    for tf in data_transform:
         processed_obs_dict = tf(dummy_obs_dict)
 
         shape_start_index = 0
@@ -298,13 +319,20 @@ def update_feature_meta_after_transform(
             elif isinstance(data, Dict) and outmost_dict:
                 # TODO: what if the feature is a dict?
                 return {
-                    k: _get_dict_of_shape(v, keys + [k], feature_meta, outmost_dict=False)
+                    k: _get_dict_of_shape(
+                        v, keys + [k], feature_meta, outmost_dict=False
+                    )
                     for k, v in data.items()
                 }
             else:
-                logging.warning(f"[data_transform_parser] Unsupported data type: {type(data)}")
+                logging.warning(
+                    f"[data_transform_parser] Unsupported data type: {type(data)}"
+                )
                 return PolicyFeatureMeta(shape=())
-        shape_meta = _get_dict_of_shape(processed_obs_dict, keys=[], feature_meta=features, outmost_dict=True)
+
+        shape_meta = _get_dict_of_shape(
+            processed_obs_dict, keys=[], feature_meta=features, outmost_dict=True
+        )
         # # TODO: This is a temp solution to handle repacked features.
         # repack_tf = None
         # if isinstance(data_transform, RepackDictTransform):
@@ -328,12 +356,15 @@ def convert_feature_meta_to_lerobot_features(
         match feature_meta.dtype:
             # TODO(refactor): Can use PolicyFeatureMeta to replace this.
             case FeatureType.VISUAL:
-                if (
-                    len(feature_meta.shape) == 3
-                    and (feature_meta.shape[0] == 3 or feature_meta.shape[0] == 1)
+                if len(feature_meta.shape) == 3 and (
+                    feature_meta.shape[0] == 3 or feature_meta.shape[0] == 1
                 ):
                     # Convert from (3, H, W) to (H, W, 3)
-                    image_shape = (feature_meta.shape[1], feature_meta.shape[2], feature_meta.shape[0])
+                    image_shape = (
+                        feature_meta.shape[1],
+                        feature_meta.shape[2],
+                        feature_meta.shape[0],
+                    )
                 else:
                     image_shape = feature_meta.shape
                 features[key] = {
@@ -411,7 +442,9 @@ def convert_lerobot_features_to_policy_features(
                 feature_dtype = FeatureType.STATE
             elif key == ACTION or key.startswith("action"):
                 # Determine if it's POSE or POSE_GRIPPER based on representation
-                feature_dtype = ActionType.POSE_GRIPPER  # TODO: this is hardcoded for now.
+                feature_dtype = (
+                    ActionType.POSE_GRIPPER
+                )  # TODO: this is hardcoded for now.
             else:
                 feature_dtype = FeatureType.STATE
 

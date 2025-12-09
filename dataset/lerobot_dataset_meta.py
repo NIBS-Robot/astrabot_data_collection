@@ -1,8 +1,8 @@
 """
 Author: Adapted from LeRobotDataset
 Date: 2025-01-14 15:47:06
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-11-26 23:56:32
+LastEditors: junhao.tu junhao.tu@astrabot.com
+LastEditTime: 2025-12-05 16:47:55
 FilePath: /rndcode/projects/robot_common/dataset/lerobot_dataset_meta.py
 Description:
 """
@@ -16,6 +16,9 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional, TYPE_CHECKING
 import os
 import yaml
+
+if TYPE_CHECKING:
+    from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
 from robot_common.constants import (
     OBS_STATE_PREFIX,
     OBS_STATE_FLAT,
@@ -871,6 +874,9 @@ class LeRobotDatasetMetadata:
             skill_library_path (str | None, optional): Path to the skill library file.
             dora_graph_path (str | None, optional): Path to the dora graph config to save.
         """
+        # Lazy import to avoid circular dependency
+        from robot_common.robot_setups.robot_setup_configs import RobotSetupConfig
+        
         obj = cls.__new__(cls)
         obj.repo_id = repo_id
         obj.root = Path(root)
