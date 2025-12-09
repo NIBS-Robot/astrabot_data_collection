@@ -4,7 +4,7 @@ nodes:
       build: cargo build -p robot-daemon -r
       source: ../../../../target/release/robot_daemon
       inputs:
-        stop: keyboard/esc
+        #stop: keyboard/esc
         data/states_joint_angle_right: control_right/joint_angle
         data/states_ee_pose_right: control_right/ee_pose
         data/states_gripper_position_right: control_right/gripper_position
@@ -26,7 +26,7 @@ nodes:
       source: ../../../robot_data_collection/node/teleop/teleop_livekit_node.py
       inputs:
         tick: dora/timer/millis/5
-        stop: keyboard/esc
+        #stop: keyboard/esc
         teleop_raw_data: robot_daemon/data/teleop_byte_TABLE_XARM
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
@@ -56,7 +56,7 @@ nodes:
         action: teleop/Action_R
         state_tick: dora/timer/millis/20 # Publish state at 50Hz.
         reset: teleop/Button_B
-        stop: keyboard/esc
+        #stop: keyboard/esc
       outputs:
         - joint_angle
         - ee_pose
@@ -72,7 +72,7 @@ nodes:
       source: ../sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33 # 30Hz
-        stop: keyboard/esc
+        #stop: keyboard/esc
       outputs:
         - image
       envs:
@@ -87,7 +87,7 @@ nodes:
       source: ../sensors/webcam_node.py
       inputs:
         tick: dora/timer/millis/33 # 30Hz
-        stop: keyboard/esc
+        #stop: keyboard/esc
       outputs:
         - image
       envs:
@@ -111,8 +111,11 @@ nodes:
         - shift_l
 
   # ================Hand-Eye Validation Node===============
-  # Real-time visualization of projected fingertip on both camera views
-  # This validates the hand-eye calibration by projecting the known fingertip position
+  # Real-time visualization of projected validation points on both camera views
+  # This validates the hand-eye calibration by projecting known 3D points:
+  #   - Fingertip center (green circle)
+  #   - Left gripper tip (blue square)
+  #   - Right gripper tip (red diamond)
   - id: hand_eye_validation
     custom:
       source: ../sensors/hand_eye_validation_node.py
@@ -125,6 +128,8 @@ nodes:
       outputs: []
       envs:
         VISUALIZE: "1"
-        FINGERTIP_OFFSET: "0.245"  # Distance from end-effector to fingertip in meters (245mm)
+        FINGERTIP_OFFSET: "0.245"  # Distance from end-effector to fingertip center in meters (245mm)
+        GRIPPER_DEPTH: "0.230"     # Distance from end-effector to gripper tips along Z axis in meters (245mm)
+        GRIPPER_WIDTH: "0.080"     # Total width between gripper tips along Y axis in meters (85mm)
         TOP_CALIB_PATH: calibration_data_top_wrist/eye_in_hand_calibration.json
         BOT_CALIB_PATH: calibration_data_bot_wrist/eye_in_hand_calibration.json

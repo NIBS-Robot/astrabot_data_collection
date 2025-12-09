@@ -97,37 +97,56 @@ class HandEyeValidator:
         self.current_image = None
         self.current_ee_pose = None
 
-    def project_point(self, T_ee_to_point: np.ndarray) -> tuple:
+    def project_point(self, T_ee_to_point: np.ndarray, ee_pose_6d: np.ndarray) -> tuple:
         """
-        Project a point to image coordinates.
+        Project a point to image coordinates with distortion correction.
 
         Args:
             T_ee_to_point: 4x4 transformation matrix from end-effector to the point
+            ee_pose_6d: Current end-effector pose [x, y, z, rx, ry, rz] (xyz in meters, rpy in radians)
 
         Returns:
             (u, v, depth, is_behind): Pixel coordinates, depth in meters, and behind-camera flag
         """
-        # Point at origin in ee frame
-        point_ee = T_ee_to_point @ np.array([0, 0, 0, 1])
+        # Convert ee_pose to transformation matrix (base/world -> end-effector)
+        # Note: For eye-in-hand calibration, we work in end-effector frame directly
+        # The calibration gives us T_ee_to_camera, so we just need the point in EE frame
+        
+        # Point at origin in its own frame
+        point_local = np.array([0, 0, 0, 1])
+        
+        # Transform to end-effector frame
+        point_ee = T_ee_to_point @ point_local
 
-        # Transform to camera frame
-        point_cam = Transform.from_matrix(self.T_ee_to_camera).inverse().as_matrix() @ point_ee
-
-        print(f"point_cam: {point_cam}")
+        # Transform to camera frame using eye-in-hand calibration
+        # T_ee_to_camera transforms from EE frame to camera frame
+        # We need camera_to_ee, which is the inverse
+        T_camera_to_ee = Transform.from_matrix(self.T_ee_to_camera).inverse().as_matrix()
+        point_cam = T_camera_to_ee @ point_ee
 
         # Extract 3D coordinates
         x_cam, y_cam, z_cam = point_cam[:3]
+        
+        print(f"[{self.camera_name}] Camera coords: x={x_cam:.4f}m, y={y_cam:.4f}m, z={z_cam:.4f}m")
 
         # Check if point has non-standard depth (negative Z)
         is_behind = z_cam <= 0
 
-        # Project to image using camera intrinsics
-        # Note: We project even if z_cam < 0, as this may be the expected coordinate system
-        fx, fy = self.camera_matrix[0, 0], self.camera_matrix[1, 1]
-        cx, cy = self.camera_matrix[0, 2], self.camera_matrix[1, 2]
+        # Project to image using cv2.projectPoints which handles distortion
+        # Point is already in camera frame, so use identity rotation and zero translation
+        points_3d = np.array([[x_cam, y_cam, z_cam]], dtype=np.float64)
+        rvec = np.zeros(3, dtype=np.float64)
+        tvec = np.zeros(3, dtype=np.float64)
 
-        u = fx * x_cam / z_cam + cx
-        v = fy * y_cam / z_cam + cy
+        projected_points, _ = cv2.projectPoints(
+            points_3d,
+            rvec,
+            tvec,
+            self.camera_matrix,
+            self.dist_coeffs
+        )
+
+        u, v = projected_points[0, 0]
 
         return u, v, z_cam, is_behind
 
@@ -145,7 +164,7 @@ class HandEyeValidator:
         ee_pose_m = ee_pose_6d.copy()
         ee_pose_m[:3] /= 1000.0
         print("projecting fingertip")
-        return self.project_point(self.T_ee_to_fingertip)
+        return self.project_point(self.T_ee_to_fingertip, ee_pose_m)
 
     def project_gripper_tips(self, ee_pose_6d: np.ndarray) -> tuple:
         """
@@ -162,9 +181,9 @@ class HandEyeValidator:
         ee_pose_m[:3] /= 1000.0
 
         print("projecting left gripper tips")
-        left_proj = self.project_point(self.T_ee_to_gripper_left)
+        left_proj = self.project_point(self.T_ee_to_gripper_left, ee_pose_m)
         print("projecting right gripper tips")
-        right_proj = self.project_point(self.T_ee_to_gripper_right)
+        right_proj = self.project_point(self.T_ee_to_gripper_right, ee_pose_m)
 
         return left_proj, right_proj
     
@@ -226,15 +245,25 @@ class HandEyeValidator:
             cv2.line(img_vis, (u_int - size, v_int), (u_int + size, v_int), color, 1)
             cv2.line(img_vis, (u_int, v_int - size), (u_int, v_int + size), color, 1)
 
-            # Add compact label
+            # Add compact label with coordinates
             cv2.putText(
                 img_vis,
                 f"{label}",
-                (u_int + size + 3, v_int),
+                (u_int + size + 3, v_int - 8),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.4,
                 color,
                 1
+            )
+            # Add pixel coordinates at bottom right of marker (larger and thicker)
+            cv2.putText(
+                img_vis,
+                f"({u:.1f}, {v:.1f})",
+                (u_int + size + 5, v_int + size + 20),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                color,
+                2
             )
 
     def visualize(self, image: np.ndarray, ee_pose_6d: np.ndarray) -> np.ndarray:
