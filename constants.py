@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-02-14 01:08:20
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-09 18:36:32
+LastEditTime: 2025-12-09 19:46:17
 FilePath: /rndcode/projects/robot_common/constants.py
 Description:
 
@@ -104,6 +104,7 @@ DEFAULT_IMAGE_STATS = {
     "std": [[[0.5]], [[0.5]], [[0.5]]],  # (c,1,1)
 }
 
+# used by DINOv3 encoder.
 IMAGENET_IMAGE_STATS = {
     "mean": [[[0.485]], [[0.456]], [[0.406]]],  # (c,1,1)
     "std": [[[0.229]], [[0.224]], [[0.225]]],  # (c,1,1)

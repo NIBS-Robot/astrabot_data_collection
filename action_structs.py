@@ -39,6 +39,14 @@ class ActionPredictionOutput(DictStruct):
     rep_kwargs: Dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class ActionPredictionMixtureOutput(ActionPredictionOutput):
+    """
+    Model output struct for the policy.
+    """
+    output_mixture: Dict[str, Any] | None = None
+
+
 # ================================ Action Structs =================================
 # Handles the conversion between different action representations.
 @dataclass

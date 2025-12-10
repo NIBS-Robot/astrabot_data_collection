@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang
 Date: 2025-03-31 09:39:29
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-03 18:03:10
+LastEditTime: 2025-12-10 02:20:22
 FilePath: /rndcode/projects/robot_common/dataset/dataset_configs.py
 Description:
 - Trian dataset config.
@@ -70,6 +70,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
     # === Loading behavior. ===
     load_additional_info: bool = False
     load_prompt: bool = False
+    load_task_status: bool = False
     use_prompt_augmentation: bool | None = None
 
     task_skill_prompt_ratio: float | None = None
@@ -96,6 +97,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
         from policy_learning.training.torchvision_util import ImageTransforms
 
         image_augmentation = ImageTransforms(self.image_transforms)
+        # TODO: Use one config to build the dataset.
         return LeRobotSingleDataset(
             repo_id=self.repo_id,
             root=self.root,
@@ -105,6 +107,7 @@ class TrainLeRobotDatasetConfig(BaseDatasetConfig):
             image_augmentation=image_augmentation,
             load_additional_info=self.load_additional_info,
             load_prompt=self.load_prompt,
+            load_task_status=self.load_task_status,
             use_prompt_augmentation=self.use_prompt_augmentation,
             task_skill_prompt_ratio=self.task_skill_prompt_ratio,
             video_backend=self.video_backend,

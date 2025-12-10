@@ -2,13 +2,14 @@
 Author: Adapted from LeRobotDataset
 Date: 2025-01-14 15:47:06
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-08 17:05:16
+LastEditTime: 2025-12-09 23:35:05
 FilePath: /rndcode/projects/robot_common/dataset/lerobot_dataset_meta.py
 Description:
 """
 
 import logging
 import random
+from collections import Counter
 
 # import tempfile
 from functools import cached_property
@@ -198,6 +199,54 @@ class LeRobotDatasetMetadata:
             self.env_meta = load_env_meta(
                 self.root
             )  # only valid for simulation datasets.
+
+    @cached_property
+    def skill_ids_sequence(self) -> list[str]:
+        """
+        Get the skill ids sequence from the dataset.
+
+        NOTE(stage_prediction): As we don't currently have a predefined skill sequence,
+        we need to load the skill ids sequence from the episode metadata.
+        """
+
+        skills = self.info.get("skills")
+        if skills is not None:
+            num_skills = len(skills)  # Expected number of skills in the dataset.
+            for episode in self.episodes:
+                # Fine the first smooth episode with the expected number of skills,
+                # Use as the skill ids sequence.
+                quality = episode.get("quality", None)
+                if quality is not None and quality == DatasetEpisodeQuality.SMOOTH.value:
+                    this_episode_skills = episode["frame_labels"]["skill"]["skill_sequence"]
+                    if len(this_episode_skills) == num_skills:
+                        return this_episode_skills
+        else:
+            # If the dataset does not have the skills information,
+            # We iterate through all the smooth episodes, use the sequence of skills that most of the episodes agree on.
+            sequence_counter: Counter[tuple[str, ...]] = Counter()
+
+            for episode in self.episodes:
+                quality = episode.get("quality")
+                if quality is None or quality != DatasetEpisodeQuality.SMOOTH.value:
+                    continue
+
+                frame_labels = episode.get("frame_labels", {})
+                skill_info = frame_labels.get("skill", {})
+                skill_sequence = skill_info.get("skill_sequence")
+                if not skill_sequence:
+                    continue
+
+                sequence_counter[tuple(skill_sequence)] += 1
+
+            if not sequence_counter:
+                logging.warning(
+                    "No smooth episodes with skill annotations found; returning empty skill sequence."
+                )
+                return []
+
+            most_common_sequence, _ = sequence_counter.most_common(1)[0]
+            return list(most_common_sequence)
+        
 
     def update_skills(self, skill_sequence: list[str], skill_library_path: str):
         """
