@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:47:28
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-02 21:03:28
+LastEditTime: 2025-12-10 22:15:43
 FilePath: /rndcode/projects/robot_common/data_transform/base_transforms.py
 Description: 
 
@@ -454,6 +454,7 @@ class RepackDictTransform(DataTransform):
         eval_mode: bool = False,
         **kwargs,
     ) -> Dict[str, Any]:
+        data = copy.copy(data)  # Shallow copy to avoid modifying the original dict.
         output = {}
         popped_data_backup = {}  # In case a key is needed multiple times.
         for output_key, pattern in self.pattern.items():

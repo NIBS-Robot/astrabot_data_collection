@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-14 16:25:52
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-09-03 19:55:10
-FilePath: /rndcode/projects/robot_common/data_transform_utils.py
+LastEditTime: 2025-12-10 19:03:09
+FilePath: /rndcode/projects/robot_common/data_transform/utils.py
 Description: Utilities for data transform for feature meta.
 """
 
@@ -150,7 +150,9 @@ def resolve_composed_keys(
     We have an assumption here that there is only one RepackDictTransform in the transform chain.
     """
 
-    def exclude_any(pattern: tuple, exclude_keys: tuple) -> tuple:
+    def exclude_any(pattern: tuple | str, exclude_keys: tuple) -> tuple:
+        if isinstance(pattern, str):
+            pattern = (pattern, -1)
         banned = set(exclude_keys)  # O(m)
         return tuple(x for x in pattern if x not in banned)  # O(n)
 
@@ -158,6 +160,7 @@ def resolve_composed_keys(
     exclude_keys = None
     if isinstance(transform, RepackDictTransform):
         composed_keys = transform.get_composed_keys().copy()
+        print(f"repack dict transform composed keys: {composed_keys}")
         exclude_keys = transform.exclude
     elif isinstance(transform, CompositeDataTransform):
         for tf in transform.transforms:
@@ -239,21 +242,25 @@ def dataset_to_policy_features(
         if isinstance(component_keys, str):
             dtype = post_dataset_features[component_keys]["dtype"]
         else:
+            dtype = None
             for i in range(len(component_keys) - 1):
                 component_meta[component_keys[i]] = post_dataset_features[
                     component_keys[i]
                 ]
                 if hasattr(component_meta[component_keys[i]], "rep"):
                     action_repr = component_meta[component_keys[i]].rep
+                if dtype is None:
+                    dtype = component_meta[component_keys[i]].dtype
             policy_feature_shapes[composed_key].compose = component_meta
             # HACK: We need more careful handling of the dtype, but it's not a big deal for now.
-            dtype = next(iter(component_meta.values()))["dtype"]
+            # dtype = next(iter(component_meta.values()))["dtype"]
         policy_feature_shapes[composed_key].dtype = dtype
     if ACTION in policy_feature_shapes:
         action_meta = policy_feature_shapes.pop(ACTION)
         action_meta["rep"] = action_repr  # TODO: This is not needed to be honest.
         action_feature_shapes = {ACTION: action_meta}
     else:
+        # TODO: Output features
         action_feature_shapes = {
             k: v for k, v in policy_feature_shapes.items()
             if k.startswith(ACTION)
