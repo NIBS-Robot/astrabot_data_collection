@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-08-14 16:25:52
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-10 19:03:09
+LastEditTime: 2025-12-11 01:46:23
 FilePath: /rndcode/projects/robot_common/data_transform/utils.py
 Description: Utilities for data transform for feature meta.
 """
@@ -160,7 +160,7 @@ def resolve_composed_keys(
     exclude_keys = None
     if isinstance(transform, RepackDictTransform):
         composed_keys = transform.get_composed_keys().copy()
-        print(f"repack dict transform composed keys: {composed_keys}")
+        # print(f"repack dict transform composed keys: {composed_keys}")
         exclude_keys = transform.exclude
     elif isinstance(transform, CompositeDataTransform):
         for tf in transform.transforms:
