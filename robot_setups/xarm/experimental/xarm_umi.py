@@ -59,7 +59,10 @@ class XarmDualMutualRelativePoseDataCfg(DataTransformConfig):
                         },
                     )
                 ],
-                (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
+                (
+                    f"{ACTION}_{LEFT_SUFFIX}",
+                    f"{ACTION}_{RIGHT_SUFFIX}"
+                ): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
@@ -180,7 +183,6 @@ class XarmDualMutualRelativePoseDataCfg(DataTransformConfig):
             },
         )
     )
-
 
 
 @DataTransformConfig.register_subclass("xarm_dual_umi_head")

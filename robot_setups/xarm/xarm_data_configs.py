@@ -361,7 +361,10 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
             transform_fn={
                 # Image padding and resizing.
                 # Use Padding to resize the image to the target shape.
-                (f"{OBS_IMAGE_PREFIX}_right_eye",): [
+                (
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                    f"{OBS_IMAGE_PREFIX}_chest",
+                ): [
                     ImagePaddingResize(
                         pad_square=True,
                         pad_value=0.0,
@@ -369,7 +372,7 @@ class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
                     ),
                     ImageRandomCrop(
                         output_shape=(224, 224),
-                        crop_ratio=0.90,
+                        crop_ratio=0.95,
                         crop_square=True,
                         random_crop=True,
                     ),
