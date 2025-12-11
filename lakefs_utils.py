@@ -195,16 +195,20 @@ class LakeFSManager:
         force_login = not _VAULT_LOGIN_DONE
         
         try:
+            vault_cmd = LakeFSManager._find_vault_cli()
+            if not vault_cmd:
+                raise FileNotFoundError("vault CLI not found")
+            
             LakeFSManager._ensure_vault_cli_login(vault_addr, force_login=force_login)
             # Prefer modern CLI syntax with -mount
             try:
                 raw = subprocess.check_output([
-                    "vault", "kv", "get", "-mount", mount, "-format=json", path
+                    vault_cmd, "kv", "get", "-mount", mount, "-format=json", path
                 ], stderr=subprocess.STDOUT)
             except subprocess.CalledProcessError:
                 # Fallback to legacy form: vault kv get -format=json secret/robot/lakefs
                 raw = subprocess.check_output([
-                    "vault", "kv", "get", "-format=json", f"{mount}/{path}"
+                    vault_cmd, "kv", "get", "-format=json", f"{mount}/{path}"
                 ], stderr=subprocess.STDOUT)
             payload = json.loads(raw)
             data = payload.get("data", {}).get("data", {}) or payload.get("data", {})
@@ -222,7 +226,16 @@ class LakeFSManager:
             # Try using hvac client.
             # We cannot ensure that ray nodes have vault cli installed.
             import hvac
-            client = hvac.Client()
+            
+            # Read token from file or environment
+            token = LakeFSManager._read_local_vault_token()
+            if not token:
+                raise RuntimeError(
+                    f"Vault CLI failed and no token available for hvac fallback. "
+                    f"Please run 'vault login -method=oidc' first."
+                )
+            
+            client = hvac.Client(url=vault_addr, token=token)
             obj_storage_secret = client.secrets.kv.read_secret_version(
                 path=f"lakefs",
                 mount_point="kv",
@@ -235,26 +248,50 @@ class LakeFSManager:
             }
 
     @staticmethod
+    def _find_vault_cli() -> Optional[str]:
+        """Find the vault CLI executable, checking common locations."""
+        import shutil
+        # Check if vault is in PATH
+        vault_path = shutil.which("vault")
+        if vault_path:
+            return vault_path
+        # Check common installation locations
+        common_paths = [
+            "/snap/bin/vault",
+            "/usr/local/bin/vault",
+            "/usr/bin/vault",
+            os.path.expanduser("~/bin/vault"),
+        ]
+        for path in common_paths:
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+        return None
+
+    @staticmethod
     def _ensure_vault_cli_login(vault_addr: str, force_login: bool = False) -> None:
         """
         Ensure the Vault CLI is authenticated. When force_login is True,
         always perform an OIDC login before access.
         This may prompt the user interactively depending on environment. 
         """
+        vault_cmd = LakeFSManager._find_vault_cli()
+        if not vault_cmd:
+            raise FileNotFoundError("vault CLI not found in PATH or common locations")
+        
         env = os.environ.copy()
         env.setdefault("VAULT_ADDR", vault_addr)
 
         if not force_login:
             # Quick check: token lookup
             try:
-                subprocess.check_output(["vault", "token", "lookup", "-format=json"], env=env, stderr=subprocess.STDOUT)
+                subprocess.check_output([vault_cmd, "token", "lookup", "-format=json"], env=env, stderr=subprocess.STDOUT)
                 return
             except Exception:
                 pass
 
         # Perform interactive OIDC login every time when forced, or if lookup failed
         try:
-            subprocess.check_call(["vault", "login", "-method=oidc"], env=env)
+            subprocess.check_call([vault_cmd, "login", "-method=oidc"], env=env)
         except Exception as e:
             token_hint = " and ensure a token is available in VAULT_TOKEN or ~/.vault-token"
             raise RuntimeError(f"Vault OIDC login failed: {e}. Please run 'vault login -method=oidc'{token_hint}.")
