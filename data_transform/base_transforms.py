@@ -2,11 +2,13 @@
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-12-02 16:47:28
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-10 22:15:43
+LastEditTime: 2025-12-11 01:31:57
 FilePath: /rndcode/projects/robot_common/data_transform/base_transforms.py
 Description: 
 
 """
+
+import time
 import copy
 import torch
 # import random
@@ -442,7 +444,7 @@ class RepackDictTransform(DataTransform):
     """
 
     pattern: Dict[str, tuple | str]
-    exclude: List[str] | Tuple[str, ...] | None = None  # Record missing keys.
+    exclude: List[str] | None = None  # Record missing keys.
     transform_fn: Dict = field(default_factory=dict)
 
     tolerant_missing_keys: bool = True
@@ -454,21 +456,77 @@ class RepackDictTransform(DataTransform):
         eval_mode: bool = False,
         **kwargs,
     ) -> Dict[str, Any]:
-        data = copy.copy(data)  # Shallow copy to avoid modifying the original dict.
+        # # data = copy.copy(data)  # Shallow copy to avoid modifying the original dict.
+        # output = {}
+        # popped_data_backup = {}  # In case a key is needed multiple times.
+        # for output_key, pattern in self.pattern.items():
+        #     if isinstance(pattern, str):
+        #         # The case of mapping a single key to a single key.
+        #         if pattern not in popped_data_backup:
+        #             # This is a hack to avoid popping the same key multiple times.
+        #             if pattern not in data:
+        #                 if not self.tolerant_missing_keys:
+        #                     raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
+        #                 else:
+        #                     continue
+        #             popped_data_backup[pattern] = data.pop(pattern)
+        #         output[output_key] = copy.deepcopy(popped_data_backup[pattern])
+        #         continue
+
+        #     concat_axis = int(pattern[-1])
+        #     keys_to_concat = pattern[:-1]
+
+        #     # Collect arrays to concatenate
+        #     arrays = []
+        #     if self.exclude is None:
+        #         excluded_keys = set()
+
+        #     for key in keys_to_concat:
+        #         # Convert to numpy array if needed
+        #         if key not in popped_data_backup:
+        #             if key not in data:
+        #                 # TODO: This handle - add to exclude list.
+        #                 if not self.tolerant_missing_keys:
+        #                     raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
+        #                 else:
+        #                     if self.exclude is None:
+        #                         excluded_keys.add(key)
+        #                     continue
+        #             popped_data_backup[key] = data.pop(key)
+        #         value = copy.deepcopy(popped_data_backup[key])
+        #         if isinstance(value, torch.Tensor):
+        #             arrays.append(value)
+        #         else:
+        #             # # handle lists
+        #             arrays.append(np.asarray(value))  # TODO: This is weird.
+
+        #     if self.exclude is None:
+        #         # logging.debug(f"excluded_state_keys: {excluded_keys}")
+        #         object.__setattr__(self, "exclude", excluded_keys)
+
+        #     if len(arrays) == 0:
+        #         continue
+        #     # Concatenate arrays
+        #     if isinstance(arrays[0], torch.Tensor):
+        #         output[output_key] = torch.cat(arrays, dim=concat_axis)
+        #     else:
+        #         output[output_key] = np.concatenate(arrays, axis=concat_axis)
+        # output = {**data, **output}  # output must be after data to update keys with the same name.
+        # # data = copy.copy(data)  # Shallow copy to avoid modifying the original dict.
         output = {}
-        popped_data_backup = {}  # In case a key is needed multiple times.
+
         for output_key, pattern in self.pattern.items():
             if isinstance(pattern, str):
                 # The case of mapping a single key to a single key.
-                if pattern not in popped_data_backup:
-                    # This is a hack to avoid popping the same key multiple times.
-                    if pattern not in data:
-                        if not self.tolerant_missing_keys:
-                            raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
-                        else:
-                            continue
-                    popped_data_backup[pattern] = data.pop(pattern)
-                output[output_key] = copy.deepcopy(popped_data_backup[pattern])
+                # if pattern not in popped_data_backup:
+                #     # This is a hack to avoid popping the same key multiple times.
+                #     if pattern not in data:
+                #         if not self.tolerant_missing_keys:
+                #             raise ValueError(f"Key {pattern} not found in data, data keys: {data.keys()}")
+                #         else:
+                #             continue
+                #     popped_data_backup[pattern] = data.pop(pattern)
+                output[output_key] = data[pattern]
                 continue
 
             concat_axis = int(pattern[-1])
@@ -478,38 +536,43 @@ class RepackDictTransform(DataTransform):
             arrays = []
             if self.exclude is None:
                 excluded_keys = set()
+            else:
+                excluded_keys = self.exclude
 
             for key in keys_to_concat:
                 # Convert to numpy array if needed
-                if key not in popped_data_backup:
-                    if key not in data:
-                        # TODO: This handle - add to exclude list.
-                        if not self.tolerant_missing_keys:
-                            raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
-                        else:
-                            if self.exclude is None:
-                                excluded_keys.add(key)
-                            continue
-                    popped_data_backup[key] = data.pop(key)
-                value = copy.deepcopy(popped_data_backup[key])
+                # if key not in popped_data_backup:
+                if key in excluded_keys:
+                    continue
+                if key not in data:
+                    # TODO: This handle - add to exclude list.
+                    if not self.tolerant_missing_keys:
+                        raise ValueError(f"Key {key} not found in data, data keys: {data.keys()}")
+                    else:
+                        if self.exclude is None:
+                            excluded_keys.add(key)
+                        continue
+                # popped_data_backup[key] = data.pop(key)
+                # value = copy.deepcopy(popped_data_backup[key])
+                value = data[key]
                 if isinstance(value, torch.Tensor):
                     arrays.append(value)
                 else:
                     # # handle lists
-                    arrays.append(np.asarray(value))  # TODO: This is weird.
+                    arrays.append(torch.asarray(value))  # TODO: This is weird.
 
             if self.exclude is None:
                 # logging.debug(f"excluded_state_keys: {excluded_keys}")
-                object.__setattr__(self, "exclude", excluded_keys)
+                object.__setattr__(self, "exclude", list(excluded_keys))
 
-            if len(arrays) == 0:
+            if not arrays:
                 continue
             # Concatenate arrays
             if isinstance(arrays[0], torch.Tensor):
                 output[output_key] = torch.cat(arrays, dim=concat_axis)
             else:
                 output[output_key] = np.concatenate(arrays, axis=concat_axis)
-        output = {**data, **output}  # output must be after data to update keys with the same name.
+        output = {**data, **output}
         return output
 
     def get_composed_keys(self) -> Dict[str, tuple[str, ...]]:
