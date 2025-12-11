@@ -54,7 +54,7 @@ nodes:
       source: ../../robot_setups/xarm/nodes/xarm_dual_control_node.py
       inputs:
         action: teleop/Action_R
-        state_tick: dora/timer/millis/20 # Publish state at 50Hz.
+        state_tick: dora/timer/millis/2 # Publish state at 50Hz.
         reset: teleop/Button_B
         stop: keyboard/esc
       outputs:
@@ -110,17 +110,17 @@ nodes:
         - bot_intrinsics
       envs:
         # Top camera intrinsics (from top_camera_intrinsics.json)
-        TOP_FX: "180.34"
-        TOP_FY: "177.24"
-        TOP_CX: "291.79"
-        TOP_CY: "216.30"
-        TOP_DIST_COEFFS: "-0.246241,-0.528912,-0.023919,0.009874,0.492010"
+        TOP_FX: "214.32"
+        TOP_FY: "214.66"
+        TOP_CX: "321.52"
+        TOP_CY: "227.48"
+        TOP_DIST_COEFFS: "-0.216179,-0.097962,0.010035,0.006599,-0.026337"
         # Bottom camera intrinsics (from bot_camera_intrinsics.json)
-        BOT_FX: "227.87"
-        BOT_FY: "245.81"
-        BOT_CX: "350.31"
-        BOT_CY: "202.77"
-        BOT_DIST_COEFFS: "-0.412228,0.212415,0.003974,0.007299,-0.065663"
+        BOT_FX: "326.60"
+        BOT_FY: "342.27"
+        BOT_CX: "322.37"
+        BOT_CY: "247.33"
+        BOT_DIST_COEFFS: "-0.447856,0.295624,0.016283,0.006120,-0.099534"
 
   # ================Keyboard Node===============
   - id: keyboard
@@ -153,7 +153,7 @@ nodes:
       envs:
         CAMERA_NAME: top_wrist  # Unique name for this camera
         CALIBRATION_TYPE: eye_in_hand  # Top camera is eye-in-hand
-        TAG_SIZE: 50  # AprilTag size in millimeters
+        TAG_SIZE: 100  # AprilTag size in millimeters
         VISUALIZE: 1
 
   # Bottom in-hand camera calibration
@@ -173,5 +173,5 @@ nodes:
       envs:
         CAMERA_NAME: bot_wrist  # Unique name for this camera
         CALIBRATION_TYPE: eye_in_hand  # Bottom camera is eye-in-hand
-        TAG_SIZE: 50  # AprilTag size in millimeters
+        TAG_SIZE: 100  # AprilTag size in millimeters
         VISUALIZE: 1

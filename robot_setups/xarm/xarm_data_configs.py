@@ -125,6 +125,78 @@ from robot_common.data_types import PoseControlRepr, RotationRepr
 #     )
 
 
+# TODO: Experimental config should go to experimental folder.
+@DataTransformConfig.register_subclass("xarm_table_top_dual_wrist_camera_single_xarm")
+@dataclass
+class XarmTableTopDualWristCameraSingleXarmDataCfg(DataTransformConfig):
+    """
+    Data transform config for single xArm with dual wrist cameras (top and bottom)
+    and head cameras (ZED stereo + fisheye chest).
+    """
+    # 1. Conversion of the rotation repr from raw sensor data.
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictMatchedTransform(
+            transform_fn={
+                f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}": [
+                    PoseConversionTransform(
+                        from_repr=RotationRepr.EULER,
+                        to_repr=RotationRepr.ROTATION_6D,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
+                f"{ACTION}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.EULER,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
+            }
+        )
+    )
+    # 2. Post-dataset / -sensor data processing.
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing for all cameras.
+                (
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_top_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_bottom_wrist",
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                    f"{OBS_IMAGE_PREFIX}_left_eye",
+                    f"{OBS_IMAGE_PREFIX}_chest",
+                ): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    )
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+    # Repack data for the model.
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_JOINT}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+            }
+        )
+    )
+
+
 @DataTransformConfig.register_subclass("xarm_dual")
 @dataclass
 class XarmDualDataCfg(DataTransformConfig):

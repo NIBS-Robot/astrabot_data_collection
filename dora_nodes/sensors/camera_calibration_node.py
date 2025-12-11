@@ -18,7 +18,7 @@ from robot_common.utils.camera_calibrate import (
     EYE_IN_HAND,
     EYE_TO_HAND,
 )
-from scipy.spatial.transform import Rotation
+from robot_common.utils.transform_util import Transform
 import pyarrow as pa
 
 # Create and show window
@@ -28,21 +28,24 @@ CALIBRATION_TYPE = str(os.getenv("CALIBRATION_TYPE", EYE_IN_HAND))
 print(f"CALIBRATION_TYPE: {CALIBRATION_TYPE}")
 # Tag size in millimeters (If using apriltag for calibration)
 TAG_SIZE = float(os.getenv("TAG_SIZE", "50"))
+# Camera name for distinguishing multiple cameras
+CAMERA_NAME = str(os.getenv("CAMERA_NAME", "camera"))
 
 
 class CameraCalibration:
-    def __init__(self, calibration_type=None):
+    def __init__(self, calibration_type=None, camera_name=None):
         # Initialize camera matrix and distortion from the first received intrinsics
         self.camera_matrix = None
         self.dist_coeffs = None
         self.calibrator = None
 
-        # Set calibration type
+        # Set calibration type and camera name
         self.calibration_type = calibration_type or CALIBRATION_TYPE
-        print(f"Initialized with calibration type: {self.calibration_type}")
+        self.camera_name = camera_name or CAMERA_NAME
+        print(f"Initialized camera '{self.camera_name}' with calibration type: {self.calibration_type}")
 
-        # Create directory for saving calibration data
-        self.save_dir = os.path.join(os.getcwd(), "calibration_data")
+        # Create directory for saving calibration data (separate per camera)
+        self.save_dir = os.path.join(os.getcwd(), f"calibration_data_{self.camera_name}")
         self.image_dir = os.path.join(self.save_dir, "images")
         self.pose_dir = os.path.join(self.save_dir, "poses")
         os.makedirs(self.image_dir, exist_ok=True)
@@ -52,6 +55,7 @@ class CameraCalibration:
         self.image_count = 0
         self.current_image = None
         self.robot_poses = []
+        self.last_quality_metrics = None
 
         # Fixed transformation from tag to end-effector (used for eye-to-hand calibration)
         # This could be configured via environment variables if needed
@@ -60,20 +64,14 @@ class CameraCalibration:
         )
 
     def pose_to_matrix(self, pose):
-        """Convert 6D pose (x,y,z,rx,ry,rz) to 4x4 transformation matrix"""
+        """Convert 6D pose (x,y,z,roll,pitch,yaw) to 4x4 transformation matrix
+        
+        Note: xArm returns poses as [x, y, z, roll, pitch, yaw] where the Euler
+        angles follow the ZYX (Roll-Pitch-Yaw) convention and are in reversed order.
+        """
         # Create translation vector
-        translation = pose[:3]
-
-        # Convert euler angles (rx,ry,rz) to rotation matrix
-        rotation = Rotation.from_euler("xyz", pose[3:], degrees=False)
-        rotation_matrix = rotation.as_matrix()
-
-        # Create 4x4 transformation matrix
-        transform = np.eye(4)
-        transform[:3, :3] = rotation_matrix
-        transform[:3, 3] = translation
-
-        return transform
+        transform = Transform.from_rep(pose, from_rep="euler", to_rep="matrix", seq="ZYX", degrees=False, euler_in_rpy=True)
+        return transform.as_matrix()
 
     def capture_frame(self):
         """Capture and save current frame and robot pose"""
@@ -89,11 +87,9 @@ class CameraCalibration:
             if self.robot_poses:
                 # Create a mutable copy of the pose array
                 robot_pose_6d = np.array(self.robot_poses[-1], dtype=np.float64)
+                print(f"robot_pose_pos+ypr: {robot_pose_6d}")
                 robot_pose_6d[:3] /= 1000  # convert to meter
-                # Create a copy for display with rotations in degrees
-                display_pose = robot_pose_6d.copy()
-                display_pose[3:] = np.degrees(display_pose[3:])
-                print(f"Robot pose 6d (xyz in meters, rpy in degrees):\n{display_pose}")
+                #print(f"robot_pose_6d: {robot_pose_6d}")
                 # Convert 6D pose to 4x4 matrix
                 robot_pose_matrix = self.pose_to_matrix(robot_pose_6d)
                 pose_path = os.path.join(self.pose_dir, f"pose_{timestamp}.npy")
@@ -130,6 +126,7 @@ class CameraCalibration:
             success = self.calibrator.add_pose_pair(
                 image, robot_pose, target_size=TAG_SIZE / 1000
             )
+            assert TAG_SIZE == 100, "TAG_SIZE must be 100"
             if not success:
                 print(f"Failed to detect AprilTag in {img_file}")
                 continue
@@ -140,17 +137,51 @@ class CameraCalibration:
             )
             result_description = f"Camera to {self.calibration_type} transformation"
 
-            # Save calibration results
+            # Compute calibration quality
+            quality_metrics = self.calibrator.compute_calibration_quality(
+                transformation, self.calibration_type
+            )
+
+            # Print quality metrics
+            print("\n" + "=" * 60)
+            print("CALIBRATION QUALITY METRICS")
+            print("=" * 60)
+            print(f"  Quality Assessment: {quality_metrics['quality']}")
+            print(f"  Number of poses used: {quality_metrics['num_pose_pairs']}")
+            print(f"  Number of comparisons: {quality_metrics['num_comparisons']}")
+            print(f"  Mean rotation error: {quality_metrics['mean_rotation_error_deg']:.3f} degrees")
+            print(f"  Max rotation error: {quality_metrics['max_rotation_error_deg']:.3f} degrees")
+            print(f"  Mean translation error: {quality_metrics['mean_translation_error_mm']:.3f} mm")
+            print(f"  Max translation error: {quality_metrics['max_translation_error_mm']:.3f} mm")
+            print("=" * 60)
+
+            if quality_metrics['quality'] == "EXCELLENT":
+                print("Excellent calibration! Results are highly reliable.")
+            elif quality_metrics['quality'] == "GOOD":
+                print("Good calibration. Results should be reliable for most applications.")
+            elif quality_metrics['quality'] == "ACCEPTABLE":
+                print("Acceptable calibration. Consider recapturing with more diverse poses.")
+            else:
+                print("Warning: Poor calibration quality. Recommend recapturing with:")
+                print("  - More images (15-20 recommended)")
+                print("  - More diverse robot poses")
+                print("  - Better lighting conditions")
+                print("  - Ensuring tag is fully visible in all frames")
+            print("")
+
+            # Save calibration results with quality metrics
             output_file = os.path.join(
                 self.save_dir, f"{self.calibration_type}_calibration.json"
             )
             self.calibrator.save_calibration(
-                output_file, transformation, self.calibration_type
+                output_file, transformation, self.calibration_type, quality_metrics
             )
 
             print(f"{result_description} matrix:")
+            print(transformation)
 
-            # Return the transformation for sending through Dora
+            # Return both transformation and quality metrics
+            self.last_quality_metrics = quality_metrics
             return transformation
 
         except Exception as e:
@@ -180,6 +211,42 @@ class CameraCalibration:
             print("Invalid tag to end-effector transformation")
             return False
 
+    def visualize_frame(self, image):
+        """Visualize the current frame with AprilTag detection highlighted in red"""
+        if self.calibrator is None:
+            # Show image without detection visualization
+            cv2.imshow(f"Camera Calibration - {self.camera_name}", image)
+            return
+        
+        # Use the calibrator's visualization method
+        vis_image = self.calibrator.visualize_detection(
+            image, target_size=TAG_SIZE / 1000
+        )
+        
+        # Add status text
+        cv2.putText(
+            vis_image,
+            f"Captured: {self.image_count} images",
+            (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 0),
+            2
+        )
+        
+        cv2.putText(
+            vis_image,
+            f"Press 'c' to capture, 'q' to quit",
+            (10, 60),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 255),
+            2
+        )
+        
+        cv2.imshow(f"Camera Calibration - {self.camera_name}", vis_image)
+        cv2.waitKey(1)
+
 
 def main():
     calibration = CameraCalibration()
@@ -195,6 +262,10 @@ def main():
                     image_data = event["value"].to_numpy()
                     image = image_data.reshape(shape)
                     calibration.current_image = image
+                    
+                    # Visualize with AprilTag detection if enabled
+                    if VISUALIZE:
+                        calibration.visualize_frame(image)
 
                 except Exception as e:
                     print(f"Error processing image: {str(e)}")
@@ -216,6 +287,11 @@ def main():
                     K = np.array([[fx, 0, ppx], [0, fy, ppy], [0, 0, 1]])
                     calibration.camera_matrix = K
                     calibration.dist_coeffs = dist_coeffs
+                    
+                    # Initialize calibrator for visualization
+                    if calibration.calibrator is None:
+                        calibration.calibrator = HandEyeCalibrator(K, dist_coeffs)
+                        print(f"Initialized calibrator for {calibration.camera_name}")
 
                 except Exception as e:
                     print(f"Error processing intrinsics: {str(e)}")
