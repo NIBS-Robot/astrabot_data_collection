@@ -2,7 +2,7 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
 LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-12-10 05:09:41
+LastEditTime: 2025-12-11 04:11:30
 FilePath: /rndcode/projects/robot_common/robot_setups/__init__.py
 Description:
 
@@ -81,37 +81,33 @@ from robot_common.robot_setups.franka_droid.franka_droid_data_configs import (
 )
 
 # Temp experimental configs.
-from robot_common.robot_setups.xarm.experimental.xarm_stereo import (
-    # XarmSingleStereoConfig,
-    # XarmSingleStereoDataCfg,
-    XarmSingleStereoSetupConfig,
-)
+from robot_common.robot_setups.xarm.experimental import *
 
-__all__ = [
-    "SensorFeaturesConfig",
-    "RobotConfig",
-    "XarmWsgSetupConfig",
-    "XarmDualSetupConfig",
-    # "XarmWsgJointSetupConfig",
-    "XarmMobileDualSetupConfig",
-    "XarmMobileDualMaskSetupConfig",
-    "RobotSetupConfig",
-    "XarmUmiSetupConfig",
-    "XarmUmiDeploySetupConfig",
-    "XarmUmiVisualOnlySetupConfig",
-    "XarmUmiVisualAbsStateSetupConfig",
-    "XarmUmiVisualOnlyDeploySetupConfig",
-    "XarmUmiVisualAbsStateDeploySetupConfig",
-    "XarmUmiCalibrationSetupConfig",
-    "AstrabotSetupConfig",
-    "AstrabotTaskConfig",
-    "AstrabotArmConfig",
-    "AstrabotDataCfg",
-    "SimAstrabotTaskConfig",
-    "SimAstrabotConfig",
-    "SimAstrabotDataCfg",
-    "FrankaDroidSetupConfig",
-    "FrankaDroidConfig",
-    "FrankaDroidDataCfg",
-    "XarmSingleStereoSetupConfig",
-]
+# __all__ = [
+#     "SensorFeaturesConfig",
+#     "RobotConfig",
+#     "XarmWsgSetupConfig",
+#     "XarmDualSetupConfig",
+#     # "XarmWsgJointSetupConfig",
+#     "XarmMobileDualSetupConfig",
+#     "XarmMobileDualMaskSetupConfig",
+#     "RobotSetupConfig",
+#     "XarmUmiSetupConfig",
+#     "XarmUmiDeploySetupConfig",
+#     "XarmUmiVisualOnlySetupConfig",
+#     "XarmUmiVisualAbsStateSetupConfig",
+#     "XarmUmiVisualOnlyDeploySetupConfig",
+#     "XarmUmiVisualAbsStateDeploySetupConfig",
+#     "XarmUmiCalibrationSetupConfig",
+#     "AstrabotSetupConfig",
+#     "AstrabotTaskConfig",
+#     "AstrabotArmConfig",
+#     "AstrabotDataCfg",
+#     "SimAstrabotTaskConfig",
+#     "SimAstrabotConfig",
+#     "SimAstrabotDataCfg",
+#     "FrankaDroidSetupConfig",
+#     "FrankaDroidConfig",
+#     "FrankaDroidDataCfg",
+#     "XarmSingleStereoSetupConfig",
+# ]

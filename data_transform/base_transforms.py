@@ -513,6 +513,7 @@ class RepackDictTransform(DataTransform):
         # output = {**data, **output}  # output must be after data to update keys with the same name.
         # # data = copy.copy(data)  # Shallow copy to avoid modifying the original dict.
         output = {}
+        used_original_keys = set()
 
         for output_key, pattern in self.pattern.items():
             if isinstance(pattern, str):
@@ -526,6 +527,7 @@ class RepackDictTransform(DataTransform):
                 #             continue
                 #     popped_data_backup[pattern] = data.pop(pattern)
                 output[output_key] = data[pattern]
+                used_original_keys.add(pattern)
                 continue
 
             concat_axis = int(pattern[-1])
@@ -541,6 +543,7 @@ class RepackDictTransform(DataTransform):
             for key in keys_to_concat:
                 # Convert to numpy array if needed
                 # if key not in popped_data_backup:
+                used_original_keys.add(key)
                 if key in excluded_keys:
                     continue
                 if key not in data:
@@ -571,7 +574,10 @@ class RepackDictTransform(DataTransform):
                 output[output_key] = torch.cat(arrays, dim=concat_axis)
             else:
                 output[output_key] = np.concatenate(arrays, axis=concat_axis)
-        output = {**data, **output}
+        # Fill the ones that are not used in the pattern.
+        for data_key in data.keys():
+            if data_key not in output and data_key not in used_original_keys:
+                output[data_key] = data[data_key]
         return output
 
     def get_composed_keys(self) -> Dict[str, tuple[str, ...]]:
