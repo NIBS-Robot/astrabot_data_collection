@@ -81,7 +81,9 @@ from robot_common.robot_setups.franka_droid.franka_droid_data_configs import (
 )
 
 # Temp experimental configs.
-from robot_common.robot_setups.xarm.experimental.xarm_setup_configs import (
+from robot_common.robot_setups.xarm.experimental.xarm_stereo import (
+    # XarmSingleStereoConfig,
+    # XarmSingleStereoDataCfg,
     XarmSingleStereoSetupConfig,
 )
 
