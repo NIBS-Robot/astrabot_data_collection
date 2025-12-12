@@ -1,12 +1,13 @@
 """
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-06 16:54:55
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-10 10:00:00
-FilePath: /rndcode/projects/robot_data_collection/scripts/umi_data_convertor.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-03 19:00:58
+FilePath: /rndcode/projects/robot_data_collection/scripts/umi_data_postprocessor.py
 Description:
 """
 
+import argparse
 from pathlib import Path
 import logging
 import numpy as np
@@ -150,17 +151,24 @@ class UmiDataProcessor:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data_path", type=str, required=True)
+    parser.add_argument("--num_offset_frame", type=int, default=3)
+    parser.add_argument("--width_idx", type=int, default=-1)
+    parser.add_argument("--out_column", type=str, default=f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width")
+    args = parser.parse_args()
+
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
     )
     p = UmiDataProcessor()
 
     # Load data
-    p.load_data("/home/house3/junhao/rndcode/UMI_100_2025-08-07-o3")
+    p.load_data(args.data_path)
 
     # Offset gripper width from action vector
     p.offset_gripper_width_from_action(
-        num_offset_frame=3,
-        width_idx=-1,
-        out_column=f"{OBS_STATE_PREFIX}_{RIGHT_SUFFIX}_gripper_width",
+        num_offset_frame=args.num_offset_frame,
+        width_idx=args.width_idx,
+        out_column=args.out_column,
     )

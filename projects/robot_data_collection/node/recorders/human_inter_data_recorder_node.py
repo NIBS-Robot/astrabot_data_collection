@@ -7,6 +7,7 @@ FilePath: /code/projects/robot_data_collection/node/recorders/human_inter_data_r
 Description:
 - Human interference data recorder node. Added support for draccus configs. v.07/22/2025
 """
+
 import os
 import dora
 import pyarrow as pa
@@ -43,6 +44,8 @@ def main():
         task_id=task_id,
         fps=int(os.getenv("FPS", 30)),
         repo_id=repo_id,
+        live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
+        bucket_name=os.getenv("BUCKET_NAME", "us-dataset"),
     )
 
     # Initialize Dora node
@@ -53,13 +56,12 @@ def main():
     for event in node:
         if event["type"] == "INPUT":
             dora_id = event["id"]
-
             # Handle observation data
             if dora_id == "obs_dict":
-                #print(f"[Recorder Node] obs_dict_recorder: {event}")
+                # print(f"[Recorder Node] obs_dict_recorder: {event}")
                 if not recorder.episode_start:
                     continue
-                #print(f"[Recorder Node] obs_dict_recorder: {event}")
+                # print(f"[Recorder Node] obs_dict_recorder: {event}")
                 obs_dict = event["value"].to_numpy(zero_copy_only=False)[0]
                 recorder.add_frame(obs_dict)
 
@@ -72,24 +74,28 @@ def main():
                     if recorder.send_instruction:
                         node.send_output(
                             "data_collection_instruction",
-                            pa.array([recorder.data_collection_instruction])
+                            pa.array([recorder.data_collection_instruction]),
                         )
 
             # Set current skill.
             elif dora_id == "update_skill":
                 skill_meta = event["value"][0].as_py()
                 recorder.set_current_skill(
-                    skill_id=skill_meta["skill_id"]+"_recovered",
-                    skill_instruction=skill_meta["skill_instruction"]
+                    skill_id=skill_meta["skill_id"] + "_recover",
+                    skill_instruction=skill_meta["skill_instruction"],
                 )
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
-                        pa.array([recorder.data_collection_instruction])
+                        pa.array([recorder.data_collection_instruction]),
                     )
+
             elif dora_id == "teleop_mode":
                 recorder.toggle_human_interference_mode()
-                node.send_output("teleop_mode", pa.array([recorder.human_interference_mode]))
+                node.send_output(
+                    "teleop_mode", pa.array([recorder.human_interference_mode])
+                )
+
             # Handle episode status
             elif dora_id.startswith("status_"):
                 episode_status = dora_id.split("_")[-1]
@@ -97,7 +103,7 @@ def main():
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
-                        pa.array([recorder.data_collection_instruction])
+                        pa.array([recorder.data_collection_instruction]),
                     )
 
             # Handle termination
@@ -106,7 +112,7 @@ def main():
                 if recorder.send_instruction:
                     node.send_output(
                         "data_collection_instruction",
-                        pa.array([recorder.data_collection_instruction])
+                        pa.array([recorder.data_collection_instruction]),
                     )
                 break
 

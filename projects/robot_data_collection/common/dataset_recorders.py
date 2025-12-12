@@ -2,8 +2,8 @@
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-07-14 12:43:20
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-25 20:18:12
-FilePath: /rndcode/projects/robot_data_collection/dataset_recorders.py
+LastEditTime: 2025-11-18 12:13:00
+FilePath: /rndcode/projects/robot_data_collection/common/dataset_recorders.py
 Description:
 - Refactored dataset recorder using the new config system. - v.07/14/2025
 """
@@ -19,9 +19,10 @@ from robot_common.utils.utils_fn import log_say
 from robot_common.robot_setups import RobotSetupConfig
 from robot_common.data_types import DatasetEpisodeQuality
 from robot_data_collection.dataset.lerobot_dataset_manager import LeRobotDatasetManager
-from robot_common.data_transform_utils import convert_feature_meta_to_lerobot_features
+from robot_common.data_transform.utils import convert_feature_meta_to_lerobot_features
 from enum import Enum
-
+import lakefs
+from robot_common.utils.lakefs_utils import is_lakefs_path
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {
@@ -109,6 +110,7 @@ class LeRobotDatasetRecorder:
         fps: int = 30,
         repo_id: str = "dataset/unamed_dataset",
         live_upload: bool = True,
+        bucket_name: str = "us-dataset",
     ):
         """Manages the recording logics of a LeRobot dataset during data collection.
 
@@ -205,18 +207,26 @@ class LeRobotDatasetRecorder:
         assert skill_library_path is not None
         self.skill_library_path = skill_library_path
 
-        if root is not None and os.path.exists(root):
+        if root is not None and (os.path.exists(root) or is_lakefs_path(root)):
             # Resuming from a previous dataset.
-            self.root = Path(root)
+            print(f"[{self.robot_type}_recorder] Resuming from: {root}")
+            # Don't convert LakeFS paths to Path objects as it corrupts the URL format
+            if is_lakefs_path(root):
+                self.root = root  # Keep as string for LakeFS paths
+            else:
+                self.root = Path(root)  # Convert to Path for local paths
+            # For LakeFS paths, we need local_files_only=False to enable resume
+            local_files_only = not is_lakefs_path(root)
             self.dataset = LeRobotDatasetManager(
                 repo_id,
                 self.root,
-                local_files_only=True,
+                local_files_only=local_files_only,
                 tolerance_s=1e-3,
                 debug_sampling=True,
                 video_encode_method=self.video_encode_method,
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
+                task_id=self.task_id,
                 live_upload=live_upload,
             )
             self.dataset.start_image_writer(num_threads=self.image_writer_threads)
@@ -239,14 +249,16 @@ class LeRobotDatasetRecorder:
                 root=self.root,
                 use_videos=use_videos,
                 robot_type=robot_type,
-                features=dataset_features,  # TODO: Test this.
+                features=dataset_features,
                 use_depth=self.use_depth,
                 image_writer_threads=self.image_writer_threads,
                 video_encode_method=self.video_encode_method,
                 skill_sequence=self.skill_ids,
                 skill_library_path=self.skill_library_path,
                 dora_graph_path=self.dora_graph_path,  # Udpate: Graph logging.
+                task_id=self.task_id,
                 live_upload=live_upload,
+                bucket_name=bucket_name,
             )
             # - if episode_count = episode_saved + 1 , a new episode is started and yet to be saved.
             # - if episode_count = episode_saved, the dataset is ready to be saved.
@@ -285,6 +297,7 @@ class LeRobotDatasetRecorder:
         """Add a frame to the current episode."""
         if not self.episode_start:
             return
+        # print("[dataset_recorder] Adding frame: ", obs_dict.keys())
         for key in obs_dict.keys():
             # Recover to original shape.
             obs_dict[key] = obs_dict[key].reshape(self.raw_features[key].shape)
@@ -431,7 +444,7 @@ class LeRobotDatasetRecorder:
             "breakpoints": [],
         }
 
-    def save_episode(self, quality: str):
+    def save_episode(self, quality: str, add_meta: Dict[str, any] = None):
         assert quality in DatasetEpisodeQuality._value2member_map_, (
             f"Invalid quality: {quality}. Valid qualities: {DatasetEpisodeQuality._value2member_map_.keys()}"
         )
@@ -465,6 +478,9 @@ class LeRobotDatasetRecorder:
                         "skill": self.episode_skill_labels,
                     },
                 }
+                if add_meta is not None:
+                    additional_metadata.update(add_meta)
+                self.additional_metadata = additional_metadata
 
                 # Save the episode.
                 save_status = self.dataset.save_episode(

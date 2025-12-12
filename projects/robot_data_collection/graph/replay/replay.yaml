@@ -38,6 +38,7 @@ nodes:
       envs:
         XARM_IP: 192.168.10.241 # TODO: specify the ip address.
         TELEOP_MODE: 0
+
   - id: control_right
     custom:
       source: ../../robot/xarm/nodes/xarm_dual_control_node.py

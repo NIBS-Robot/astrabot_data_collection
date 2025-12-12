@@ -11,6 +11,7 @@ Description:
 import os
 import dora
 import pyarrow as pa
+from datetime import datetime
 from robot_data_collection.common.dataset_recorders import LeRobotDatasetRecorder
 from robot_common.dataset.dataset_utils.image_writer import safe_stop_image_writer
 
@@ -25,7 +26,8 @@ def main():
     repo_id = os.getenv("REPO_ID")
     task_id = os.getenv("TASK_ID", "unamed_task")
     if repo_id is None:
-        repo_id = f"dataset/{task_id.replace(':', '_')}"
+        current_date = datetime.now().strftime("%Y%m%d")
+        repo_id = f"dataset/{task_id.replace(':', '_')}_{current_date}"
 
     recorder = LeRobotDatasetRecorder(
         robot_type=robot_type,
@@ -45,6 +47,7 @@ def main():
         fps=int(os.getenv("FPS", 30)),
         repo_id=repo_id,
         live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
+        bucket_name=os.getenv("BUCKET_NAME", "us-dataset"),
     )
 
     # Initialize Dora node

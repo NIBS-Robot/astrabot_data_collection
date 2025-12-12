@@ -29,7 +29,12 @@ class TeleopFrame:
         previous_status: Dict[str, Union[bool, float, str, np.ndarray]],
     ) -> "TeleopFrame":
         # "VRDATA|{dataLength}|{serialize_data}|{sequenceNum++}|{timestamp}|{checksum}|END"
-        header, length, data, sequence, timestamp, checksum, end = data_str.split("|")
+        message_parts = data_str.split("|")
+        # if not cls.check_packet(message_parts):
+        #     return cls.default_data()
+
+        _, _, data, sequence, timestamp, _, _ = message_parts
+
         data_parts = data.split(";")
 
         try:
@@ -92,9 +97,10 @@ class TeleopFrame:
                 data=data_dict,
             )
         except Exception as e:
-            print(f"Error processing VR data: {e}， using default data")
-            print(f"data with error:{data_str}")
-            return cls.default_data(gripper_mode)
+            print(f"Error processing VR data: {e}, skipping this frame")
+            # print(f"data with error:{data_str}")
+            # return cls.default_data(gripper_mode)
+            return None
 
     @classmethod
     def update_gripper(
@@ -168,63 +174,63 @@ class TeleopFrame:
                 raise ValueError(f"Invalid gripper mode: {gripper_mode}")
         return data_dict
 
-    @classmethod
-    def default_data(cls, gripper_mode: int = 0):
-        return TeleopFrame(
-            timestamp=0,
-            sequence=0,
-            gripper_mode=gripper_mode,
-            data={
-                # Actions: pose + quat + gripper (7 + 1 = 8个元素)
-                "Action_R": [
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    0.0,
-                ],  # 7个pose+quat + 1个gripper
-                "Action_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                "Action_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                # Buttons: Boolean
-                "Button_A": False,
-                "Button_B": False,
-                "Button_X": False,
-                "Button_Y": False,
-                "Button_RJS": False,
-                "Button_LJS": False,
-                # Touch Buttons: Boolean
-                "Button_Touch_A": False,
-                "Button_Touch_B": False,
-                "Button_Touch_X": False,
-                "Button_Touch_Y": False,
-                "Button_Touch_RJS": False,
-                "Button_Touch_LJS": False,
-                "Button_Touch_IndexTrigger_R": False,
-                "Button_Touch_IndexTrigger_L": False,
-                # Axes: Float
-                "Axis_IndexTrigger_R": 0.0,
-                "Axis_IndexTrigger_L": 0.0,
-                "Axis_HandTrigger_R": 0.0,
-                "Axis_HandTrigger_L": 0.0,
-                "Axis_RJS": [0.0, 0.0],
-                "Axis_LJS": [0.0, 0.0],
-                # Safety and active states
-                "isSafe_R": False,
-                "isSafe_L": False,
-                "isActive_Head": False,
-                # Pose_to_CalibrationBase: 7个元素 (从正常数据看是7个)
-                "Pose_to_CalibrationBase_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-                "Pose_to_CalibrationBase_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-                "Pose_to_CalibrationBase_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-                # Function states
-                "Function_JS_DPad_left": 0,
-                "Function_JS_DPad_right": 0,
-                "Signal_Mode": 0,
-            },
-        )
+    # @classmethod
+    # def default_data(cls, gripper_mode: int = 0):
+    #     return TeleopFrame(
+    #         timestamp=0,
+    #         sequence=0,
+    #         gripper_mode=gripper_mode,
+    #         data={
+    #             # Actions: pose + quat + gripper (7 + 1 = 8个元素)
+    #             "Action_R": [
+    #                 0.0,
+    #                 0.0,
+    #                 0.0,
+    #                 0.0,
+    #                 0.0,
+    #                 0.0,
+    #                 1.0,
+    #                 0.0,
+    #             ],  # 7个pose+quat + 1个gripper
+    #             "Action_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    #             "Action_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+    #             # Buttons: Boolean
+    #             "Button_A": False,
+    #             "Button_B": False,
+    #             "Button_X": False,
+    #             "Button_Y": False,
+    #             "Button_RJS": False,
+    #             "Button_LJS": False,
+    #             # Touch Buttons: Boolean
+    #             "Button_Touch_A": False,
+    #             "Button_Touch_B": False,
+    #             "Button_Touch_X": False,
+    #             "Button_Touch_Y": False,
+    #             "Button_Touch_RJS": False,
+    #             "Button_Touch_LJS": False,
+    #             "Button_Touch_IndexTrigger_R": False,
+    #             "Button_Touch_IndexTrigger_L": False,
+    #             # Axes: Float
+    #             "Axis_IndexTrigger_R": 0.0,
+    #             "Axis_IndexTrigger_L": 0.0,
+    #             "Axis_HandTrigger_R": 0.0,
+    #             "Axis_HandTrigger_L": 0.0,
+    #             "Axis_RJS": [0.0, 0.0],
+    #             "Axis_LJS": [0.0, 0.0],
+    #             # Safety and active states
+    #             "isSafe_R": False,
+    #             "isSafe_L": False,
+    #             "isActive_Head": False,
+    #             # Pose_to_CalibrationBase: 7个元素 (从正常数据看是7个)
+    #             "Pose_to_CalibrationBase_R": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    #             "Pose_to_CalibrationBase_L": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    #             "Pose_to_CalibrationBase_Head": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+    #             # Function states
+    #             "Function_JS_DPad_left": 0,
+    #             "Function_JS_DPad_right": 0,
+    #             "Signal_Mode": 0,
+    #         },
+    #     )
 
 
 class LivekitTeleopHandler:

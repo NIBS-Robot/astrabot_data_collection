@@ -2,14 +2,18 @@
 Author: junhao.tu junhao.tu@astrabot.com
 Date: 2025-08-14 10:00:00
 LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-08-14 10:00:00
-FilePath: /rndcode/projects/robot_data_collection/umi/quest_umi.py
+LastEditTime: 2025-11-03 00:36:07
+FilePath: /rndcode/projects/robot_data_collection/umi/hardware/quest_umi.py
 Description:
 """
 
 import draccus
 from dataclasses import dataclass, field
-from robot_data_collection.umi.hardware.gripper import BaseGripper, UmiGripper
+from robot_data_collection.umi.hardware.gripper import (
+    BaseGripper,
+    UmiGripper,
+    # XarmGripper,
+)
 from robot_data_collection.umi.hardware.camera import (
     BaseCamera,
     LeftCamera,
