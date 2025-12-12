@@ -8,19 +8,21 @@ Description:
 ChangeLog:
 """
 
-from typing import Dict
 import numpy as np
 from enum import Enum
+from typing import Dict
 from loguru import logger
 from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
-    DATASET_DTYPE_MAPPING,
-    FEATURE_DTYPE_MAPPING,
 )
 from robot_common.data_types import (
-    FeatureType,
     ActionType,
+    FeatureType,
+)
+from robot_common.dataset.dataset_utils.typing import (
+    DATASET_DTYPE_MAPPING,
+    FEATURE_DTYPE_MAPPING,
 )
 from robot_common.data_structs import PolicyFeatureMeta
 # from opentelemetry import metrics
@@ -99,6 +101,8 @@ class SingleDataRingBuffer:
             np.ndarray: [n_steps, *shape]
         """
         # Determines the indices to sample from depending on the frequency of the sensor.
+        if self.valid_count == 0:
+            return None
 
         sample_indeces = (self.head - 1 + self.delta_indices) % self.max_length
         # Note: this copy is necessary cuz we are using zero-copy.
@@ -212,10 +216,22 @@ class MultiDataRingBuffer:
         Check if all buffers are full.
         """
         if self._is_buffer_full is False:
+            for key, obs_buffer in self.obs_buffers.items():
+                if not obs_buffer.is_buffer_full:
+                    print(f"[data_ring_buffer] {key} is not full.")
+                    return False
             self._is_buffer_full = all(
                 [obs_buffer.is_buffer_full for obs_buffer in self.obs_buffers.values()]
             )
         return self._is_buffer_full
+    
+    
+    @property
+    def is_observation_full(self):
+        """
+        Check if all observation buffers are full.
+        """
+        return all([obs_buffer.is_buffer_full for key, obs_buffer in self.obs_buffers.items() if key.startswith(OBS_PREFIX)])
 
     def buffer_warmup(self):
         """
@@ -237,7 +253,7 @@ class MultiDataRingBuffer:
         """
         Get the observation from the buffer.
         """
-        return {key: self.obs_buffers[key].get() for key in self.observation_keys}
+        return {key: self.obs_buffers[key].get() for key in self.observation_keys if self.obs_buffers[key].valid_count > 0}
 
     def get_action(self):
         """

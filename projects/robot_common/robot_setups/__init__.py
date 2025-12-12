@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-19 18:06:30
-LastEditors: junhao.tu junhao.tu@astrabot.com
-LastEditTime: 2025-07-30 12:15:59
-FilePath: /rndcode/projects/common/robot_setups/__init__.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-11 04:11:30
+FilePath: /rndcode/projects/robot_common/robot_setups/__init__.py
 Description:
 
 """
@@ -29,20 +29,23 @@ from robot_common.robot_setups.robot_configs import (
 from robot_common.robot_setups.robot_setup_configs import (
     RobotSetupConfig,
 )
-
-
 from robot_common.robot_setups.xarm.xarm_setup_configs import (
-    XarmWsgSetupConfig,
+    # XarmWsgSetupConfig,
     XarmDualSetupConfig,
     # XarmWsgJointSetupConfig,
     XarmMobileDualSetupConfig,
     XarmMobileDualMaskSetupConfig,
 )
-
-
 from robot_common.robot_setups.xarm_umi.xarm_umi_setup_configs import (
     XarmUmiSetupConfig,
-    XarmUmiGripperObsSetupConfig,
+    # XarmUmiDeploySetupConfig,
+    XarmUmiVisualOnlySetupConfig,
+    XarmUmiVisualOnlyDeploySetupConfig,
+    XarmUmiVisualAbsStateSetupConfig,
+    XarmUmiVisualAbsStateDeploySetupConfig,
+    # XarmUmiGripperObsSetupConfig,
+    XarmUmiCalibrationSetupConfig,
+    AstrabotSetupConfig,
 )
 
 from robot_common.robot_setups.astrabot.astrabot_task_configs import (
@@ -60,30 +63,51 @@ from robot_common.robot_setups.astrabot.astrabot_data_configs import (
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_task_configs import (
     SimAstrabotTaskConfig,
 )
-
-
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_robot_configs import (
     SimAstrabotConfig,
 )
-
 from robot_common.robot_setups.sim_astrabot.sim_astrabot_data_configs import (
     SimAstrabotDataCfg,
 )
-__all__ = [
-    "SensorFeaturesConfig",
-    "RobotConfig",
-    "XarmWsgSetupConfig",
-    "XarmDualSetupConfig",
-    # "XarmWsgJointSetupConfig",
-    "XarmMobileDualSetupConfig",
-    "XarmMobileDualMaskSetupConfig",
-    "RobotSetupConfig",
-    "XarmUmiSetupConfig",
-    "XarmUmiGripperObsSetupConfig",
-    "AstrabotTaskConfig",
-    "AstrabotArmConfig",
-    "AstrabotDataCfg",
-    "SimAstrabotTaskConfig",
-    "SimAstrabotConfig",
-    "SimAstrabotDataCfg",
-]
+
+from robot_common.robot_setups.franka_droid.franka_droid_setup_configs import (
+    FrankaDroidSetupConfig,
+)
+from robot_common.robot_setups.franka_droid.franka_droid_robot_configs import (
+    FrankaDroidConfig,
+)
+from robot_common.robot_setups.franka_droid.franka_droid_data_configs import (
+    FrankaDroidDataCfg,
+)
+
+# Temp experimental configs.
+from robot_common.robot_setups.xarm.experimental import *
+
+# __all__ = [
+#     "SensorFeaturesConfig",
+#     "RobotConfig",
+#     "XarmWsgSetupConfig",
+#     "XarmDualSetupConfig",
+#     # "XarmWsgJointSetupConfig",
+#     "XarmMobileDualSetupConfig",
+#     "XarmMobileDualMaskSetupConfig",
+#     "RobotSetupConfig",
+#     "XarmUmiSetupConfig",
+#     "XarmUmiDeploySetupConfig",
+#     "XarmUmiVisualOnlySetupConfig",
+#     "XarmUmiVisualAbsStateSetupConfig",
+#     "XarmUmiVisualOnlyDeploySetupConfig",
+#     "XarmUmiVisualAbsStateDeploySetupConfig",
+#     "XarmUmiCalibrationSetupConfig",
+#     "AstrabotSetupConfig",
+#     "AstrabotTaskConfig",
+#     "AstrabotArmConfig",
+#     "AstrabotDataCfg",
+#     "SimAstrabotTaskConfig",
+#     "SimAstrabotConfig",
+#     "SimAstrabotDataCfg",
+#     "FrankaDroidSetupConfig",
+#     "FrankaDroidConfig",
+#     "FrankaDroidDataCfg",
+#     "XarmSingleStereoSetupConfig",
+# ]

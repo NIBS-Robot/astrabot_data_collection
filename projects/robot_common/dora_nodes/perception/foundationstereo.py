@@ -4,7 +4,7 @@ Date: 2025-03-14 12:15:21
 LastEditors: JihaiZhao jihai518@gmail.com
 LastEditTime: 2025-09-03 15:20:46
 FilePath: /code/policy_learning_pipline/robot_learning/dora_node/sensors/foundationstereo.py
-Description: Foundation Stereo processing class
+Description: Foundation Stereo Dora node using FoundationStereoAdapter
 """
 
 import os
@@ -17,9 +17,9 @@ from PIL import Image
 
 from dora import Node
 import pyarrow as pa
-import open3d as o3d
 import json
 import time
+import open3d as o3d
 
 # Add the cloud_intelligence module to path
 sys.path.append("/home/qtus/rndcode/projects/model_runtime/cloud_intelligence")
@@ -72,10 +72,7 @@ class FoundationStereoProcessor:
                 "FOUNDATIONSTEREO_CKPT_DIR",
                 "/home/qtus/rndcode/projects/model_runtime/cloud_intelligence/cloud_intelligence/models/FoundationStereo/pretrained_models/model_best_bp2.pth",
             ),
-            "intrinsic_file": os.getenv(
-                "INTRINSIC_FILE",
-                "/home/qtus/rndcode/projects/robot_common/dora_nodes/sensors/assets/webcam_intrinsic.json",
-            ),
+            "intrinsic_file": os.getenv("INTRINSIC_FILE"),
             "out_dir": os.getenv(
                 "FOUNDATIONSTEREO_OUT_DIR", "/tmp/foundationstereo_output/"
             ),
@@ -87,9 +84,10 @@ class FoundationStereoProcessor:
             "remove_invisible": int(os.getenv("REMOVE_INVISIBLE", "1")),
             "denoise_cloud": int(os.getenv("DENOISE_CLOUD", "1")),
             "denoise_nb_points": int(os.getenv("DENOISE_NB_POINTS", "30")),
-            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "0.03")),
+            "denoise_radius": float(os.getenv("DENOISE_RADIUS", "3")) / 1000.0,
         }
-        need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
+        self.need_rectification = int(os.getenv("NEED_RECTIFICATION", "0"))
+        logging.info(f"*** NEED_RECTIFICATION: {self.need_rectification} ***")
 
         # Override with config parameter if provided
         if config:
@@ -114,13 +112,17 @@ class FoundationStereoProcessor:
         self.intrinsic_matrix = None
         self.dist_coeffs = None
         self.transformation_matrix = None
-        self.baseline = None
+        # convert baseline to meters
+        self.baseline = float(os.getenv("BASELINE", "63")) / 1000.0
 
         logging.info(f"*** CHECKING INTRINSIC FILE: {self.args['intrinsic_file']} ***")
-        logging.info(
-            f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
-        )
-        if os.path.exists(self.args["intrinsic_file"]):
+        if self.args["intrinsic_file"] is not None:
+            logging.info(
+                f"*** FILE EXISTS: {os.path.exists(self.args['intrinsic_file'])} ***"
+            )
+        if self.args["intrinsic_file"] is not None and os.path.exists(
+            self.args["intrinsic_file"]
+        ):
             try:
                 logging.info("*** CALLING load_camera_config ***")
                 self.intrinsic_matrix, self.dist_coeffs, self.transformation_matrix = (
@@ -131,14 +133,11 @@ class FoundationStereoProcessor:
                     self.intrinsic_matrix = self.intrinsic_matrix.copy()
                     self.intrinsic_matrix[:2] *= self.args["scale"]
 
-                logging.info(
-                    f"Loaded intrinsics - focal length: {self.intrinsic_matrix[0, 0]:.1f}"
-                )
             except Exception as e:
                 logging.warning(f"Failed to load intrinsics: {e}")
                 logging.info("Using fallback intrinsic parameters")
 
-        if need_rectification:
+        if self.need_rectification:
             # Initialize stereo rectification maps if calibration data is available
             self.map1_left = None
             self.map2_left = None
@@ -149,8 +148,6 @@ class FoundationStereoProcessor:
 
     def _init_stereo_rectification(self):
         """Initialize stereo rectification maps using same intrinsic parameters for both cameras"""
-
-        # Use the same intrinsic parameters for both cameras
         if self.intrinsic_matrix is not None:
             image_size = (self.WIDTH, self.HEIGHT)
 
@@ -163,10 +160,6 @@ class FoundationStereoProcessor:
             logging.info(f"D_left: {D_left}")
             logging.info(f"K_right: {K_right}")
             logging.info(f"D_right: {D_right}")
-
-            # Set baseline for stereo setup (6cm default)
-            if self.baseline is None:
-                self.baseline = 0.063  # 6.3cm baseline assumption
 
             # Stereo setup parameters - assuming horizontal stereo rig
             # Identity rotation (cameras are aligned)
@@ -205,7 +198,11 @@ class FoundationStereoProcessor:
 
     def _rectify_stereo_pair(self, left_img, right_img):
         """Rectify and undistort stereo image pair"""
-        if self.map1_left is not None and self.map1_right is not None:
+        if (
+            hasattr(self, "map1_left")
+            and self.map1_left is not None
+            and self.map1_right is not None
+        ):
             left_rect = cv2.remap(
                 left_img, self.map1_left, self.map2_left, cv2.INTER_LINEAR
             )
@@ -218,126 +215,114 @@ class FoundationStereoProcessor:
             logging.warning("No rectification maps available, using original images")
             return left_img, right_img
 
-    def _create_disparity_visualization(self, disparity):
-        """Create disparity visualization"""
-        # Normalize disparity for visualization (similar to vis_disparity)
-        valid_mask = (disparity != np.inf) & (disparity > 0)
-        if not np.any(valid_mask):
-            return np.zeros_like(disparity)
-
-        disp_vis = disparity.copy()
-        disp_vis[~valid_mask] = 0
-
-        # Normalize to 0-255
-        if np.any(valid_mask):
-            disp_min = disp_vis[valid_mask].min()
-            disp_max = disp_vis[valid_mask].max()
-            if disp_max > disp_min:
-                disp_vis = (disp_vis - disp_min) / (disp_max - disp_min) * 255
-
-        disp_vis = disp_vis.astype(np.uint8)
-        # Convert to RGB
-        disp_vis = cv2.applyColorMap(disp_vis, cv2.COLORMAP_PLASMA)
-
-        return disp_vis
-
-    def _remove_invisible_points(self, disparity):
-        """Remove non-overlapping points (in-place modification)"""
-        h, w = disparity.shape
-        yy, xx = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
-        us_right = xx - disparity
-        invalid = us_right < 0
-        disparity[invalid] = np.inf
-
-    def _create_point_cloud_from_depth(self, depth, left_image):
-        """Create point cloud from depth map"""
-        if self.intrinsic_matrix is None:
-            return None
-
-        h, w = depth.shape
-        u, v = np.meshgrid(np.arange(w), np.arange(h))
-
-        # Get intrinsic parameters
-        fx, fy = self.intrinsic_matrix[0, 0], self.intrinsic_matrix[1, 1]
-        cx, cy = self.intrinsic_matrix[0, 2], self.intrinsic_matrix[1, 2]
-
-        # Create 3D coordinates
-        x = (u - cx) * depth / fx
-        y = (v - cy) * depth / fy
-        z = depth
-
-        # Filter valid points
-        valid_mask = (depth > 0) & (depth <= self.args.get("z_far", 2.0))
-
-        points_3d = np.stack([x, y, z], axis=-1)[valid_mask]
-
-        # Create point cloud
-        pcd = o3d.geometry.PointCloud()
-        pcd.points = o3d.utility.Vector3dVector(points_3d)
-
-        # Add colors if available
-        if left_image is not None:
-            colors = left_image[valid_mask] / 255.0
-            pcd.colors = o3d.utility.Vector3dVector(colors)
-
-        # Denoise if requested
-        if self.args.get("denoise_cloud", 0):
-            logging.info("Denoising point cloud...")
-            pcd, ind = pcd.remove_radius_outlier(
-                nb_points=self.args.get("denoise_nb_points", 30),
-                radius=self.args.get("denoise_radius", 0.03),
-            )
-            if self.args.get("out_dir"):
-                os.makedirs(self.args["out_dir"], exist_ok=True)
-                o3d.io.write_point_cloud(
-                    f"{self.args['out_dir']}/cloud_denoise.ply", pcd
-                )
-
-        return pcd
-
     def process_stereo_pair(self, left_img, right_img):
-        """Process a stereo pair and return disparity and point cloud"""
+        """Process a stereo pair using the FoundationStereoAdapter"""
         # Ensure images are numpy arrays
         if isinstance(left_img, Image.Image):
             left_img = np.array(left_img)
         if isinstance(right_img, Image.Image):
             right_img = np.array(right_img)
 
-        # Rectify and undistort the stereo pair
-        left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+        # Rectify and undistort the stereo pair if needed
+        if self.need_rectification:
+            logging.info("Rectifying stereo pair")
+            left_rect, right_rect = self._rectify_stereo_pair(left_img, right_img)
+        else:
+            left_rect, right_rect = left_img, right_img
 
-        # Convert rectified numpy arrays to PIL Images for the adapter
+        # Convert to PIL Images for the adapter
         left_pil = Image.fromarray(left_rect.astype(np.uint8))
         right_pil = Image.fromarray(right_rect.astype(np.uint8))
 
-        # Use adapter to predict disparity
-        disparity = self.adapter.predict_disparity(left_pil, right_pil)
+        # Prepare inputs for adapter
+        inputs = {
+            "left_image": left_pil,
+            "right_image": right_pil,
+            "intrinsic_matrix": self.intrinsic_matrix
+            if self.args.get("get_pc", 0)
+            else None,
+            "baseline": self.baseline if self.args.get("get_pc", 0) else None,
+            "output_dir": None,  # We handle output ourselves
+        }
 
-        # Remove invisible points if requested
-        if self.args.get("remove_invisible", 1):
-            self._remove_invisible_points(disparity)
+        # Use adapter to process stereo pair
+        results = self.adapter.infer(inputs)
 
-        # Create visualization
-        disp_vis = self._create_disparity_visualization(disparity)
-
-        # Use rectified left image for visualization
-        vis = np.concatenate([left_rect, right_rect, disp_vis], axis=1)
-
-        # Generate depth and point cloud if intrinsics available
-        depth = None
+        # Extract results
+        disparity = results["disparity"]
+        depth = results.get("depth", None)
         pcd = None
-        if (
-            self.args.get("get_pc", 0)
-            and self.intrinsic_matrix is not None
-            and self.baseline is not None
-        ):
-            # Convert disparity to depth
-            depth = self.adapter.disparity_to_depth(
-                disparity, self.intrinsic_matrix, self.baseline
-            )
 
-            # Create point cloud using rectified left image
-            pcd = self._create_point_cloud_from_depth(depth, left_rect)
+        # Convert point cloud array to Open3D format if available
+        if "pointcloud" in results and results["pointcloud"] is not None:
+            import open3d as o3d
+
+            points = results["pointcloud"]
+            logging.info(
+                f"Points shape: {points.shape if hasattr(points, 'shape') else 'No shape'}"
+            )
+            logging.info(f"Points type: {type(points)}")
+            logging.info(f"Points sample: {points[:5] if len(points) > 0 else 'Empty'}")
+
+            # Validate points format before creating point cloud
+            if (
+                hasattr(points, "shape")
+                and len(points.shape) == 2
+                and points.shape[1] == 3
+                and len(points) > 0
+            ):
+                try:
+                    pcd = o3d.geometry.PointCloud()
+                    pcd.points = o3d.utility.Vector3dVector(points)
+
+                    # Add colors from left image
+                    h, w = left_rect.shape[:2]
+                    # Sample colors from rectified left image
+                    # This is simplified - the adapter might have better color mapping
+                    colors = left_rect.reshape(-1, 3)[: len(points)] / 255.0
+                    pcd.colors = o3d.utility.Vector3dVector(colors)
+                    logging.info(
+                        f"Successfully created point cloud with {len(points)} points"
+                    )
+                except Exception as e:
+                    logging.error(f"Failed to create point cloud: {e}")
+                    pcd = None
+            else:
+                logging.warning(
+                    f"Invalid point cloud format - shape: {points.shape if hasattr(points, 'shape') else 'No shape'}, length: {len(points) if hasattr(points, '__len__') else 'No length'}"
+                )
+                pcd = None
+
+        # Create visualization (left, right, disparity)
+        disp_vis = results.get("disparity_vis", None)
+        if disp_vis is None:
+            # Create our own disparity visualization
+            valid_mask = (disparity > 0) & (disparity != np.inf)
+            disp_vis = np.zeros_like(disparity, dtype=np.uint8)
+            if np.any(valid_mask):
+                disp_norm = disparity.copy()
+                disp_norm[~valid_mask] = 0
+                disp_min = disp_norm[valid_mask].min()
+                disp_max = disp_norm[valid_mask].max()
+                if disp_max > disp_min:
+                    disp_norm = (disp_norm - disp_min) / (disp_max - disp_min) * 255
+                disp_vis = disp_norm.astype(np.uint8)
+                disp_vis = cv2.applyColorMap(disp_vis, cv2.COLORMAP_PLASMA)
+            else:
+                disp_vis = np.zeros(
+                    (disparity.shape[0], disparity.shape[1], 3), dtype=np.uint8
+                )
+
+        # Convert rectified images to BGR for visualization
+        left_rect_bgr = cv2.cvtColor(left_rect, cv2.COLOR_RGB2BGR)
+        right_rect_bgr = cv2.cvtColor(right_rect, cv2.COLOR_RGB2BGR)
+
+        # Ensure disp_vis is 3-channel
+        if len(disp_vis.shape) == 2:
+            disp_vis = cv2.cvtColor(disp_vis, cv2.COLOR_GRAY2BGR)
+
+        # Create combined visualization
+        vis = np.concatenate([left_rect_bgr, right_rect_bgr, disp_vis], axis=1)
 
         return disparity, depth, vis, pcd
 
@@ -370,6 +355,18 @@ def main():
                 img_array = event["value"].to_numpy(zero_copy_only=False)
                 right = img_array.reshape(event["metadata"]["shape"])
 
+            elif event["id"] == "intrinsics":
+                intrinsics = event["value"].to_numpy(zero_copy_only=False)
+                intrinsics_json = json.loads(intrinsics[0])
+                fx = intrinsics_json["fx"]
+                fy = intrinsics_json["fy"]
+                ppx = intrinsics_json["ppx"]
+                ppy = intrinsics_json["ppy"]
+                processor.intrinsic_matrix = np.array(
+                    [[fx, 0, ppx], [0, fy, ppy], [0, 0, 1]], dtype=np.float32
+                )
+                logging.info(f"intrinsics matrix: {processor.intrinsic_matrix}")
+
             elif event["id"] == "stop":
                 logging.info("Received stop signal")
                 break
@@ -384,8 +381,8 @@ def main():
                     time_start = time.time()
                     logging.info("*** STARTING STEREO PROCESSING ***")
                     try:
-                        processor.height = left.shape[0]
-                        processor.width = left.shape[1]
+                        processor.HEIGHT = left.shape[0]
+                        processor.WIDTH = left.shape[1]
                         # Process stereo pair
                         time_start_stereo = time.time()
                         disp, depth, vis, pcd = processor.process_stereo_pair(
@@ -422,7 +419,8 @@ def main():
                                 f"*** SAVING VISUALIZATION - VISUALIZE={VISUALIZE} ***"
                             )
                             preview = np.hstack([left, right])
-                            success1 = cv2.imwrite("stereo_input.jpg", preview)
+                            preview_bgr = cv2.cvtColor(preview, cv2.COLOR_RGB2BGR)
+                            success1 = cv2.imwrite("stereo_input.jpg", preview_bgr)
                             success2 = cv2.imwrite("disparity.jpg", vis)
                             logging.info(
                                 f"Saved stereo input: {success1} to stereo_input.jpg"
@@ -430,10 +428,15 @@ def main():
                             logging.info(
                                 f"Saved disparity: {success2} to disparity.jpg"
                             )
-                            success3 = o3d.io.write_point_cloud("pointcloud.ply", pcd)
-                            logging.info(
-                                f"Saved pointcloud: {success3} to pointcloud.ply"
-                            )
+                            if pcd is not None:
+                                success3 = o3d.io.write_point_cloud(
+                                    "pointcloud.ply", pcd
+                                )
+                                logging.info(
+                                    f"Saved pointcloud: {success3} to pointcloud.ply"
+                                )
+                            else:
+                                logging.info("No point cloud to save (pcd is None)")
 
                         logging.info(
                             f"*** PROCESSED SUCCESSFULLY - disparity range: {disp.min():.2f} to {disp.max():.2f} ***"

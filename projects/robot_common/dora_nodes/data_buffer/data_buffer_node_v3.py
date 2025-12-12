@@ -1,8 +1,8 @@
 '''
 Author: Si-Yuan Huang siyuan.huang@astrabot.com
 Date: 2025-01-18 00:20:08
-LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
-LastEditTime: 2025-08-08 15:00:38
+LastEditors: zhexin.shen jefferyshen1015@gmail.com
+LastEditTime: 2025-12-04 14:56:05
 FilePath: /rndcode/projects/robot_common/dora_nodes/data_buffer/data_buffer_node_v3.py
 Description:
 1. Multi-observation ring buffer using new DoraNode convention.
@@ -11,6 +11,7 @@ Description:
 '''
 
 import time
+import json
 import numpy as np
 import pyarrow as pa
 from copy import deepcopy
@@ -50,7 +51,10 @@ class DataBufferNodeV3(DoraNode):
         robot_type = self.get_env("ROBOT_TYPE", cast=str, required=True)
         sample_fps = self.get_env("SAMPLE_FPS", cast=float, default=0.0)  # Must be specified now.
         data_retrival_latency = self.get_env("DATA_RETRIVAL_LATENCY", cast=float, default=0.01)
-
+        
+        ignore_keys = self.get_env("IGNORE_KEYS", cast=str, default="[]")
+        ignore_keys = json.loads(ignore_keys)
+        # print(f"[data_buffer_node] Ignore keys: {ignore_keys}")
         # ======================Task setup init============================
         # Acquire the task setup config.
         try:
@@ -72,6 +76,8 @@ class DataBufferNodeV3(DoraNode):
                 self.buffer_features = task_setup_config.obs_features
             case _:
                 raise ValueError(f"Invalid data buffer mode: {self.data_buffer_mode}")
+        
+        self.buffer_features = {key: value for key, value in self.buffer_features.items() if key not in ignore_keys}
 
         print("--------------------------------")
         print("[data_buffer_node] buffer features: ")
@@ -89,6 +95,7 @@ class DataBufferNodeV3(DoraNode):
             flatten_data=True,  # Data in the buffer is flattened.
         )
         # Register multiple features to share the same callback.
+        print(f"[DataBufferNode] Registering input callbacks for keys: {self.buffer_features.keys()}")
         for key in self.buffer_features.keys():
             self.register_input_callback(key, self.on_feature_input)
 
@@ -96,17 +103,26 @@ class DataBufferNodeV3(DoraNode):
         # Receive observation / action data.
         dora_id: str = event["id"]
         value = event["value"].to_numpy()
+        # print(f"[DataBufferNode] Received value: {value.shape} for key: {dora_id}")
         self.data_buffer.put(key=dora_id, value=value)
 
     @register_callback("tick")
     def on_tick(self, _event: Dict[str, Any]) -> None:
         # Only publish on tick when recording is active and buffer is full
-        if not self.data_buffer.is_buffer_full or not self.record_episode_start:
+        if not self.record_episode_start:
+            # print("[obs_buffer_node] !!!!!!Waiting for recorder to start (press SPACE to start recording)...")
+            return
+        if not self.data_buffer.is_buffer_full:
+            unfilled = self.data_buffer.get_unfilled_buffers()
+            print(f"[obs_buffer_node] Waiting for {len(unfilled)} buffers to be filled:")
+            for key in unfilled:
+                print(f"  - Missing: {key}")
             return
         frame = self.data_buffer.get_last()  # Flattened data
         this_frame_time_us = int(time.time() * 1e6)
+        # print(f"[DataBufferNode] Sending obs_dict: {frame}")
         self.send_output(
-            "obs_dict",
+            "obs_dict_recorder",
             pa.array([frame]),
             metadata={"timestamp_us": this_frame_time_us},
         )
@@ -116,18 +132,30 @@ class DataBufferNodeV3(DoraNode):
         #     "obs_dict_remote",
         #     pa.array([frame_no_image]),
         #     metadata={"timestamp_us": this_frame_time_us},
+        
         # )
+        
+    @register_callback("planning_tick")
+    def on_planning_tick(self, _event: Dict[str, Any]) -> None:
+        frame = self.data_buffer.get_last()
+        this_frame_time_us = int(time.time() * 1e6)
+        self.send_output(
+            "obs_dict_planning",
+            pa.array([frame]),
+            metadata={"timestamp_us": this_frame_time_us},
+        )
 
     @register_callback("replan_trigger")
     def on_replan_trigger(self, _event: Dict[str, Any]) -> None:
         # Takes about 0.003s
-        if not self.data_buffer.is_buffer_full:
+        if not self.data_buffer.is_observation_full:
             print("[obs_buffer_node] !!!!!!Waiting for observation buffer to be full...")
             return
-        frame = self.data_buffer.get()
+        frame = self.data_buffer.get_observation()
         this_frame_time_us = int(time.time() * 1e6)
+        print(f"[DataBufferNode] Sending obs_dict_policy: {frame}")
         self.send_output(
-            "obs_dict",
+            "obs_dict_policy",
             pa.array([frame]),
             metadata={"timestamp_us": this_frame_time_us},
         )

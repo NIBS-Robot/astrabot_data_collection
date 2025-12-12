@@ -15,6 +15,8 @@ import numpy as np
 import pupil_apriltags as apriltag
 import json
 
+from robot_common.utils.transform_util import Transform
+
 # Some default camera matrix and distortion coefficients for testing
 MATRIX = np.array(
     [
@@ -76,8 +78,18 @@ class HandEyeCalibrator:
         else:
             raise ValueError(f"Unknown target type: {self.target_type}")
 
-    def _detect_apriltag(self, image, tag_size):
-        """Detect AprilTag and estimate its pose."""
+    def _detect_apriltag(self, image, tag_size, return_tag_info=False):
+        """Detect AprilTag and estimate its pose.
+        
+        Args:
+            image: Input image
+            tag_size: Size of the AprilTag in meters
+            return_tag_info: If True, return (pose_m, tag) tuple with detection info
+        
+        Returns:
+            pose_m: 4x4 transformation matrix, or None if no tag detected
+            If return_tag_info=True, returns (pose_m, tag) tuple
+        """
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
         # Get camera parameters in the format expected by the detector
@@ -91,7 +103,7 @@ class HandEyeCalibrator:
         )
 
         if not results:
-            return None
+            return (None, None) if return_tag_info else None
 
         # Get the first detected tag
         tag = results[0]
@@ -101,7 +113,73 @@ class HandEyeCalibrator:
         pose_m[:3, :3] = tag.pose_R
         pose_m[:3, 3] = tag.pose_t.flatten()
 
+        if return_tag_info:
+            return pose_m, tag
         return pose_m
+
+    def visualize_detection(self, image, target_size=0.058, chessboard_size=(9, 6), square_size=0.025):
+        """Visualize detected calibration target with red frame.
+        
+        Args:
+            image: Input image to visualize on
+            target_size: Size of the AprilTag in meters
+            chessboard_size: Tuple of (cols, rows) for chessboard pattern
+            square_size: Size of each chessboard square in meters
+            
+        Returns:
+            vis_image: Image with red frame drawn around detected target
+        """
+        vis_image = image.copy()
+        
+        if self.target_type == TARGET_APRILTAG:
+            # Detect AprilTag with full info
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            fx, fy = self.camera_matrix[0, 0], self.camera_matrix[1, 1]
+            cx, cy = self.camera_matrix[0, 2], self.camera_matrix[1, 2]
+            camera_params = [fx, fy, cx, cy]
+            
+            results = self.detector.detect(
+                gray, estimate_tag_pose=True, camera_params=camera_params, tag_size=target_size
+            )
+            
+            if results:
+                tag = results[0]
+                # Draw red frame around tag using corners
+                corners = tag.corners.astype(int)
+                for i in range(4):
+                    pt1 = tuple(corners[i])
+                    pt2 = tuple(corners[(i + 1) % 4])
+                    cv2.line(vis_image, pt1, pt2, (0, 0, 255), 3)  # Red color, thickness 3
+                
+                # Draw tag ID at center
+                center = tag.center.astype(int)
+                cv2.putText(
+                    vis_image,
+                    f"ID: {tag.tag_id}",
+                    tuple(center),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,
+                    (0, 0, 255),
+                    2
+                )
+                
+        elif self.target_type == TARGET_CHESSBOARD:
+            # Detect chessboard
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            ret, corners = cv2.findChessboardCorners(gray, chessboard_size, None)
+            
+            if ret:
+                # Draw chessboard corners
+                cv2.drawChessboardCorners(vis_image, chessboard_size, corners, ret)
+                
+                # Draw red frame around chessboard
+                corner_pts = corners.reshape(-1, 2).astype(int)
+                # Get bounding box of all corners
+                x_min, y_min = corner_pts.min(axis=0)
+                x_max, y_max = corner_pts.max(axis=0)
+                cv2.rectangle(vis_image, (x_min-10, y_min-10), (x_max+10, y_max+10), (0, 0, 255), 3)
+        
+        return vis_image
 
     def _detect_chessboard(self, image, chessboard_size, square_size):
         """Detect chessboard and estimate its pose."""
@@ -171,6 +249,8 @@ class HandEyeCalibrator:
         target_pose = self.detect_target(
             image, target_size, chessboard_size, square_size
         )
+        print(f"robot_pose: {robot_pose}")
+        print(f"target_pose: {target_pose}")
         if target_pose is None:
             return False
 
@@ -197,26 +277,33 @@ class HandEyeCalibrator:
         if calibration_type == EYE_IN_HAND or calibration_type == "EYE_IN_HAND":
             print("Eye-in-hand calibration")
             # Convert poses to rotation and translation components
-            R_robot = []
-            t_robot = []
-            R_tag = []
-            t_tag = []
+            # IMPORTANT: Pass poses directly WITHOUT inversion
+            # OpenCV expects T_base_to_ee and T_cam_to_tag
+            R_gripper2base = []
+            t_gripper2base = []
+            R_target2cam = []
+            t_target2cam = []
 
             for robot_pose, target_pose in zip(self.robot_poses, self.target_poses):
-                R_robot.append(robot_pose[:3, :3])
-                t_robot.append(robot_pose[:3, 3])
-                R_tag.append(target_pose[:3, :3])
-                t_tag.append(target_pose[:3, 3])
+                # Use poses directly (T_base_to_ee and T_cam_to_tag)
+                R_gripper2base.append(robot_pose[:3, :3])
+                t_gripper2base.append(robot_pose[:3, 3])
+                R_target2cam.append(target_pose[:3, :3])
+                t_target2cam.append(target_pose[:3, 3])
 
             # Use cv2's calibration function with method suitable for eye-in-hand
             R_result, t_result = cv2.calibrateHandEye(
-                R_robot, t_robot, R_tag, t_tag, cv2.CALIB_HAND_EYE_TSAI
+                R_gripper2base, t_gripper2base, R_target2cam, t_target2cam, cv2.CALIB_HAND_EYE_TSAI
             )
 
-            # Create final transformation matrix
-            X = np.eye(4)
-            X[:3, :3] = R_result
-            X[:3, 3] = t_result.flatten()
+            # CRITICAL: OpenCV returns T_ee_to_cam, but we need T_cam_to_ee
+            # So we must INVERT the result
+            T_ee_to_cam = np.eye(4)
+            T_ee_to_cam[:3, :3] = R_result
+            T_ee_to_cam[:3, 3] = t_result.flatten()
+
+            # Invert to get T_cam_to_ee (what we actually want)
+            X = np.linalg.inv(T_ee_to_cam)
 
             return X
 
@@ -253,13 +340,122 @@ class HandEyeCalibrator:
 
             return X
 
-    def save_calibration(self, filename, transformation, calibration_type=EYE_TO_HAND):
+    def compute_calibration_quality(self, X, calibration_type):
+        """Compute the quality of the hand-eye calibration.
+
+        For hand-eye calibration, we verify the AX=XB relationship:
+        - Eye-in-hand: T_ee_i @ X @ T_target_i^{-1} should be consistent across all poses
+        - Eye-to-hand: X @ T_target_i = T_ee_i @ X @ T_target_j @ T_target_i^{-1} for relative motions
+
+        Args:
+            X: 4x4 calibration transformation matrix
+            calibration_type: Either EYE_IN_HAND or EYE_TO_HAND
+
+        Returns:
+            dict: Quality metrics including rotation error (degrees), translation error (mm),
+                  and overall quality assessment
+        """
+        if len(self.robot_poses) < 2:
+            return {"error": "Need at least 2 pose pairs to compute quality"}
+
+        rotation_errors = []
+        translation_errors = []
+
+        n_poses = len(self.robot_poses)
+
+        if calibration_type == EYE_IN_HAND or calibration_type == "EYE_IN_HAND":
+            # For eye-in-hand: X transforms from camera to end-effector (T_cam_to_ee)
+            # Check consistency: T_base_to_target should be same for all poses (target fixed in base)
+            # T_base_to_target = T_base_to_ee @ T_ee_to_cam @ T_cam_to_target
+            # T_ee_to_cam = inv(X) since X = T_cam_to_ee
+            
+            X_inv = np.linalg.inv(X)  # T_ee_to_cam
+            
+            # Compute target position in base frame for each pose
+            target_in_base = []
+            for robot_pose, target_pose in zip(self.robot_poses, self.target_poses):
+                # T_base_to_target = T_base_to_ee @ T_ee_to_cam @ T_cam_to_target
+                T_base_to_target = robot_pose @ X_inv @ target_pose
+                target_in_base.append(T_base_to_target)
+
+            # Compare each pair's computed target position
+            for i in range(n_poses):
+                for j in range(i + 1, n_poses):
+                    T_i = target_in_base[i]
+                    T_j = target_in_base[j]
+
+                    # Rotation error: angle between rotations
+                    R_diff = T_i[:3, :3].T @ T_j[:3, :3]
+                    angle = np.arccos(np.clip((np.trace(R_diff) - 1) / 2, -1, 1))
+                    rotation_errors.append(np.degrees(angle))
+
+                    # Translation error: distance between positions
+                    t_diff = np.linalg.norm(T_i[:3, 3] - T_j[:3, 3])
+                    translation_errors.append(t_diff * 1000)  # Convert to mm
+
+        else:  # EYE_TO_HAND
+            # For eye-to-hand: X transforms from camera to base
+            # The target is attached to the end-effector
+            # Check: T_cam_to_target @ T_target_to_ee should give consistent T_cam_to_ee
+            # And X^{-1} @ T_ee @ X should match T_cam_to_target
+            
+            X_inv = np.linalg.inv(X)
+            
+            for i in range(n_poses):
+                for j in range(i + 1, n_poses):
+                    # Relative robot motion
+                    T_rel_robot = np.linalg.inv(self.robot_poses[i]) @ self.robot_poses[j]
+                    # Relative target motion (in camera frame)
+                    T_rel_target = np.linalg.inv(self.target_poses[i]) @ self.target_poses[j]
+
+                    # For eye-to-hand: X @ T_rel_target = T_rel_robot @ X
+                    # So: T_rel_robot^{-1} @ X @ T_rel_target should equal X
+                    T_check = np.linalg.inv(T_rel_robot) @ X @ T_rel_target
+                    T_error = np.linalg.inv(X) @ T_check
+
+                    # Rotation error
+                    R_error = T_error[:3, :3]
+                    angle = np.arccos(np.clip((np.trace(R_error) - 1) / 2, -1, 1))
+                    rotation_errors.append(np.degrees(angle))
+
+                    # Translation error
+                    t_error = np.linalg.norm(T_error[:3, 3])
+                    translation_errors.append(t_error * 1000)  # Convert to mm
+
+        # Compute statistics
+        mean_rot_error = np.mean(rotation_errors) if rotation_errors else 0
+        max_rot_error = np.max(rotation_errors) if rotation_errors else 0
+        mean_trans_error = np.mean(translation_errors) if translation_errors else 0
+        max_trans_error = np.max(translation_errors) if translation_errors else 0
+
+        # Quality assessment
+        if mean_rot_error < 1.0 and mean_trans_error < 5.0:
+            quality = "EXCELLENT"
+        elif mean_rot_error < 2.0 and mean_trans_error < 10.0:
+            quality = "GOOD"
+        elif mean_rot_error < 5.0 and mean_trans_error < 20.0:
+            quality = "ACCEPTABLE"
+        else:
+            quality = "POOR"
+
+        return {
+            "mean_rotation_error_deg": mean_rot_error,
+            "max_rotation_error_deg": max_rot_error,
+            "mean_translation_error_mm": mean_trans_error,
+            "max_translation_error_mm": max_trans_error,
+            "num_pose_pairs": n_poses,
+            "num_comparisons": len(rotation_errors),
+            "quality": quality,
+        }
+
+    def save_calibration(self, filename, transformation, calibration_type=EYE_TO_HAND, quality_metrics=None):
         """Save calibration results to a file.
 
         Args:
             filename: Output JSON filename
             transformation: 4x4 transformation matrix to save
             calibration_type: Type of calibration performed
+            quality_metrics: Optional dict of quality metrics from compute_calibration_quality
         """
         data = {
             "transformation_matrix": transformation.tolist(),
@@ -267,6 +463,10 @@ class HandEyeCalibrator:
             "distortion_coefficients": self.dist_coeffs.tolist(),
             "calibration_type": calibration_type,
         }
+
+        # Add quality metrics if provided
+        if quality_metrics is not None:
+            data["quality_metrics"] = quality_metrics
 
         with open(filename, "w") as f:
             json.dump(data, f, indent=4)

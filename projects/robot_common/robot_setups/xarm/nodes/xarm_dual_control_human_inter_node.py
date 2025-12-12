@@ -1,29 +1,39 @@
-'''
+"""
 Author: zhexin.shen jefferyshen1015@gmail.com
 Date: 2025-03-20 13:57:40
-LastEditors: zhexin.shen jefferyshen1015@gmail.com
-LastEditTime: 2025-07-25 17:39:50
-FilePath: /rndcode/projects/common/robot_setups/xarm/nodes/xarm_dual_control_human_inter_node.py
+LastEditors: JihaiZhao jihai518@gmail.com
+LastEditTime: 2025-10-20 16:07:02
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm/nodes/xarm_dual_control_human_inter_node.py
 Description: 1. v2 control node explicitly separate the teleop and policy control.
 
-'''
+"""
+
 import os
 import time
 import dora
 import pyarrow as pa
-from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import XarmGripperRobotControl
+from robot_common.robot_setups.xarm.control.xarm_gripper_robot_control import (
+    XarmGripperRobotControl,
+)
 
 
 def main():
     # ================Initialize robot.==============
     xarm_ip = str(os.getenv("XARM_IP"))
     teleop_mode = False
+
+    is_gripper_enabled = bool(int(os.getenv("IS_GRIPPER_ENABLED", 1)))
     print("[xarm_wsg_control] Teleop mode: ", teleop_mode)
     print("[xarm_wsg_control] Xarm IP: ", xarm_ip)
+    print("[xarm_wsg_control] Gripper enabled: ", is_gripper_enabled)
+    is_g2_gripper = bool(int(os.getenv("IS_G2_GRIPPER", 0)))
+    print("[xarm_wsg_control] G2 Gripper: ", is_g2_gripper)
 
     robot = XarmGripperRobotControl(
         xarm_ip=xarm_ip,
-        is_radian=True  # Everything is in radian.
+        is_g2_gripper=is_g2_gripper,
+        is_radian=True,  # Everything is in radian.
+        is_gripper_enabled=is_gripper_enabled,
     )
 
     robot.activation()
@@ -59,13 +69,12 @@ def main():
                     # In deployment this means this is the action to be executed;
                     # In teleop mode this means the trigger is pressed and action is sent.
                     # to_numpy() uses zero-copy, so avoid modifying orginal data in-place.
-                    
+
                     action = dora_data.to_numpy()  # In case of modifying original data.
                     # print("!!Action: ", action)
-                    
-                    #action = robot.teleop_convert(action)
+
                     node.send_output("action", pa.array(action))
-                    #node.send_output("recording",pa.array([True]))
+                    # node.send_output("recording",pa.array([True]))
                     robot.step(action)
             if dora_id == "action_teleop":
                 if not teleop_mode:
@@ -74,11 +83,12 @@ def main():
                 metadata = event["metadata"]
                 is_action_valid = metadata["is_valid"]
                 if is_action_valid:
-                    
                     action = dora_data.to_numpy()  # In case of modifying original data.
                     # print("!!Action: ", action)
-                    
-                    action = robot.teleop_convert(action)  # In teleop mode, the action is converted to the action for the robot.
+
+                    action = robot.teleop_convert(
+                        action
+                    )  # In teleop mode, the action is converted to the action for the robot.
                     node.send_output("action", pa.array(action))
                     node.send_output("recording", pa.array([True]))
                     # print("!!Action: ", action)
@@ -98,7 +108,9 @@ def main():
                 # print("[xarm_wsg_control] State update time: ", end_ts - start_ts)
             elif dora_id == "reset":
                 print("Resetting robot.")
-                pressed = dora_data[0].as_py()  # If True: On pressed / False: On released.
+                pressed = dora_data[
+                    0
+                ].as_py()  # If True: On pressed / False: On released.
                 if pressed:
                     robot.reset()
             elif dora_id == "stop":

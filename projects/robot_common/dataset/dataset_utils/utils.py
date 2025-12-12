@@ -1,9 +1,9 @@
 """
 Author: Adapted from LeRobot.
 Date: 2025-05-09 02:22:06
-LastEditors: junhao.tu
-LastEditTime: 2025-06-23 01:58:55
-FilePath: /code/projects/robot_learning/robot_learning/dataset/lerobot_utils/utils.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-03 04:14:00
+FilePath: /rndcode/projects/robot_common/dataset/dataset_utils/utils.py
 Description:
 - Define all the constants and utils for the LeRobotDataset.
 - Added some customized metas, e.g. prompt augmentations, skill grounding, etc.
@@ -33,10 +33,13 @@ from robot_common.constants import (
     ACTION,
     OBS_PREFIX,
 )
-from collections.abc import Iterator
-from typing import Any, Dict, List, Set, Tuple, Union
+from collections.abc import Iterator, Iterable
+from collections import deque
+from typing import Any, Dict, List, Set, Generic, TypeVar
 from datasets.table import embed_table_storage
-from robot_common.skills.skill_metadata import SkillMetadata  # TODO(code): change where this is placed.
+from robot_common.skills.skill_metadata import (
+    SkillMetadata,
+)  # TODO(code): change where this is placed.
 from huggingface_hub import DatasetCard, DatasetCardData, HfApi
 from robot_common.data_types import (
     ImageStatsPreset,
@@ -47,10 +50,6 @@ from robot_common.constants import (
     CLIP_IMAGE_STATS,
 )
 from robot_common.utils.pytorch_util import dict_apply
-import ray.data
-import pyarrow.fs as pfs
-import boto3
-from fsspec.implementations.arrow import ArrowFSWrapper
 
 
 DEFAULT_CHUNK_SIZE = 1000  # Max number of episodes per chunk
@@ -62,6 +61,7 @@ STATS_PATH = "meta/stats.json"
 TASKS_PATH = "meta/tasks.jsonl"
 # Customized Metas.
 ACTION_STATS_PATH = "meta/action_stats.json"
+EXTRA_STATS_PATH = "meta/processed_data_stats.json"
 ENV_METADATA_PATH = "meta/env_meta.jsonl"
 SKILLS_PATH = "meta/skills"
 PROMPT_AUGMENTATIONS_PATH = "meta/prompt_augmentations.json"
@@ -75,7 +75,7 @@ DEFAULT_PARQUET_PATH = (
 DEFAULT_IMAGE_PATH = (
     "images/{image_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.jpg"
 )
-DEFAULT_DEPTH_PATH = "depth/chunk-{episode_chunk:03d}/{depth_key}/episode_{episode_index:06d}.svo2" # TODO: Determine this.
+DEFAULT_DEPTH_PATH = "depth/chunk-{episode_chunk:03d}/{depth_key}/episode_{episode_index:06d}.svo2"  # TODO: Determine this.
 
 DATASET_CARD_TEMPLATE = """
 ---
@@ -241,13 +241,30 @@ def load_action_stats(local_dir: Path) -> Dict[str, List[Dict]] | None:
     return stats
 
 
+def load_extra_stats(local_dir: Path) -> Dict[str, List[Dict]] | None:
+    """
+    Load action stats from action_stats.json file, if any.
+    """
+    if not (local_dir / EXTRA_STATS_PATH).exists():
+        return None
+    stats = load_json(local_dir / EXTRA_STATS_PATH)
+    # stats = {key: torch.tensor(value) for key, value in flatten_dict(stats).items()}
+    return stats
+
+
 def load_tasks(local_dir: Path) -> Dict[int, str]:
     """Load tasks from tasks.jsonl file.
 
     Returns:
         Dict: Dictionary mapping task_index to task string
     """
-    tasks = load_jsonlines(local_dir / TASKS_PATH)
+    tasks_file = local_dir / TASKS_PATH
+    if not tasks_file.exists():
+        # tasks.jsonl is optional - tasks are stored in episodes metadata
+        logging.warning(f"Tasks file not found: {tasks_file}. Returning empty dict.")
+        return {}
+
+    tasks = load_jsonlines(tasks_file)
     # Return a dictionary with task_index as key and task string as value
     return {
         item["task_index"]: item["task"]
@@ -652,6 +669,86 @@ def get_episode_global_index(
     }
 
 
+def build_quality_frame_groups(
+    episode_global_index: Dict[str, torch.Tensor],
+    episodes: List[int],
+    episode_dicts: List[Dict],
+    quality_filter: List[str],
+) -> Dict[str, List[int]]:
+    """
+    Build a mapping from quality labels to frame indices.
+    This enables weighted sampling based on quality only (skill ID is not considered).
+
+    Args:
+        episode_global_index: Dictionary with 'from' and 'to' indices for each episode
+        episodes: List of episode indices to process
+        episode_dicts: List of episode metadata dictionaries
+        quality_filter: List of quality labels to include (e.g., ["smooth", "corrected"])
+
+    Returns:
+        Dictionary mapping quality label to list of frame indices
+    """
+    quality_frame_groups = {quality: [] for quality in quality_filter}
+
+    for ep_idx_loaded, ep_idx in enumerate(episodes):
+        from_idx = episode_global_index["from"][ep_idx_loaded]
+        to_idx = episode_global_index["to"][ep_idx_loaded]
+
+        # Handle valid range
+        if (
+            "start_end" in episode_dicts[ep_idx]
+            and episode_dicts[ep_idx]["start_end"] is not None
+            and "start_frame" in episode_dicts[ep_idx]["start_end"]
+            and "end_frame" in episode_dicts[ep_idx]["start_end"]
+        ):
+            valid_from_idx = episode_dicts[ep_idx]["start_end"]["start_frame"]
+            valid_to_idx = episode_dicts[ep_idx]["start_end"]["end_frame"]
+            from_idx = from_idx + valid_from_idx
+            to_idx = from_idx + valid_to_idx
+
+        # Load skill metadata
+        try:
+            skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
+                "breakpoints"
+            ]
+            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"][
+                "skill_quality"
+            ]
+            skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
+        except Exception as e:
+            logging.warning(
+                f"Error loading skill labels for episode {ep_idx}: {e}. Skipping."
+            )
+            continue
+
+        if not len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1:
+            logging.warning(
+                f"Skill qualities, ids, and breakpoints must have the same length. "
+                f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}. "
+                f"Skipping this episode."
+            )
+            continue
+
+        skill_breakpoints = (
+            [from_idx]
+            + [segment + from_idx for segment in skill_breakpoints]
+            + [to_idx]
+        )
+
+        for i, skill_quality in enumerate(skill_qualities):
+            # Only filter by quality, not by skill ID
+            if skill_quality in quality_filter:
+                this_skill_start_idx = max(skill_breakpoints[i], from_idx)
+                this_skill_end_idx = min(skill_breakpoints[i + 1], to_idx)
+
+                if this_skill_start_idx < this_skill_end_idx:
+                    # Add all frame indices for this skill segment to the quality group
+                    frame_range = list(range(this_skill_start_idx, this_skill_end_idx))
+                    quality_frame_groups[skill_quality].extend(frame_range)
+
+    return quality_frame_groups
+
+
 def filter_frame_indices(
     episode_global_index: Dict[str, torch.Tensor],
     episodes: List[int],
@@ -669,7 +766,13 @@ def filter_frame_indices(
         to_idx = episode_global_index["to"][ep_idx_loaded]
 
         # If the episode has valid range, need to limit the range to this.
-        if "start_end" in episode_dicts[ep_idx]:
+        # TODO: this is too many checks here and I think this should not be done in this level.
+        if (
+            "start_end" in episode_dicts[ep_idx]
+            and episode_dicts[ep_idx]["start_end"] is not None
+            and "start_frame" in episode_dicts[ep_idx]["start_end"]
+            and "end_frame" in episode_dicts[ep_idx]["start_end"]
+        ):
             valid_from_idx = episode_dicts[ep_idx]["start_end"]["start_frame"]
             valid_to_idx = episode_dicts[ep_idx]["start_end"]["end_frame"]
             from_idx = from_idx + valid_from_idx
@@ -681,34 +784,52 @@ def filter_frame_indices(
             skill_breakpoints = episode_dicts[ep_idx]["frame_labels"]["skill"][
                 "breakpoints"
             ]
-            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_quality"]
+            skill_qualities = episode_dicts[ep_idx]["frame_labels"]["skill"][
+                "skill_quality"
+            ]
             skill_ids = episode_dicts[ep_idx]["frame_labels"]["skill"]["skill_sequence"]
         except Exception as e:
-            logging.warning(f"Error loading skill labels for episode {ep_idx}: {e}. Omitting this episode.")
+            logging.warning(
+                f"Error loading skill labels for episode {ep_idx}: {e}. Omitting this episode."
+            )
             continue
 
         # assert len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1, \
         #     f"Skill qualities, ids, and breakpoints must have the same length. " \
         #     f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}."
         if not len(skill_qualities) == len(skill_ids) == len(skill_breakpoints) + 1:
-            logging.warning(f"Skill qualities, ids, and breakpoints must have the same length. "
+            logging.warning(
+                f"Skill qualities, ids, and breakpoints must have the same length. "
                 f"Got {len(skill_qualities)}, {len(skill_ids)}, and {len(skill_breakpoints)} for episode {ep_idx}. "
-                f"Omitting this episode.")
+                f"Omitting this episode."
+            )
             continue
 
-        skill_breakpoints = [from_idx] + [segment+from_idx for segment in skill_breakpoints] + [to_idx]
+        skill_breakpoints = (
+            [from_idx]
+            + [segment + from_idx for segment in skill_breakpoints]
+            + [to_idx]
+        )
         # logging.info(f"skill_breakpoints: {skill_breakpoints}")
         for i, (skill_id, skill_quality) in enumerate(zip(skill_ids, skill_qualities)):
-            is_selected_quality = (select_skill_quality is None) or (skill_quality in select_skill_quality)
-            is_selected_skill_id = (select_skill_ids is None) or (skill_id in select_skill_ids)
+            is_selected_quality = (select_skill_quality is None) or (
+                skill_quality in select_skill_quality
+            )
+            is_selected_skill_id = (select_skill_ids is None) or (
+                skill_id in select_skill_ids
+            )
             if is_selected_quality and is_selected_skill_id:
                 this_skill_start_idx = skill_breakpoints[i]
                 this_skill_end_idx = skill_breakpoints[i + 1]
                 # Check if the skill has overlap with the valid range.
-                if max(this_skill_start_idx, from_idx) < min(this_skill_end_idx, to_idx):
+                if max(this_skill_start_idx, from_idx) < min(
+                    this_skill_end_idx, to_idx
+                ):
                     this_skill_start_idx = max(this_skill_start_idx, from_idx)
                     this_skill_end_idx = min(this_skill_end_idx, to_idx)
-                    frame_indices.extend(list(range(this_skill_start_idx, this_skill_end_idx)))
+                    frame_indices.extend(
+                        list(range(this_skill_start_idx, this_skill_end_idx))
+                    )
                     # logging.info(f"Adding range from {skill_breakpoints[i]} to {skill_breakpoints[i + 1]}")
     return frame_indices
 
@@ -1005,6 +1126,7 @@ class IterableNamespace(SimpleNamespace):
     def keys(self):
         return vars(self).keys()
 
+
 def init_logging(
     log_file: Path | None = None,
     display_pid: bool = False,
@@ -1020,14 +1142,18 @@ def init_logging(
             pid_str = f"[PID: {os.getpid()}]"
             message = f"{record.levelname} {pid_str} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
         else:
-            message = f"{record.levelname} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
+            message = (
+                f"{record.levelname} {dt} {fnameline[-15:]:>15} {record.getMessage()}"
+            )
         return message
 
     formatter = logging.Formatter()
     formatter.format = custom_format
 
     logger = logging.getLogger()
-    logger.setLevel(logging.NOTSET)  # Set the logger to the lowest level to capture all messages
+    logger.setLevel(
+        logging.NOTSET
+    )  # Set the logger to the lowest level to capture all messages
 
     # Remove unused default handlers
     for handler in logger.handlers[:]:
@@ -1046,145 +1172,212 @@ def init_logging(
         file_handler.setLevel(file_level.upper())
         logger.addHandler(file_handler)
 
-def get_s3_filesystem(profile_name: str | None = None):
-    """Get a PyArrow S3 filesystem for DigitalOcean Spaces"""
-    if profile_name is None:
-        # Use default profile
-        session = boto3.session.Session()
-    else:
-        session = boto3.session.Session(profile_name=profile_name)
-    
-    credentials = session.get_credentials()
-    endpoint_url = f"{session.region_name}.digitaloceanspaces.com"
-    fs = pfs.S3FileSystem(
-        access_key=credentials.access_key,
-        secret_key=credentials.secret_key,
-        region=session.region_name,
-        endpoint_override=endpoint_url
+
+T = TypeVar("T")
+
+
+class Backtrackable(Generic[T]):
+    """
+    Wrap any iterator/iterable so you can step back up to `history` items
+    and look ahead up to `lookahead` items.
+
+    This is useful for streaming datasets where you need to access previous and future items
+    but can't load the entire dataset into memory.
+
+    Example:
+    -------
+    ```python
+    ds = load_dataset("c4", "en", streaming=True, split="train")
+    rev = Backtrackable(ds, history=3, lookahead=2)
+
+    x0 = next(rev)  # forward
+    x1 = next(rev)
+    x2 = next(rev)
+
+    # Look ahead
+    x3_peek = rev.peek_ahead(1)  # next item without moving cursor
+    x4_peek = rev.peek_ahead(2)  # two items ahead
+
+    # Look back
+    x1_again = rev.peek_back(1)  # previous item without moving cursor
+    x0_again = rev.peek_back(2)  # two items back
+
+    # Move backward
+    x1_back = rev.prev()  # back one step
+    next(rev)  # returns x2, continues forward from where we were
+    ```
+    """
+
+    __slots__ = (
+        "_source",
+        "_back_buf",
+        "_ahead_buf",
+        "_cursor",
+        "_history",
+        "_lookahead",
     )
 
-    # Wrap S3 filesystem with Fsspec
-    s3_fsspec = ArrowFSWrapper(fs, 
-        storage_options={
-            "key": credentials.access_key,
-            "secret": credentials.secret_key,
-            "endpoint_url": f"https://{endpoint_url}"
-        }
-    )
-    return fs, s3_fsspec
+    def __init__(self, iterable: Iterable[T], *, history: int = 1, lookahead: int = 0):
+        if history < 1:
+            raise ValueError("history must be >= 1")
+        if lookahead <= 0:
+            raise ValueError("lookahead must be > 0")
 
-def read_metadata_from_s3fs(path: str, fs: pfs.S3FileSystem,) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
-    """Read a metadata files from S3 (json, jsonl, yaml)"""
-    if path.endswith(".json"):
-        file_type = "json"
-    elif path.endswith(".jsonl"):
-        file_type = "jsonl"
-    elif path.endswith(".yaml"):
-        file_type = "yaml"
-    else:
-        raise ValueError(f"Unsupported metadata file type: {path}")
+        self._source: Iterator[T] = iter(iterable)
+        self._back_buf: deque[T] = deque(maxlen=history)
+        self._ahead_buf: deque[T] = (
+            deque(maxlen=lookahead) if lookahead > 0 else deque()
+        )
+        self._cursor: int = 0
+        self._history = history
+        self._lookahead = lookahead
 
-    try:
-        print(f"Reading file: {path}")
-        with fs.open_input_stream(path) as f:
-            content = f.read().decode("utf-8")
-            if file_type == "json":
-                return json.loads(content)
-            elif file_type == "jsonl":
-                lines = content.splitlines()
-                return [json.loads(line) for line in lines if line.strip()]
-            elif file_type == "yaml":
-                return yaml.safe_load(content)
-    except FileNotFoundError:
-        print(f"File not found: {path}")
-        return None
-    except Exception as e:
-        print(f"Error reading file: {path}: {e}")
-        return None
+    def __iter__(self) -> "Backtrackable[T]":
+        return self
 
+    def __next__(self) -> T:
+        # If we've stepped back, consume from back buffer first
+        if self._cursor < 0:  # -1 means "last item", etc.
+            self._cursor += 1
+            return self._back_buf[self._cursor]
 
-def load_ray_data_from_s3(
-    root: str,
-    bucket_name: str,
-    nfs_dir: str,
-    profile_name: str | None = None,
-    filesystem: pfs.S3FileSystem | None = None
-) -> Tuple[Dict[str,ray.data.Dataset], Dict[str, Union[Dict, List]]]:
-    """Load data from DigitalOcean to Ray dataset"""
-    print(f"Creating Ray dataset from cloud storage: {bucket_name}/{root}")
+        # If we have items in the ahead buffer, use them first
+        item = self._ahead_buf.popleft() if self._ahead_buf else next(self._source)
 
-    # Connect to DigitalOcean Spaces using credentials saved on Ray Cluster
-    if filesystem is None and profile_name is not None:
-        fs, _ = get_s3_filesystem(profile_name)
-    else:
-        fs = filesystem
+        # Add current item to back buffer and reset cursor
+        self._back_buf.append(item)
+        self._cursor = 0
+        return item
 
-    s3_root = f"{bucket_name}/{root}"
-    episodes = ray.data.read_json(f"{s3_root}/{EPISODES_PATH}", filesystem=fs)
-    meta = {
-        "episodes": episodes.take_all(),
-        "info": read_metadata_from_s3fs(f"{s3_root}/{INFO_PATH}", fs),
-        "stats": read_metadata_from_s3fs(f"{s3_root}/{STATS_PATH}", fs),
-        "tasks": read_metadata_from_s3fs(f"{s3_root}/{TASKS_PATH}", fs),
-        "action_stats": read_metadata_from_s3fs(f"{s3_root}/{ACTION_STATS_PATH}", fs),
-        "env_meta": read_metadata_from_s3fs(f"{s3_root}/{ENV_METADATA_PATH}", fs),
-        "prompt_augmentations": read_metadata_from_s3fs(f"{s3_root}/{PROMPT_AUGMENTATIONS_PATH}", fs),
-    }
+    def prev(self) -> T:
+        """
+        Step one item back in history and return it.
+        Raises IndexError if already at the oldest buffered item.
+        """
+        if len(self._back_buf) + self._cursor <= 1:
+            raise LookBackError("At start of history")
 
-    # Ensure that the stats are in the correct format
-    if meta["stats"] is not None:
-        meta["stats"] = unflatten_dict({key: torch.tensor(value) for key, value in flatten_dict(meta["stats"]).items()})
+        self._cursor -= 1
+        return self._back_buf[self._cursor]
 
-    if meta["info"] is not None:
-        for ft in meta["info"]["features"].values():
-            ft["shape"] = tuple(ft["shape"])
+    def peek_back(self, n: int = 1) -> T:
+        """
+        Look `n` items back (n=1 == previous item) without moving the cursor.
+        """
+        if n < 0 or n + 1 > len(self._back_buf) + self._cursor:
+            raise LookBackError("peek_back distance out of range")
 
-    if meta["tasks"] is not None:
-        meta["tasks"] = {
-            item["task_index"]: item["task"]
-            for item in sorted(meta["tasks"], key=lambda x: x["task_index"])
-        }
+        return self._back_buf[self._cursor - (n + 1)]
 
-    if meta["env_meta"] is not None:
-        meta["env_meta"] = {
-            item["env_index"]: item["env_args"]
-            for item in sorted(meta["env_meta"], key=lambda x: x["env_index"])
-        }
+    def peek_ahead(self, n: int = 1) -> T:
+        """
+        Look `n` items ahead (n=1 == next item) without moving the cursor.
+        Fills the ahead buffer if necessary.
+        """
+        if n < 1:
+            raise LookAheadError("peek_ahead distance must be 1 or more")
+        elif n > self._lookahead:
+            raise LookAheadError("peek_ahead distance exceeds lookahead limit")
 
-    # Get feature names to load skill json files
-    skill_selector = pfs.FileSelector(f"{s3_root}/{SKILLS_PATH}", allow_not_found=True)
-    filepaths = [file_info.path for file_info in fs.get_file_info(skill_selector)]
-    print(f"Found {len(filepaths)} skill files: {filepaths}")
-    meta["skills"] = [read_metadata_from_s3fs(filepath, fs) for filepath in filepaths]
+        # Fill ahead buffer if we don't have enough items
+        while len(self._ahead_buf) < n:
+            try:
+                item = next(self._source)
+                self._ahead_buf.append(item)
 
-    # Copy videos to NFS directory and validate
-    dest_root = Path(f"{nfs_dir}/{root}/videos")
+            except StopIteration as err:
+                raise LookAheadError("peek_ahead: not enough items in source") from err
 
-    dest_root.mkdir(parents=True, exist_ok=True)
+        return self._ahead_buf[n - 1]
 
-    
-    print(f"Copying videos to NFS directory: {dest_root}")
-    pfs.copy_files(
-        f"{s3_root}/videos",
-        f"file://{dest_root}",
-        source_filesystem=fs,
-    )
+    def history(self) -> list[T]:
+        """
+        Return a copy of the buffered history (most recent last).
+        The list length ≤ `history` argument passed at construction.
+        """
+        if self._cursor == 0:
+            return list(self._back_buf)
 
-    # Validate all MP4s with ffprobe via helper util
-    # from robot_common.dataset.dataset_utils.video_utils import get_video_info
+        # When cursor<0, slice so the order remains chronological
+        return list(self._back_buf)[: self._cursor or None]
 
-    # bad_files: list[str] = []
-    # for mp4_path in dest_root.rglob("*.mp4"):
-    #     try:
-    #         _ = get_video_info(mp4_path)
-    #     except Exception as e:
-    #         print(f"ffprobe validation failed for {mp4_path}: {e}")
-    #         bad_files.append(str(mp4_path))
+    def can_peek_back(self, steps: int = 1) -> bool:
+        """
+        Check if we can go back `steps` items without raising an IndexError.
+        """
+        return steps <= len(self._back_buf) + self._cursor
 
-    # if bad_files:
-    #     raise RuntimeError(
-    #         f"Video validation failed for {len(bad_files)} files. Example: {bad_files[:3]}"
-    #     )
+    def can_peek_ahead(self, steps: int = 1) -> bool:
+        """
+        Check if we can peek ahead `steps` items.
+        This may involve trying to fill the ahead buffer.
+        """
+        if self._lookahead > 0 and steps > self._lookahead:
+            return False
+
+        # Try to fill ahead buffer to check if we can peek that far
+        try:
+            while len(self._ahead_buf) < steps:
+                if self._lookahead > 0 and len(self._ahead_buf) >= self._lookahead:
+                    return False
+                item = next(self._source)
+                self._ahead_buf.append(item)
+            return True
+        except StopIteration:
+            return False
 
 
-    return episodes, meta
+def item_to_torch(item: dict) -> dict:
+    """Convert all items in a dictionary to PyTorch tensors where appropriate.
+
+    This function is used to convert an item from a streaming dataset to PyTorch tensors.
+
+    Args:
+        item (dict): Dictionary of items from a dataset.
+
+    Returns:
+        dict: Dictionary with all tensor-like items converted to torch.Tensor.
+    """
+    for key, val in item.items():
+        if isinstance(val, (np.ndarray | list)) and key not in ["task"]:
+            # Convert numpy arrays and lists to torch tensors
+            item[key] = torch.tensor(val)
+    return item
+
+
+def safe_shard(
+    dataset: datasets.IterableDataset, index: int, num_shards: int
+) -> datasets.Dataset:
+    """
+    Safe shards the dataset.
+    """
+    shard_idx = min(dataset.num_shards, index + 1) - 1
+
+    return dataset.shard(num_shards, index=shard_idx)
+
+
+class LookBackError(Exception):
+    """
+    Exception raised when trying to look back in the history of a Backtrackable object.
+    """
+
+    pass
+
+
+class LookAheadError(Exception):
+    """
+    Exception raised when trying to look ahead in the future of a Backtrackable object.
+    """
+
+    pass
+
+
+def is_float_in_list(target, float_list, threshold=1e-6):
+    return any(abs(target - x) <= threshold for x in float_list)
+
+
+def find_float_index(target, float_list, threshold=1e-6):
+    for i, x in enumerate(float_list):
+        if abs(target - x) <= threshold:
+            return i
+    return -1

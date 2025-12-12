@@ -119,7 +119,7 @@ def main():
                 # for key in data_buffer.obs_buffers.keys():
                 #     print(f"[obs_buffer_node] {key} is full: {data_buffer.obs_buffers[key].is_buffer_full}")
 
-                if not data_buffer.is_buffer_full or not record_episode_start:
+                if not record_episode_start or not data_buffer.is_buffer_full:
                     continue
                 frame = data_buffer.get_last()  # Flattened data
                 this_frame_time_us = int(

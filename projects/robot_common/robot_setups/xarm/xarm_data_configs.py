@@ -1,9 +1,9 @@
 """
 Author: Si-Yuan Huang siyuan.huang@quantgroup.com
 Date: 2025-02-20 13:58:09
-LastEditors: Si-Yuan Huang siyuan.huang@quantgroup.com
-LastEditTime: 2025-03-12 14:42:05
-FilePath: /code/policy_learning_pipline/robot_learning/robot/xarm/xarm_data_configs.py
+LastEditors: Si-Yuan Huang siyuan.huang@astrabot.com
+LastEditTime: 2025-12-11 03:54:04
+FilePath: /rndcode/projects/robot_common/robot_setups/xarm/xarm_data_configs.py
 Description:
 
 """
@@ -18,11 +18,12 @@ from robot_common.constants import (
     OBS_STATE_GRIPPER,
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
+    PROMPT_PREFIX,
 )
-from robot_common.data_transform_fn import (
+from robot_common.data_transform import (
     # Outer Wrappers
     DataTransform,
-    DictMatchedTransform,
+    # DictMatchedTransform,
     DictSharedTransform,
     ActionConversionTransform,
     PoseConversionTransform,
@@ -30,107 +31,25 @@ from robot_common.data_transform_fn import (
     RepackDictTransform,
     SplitDictTransform,
     ImagePaddingResize,
+    ImageRandomRotation,
     ImageRandomCrop,
     CompositeDataTransform,
     MapDictTransform,
     AddFieldsTransform,
     EEFActionOutputTransform,
+    ClipValueTransform,
+    RandomMaskingTransform,
+    ToRelativePoseTransform,
+    
 )
 from dataclasses import dataclass, field
 from robot_common.data_types import PoseControlRepr, RotationRepr
 
 
-@DataTransformConfig.register_subclass("xarm")
-@dataclass
-class XarmDataCfg(DataTransformConfig):
-    # 1. Conversion of the two rotation repr from raw sensor data.
-    sensor_preprocessor: DataTransform = field(
-        default_factory=lambda: DictMatchedTransform(
-            transform_fn={
-                # TODO(Refactor): how to avoid hard-coding the keys? need a factory.
-                OBS_STATE_POSE: [
-                    PoseConversionTransform(
-                        from_repr=RotationRepr.EULER,
-                        to_repr=RotationRepr.ROTATION_6D,
-                        from_kwargs={
-                            "seq": "ZYX",
-                            "degrees": False,
-                            "euler_in_rpy": True,
-                        },
-                    )
-                ],
-                ACTION: [
-                    ActionConversionTransform(
-                        from_repr=PoseControlRepr.EULER,
-                        to_repr=PoseControlRepr.ROTATION_6D,
-                        from_kwargs={
-                            "seq": "ZYX",
-                            "degrees": False,
-                            "euler_in_rpy": True,
-                        },
-                    )
-                ],
-            }
-        )
-    )
-    # 2. Post-dataset / -sensor data processing.
-    # This transform will be called at the end of the __getitem__ of the dataset.
-    # - May apply to data coming out of Lerobot dataset - dictionary of tensors
-    #   - Image padding and resizing.
-    #   - (Not using here but reserved api) Action relativity conversion can be done here.
-    dataset_postprocessor: DataTransform = field(
-        default_factory=lambda: DictSharedTransform(
-            transform_fn={
-                # Image padding and resizing.
-                # Use Padding to resize the image to the target shape.
-                (f"{OBS_IMAGE_PREFIX}_gopro", f"{OBS_IMAGE_PREFIX}_d455"): [
-                    ImagePaddingResize(
-                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
-                    )
-                ],
-            }
-        )
-    )
-    # dataset_postprocessor: DataTransform = field(
-    #     default_factory=lambda: DictSharedTransform(transform_fn={
-    #         # Image padding and resizing.
-    #         # Use Padding to resize the image to the target shape.
-    #         (f"{OBS_IMAGE_PREFIX}_gopro",
-    #         f"{OBS_IMAGE_PREFIX}_d455"): ImageRandomCrop(
-    #             output_shape=(224, 224),
-    #             crop_ratio=0.9
-    #         )}
-    #     )
-    # )
-
-    # # Repack data for the model.
-    # This is for pi0, where the states are concatenated into one vector.
-    model_preprocessor: DataTransform = field(
-        default_factory=lambda: RepackDictTransform(
-            pattern={
-                OBS_STATE_PREFIX: (
-                    OBS_STATE_POSE,
-                    OBS_STATE_JOINT,
-                    OBS_STATE_GRIPPER,
-                    -1,
-                ),
-            }
-        )
-    )
-
-    # Do nothing.
-    # output_processor: DataTransformConfig = field(
-    #     default_factory=DataTransformConfig
-    # )
-
-
-# @DataTransformConfig.register_subclass("xarm_joint")
+# @DataTransformConfig.register_subclass("xarm")
 # @dataclass
-# class XarmJointDataCfg(DataTransformConfig):
-#     """
-#     Joint angle control data config for xarm.
-#     """
-
+# class XarmDataCfg(DataTransformConfig):
+#     # 1. Conversion of the two rotation repr from raw sensor data.
 #     sensor_preprocessor: DataTransform = field(
 #         default_factory=lambda: DictMatchedTransform(
 #             transform_fn={
@@ -139,14 +58,22 @@ class XarmDataCfg(DataTransformConfig):
 #                     PoseConversionTransform(
 #                         from_repr=RotationRepr.EULER,
 #                         to_repr=RotationRepr.ROTATION_6D,
-#                         kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+#                         from_kwargs={
+#                             "seq": "ZYX",
+#                             "degrees": False,
+#                             "euler_in_rpy": True,
+#                         },
 #                     )
 #                 ],
 #                 ACTION: [
 #                     ActionConversionTransform(
 #                         from_repr=PoseControlRepr.EULER,
 #                         to_repr=PoseControlRepr.ROTATION_6D,
-#                         kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
+#                         from_kwargs={
+#                             "seq": "ZYX",
+#                             "degrees": False,
+#                             "euler_in_rpy": True,
+#                         },
 #                     )
 #                 ],
 #             }
@@ -193,19 +120,81 @@ class XarmDataCfg(DataTransformConfig):
 #                     OBS_STATE_GRIPPER,
 #                     -1,
 #                 ),
-#                 ACTION: (
-#                     OBS_STATE_JOINT,
-#                     OBS_STATE_GRIPPER,
-#                     -1,
-#                 ),
 #             }
 #         )
 #     )
 
-#     # Do nothing.
-#     # output_processor: DataTransformConfig =nn field(
-#     #     default_factory=DataTransformConfig
-#     # )
+
+# TODO: Experimental config should go to experimental folder.
+@DataTransformConfig.register_subclass("xarm_table_top_dual_wrist_camera_single_xarm")
+@dataclass
+class XarmTableTopDualWristCameraSingleXarmDataCfg(DataTransformConfig):
+    """
+    Data transform config for single xArm with dual wrist cameras (top and bottom)
+    and head cameras (ZED stereo + fisheye chest).
+    """
+    # 1. Conversion of the rotation repr from raw sensor data.
+    sensor_preprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}": [
+                    PoseConversionTransform(
+                        from_repr=RotationRepr.EULER,
+                        to_repr=RotationRepr.ROTATION_6D,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
+                f"{ACTION}_{RIGHT_SUFFIX}": [
+                    ActionConversionTransform(
+                        from_repr=PoseControlRepr.EULER,
+                        to_repr=PoseControlRepr.ROTATION_6D,
+                        from_kwargs={
+                            "seq": "ZYX",
+                            "degrees": False,
+                            "euler_in_rpy": True,
+                        },
+                    )
+                ],
+            }
+        )
+    )
+    # 2. Post-dataset / -sensor data processing.
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing for all cameras.
+                (
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_top_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_bottom_wrist",
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                    f"{OBS_IMAGE_PREFIX}_left_eye",
+                    f"{OBS_IMAGE_PREFIX}_chest",
+                ): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    )
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+    # Repack data for the model.
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_JOINT}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+            }
+        )
+    )
 
 
 @DataTransformConfig.register_subclass("xarm_dual")
@@ -230,7 +219,9 @@ class XarmDualDataCfg(DataTransformConfig):
                         },
                     )
                 ],
-                (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
+                (
+                    f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"
+                ): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.EULER,
                         to_repr=PoseControlRepr.ROTATION_6D,
@@ -253,13 +244,17 @@ class XarmDualDataCfg(DataTransformConfig):
                     f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
                     f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
                     f"{OBS_IMAGE_PREFIX}_right_eye",
-                    f"{OBS_IMAGE_PREFIX}_left_eye",
+                    # f"{OBS_IMAGE_PREFIX}_left_eye",
                     f"{OBS_IMAGE_PREFIX}_chest",
                 ): [
+                    # ImageFixedCrop(height_range=(0, 400), width_range=(0, 640)),
+                    ImagePaddingResize(
+                        target_shape=(224, 224), pad_value=0, pad_mode="bottom"
+                    ),
                     ImageRandomCrop(
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
-                    )
-                ]
+                    ),
+                ],
             },
             tolerant_missing_keys=True,
         )
@@ -291,6 +286,216 @@ class XarmDualDataCfg(DataTransformConfig):
                     f"{ACTION}_{RIGHT_SUFFIX}": (10, 20),
                 }
             },
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_dual_pi0_mask")
+@dataclass
+class XarmDualPI0TorchMaskDataCfg(XarmDualDataCfg):
+    """Data transform aligned with openpi."""
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (f"{OBS_IMAGE_PREFIX}_right_eye",): [
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ImageRandomRotation(
+                        degrees=(-5.0, 5.0),
+                        interpolation="bilinear",
+                        fill=0.0,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                ): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224),
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+                (
+                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                ): [
+                    RandomMaskingTransform(
+                        mask_prob=0.5,
+                        mask_value=0.0,
+                    ),
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_dual_pi0")
+@dataclass
+class XarmDualPI0TorchDataCfg(XarmDualDataCfg):
+    """Data transform aligned with openpi."""
+
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (
+                    f"{OBS_IMAGE_PREFIX}_right_eye",
+                    f"{OBS_IMAGE_PREFIX}_chest",
+                ): [
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ImageRandomRotation(
+                        degrees=(-5.0, 5.0),
+                        interpolation="bilinear",
+                        fill=0.0,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                ): [
+                    # ImagePaddingResize(
+                    #     target_shape=(224, 224),
+                    #     pad_value=0.0,
+                    #     pad_mode="center",
+                    # ),
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+
+
+@DataTransformConfig.register_subclass("xarm_dual_pi0_moe")
+@dataclass
+class XarmDualPI0MoEDataCfg(XarmDualDataCfg):
+    """Data transform aligned with openpi."""
+    dataset_postprocessor: DataTransform = field(
+        default_factory=lambda: DictSharedTransform(
+            transform_fn={
+                # Image padding and resizing.
+                # Use Padding to resize the image to the target shape.
+                (f"{OBS_IMAGE_PREFIX}_right_eye",): [
+                    ImagePaddingResize(
+                        pad_square=True,
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ImageRandomCrop(
+                        output_shape=(224, 224),
+                        crop_ratio=0.95,
+                        crop_square=True,
+                        random_crop=True,
+                    ),
+                    ImageRandomRotation(
+                        degrees=(-5.0, 5.0),
+                        interpolation="bilinear",
+                        fill=0.0,
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+                (
+                    f"{OBS_IMAGE_PREFIX}_{LEFT_SUFFIX}_wrist",
+                    f"{OBS_IMAGE_PREFIX}_{RIGHT_SUFFIX}_wrist",
+                ): [
+                    ImagePaddingResize(
+                        target_shape=(224, 224),
+                        pad_value=0.0,
+                        pad_mode="center",
+                    ),
+                    ClipValueTransform(
+                        min_value=0.0,
+                        max_value=1.0,
+                    ),
+                ],
+            },
+            tolerant_missing_keys=True,
+        )
+    )
+    
+    model_preprocessor: DataTransform = field(
+        default_factory=lambda: RepackDictTransform(
+            pattern={
+                OBS_STATE_PREFIX: (
+                    f"{OBS_STATE_POSE}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_JOINT}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{LEFT_SUFFIX}",
+                    f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_JOINT}_{RIGHT_SUFFIX}",
+                    f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
+                    -1,
+                ),
+                # NOTE: Separated actions for each part of the robot.
+                # ACTION: ("action_left", "action_right", -1),
+            }
+        )
+    )
+    output_processor: DataTransform = field(
+        default_factory=lambda: EEFActionOutputTransform(
+            # No need to split the action now.
+            # split_pattern={
+            #     ACTION: {
+            #         f"{ACTION}_{LEFT_SUFFIX}": (0, 10),
+            #         f"{ACTION}_{RIGHT_SUFFIX}": (10, 20),
+            #     }
+            # },
+            from_repr=PoseControlRepr.ROTATION_6D,
+            to_repr=PoseControlRepr.EULER,
+            to_kwargs={"seq": "ZYX", "degrees": False, "euler_in_rpy": True},
         )
     )
 
@@ -357,7 +562,6 @@ class XarmDualPoints4DataCfg(XarmDualDataCfg):
 @DataTransformConfig.register_subclass("xarm_dual_points5")
 @dataclass
 class XarmDualPoints5DataCfg(XarmDualDataCfg):
-
     dataset_postprocessor: DataTransform = field(
         default_factory=lambda: DictSharedTransform(
             transform_fn={
@@ -374,10 +578,7 @@ class XarmDualPoints5DataCfg(XarmDualDataCfg):
                         output_shape=(224, 224), crop_ratio=0.9, crop_square=True
                     )
                 ],
-                (
-                    f"{ACTION}_{LEFT_SUFFIX}",
-                    f"{ACTION}_{RIGHT_SUFFIX}"
-                ): [
+                (f"{ACTION}_{LEFT_SUFFIX}", f"{ACTION}_{RIGHT_SUFFIX}"): [
                     ActionConversionTransform(
                         from_repr=PoseControlRepr.ROTATION_6D,
                         to_repr=PoseControlRepr.POINTS_5,
@@ -581,12 +782,8 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                             "chest_0_rgb": np.True_,
                             "left_eye_0_rgb": np.True_,
                         },
-                        "tokenized_prompt": np.zeros(
-                            (48,), dtype=np.int32
-                        ),  # Default empty prompt
-                        "tokenized_prompt_mask": np.zeros(
-                            (48,), dtype=np.bool_
-                        ),  # Default mask
+                        # Note: tokenized_prompt and tokenized_prompt_mask will be created by tokenizer
+                        # with the correct size based on the model's max_token_len
                     }
                 ),
             ],
@@ -611,8 +808,7 @@ class XarmDualPI0DataCfg(DataTransformConfig):
                     f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                     f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
                 ),
-                "tokenized_prompt": ("tokenized_prompt",),
-                "tokenized_prompt_mask": ("tokenized_prompt_mask",),
+                PROMPT_PREFIX: PROMPT_PREFIX,
                 "actions": ("action_left", "action_right"),
             }
         )
@@ -1088,12 +1284,8 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                             "right_wrist_0_rgb": np.True_,
                             # "chest_0_rgb": np.True_,
                         },
-                        "tokenized_prompt": np.zeros(
-                            (48,), dtype=np.int32
-                        ),  # Default empty prompt
-                        "tokenized_prompt_mask": np.zeros(
-                            (48,), dtype=np.bool_
-                        ),  # Default mask
+                        # Note: tokenized_prompt and tokenized_prompt_mask will be created by tokenizer
+                        # with the correct size based on the model's max_token_len
                     }
                 ),
             ]
@@ -1118,8 +1310,7 @@ class XarmMobileDualPI0JaxDataCfg(DataTransformConfig):
                     f"{OBS_STATE_POSE}_{RIGHT_SUFFIX}",
                     f"{OBS_STATE_GRIPPER}_{RIGHT_SUFFIX}",
                 ),
-                "tokenized_prompt": "tokenized_prompt",
-                "tokenized_prompt_mask": "tokenized_prompt_mask",
+                PROMPT_PREFIX: PROMPT_PREFIX,
                 "actions": ("action_left", "action_right"),
             }
         )
