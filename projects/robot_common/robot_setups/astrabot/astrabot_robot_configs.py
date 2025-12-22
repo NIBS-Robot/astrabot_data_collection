@@ -21,8 +21,9 @@ from robot_common.constants import (
     ACTION_PREFIX,
     LEFT_SUFFIX,
     RIGHT_SUFFIX,
+    HEAD_SUFFIX,
 )
-from robot_common.data_types import ActionType
+from robot_common.data_structs import ActionType
 from robot_common.robot_setups.robot_configs import RobotConfig
 
 
@@ -53,17 +54,26 @@ class AstrabotArmConfig(RobotConfig):
             f"{OBS_STATE_JOINT}_right": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(7,), fps=50
             ),
+            f"{OBS_STATE_JOINT}_{HEAD_SUFFIX}": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(2,), fps=50
+            ),
             f"{OBS_STATE_POSE}_left": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, rep=RotationRepr.EULER, shape=(6,), fps=50
+                dtype=FeatureType.STATE, rep=RotationRepr.ROTATION_6D, shape=(9,), fps=50
             ),
             f"{OBS_STATE_POSE}_right": PolicyFeatureMeta(
-                dtype=FeatureType.STATE, rep=RotationRepr.EULER, shape=(6,), fps=50
+                dtype=FeatureType.STATE, rep=RotationRepr.ROTATION_6D, shape=(9,), fps=50
             ),
             f"{OBS_STATE_PREFIX}_gripper_left": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
             ),
             f"{OBS_STATE_PREFIX}_gripper_right": PolicyFeatureMeta(
                 dtype=FeatureType.STATE, shape=(1,), fps=50
+            ),
+            f"{OBS_STATE_PREFIX}_chassis": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, shape=(3,), fps=50
+            ),
+            f"{OBS_STATE_PREFIX}_chassis_pose": PolicyFeatureMeta(
+                dtype=FeatureType.STATE, rep=RotationRepr.ROTATION_6D, shape=(9,), fps=50
             ),
         }
     )
@@ -72,14 +82,19 @@ class AstrabotArmConfig(RobotConfig):
         default_factory=lambda: {
             f"{ACTION_PREFIX}_{LEFT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.EULER,
-                shape=(7,),
+                rep=PoseControlRepr.ROTATION_6D,
+                shape=(10,),
                 fps=200,
             ),
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
                 dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.EULER,
-                shape=(7,),
+                rep=PoseControlRepr.ROTATION_6D,
+                shape=(10,),
+                fps=200,
+            ),
+            f"{ACTION_PREFIX}_chassis": PolicyFeatureMeta(
+                dtype=ActionType.VELOCITY,
+                shape=(3,),
                 fps=200,
             ),
         }

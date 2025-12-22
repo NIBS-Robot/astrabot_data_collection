@@ -30,6 +30,7 @@ class FeatureType(str, Enum):
 
 
 class ActionType(str, Enum):
+    VELOCITY="action_velocity"
     POSE = "action_pose"
     POSE_GRIPPER = "action_pose_gripper"  # Hand gripper control.
     JOINT = "action_joint"  # Reserved for future use - whole body control.
