@@ -60,9 +60,7 @@ features:
     dtype: float32
     shape:
     - 7
-    names: null
-    hz: 50
-  observation_states_gripper_position_left:
+    names: nullastrabot_xr1
     dtype: float32
     shape:
     - 1
@@ -108,16 +106,7 @@ features:
     rep: rotation_6d
     from_rep: euler
     names:
-    - x
-    - y
-    - z
-    - a11
-    - a12
-    - a13
-    - a21
-    - a22
-    - a23
-    - gripper
+    - xastrabot_xr1
     hz: 75
   action_right:
     dtype: float32

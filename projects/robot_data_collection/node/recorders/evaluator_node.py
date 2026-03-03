@@ -37,7 +37,7 @@ def main():
         fps=int(os.getenv("FPS", 30)),
         repo_id=repo_id,
         live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
-        bucket_name=os.getenv("BUCKET_NAME", "us-dataset"),
+        bucket_name=os.getenv("BUCKET_NAME", "cn-dataset"),
         model_name=os.getenv("MODEL_NAME", "N/A"),
     )
 

@@ -546,7 +546,7 @@ runtime_params = sl.RuntimeParameters()
 # Create Mats for left, right, and depth
 left_mat = sl.Mat()
 right_mat = sl.Mat()
-depth_mat = sl.Mat()
+# depth_mat = sl.Mat()
 
 # -------------------------------------------------------------------------
 # Print out some camera info
@@ -636,10 +636,10 @@ for event in node:
 
 
         # Get raw frames at original resolution
-        raw_left_mat = sl.Mat()
-        raw_right_mat = sl.Mat()
-        zed.retrieve_image(raw_left_mat, sl.VIEW.LEFT_UNRECTIFIED, sl.MEM.CPU)
-        zed.retrieve_image(raw_right_mat, sl.VIEW.RIGHT_UNRECTIFIED, sl.MEM.CPU)
+        # raw_left_mat = sl.Mat()
+        # raw_right_mat = sl.Mat()
+        # zed.retrieve_image(raw_left_mat, sl.VIEW.LEFT_UNRECTIFIED, sl.MEM.CPU)
+        # zed.retrieve_image(raw_right_mat, sl.VIEW.RIGHT_UNRECTIFIED, sl.MEM.CPU)
 
         # Get data for rectified frames and resize them
         left_bgra = left_mat.get_data()
@@ -648,8 +648,8 @@ for event in node:
         right_bgra_resized = cv2.resize(right_bgra, (IMAGE_WIDTH, IMAGE_HEIGHT))
 
         # Get data for raw frames (keeping original resolution)
-        raw_left_bgra = raw_left_mat.get_data()
-        raw_right_bgra = raw_right_mat.get_data()
+        # raw_left_bgra = raw_left_mat.get_data()
+        # raw_right_bgra = raw_right_mat.get_data()
 
         # Only do conversions if needed for visualization
         if VISUALIZE:
@@ -661,8 +661,8 @@ for event in node:
         # For sending data, convert only what's needed
         left_rgb = cv2.cvtColor(left_bgra_resized, cv2.COLOR_BGRA2RGB)
         right_rgb = cv2.cvtColor(right_bgra_resized, cv2.COLOR_BGRA2RGB)
-        raw_left_rgb = cv2.cvtColor(raw_left_bgra, cv2.COLOR_BGRA2RGB)
-        raw_right_rgb = cv2.cvtColor(raw_right_bgra, cv2.COLOR_BGRA2RGB)
+        # raw_left_rgb = cv2.cvtColor(raw_left_bgra, cv2.COLOR_BGRA2RGB)
+        # raw_right_rgb = cv2.cvtColor(raw_right_bgra, cv2.COLOR_BGRA2RGB)
 
         left_data, left_meta = DoraImageCodec.encode_array(
             left_rgb, encoding=RGB8(), src_color_format="rgb"
@@ -670,21 +670,21 @@ for event in node:
         right_data, right_meta = DoraImageCodec.encode_array(
             right_rgb, encoding=RGB8(), src_color_format="rgb"
         )
-        raw_left_data, raw_left_meta = DoraImageCodec.encode_array(
-            raw_left_rgb, encoding=RGB8(), src_color_format="rgb"
-        )
-        raw_right_data, raw_right_meta = DoraImageCodec.encode_array(
-            raw_right_rgb, encoding=RGB8(), src_color_format="rgb"
-        )
+        # raw_left_data, raw_left_meta = DoraImageCodec.encode_array(
+        #     raw_left_rgb, encoding=RGB8(), src_color_format="rgb"
+        # )
+        # raw_right_data, raw_right_meta = DoraImageCodec.encode_array(
+        #     raw_right_rgb, encoding=RGB8(), src_color_format="rgb"
+        # )
 
         # Send outputs
         node.send_output("left_image", left_data, metadata=left_meta)
         time.sleep(1e-4)
         node.send_output("right_image", right_data, metadata=right_meta)
         time.sleep(1e-4)
-        node.send_output("raw_left_image", raw_left_data, metadata=raw_left_meta)
-        time.sleep(1e-4)
-        node.send_output("raw_right_image", raw_right_data, metadata=raw_right_meta)
+        # node.send_output("raw_left_image", raw_left_data, metadata=raw_left_meta)
+        # time.sleep(1e-4)
+        # node.send_output("raw_right_image", raw_right_data, metadata=raw_right_meta)
 
 # -------------------------------------------------------------------------
 # Cleanup

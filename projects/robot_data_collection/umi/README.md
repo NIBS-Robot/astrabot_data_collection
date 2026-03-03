@@ -69,7 +69,7 @@ dora run xarm_dual_umi_data_collection_v4.yaml
 - id: recorder
   envs:
     # Resume from existing dataset (comment out for new dataset)
-    RESUME_PATH: lakefs://us-dataset/<dataset_path>
+    RESUME_PATH: lakefs://cn-dataset/<dataset_path>
     ROBOT_TYPE: xarm_umi  # or xarm_umi_dual
     SKILL_CONFIG: ../config/xarm_umi/<task>.yaml
     TASK_ID: xarm_umi:<task_name>

@@ -134,23 +134,23 @@ class LeRobotDatasetMetadata:
                 print(f"Using local temporary directory: {self.root}")
 
                 # Debug: Check what files were downloaded
-                print(f"DEBUG: Checking contents of {self.root}")
+                print(f"DBG: Checking contents of {self.root}")
                 if self.root.exists():
-                    print(f"DEBUG: Root directory exists")
+                    print(f"DBG: Root directory exists")
                     for item in self.root.rglob("*"):
-                        print(f"DEBUG: Found file/dir: {item}")
+                        print(f"DBG: Found file/dir: {item}")
                 else:
-                    print(f"DEBUG: Root directory does not exist!")
+                    print(f"DBG: Root directory does not exist!")
 
                 # Check specifically for meta directory and info.json
                 meta_dir = self.root / "meta"
                 info_file = meta_dir / "info.json"
-                print(f"DEBUG: Meta directory exists: {meta_dir.exists()}")
-                print(f"DEBUG: Info file exists: {info_file.exists()}")
+                print(f"DBG: Meta directory exists: {meta_dir.exists()}")
+                print(f"DBG: Info file exists: {info_file.exists()}")
                 if meta_dir.exists():
-                    print(f"DEBUG: Contents of meta directory:")
+                    print(f"DBG: Contents of meta directory:")
                     for item in meta_dir.iterdir():
-                        print(f"DEBUG: Meta file: {item}")
+                        print(f"DBG: Meta file: {item}")
             else:
                 # Standard local path handling
                 self.root = Path(root) if root is not None else LEROBOT_HOME / repo_id

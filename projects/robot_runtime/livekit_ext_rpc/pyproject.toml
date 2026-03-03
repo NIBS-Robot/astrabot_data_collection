@@ -3,7 +3,7 @@ name = "livekit-ext-rpc"
 version = "0.1.0"
 description = "Support dynamic RPC in livekit"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "livekit>=1.0.12",
     "livekit-api>=1.0.5",

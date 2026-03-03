@@ -1,10 +1,25 @@
 
 nodes:
+  # - id: head_camera
+  #   custom:
+  #     source: ../../robot_common/dora_nodes/sensors/webcam_node_zed.py
+  #     inputs:
+  #       tick: dora/timer/millis/67
+  #       stop: teleop/Fun_Button_Y
+  #     outputs:
+  #       - left_image
+  #       - right_image
+  #     envs:
+  #       CAMERA_ID: /dev/head_cam
+  #       IMAGE_WIDTH: 2560
+  #       IMAGE_HEIGHT: 720
+  #       FPS: 15
+  #       VISUALIZE: 0
   - id: head_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
-        tick: dora/timer/millis/33 # This determines the frequency of the sensor data sent! 30hz
+        tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         episode_status: recorder/episode_status
         stop: teleop/Fun_Button_Y
       outputs:
@@ -12,97 +27,83 @@ nodes:
         - right_image
         #- depth
       envs:
-        SERIAL_NUMBER: 38516750  #ZED M
+        SERIAL_NUMBER: 38091703 #34305367 #34305367 #37883373 #38516750  #ZED M
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        FPS: 30
+        FPS: 15
         ZED_RESOLUTION: HD720
-        VISUALIZE: 1
+        VISUALIZE: 0
         ENABLE_DEPTH: 0
         VISUALIZE_DEPTH: 0
         DEPTH_FILTER: 0
-        ENABLE_RECORDING_SVO2: 1
-
+        ENABLE_RECORDING_SVO2: 0
+        
   - id: left_wrist_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/webcam_node.py #../../robot_common/dora_nodes/astrabot_camera/webcam_node.py
       inputs:
-        tick: dora/timer/millis/33
+        tick: dora/timer/millis/67
         stop: teleop/Fun_Button_Y
       outputs:
         - image
       envs:
-        CAMERA_ID: 0
+        CAMERA_ID: /dev/l_arm_cam
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        FPS: 30
-        VISUALIZE: 1
+        FPS: 15
+        VISUALIZE: 0
 
   - id: right_wrist_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
-        tick: dora/timer/millis/17 # This determines the frequency of the sensor data sent! 30hz
+        tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         stop: teleop/Fun_Button_Y
       outputs:
         - image
       envs:
         # NODE_ID: xarm_dual_observation_images_right_wrist
-        CAMERA_ID: 2
+        CAMERA_ID: /dev/r_arm_cam
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
-        FPS: 30
-        VISUALIZE: 1
+        FPS: 15
+        VISUALIZE: 0
 
   - id: chest_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/fisheyecam_node.py #../../robot_common/dora_nodes/astrabot_camera/fisheyecam_node.py
       inputs:
-        tick: dora/timer/millis/33
+        tick: dora/timer/millis/67
         stop: teleop/Fun_Button_Y
       outputs:
         - image
       envs:
-        CAMERA_ID: 4
+        CAMERA_ID: /dev/f_chest_cam
         IMAGE_WIDTH: 1600
         IMAGE_HEIGHT: 1200
-        FPS: 30
-        VISUALIZE: 1
+        FPS: 15
+        VISUALIZE: 0
 
-  - id: robot_livekit
+  - id: robot_daemon
     custom:
-      build: cargo build -p livekit-dora-bridge -r
-      source: /home/ubuntu/workspace/zhangzhen_ws/livekit-bridge_v0_0_1
+      build: cargo build -p robot-daemon -r
+      source: /home/astrabot/workspace/connor_ws/robot_packages/robot_daemon
       inputs:
-        tick: dora/timer/millis/33
         stop: teleop/Fun_Button_Y
-        # Camera inputs matching data_buffer requirements
-        video_images_head: head_camera/right_image
-        video_images_left_wrist: left_wrist_camera/image
-        video_images_right_wrist: right_wrist_camera/image
-        video_images_chest: chest_camera/image
-        # Robot state inputs matching data_buffer requirements
-        data_states_joint_angle_left: control_astrabot/joint_angle_l
-        data_states_joint_angle_right: control_astrabot/joint_angle_r
-        data_states_ee_pose_left: control_astrabot/ee_pose_l
-        data_states_ee_pose_right: control_astrabot/ee_pose_r
-        data_states_gripper_left: control_astrabot/gripper_l
-        data_states_gripper_right: control_astrabot/gripper_r
-        data_states_ee_pose_chassis: control_astrabot/chassis_state
-        # Action inputs matching data_buffer requirements
-        data_actions_left: control_astrabot/action_left
-        data_actions_right: control_astrabot/action_right
-        data_actions_chassis: control_astrabot/action_chassis
-        # Additional data streams
-
-        data_boardcast: recorder/data_collection_instruction
+        image/video_images_left_eye: head_camera/left_image
+        image/video_images_right_eye: head_camera/right_image
+        image/video_images_chest: chest_camera/image
+        image/video_images_left_wrist: left_wrist_camera/image
+        image/video_images_right_wrist: right_wrist_camera/image
+        data/boardcast: recorder/data_collection_instruction
       outputs:
-        - teleop_ASTRABOT
+        - data/teleop_ASTRABOT
+        - data/teleop_keyboard_event
       envs:
-        RUST_LOG: info
-        FPS: 30
+        # RUST_LOG: debug
+        FPS: 15
         TOKIO_WORKER_THREADS: 5
-        LIVEKIT_SERVER_IP: 192.168.123.150
+        LIVEKIT_SERVER_IP: 192.168.123.102 #192.168.100.236
         LIVEKIT_SERVER_PORT: 7880
         LIVEKIT_TOKEN_PORT: 5000
         LIVEKIT_ROOM_NAME: room
@@ -114,7 +115,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: teleop/Fun_Button_Y
-        teleop_raw_data: robot_livekit/teleop_ASTRABOT
+        teleop_raw_data: robot_daemon/data/teleop_ASTRABOT
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -134,11 +135,14 @@ nodes:
         - Fun_JS_right_push_down
         - Fun_JS_right_push_right
         - Fun_JS_right_push_left
+        - Fun_JS_left_push_up
+        - Fun_JS_left_push_down
 
-  # ==========Control Node==========
+
+ # ==========Control Node==========
   - id: control_astrabot
     custom:
-      source: ../../robot_common/dora_nodes/astrabot/robot_control_node.py
+      source: ../../robot_common/dora_nodes/astrabot/robot_control_node_odom.py
       inputs:
         action_l: teleop/Action_L
         action_r: teleop/Action_R
@@ -167,17 +171,19 @@ nodes:
         OUTPUT_FILTERED_VR: 1
         ENABLE_VR_FILTERING: 1
 
+
+
 # # ================Data recorder===============
   - id: data_buffer
     custom:
       source: ../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
-        tick: dora/timer/millis/33 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
+        tick: dora/timer/millis/67 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
         observation_images_head: head_camera/right_image
         observation_images_left_wrist: left_wrist_camera/image
         observation_images_right_wrist: right_wrist_camera/image
         observation_images_chest: chest_camera/image
-         # These states are got during action execution.
+        #  These states are got during action execution.
         observation_states_joint_angle_left: control_astrabot/joint_angle_l
         observation_states_joint_angle_right: control_astrabot/joint_angle_r
         observation_states_joint_angle_head: control_astrabot/joint_angle_head
@@ -220,8 +226,10 @@ nodes:
         - terminal_condition
         - exit
       envs:
-        SKILL_CONFIG: ../config/sim_astrabot/sim_astrabot_evt11_pick_place_box.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/sim_astrabot
+        # SKILL_CONFIG: ../config/sim_astrabot/sim_astrabot_evt11_pick_place_box.yaml
+        # SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/sim_astrabot
+        SKILL_CONFIG: ../config/astrabot_xr1/astrabot_xr1_restaurant_robot_1.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/astrabot_xr1
 
   - id: recorder
     custom:
@@ -246,26 +254,50 @@ nodes:
         terminate: teleop/Fun_Button_Y
         reset: teleop/Button_B
         update_skill: planning/skill_instruction
+        remote_control_takeover: ros2/task_instruction/skill_instruction
       outputs:
         - episode_status
         - data_collection_instruction
       envs:
         ROBOT_TYPE: Astrabot
-        SKILL_CONFIG: ../config/sim_astrabot/sim_astrabot_evt11_pick_place_box.yaml
-        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/sim_astrabot
+        SKILL_CONFIG: ../config/astrabot_xr1/astrabot_xr1_restaurant_robot_1.yaml
+        SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/astrabot_xr1
         # TODO: change this to the name of the collector.
         COLLECTOR_NAME: pengpeng
-        # RESUME_PATH: /home/ubuntu/workspace/zhangzhen_ws/robot_packages/projects/robot_data_collection/graph/data/dataset_2025-12-09_11-29-04
+        # RESUME_PATH: /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/graph/data/dataset_2026-02-27_16-20-36
+        # RESUME_PATH: lakefs://cn-dataset/dataset_astrabot_evt11_sim_place_box_task_20251223/Astrabot/astrabot_evt11:sim_place_box_task/dataset_2025-12-23_18-10-10/
         VIDEO_ENCODE_METHOD: imageio
-        IMAGE_WRITER_THREADS: 16
+        IMAGE_WRITER_THREADS: 8
         SEND_INSTRUCTION: 1
         USE_VIDEOS: 1
         USE_DEPTH: 0
-        TASK_ID: astrabot_evt11:sim_place_box_task
-        FPS: 30
+        TASK_ID: astrabot_xr1:restaurant_robot_1_task
+        FPS: 15
         LAKEFS_ACCESS_KEY_ID: AKIAJ3ZKAQPOEIUZSRBQ
         LAKEFS_SECRET_ACCESS_KEY: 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
         LAKEFS_ENDPOINT_URL: https://lakefs-bj.astrabot.com
         LIVE_UPLOAD: 1
         # For debugging.
         PYTHONUNBUFFERED: "1"
+
+ # # for remote control takeover.
+  - id: ros2
+    custom:
+      source: ../../robot_common/dora_nodes/ros2_source.py
+      inputs:
+        stop: teleop/Fun_Button_Y
+      outputs:
+        - task_instruction/skill_instruction
+
+  - id: ros2_response
+    custom:
+      source: ../../robot_common/dora_nodes/ros2_response.py
+      inputs:
+        stop: teleop/Fun_Button_Y
+        done: teleop/Button_Y
+        head_up: teleop/Fun_JS_left_push_up
+        head_down: teleop/Fun_JS_left_push_down
+
+
+# /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/config/astrabot_xr1/astrabot_xr1_restaurant_robot_1.yaml
+# /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_common/dora_nodes/astrabot/robot_control_odom.py

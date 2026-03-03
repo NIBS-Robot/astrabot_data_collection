@@ -22,7 +22,7 @@ import pyarrow as pa
 
 dataset_manager = DatasetManager(
     cfg=DatasetManagerCfg(
-        dataset_root="lakefs://us-dataset/dataset_xarm_dual_coffee_serve_20251104/",
+        dataset_root="lakefs://cn-dataset/dataset_xarm_dual_coffee_serve_20251104/",
         lakefs_cache_path=str(Path.home() / ".cache" / "lakefs" / "datasets"),
     )
 )

@@ -47,7 +47,7 @@ def main():
         fps=int(os.getenv("FPS", 30)),
         repo_id=repo_id,
         live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
-        bucket_name=os.getenv("BUCKET_NAME", "us-dataset"),
+        bucket_name=os.getenv("BUCKET_NAME", "cn-dataset"),
     )
 
     # Initialize Dora node
@@ -94,6 +94,20 @@ def main():
                     node.send_output(
                         "data_collection_instruction",
                         pa.array([recorder.data_collection_instruction]),
+                    )
+            # Remote control takeover.
+            elif dora_id == "remote_control_takeover":
+                try:
+                    # 将 Arrow 数组转换为字节列表，再解码为字符串（与 send_instruction 一致）
+                    byte_list = event["value"].to_pylist()
+                    instruction = bytes(byte_list).decode("utf-8")
+                    print(f"[test_node] skill_instruction: {instruction}")
+                except Exception as e:
+                    print(f"[test_node] 处理 skill_instruction 时出错: {e}")
+                if recorder.send_instruction:
+                    node.send_output(
+                        "data_collection_instruction",
+                        pa.array([instruction]),
                     )
 
             # Handle episode status

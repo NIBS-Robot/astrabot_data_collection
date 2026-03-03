@@ -6,7 +6,7 @@ name = "rnd_code"
 version = "1.0.0.dev20250728"
 description = "Robot Packages."
 readme = "README.md"
-requires-python = ">=3.10.13,<3.11"
+requires-python = ">=3.12,<3.13"
 keywords = ["robotics", "deep learning", "pytorch", "jax"]
 dependencies = [
     "pip>=24.1",
@@ -55,11 +55,11 @@ lerobot_dataset = [
     "huggingface-hub[hf-transfer,cli]>=0.27.1 ; python_version < '4.0'",
     "tqdm>=4.67.0",
     "datasets>=2.19.0,<=3.6.0", # TODO: Bumb
-    "torch>=2.2.1",
-    "torchcodec>=0.2.1; sys_platform != 'win32' and (sys_platform != 'linux' or (platform_machine != 'aarch64' and platform_machine != 'arm64' and platform_machine != 'armv7l'))",
-    "torchvision>=0.21.0",
+    #"torch>=2.2.1",
+    #"torchcodec>=0.2.1; sys_platform != 'win32' and (sys_platform != 'linux' or (platform_machine != 'aarch64' and platform_machine != 'arm64' and platform_machine != 'armv7l'))",
+    #"torchvision>=0.21.0",
     "zarr>=2.17.0",
-    "decord>=0.6.0",
+    #"decord>=0.6.0",
     "ffmpeg-python>=0.2.0",
 ]
 sensors = [
@@ -67,9 +67,9 @@ sensors = [
     "numpy>=1.26.4",
     "opencv-python>=4.11.0.86",
     "pyopengl>=3.1.9",
-    "pyrealsense2>=2.55.1.6486 ; sys_platform != 'darwin'",
+    #"pyrealsense2>=2.55.1.6486 ; sys_platform != 'darwin'",
     "requests>=2.32.3",
-    "pyzed",
+    #"pyzed ; python_version < '3.13'",
     "sounddevice>=0.5.2",
 ]
 xarm = ["xarm-python-sdk"]
@@ -95,7 +95,7 @@ robot_planning = [
     # "flash-attn>=2.7.4.post1",      # NOTE: takes really long time to build, enable only when using qwen models
     "google-genai>=1.17.0",
     "modelscope>=1.26.0",
-    "qwen-vl-utils[decord]==0.0.8", # by qwen
+    #"qwen-vl-utils[decord]==0.0.8", # by qwen
     "ray>=2.46.0",
     "seaborn>=0.13.2",
     "transformers>=4.50.3,<=4.52.3",  # Use version range instead of fixed version
@@ -155,13 +155,13 @@ transporter_net = [
     "meshcat>=0.3.2",
     "transforms3d>=0.4.2",
     "e2cnn>=0.2.3",
-    "open3d>=0.19.0",
+    #"open3d>=0.19.0",
 ]
 simulation = [
-    "open3d",
+    #"open3d",
     "pygame",
     "nvitop",
-    "imagecodecs==2022.9.26",
+    "imagecodecs>=2024.9.22",
     "mimicgen @ git+https://github.com/NVlabs/mimicgen.git",
     "gym @ git+https://github.com/junhaotu2000/gym-v0.21.0.git",
     "robosuite @ git+https://github.com/ARISE-Initiative/robosuite.git@b9d8d3de5e3dfd1724f4a0e6555246c460407daa",
@@ -206,7 +206,7 @@ torchvision = [
   { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 xarm-python-sdk = { git = "https://github.com/xArm-Developer/xArm-Python-SDK" }
-pyzed = { url = "https://download.stereolabs.com/zedsdk/4.2/whl/linux_x86_64/pyzed-4.2-cp310-cp310-linux_x86_64.whl" }
+pyzed = { url = "https://download.stereolabs.com/zedsdk/5.1/whl/linux_x86_64/pyzed-5.1-cp312-cp312-linux_x86_64.whl" }
 cutie = { git = "https://github.com/hkchengrex/Cutie.git" }
 
 livekit_ext_rpc = { workspace = true }

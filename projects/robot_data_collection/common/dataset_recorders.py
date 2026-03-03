@@ -23,6 +23,7 @@ from robot_common.data_transform.utils import convert_feature_meta_to_lerobot_fe
 from enum import Enum
 import lakefs
 from robot_common.utils.lakefs_utils import is_lakefs_path
+import sys
 
 DEFAULT_DATASET_ROOT = "./data/dataset_{}/"
 SVO2_DIR_MAP = {
@@ -110,7 +111,7 @@ class LeRobotDatasetRecorder:
         fps: int = 30,
         repo_id: str = "dataset/unamed_dataset",
         live_upload: bool = True,
-        bucket_name: str = "us-dataset",
+        bucket_name: str = "cn-dataset",
     ):
         """Manages the recording logics of a LeRobot dataset during data collection.
 
@@ -582,11 +583,25 @@ class LeRobotDatasetRecorder:
                 shutil.rmtree(svo2_dir)
         self.log(f"Total Episodes saved: {self.episode_saved}")
 
+    # def log(self, message: str):
+    #     """
+    #     Logging method for the three components: instruction, logging, and say.
+    #     """
+    #     print(f"[{self.robot_type}_recorder] {message}")
+    #     if self.send_instruction:
+    #         self.data_collection_instruction = message
+    #     if self.use_logging_say:
+    #         log_say(message, play_sounds=True)
     def log(self, message: str):
         """
         Logging method for the three components: instruction, logging, and say.
         """
-        print(f"[{self.robot_type}_recorder] {message}")
+        # Write logs to both stdout and stderr, and flush immediately
+        # so they appear in all terminals / log collectors in real time.
+        line = f"[{self.robot_type}_recorder] {message}"
+        print(line, flush=True)
+        sys.stderr.write(line + "\n")
+        sys.stderr.flush()
         if self.send_instruction:
             self.data_collection_instruction = message
         if self.use_logging_say:

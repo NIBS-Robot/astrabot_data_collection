@@ -193,7 +193,7 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        RESUME_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_unfolding_napkin_align_base_20251119/xarm_umi_dual/xarm_umi_dual:unfolding_napkin_align_base/dataset_2025-11-19_14-40-58
+        RESUME_PATH: lakefs://cn-dataset/dataset_xarm_umi_dual_unfolding_napkin_align_base_20251119/xarm_umi_dual/xarm_umi_dual:unfolding_napkin_align_base/dataset_2025-11-19_14-40-58
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-03_20-12-02
         ROBOT_TYPE: xarm_umi_dual

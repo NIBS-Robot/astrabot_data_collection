@@ -9,7 +9,7 @@ Description:
 2. This class is not intended for training - training methods are removed.
 """
 
-from imp import source_from_cache
+# from imp import source_from_cache  # Removed: imp module deprecated in Python 3.12
 import multiprocessing
 import logging
 from typing import Dict, List
@@ -72,6 +72,7 @@ from robot_common.dataset.dataset_utils.video_utils import (
 from robot_common.dataset.lerobot_dataset_meta import LeRobotDatasetMetadata
 import concurrent.futures
 from tqdm import tqdm
+import sys
 
 CODEBASE_VERSION = "v2.0"
 LEROBOT_HOME = Path(
@@ -141,7 +142,7 @@ class LeRobotDatasetManager(BaseDataset):
 
         # Use the root from metadata (which may be a temporary directory for LakeFS)
         self.root = self.meta.root
-        print(f"DEBUG: LeRobotDatasetManager using root: {self.root}")
+        print(f"DBG: LeRobotDatasetManager using root: {self.root}")
         
         # Ensure the root directory exists (for local paths)
         if not is_lakefs_path(str(self.original_root)) and self.root:
@@ -210,7 +211,7 @@ class LeRobotDatasetManager(BaseDataset):
         dora_graph_path: str | None = None,
         live_upload: bool = True,
         task_id: str = "",
-        bucket_name: str = "us-dataset",
+        bucket_name: str = "cn-dataset",
         # action_compose: list[str] | None = None
     ) -> "LeRobotDatasetManager":
         # Create empty instance.
@@ -252,10 +253,10 @@ class LeRobotDatasetManager(BaseDataset):
         obj.lakefs_info = None
         obj.live_upload = live_upload
         obj.bucket_name = bucket_name
-        print(f"DEBUG: Setting bucket_name to: {bucket_name}")
+        print(f"DBG: Setting bucket_name to: {bucket_name}")
         # whether to enable live upload to object storage
         if live_upload:
-            print(f"DEBUG: About to call _setup_live_upload with bucket_name: {obj.bucket_name}")
+            print(f"DBG: About to call _setup_live_upload with bucket_name: {obj.bucket_name}")
             obj._setup_live_upload()
         return obj
 
@@ -263,7 +264,7 @@ class LeRobotDatasetManager(BaseDataset):
     def _setup_live_upload(self, create_branch: bool = True):
         """Setup live upload process."""
         self.live_upload = True
-        print(f"DEBUG: _setup_live_upload called with bucket_name: {getattr(self, 'bucket_name', 'NOT_SET')}")
+        print(f"DBG: _setup_live_upload called with bucket_name: {getattr(self, 'bucket_name', 'NOT_SET')}")
         
         # Sanitize repo_id to create a valid branch name
         branch_name = sanitize_branch_name(self.repo_id)
@@ -743,6 +744,7 @@ class LeRobotDatasetManager(BaseDataset):
         """
         This function is used to upload the episode to the object storage.
         """
+        devnull = open(os.devnull,"w")
         while True:
             episode_index = self.episode_waiting_queue.get()
 

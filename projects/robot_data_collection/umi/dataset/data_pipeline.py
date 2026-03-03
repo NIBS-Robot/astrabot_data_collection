@@ -35,7 +35,7 @@ class DataPipelineCfg(BaseDataCfg):
     upload_ret_path: str | None = None
     dataset_manager_cfg: DatasetManagerCfg = field(
         default_factory=lambda: DatasetManagerCfg(
-            dataset_root="lakefs://us-dataset/xarm_umi/"
+            dataset_root="lakefs://cn-dataset/xarm_umi/"
         )
     )
     data_preprocessor_cfg: DataPreProcessorCfg = field(
@@ -103,7 +103,7 @@ if __name__ == "__main__":
         relative_data_dir="xarm_umi_dual/xarm_umi_dual:sweeping/dataset_2025-12-01_18-10-35/",
         upload_ret_path="sweeping_150",
         dataset_manager_cfg=DatasetManagerCfg(
-            dataset_root="lakefs://us-dataset/dataset_xarm_umi_dual_sweeping_20251201/"
+            dataset_root="lakefs://cn-dataset/dataset_xarm_umi_dual_sweeping_20251201/"
         ),
         data_preprocessor_cfg=DataPreProcessorCfg(),
         data_postprocessor_cfg=DataPostProcessorCfg(),

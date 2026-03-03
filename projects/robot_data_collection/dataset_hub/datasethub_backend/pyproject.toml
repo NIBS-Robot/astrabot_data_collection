@@ -12,7 +12,7 @@ name = "datasethub-backend"
 version = "0.1.0"
 description = "FastAPI backend for dataset hub"
 readme = "README.md"
-requires-python = ">=3.10.13, <3.11"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.104.0",
     "uvicorn[standard]>=0.24.0",

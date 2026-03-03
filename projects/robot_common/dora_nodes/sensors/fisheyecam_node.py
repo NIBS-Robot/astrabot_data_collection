@@ -70,7 +70,7 @@ class AstrabotWebcamFisheyeNode:
                 (int(30), int(30)), self.font, 0.75, (255, 255, 255), 2, 1)
             return frame, frame
 
-        frame = frame[:, :, [2, 1, 0]]
+        # frame = frame[:, :, [2, 1, 0]]
 
         if frame.shape[1] > 640:
             center_x, center_y = frame.shape[1] // 2, frame.shape[0] // 2
@@ -122,11 +122,11 @@ class AstrabotWebcamFisheyeNode:
                 )
                 self.node.send_output("image", image, metadata=meta)
                 
-                if self.visualize:
-                    display_frame = processed_frame if processed_frame.shape[1] <= 640 else original_frame
-                    cv2.imshow(str(self.camera_id), display_frame)
-                    if cv2.waitKey(1) & 0xFF == ord("q"):
-                        break
+                # if self.visualize:
+                #     display_frame = processed_frame if processed_frame.shape[1] <= 640 else original_frame
+                #     cv2.imshow(str(self.camera_id), display_frame)
+                #     if cv2.waitKey(1) & 0xFF == ord("q"):
+                #         break
         finally:
             self.cleanup()
 

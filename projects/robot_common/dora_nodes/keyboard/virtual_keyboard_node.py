@@ -281,7 +281,7 @@ class NativeKeyboardNode:
         return success
 
     def run(self):
-        port = int(os.getenv('KEYBOARD_PORT', '8888'))
+        port = int(os.getenv('KEYBOARD_PORT', '8052'))
         print("=" * 60)
         print("🤖 NVIDIA Jetson Keyboard Control System")
         print("=" * 60)
@@ -295,7 +295,7 @@ class NativeKeyboardNode:
         print("🧵 All Dora operations in main thread")
         print("=" * 60)
 
-        server = HTTPServer(('0.0.0.0', port), NativeKeyboardHandler)
+        server = HTTPServer(('192.168.123.102', port), NativeKeyboardHandler)
         server.keyboard_node = self
         server_thread = threading.Thread(target=server.serve_forever, daemon=True)
         server_thread.start()

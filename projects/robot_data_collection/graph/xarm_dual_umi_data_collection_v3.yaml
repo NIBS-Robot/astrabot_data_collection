@@ -214,7 +214,7 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        #RESUME_PATH: lakefs://us-dataset/dataset_xarm_dual_restaurant_packing_20250916/xarm_dual/xarm_dual:restaurant_packing/dataset_2025-09-16_11-14-37
+        #RESUME_PATH: lakefs://cn-dataset/dataset_xarm_dual_restaurant_packing_20250916/xarm_dual/xarm_dual:restaurant_packing/dataset_2025-09-16_11-14-37
         # Local resume path (commented out when using LakeFS)
         # RESUME_PATH: /home/qtus-szx/workspace/rndcode/projects/robot_data_collection/graph/data/dataset_2025-10-03_20-12-02
         ROBOT_TYPE: xarm_umi

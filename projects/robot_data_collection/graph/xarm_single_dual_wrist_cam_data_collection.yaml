@@ -249,7 +249,7 @@ nodes:
         - data_collection_instruction
       envs:
         # LakeFS resume path - uncomment to resume from existing dataset
-        RESUME_PATH: lakefs://us-dataset/dataset_xarm_single_dual_wrist_cam_dual_wrist_test_20251209/xarm_table_top_dual_wrist_camera_single_xarm/xarm_single_dual_wrist_cam:dual_wrist_test/dataset_2025-12-09_14-52-10/
+        RESUME_PATH: lakefs://cn-dataset/dataset_xarm_single_dual_wrist_cam_dual_wrist_test_20251209/xarm_table_top_dual_wrist_camera_single_xarm/xarm_single_dual_wrist_cam:dual_wrist_test/dataset_2025-12-09_14-52-10/
         # Local resume path (commented out when using LakeFS)
         #RESUME_PATH: /home/zhexin/workspace/rndcode/projects/robot_data_collection/graph/data/Packing_stage2_quality
         ROBOT_TYPE: xarm_table_top_dual_wrist_camera_single_xarm

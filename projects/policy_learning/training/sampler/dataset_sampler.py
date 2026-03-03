@@ -630,7 +630,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
         for local_list_idx, original_ep_idx in enumerate(
             loaded_episodes_original_indices
         ):
-            #print(f"DEBUG: SkillTransitionSampler processing episode {original_ep_idx} (local index {local_list_idx})")
+            #print(f"DBG: SkillTransitionSampler processing episode {original_ep_idx} (local index {local_list_idx})")
             ep_meta = next(
                 (
                     meta
@@ -685,7 +685,7 @@ class SkillTransitionSampler(torch.utils.data.Sampler):
             episode_indices = set()
 
             # Add first frame of first skill
-            #print(f"DEBUG: SkillTransitionSampler processing episode {original_ep_idx}")
+            #print(f"DBG: SkillTransitionSampler processing episode {original_ep_idx}")
             #breakpoint()
             episode_indices.add(global_start_of_ep)
 

@@ -19,7 +19,7 @@ nodes:
         - action_left
         - action_right
       envs:
-        LAKEFS_ROOT_PATH: lakefs://us-dataset/dataset_xarm_umi_dual_unfolding_napkin_align_base_20251119
+        LAKEFS_ROOT_PATH: lakefs://cn-dataset/dataset_xarm_umi_dual_unfolding_napkin_align_base_20251119
         REL_DATA_DIR: xarm_umi_dual/xarm_umi_dual:unfolding_napkin_align_base_ik
         EPISODE_ID: 50
         MODE: "relative" # "relative" or "absolute"

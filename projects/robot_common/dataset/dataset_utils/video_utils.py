@@ -9,7 +9,7 @@ Description:
 """
 
 import cv2
-import decord
+# import decord
 import gc
 import importlib
 import io
@@ -40,16 +40,16 @@ def get_frames_by_indices(
     to_tensor: bool = True,
 ) -> torch.Tensor:
     if video_backend == "decord":
-        vr = decord.VideoReader(video_path, **video_backend_kwargs)
-        frames = vr.get_batch(indices)
-        # logging.info(f"frames.shape: {frames.shape}")
-        # print(type(frames))
-        np_frames = frames.asnumpy()
-        if to_tensor:
-            return torch.from_numpy(np_frames).permute(0, 3, 1, 2).contiguous()
-        else:
-            return np_frames
-    elif video_backend == "opencv":
+    #     vr = decord.VideoReader(video_path, **video_backend_kwargs)
+    #     frames = vr.get_batch(indices)
+    #     # logging.info(f"frames.shape: {frames.shape}")
+    #     # print(type(frames))
+    #     np_frames = frames.asnumpy()
+    #     if to_tensor:
+    #         return torch.from_numpy(np_frames).permute(0, 3, 1, 2).contiguous()
+    #     else:
+    #         return np_frames
+    # elif video_backend == "opencv":
         frames = []
         cap = cv2.VideoCapture(video_path, **video_backend_kwargs)
         for idx in indices:

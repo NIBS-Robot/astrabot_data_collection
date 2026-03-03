@@ -711,7 +711,7 @@ async def get_file_stream_presigned(
 
     The path parameter captures the full file path after 'files/'.
     Format: repo_name/branch_name/path/to/file.txt
-    For example: GET /api/v1/files/us-dataset/main/data/file.txt/stream-presigned?redirect=false
+    For example: GET /api/v1/files/cn-dataset/main/data/file.txt/stream-presigned?redirect=false
 
     Benefits:
     - Reduces backend load by avoiding data proxying

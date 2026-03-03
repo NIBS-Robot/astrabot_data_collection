@@ -379,7 +379,7 @@ class DatasetManagerCfg:
         lakefs_cache_path (str): Local path to cache downloaded datasets from lakeFS.
     """
 
-    dataset_root: str = field(default="lakefs://us-dataset/xarm_umi/")
+    dataset_root: str = field(default="lakefs://cn-dataset/xarm_umi/")
     lakefs_cache_path: str = field(
         default=str(Path.home() / ".cache" / "lakefs" / "datasets")
     )

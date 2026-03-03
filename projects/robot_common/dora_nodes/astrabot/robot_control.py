@@ -36,7 +36,6 @@ class AstrabotRobotController(Node):
                         "left_arm_5_joint", "left_arm_6_joint", "left_arm_7_joint"]
     RIGHT_JOINTS_NAME = ["right_arm_1_joint", "right_arm_2_joint", "right_arm_3_joint", "right_arm_4_joint",
                         "right_arm_5_joint", "right_arm_6_joint", "right_arm_7_joint"]
-    HEAD_JOINTS_NAME = ["head_pitch_joint", "head_yaw_joint"]
     
     # Frame names
     BASE_LINK = "base_link"
@@ -141,8 +140,7 @@ class AstrabotRobotController(Node):
         # Initialize Joint Positions
         self.joint_positions = {
             'left': [0.0] * len(self.LEFT_JOINTS_NAME),
-            'right': [0.0] * len(self.RIGHT_JOINTS_NAME),
-            'head': [0.0] * len(self.HEAD_JOINTS_NAME),
+            'right': [0.0] * len(self.RIGHT_JOINTS_NAME)
         }
         # Initialize Gripper State
         self.gripper_state = {
@@ -153,7 +151,6 @@ class AstrabotRobotController(Node):
         # Initialize chassis State and action
         self.chassis_cmd_vel = None
         self.chassis_obs_vel = None
-        self.chassis_pose = None
 
         # Initialize Transform
         self.tf_init = Transform(
@@ -445,8 +442,7 @@ class AstrabotRobotController(Node):
                 "gripper_l": self.gripper_state['left']['state'],
                 "ee_pose_r": ee_pose_r,
                 "joint_angle_r": self.joint_positions['right'],
-                "gripper_r": self.gripper_state['right']['state'],
-                "joint_angle_head": self.joint_positions['head'],
+                "gripper_r": self.gripper_state['right']['state']
                 }
 
             if self.chassis_cmd_vel is not None:
@@ -464,21 +460,6 @@ class AstrabotRobotController(Node):
                     self.chassis_obs_vel.angular.z
                 ])
                 state["chassis_state"] = obs_vel
-
-            # Chassis pose from /odom, converted to rotation_6d representation
-            # Same format as ee_pose_r: [x, y, z, rotation_6d(6 dims)] -> total 9 dims
-            if self.chassis_pose is not None:
-                try:
-                    pos = self.chassis_pose[:3]
-                    quat = self.chassis_pose[3:]
-                    tf_chassis = Transform(
-                        rotation=Rotation.from_quat(quat),
-                        translation=pos
-                    )
-                    chassis_pose_6d = tf_chassis.to_rep(to_rep="rotation_6d")
-                    state["chassis_pose"] = chassis_pose_6d
-                except Exception as e:
-                    print(f"[astrabot_robot_controller]: Error converting chassis_pose to rotation_6d: {e} ...")
 
             return state
 
@@ -549,8 +530,7 @@ class AstrabotRobotController(Node):
     def _joint_states_callback(self, msg):
         joint_configs = [
             ('left', self.LEFT_JOINTS_NAME),
-            ('right', self.RIGHT_JOINTS_NAME),
-            ('head', self.HEAD_JOINTS_NAME),
+            ('right', self.RIGHT_JOINTS_NAME)
         ]
 
         for side, joint_names in joint_configs:
@@ -598,31 +578,6 @@ class AstrabotRobotController(Node):
 
     def _chassis_obs_vel_callback(self, msg):
         self.chassis_obs_vel = msg.twist.twist
-
-        # Extract chassis pose from Odometry message: position (x, y, z) and orientation (qx, qy, qz, qw)
-        try:
-            pos = np.array(
-                [
-                    msg.pose.pose.position.x,
-                    msg.pose.pose.position.y,
-                    msg.pose.pose.position.z,
-                ],
-                dtype=float,
-            )
-            ori = np.array(
-                [
-                    msg.pose.pose.orientation.x,
-                    msg.pose.pose.orientation.y,
-                    msg.pose.pose.orientation.z,
-                    msg.pose.pose.orientation.w,
-                ],
-                dtype=float,
-            )
-
-            # Store as [x, y, z, qx, qy, qz, qw]
-            self.chassis_pose = np.concatenate([pos, ori])
-        except Exception as e:
-            print(f"[astrabot_robot_controller]: Failed to parse chassis pose from /odom: {e} ...")
 
 
     def reset(self) -> None:
