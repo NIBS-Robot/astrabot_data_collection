@@ -16,6 +16,6 @@ metadata:
     - kitchen
 robot_type: astrabot_xr1
 skill_description: place the dish box in the cooking machine
-skill_id: astrabot_xr1.place_dish_box_f27d6bef
+skill_id: astrabot_xr1.place_dish_box_in_machine_f27d6bef
 terminal_conditions_set: (<gripper> is empty) AND (there is <box> on the upper right
     side of the <machine>)
