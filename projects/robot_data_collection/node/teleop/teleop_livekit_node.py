@@ -294,16 +294,16 @@ class TeleopAllInOneNode:
         side = data_name.split("_")[-1]
         if self.prev_key_state.get(data_name, "0") != current_data:
             if current_data == 1:  # RJS push left
-                self.send_output(f"JS_{side}_push_left", [0])
+                self.send_output(f"JS_{side}_push_left", [True])
                 print(self.parse_topic(f"JS_{side}_push_left"))
             elif current_data == 2:  # RJS push up
-                self.send_output(f"JS_{side}_push_up", [0])
+                self.send_output(f"JS_{side}_push_up", [True])
                 print(self.parse_topic(f"JS_{side}_push_up"))
             elif current_data == 3:  # RJS push right
-                self.send_output(f"JS_{side}_push_right", [0])
+                self.send_output(f"JS_{side}_push_right", [True])
                 print(self.parse_topic(f"JS_{side}_push_right"))
             elif current_data == 4:  # RJS push down
-                self.send_output(f"JS_{side}_push_down", [0])
+                self.send_output(f"JS_{side}_push_down", [True])
                 print(self.parse_topic(f"JS_{side}_push_down"))
         self.prev_key_state[data_name] = current_data
 

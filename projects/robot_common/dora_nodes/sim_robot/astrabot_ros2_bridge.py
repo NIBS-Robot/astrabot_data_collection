@@ -121,7 +121,7 @@ class BridgeNode(Node):
         # write
         #create publisher for ee_pose_cmds
         # self.ee_pose_cmds_pub_ = self.create_publisher(PoseArray,"/ref/pose",10)
-        self.ee_pose_cmds_pub_ = self.create_publisher(String, "/reference/pose", 1)
+        self.ee_pose_cmds_pub_ = self.create_publisher(String, "/reference/pose", 10)
 
         #create publisher for left gripper postion
         self.l_gripper_pos_cmd_pub_ = self.create_publisher(Float64,"/rm_left/rm_driver/teleop_gripper_float",10)

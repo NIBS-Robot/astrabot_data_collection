@@ -21,7 +21,7 @@ class AstrabotWebcamFisheyeNode:
         self.camera_width = int(os.getenv("IMAGE_WIDTH", 640))
         self.camera_height = int(os.getenv("IMAGE_HEIGHT", 480))
         self.fps = int(os.getenv("FPS", 30))
-        self.visualize = bool(os.getenv("VISUALIZE", False))
+        self.visualize = bool(int(os.getenv("VISUALIZE", "0")))
         # self._debug = bool(int(os.getenv("DEBUG", 0)))
 
         self.video_capture = None
@@ -122,11 +122,11 @@ class AstrabotWebcamFisheyeNode:
                 )
                 self.node.send_output("image", image, metadata=meta)
                 
-                # if self.visualize:
-                #     display_frame = processed_frame if processed_frame.shape[1] <= 640 else original_frame
-                #     cv2.imshow(str(self.camera_id), display_frame)
-                #     if cv2.waitKey(1) & 0xFF == ord("q"):
-                #         break
+                if self.visualize:
+                    display_frame = processed_frame if processed_frame.shape[1] <= 640 else original_frame
+                    cv2.imshow(str(self.camera_id), display_frame)
+                    if cv2.waitKey(1) & 0xFF == ord("q"):
+                        break
         finally:
             self.cleanup()
 

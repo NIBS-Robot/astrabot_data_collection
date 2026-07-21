@@ -51,6 +51,13 @@ def main():
     sample_fps = float(os.getenv("SAMPLE_FPS", 0))  # Must be specified now.
     data_retrival_latency = float(os.getenv("DATA_RETRIVAL_LATENCY", "0.001"))
 
+    # Optional observations that are not required for the buffer to be full.
+    # Comma-separated list of observation keys, e.g. "observation_images_chest"
+    optional_obs_str = os.getenv("OPTIONAL_OBSERVATIONS", "")
+    optional_keys = set(k.strip() for k in optional_obs_str.split(",") if k.strip())
+    if optional_keys:
+        print(f"[data_buffer_node] Optional observations (will not block buffer): {optional_keys}")
+
     assert robot_type is not None, (
         "ROBOT_TYPE must be specified in the environment variable."
     )
@@ -91,6 +98,7 @@ def main():
         buffer_action=buffer_action,
         data_retrival_latency=data_retrival_latency,
         flatten_data=True,  # Data in the buffer is flattened.
+        optional_keys=optional_keys,
     )
 
     # 2. Publish the buffer

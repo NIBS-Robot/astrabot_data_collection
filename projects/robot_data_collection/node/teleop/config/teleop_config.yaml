@@ -1,5 +1,5 @@
 smoother:
-  use_smoother: false
+  use_smoother: true
   bezier:
     params:
       window_size: 4

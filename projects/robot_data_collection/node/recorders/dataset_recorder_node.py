@@ -47,7 +47,7 @@ def main():
         fps=int(os.getenv("FPS", 30)),
         repo_id=repo_id,
         live_upload=bool(int(os.getenv("LIVE_UPLOAD", 1))),
-        bucket_name=os.getenv("BUCKET_NAME", "cn-dataset"),
+        bucket_name=os.getenv("BUCKET_NAME", "bj-data"),
     )
 
     # Initialize Dora node
@@ -112,6 +112,9 @@ def main():
 
             # Handle episode status
             elif dora_id.startswith("status_"):
+                pressed = event["value"][0].as_py()
+                if not pressed:
+                    continue  # 忽略松键事件，仅处理按下
                 episode_status = dora_id.split("_")[-1]
                 print(
                     f"[{recorder.robot_type}_recorder] episode_status: {episode_status}"

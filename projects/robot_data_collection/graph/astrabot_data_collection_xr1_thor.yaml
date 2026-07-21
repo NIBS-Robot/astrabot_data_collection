@@ -27,7 +27,7 @@ nodes:
         - right_image
         #- depth
       envs:
-        SERIAL_NUMBER: 38091703 #34305367 #34305367 #37883373 #38516750  #ZED M
+        SERIAL_NUMBER: 36753969 #38091703 #34305367 #34305367 #37883373 #38516750  #ZED M
         IMAGE_WIDTH: 640
         IMAGE_HEIGHT: 480
         FPS: 15
@@ -115,7 +115,7 @@ nodes:
       inputs:
         tick: dora/timer/millis/5
         stop: teleop/Fun_Button_Y
-        teleop_raw_data: robot_daemon/data/teleop_ASTRABOT
+        teleop_raw_data: robot_daemon/data/teleop_ASTRABOT2
       outputs:
       # Actions: pose + quat + gripper =  3 + 4 + 1
         - Action_R
@@ -126,6 +126,9 @@ nodes:
         - Button_B
         - Button_X
         - Button_Y
+        - Axis_LJS
+        - Axis_RJS
+        - Button_LJS
       # for mode two signals
         - Fun_Button_A
         - Fun_Button_B
@@ -281,11 +284,12 @@ nodes:
         PYTHONUNBUFFERED: "1"
 
  # # for remote control takeover.
-  - id: ros2
+  - id: ros2_source
     custom:
       source: ../../robot_common/dora_nodes/ros2_source.py
       inputs:
         stop: teleop/Fun_Button_Y
+        tick: dora/timer/millis/33
       outputs:
         - task_instruction/skill_instruction
 
@@ -297,6 +301,10 @@ nodes:
         done: teleop/Button_Y
         head_up: teleop/Fun_JS_left_push_up
         head_down: teleop/Fun_JS_left_push_down
+        chassis_linear: teleop/Axis_LJS
+        chassis_angular: teleop/Axis_RJS
+        chassis_control_toggle: teleop/Button_LJS
+
 
 
 # /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/config/astrabot_xr1/astrabot_xr1_restaurant_robot_1.yaml

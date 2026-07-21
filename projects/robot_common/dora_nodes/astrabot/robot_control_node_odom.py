@@ -115,57 +115,6 @@ class AstrabotRobotNode:
                         return_raw=self.config.output_raw_vr, 
                         return_filtered=self.config.output_filter_vr,
                     )
-                    # print("====================================================================", abs_vr_data["raw_vr_data"].shape)
-
-                    # # rotation 6d-> euler
-                    # def rotation_6d_to_matrix(x):
-                    #     """
-                    #     将6D旋转表示转换为3x3旋转矩阵
-                    #     输入：
-                    #         x: (..., 6) numpy数组
-                    #     输出：
-                    #         rotation_matrix: (..., 3, 3) numpy数组
-                    #     """
-                    #     assert x.shape[-1] == 6
-                    #     x = x.reshape(-1, 6)
-                    #     a1 = x[:, 0:3]
-                    #     a2 = x[:, 3:6]
-
-                    #     b1 = a1 / np.linalg.norm(a1, axis=1, keepdims=True)
-                    #     b2 = a2 - np.sum(b1 * a2, axis=1, keepdims=True)  # 正交化
-                    #     b2 = b2 / np.linalg.norm(b2, axis=1, keepdims=True)
-                    #     b3 = np.cross(b1, b2)
-
-                    #     matrix = np.stack([b1, b2, b3], axis=-1)  # (..., 3, 3)
-                    #     return matrix
-
-                    # def rotation_6d_to_euler(rotation_6d, seq="XYZ", degrees=False):
-                    #     """
-                    #     将6D旋转表示转换为欧拉角
-                    #     输入：
-                    #         rotation_6d: (6,) 或 (N, 6) 6D旋转向量
-                    #         seq: 欧拉角顺序，如"XYZ", "ZYX"等
-                    #         degrees: 是否返回角度制
-                    #     输出：
-                    #         euler_angles: (3,) 或 (N, 3)
-                    #     """
-                    #     is_batched = rotation_6d.ndim == 2
-                    #     matrix = rotation_6d_to_matrix(rotation_6d)
-                    #     r = R.from_matrix(matrix)
-                    #     euler = r.as_euler(seq, degrees=degrees)
-                    #     return euler if is_batched else euler[0]
-                    
-                    # rotation_6d = np.array(abs_vr_data["raw_vr_data"])[3:9]
-                    # euler_angles = rotation_6d_to_euler(rotation_6d, seq="ZYX", degrees=False)
-                    # translation = np.array(abs_vr_data["raw_vr_data"])[:3]
-                    # gripper = np.array(abs_vr_data["raw_vr_data"])[9]
-                    # abs_vr_data["raw_vr_data"] = np.concatenate([translation, euler_angles, [gripper]])
-
-                    # rotation_6d = np.array(abs_vr_data["filter_vr_data"])[3:9]
-                    # euler_angles = rotation_6d_to_euler(rotation_6d, seq="ZYX", degrees=False)
-                    # translation = np.array(abs_vr_data["filter_vr_data"])[:3]
-                    # gripper = np.array(abs_vr_data["filter_vr_data"])[9]
-                    # abs_vr_data["filter_vr_data"] = np.concatenate([translation, euler_angles, gripper])
                     
 
                     # Send outputs based on configuration

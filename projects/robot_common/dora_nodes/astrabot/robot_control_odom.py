@@ -40,6 +40,7 @@ class AstrabotRobotController(Node):
     
     # Frame names
     BASE_LINK = "base_link"
+    # BASE_LINK = "odom"
     LEFT_TCP_LINK = "left_tcp_link"
     RIGHT_TCP_LINK = "right_tcp_link"
 
@@ -56,8 +57,8 @@ class AstrabotRobotController(Node):
 
     DEFAULT_LEFT_RESET_POSITION = [0.22677, 0.43133, 0.91769]# <-xr1 chucan2(ng/fg)
     DEFAULT_LEFT_RESET_ORIENTATION = [-0.12058, 0.74318, -0.64789, 0.1157]# <-xr1 chucan2
-    DEFAULT_RIGHT_RESET_POSITION = [-0.045433, -0.3328, 0.74153]# <-xr1 chucan2
-    DEFAULT_RIGHT_RESET_ORIENTATION = [-0.011529, 0.67698, -0.00011952, 0.73591]# <-xr1 chucan2
+    DEFAULT_RIGHT_RESET_POSITION = [0.172, -0.377, 0.875]# <-xr1 chucan2
+    DEFAULT_RIGHT_RESET_ORIENTATION = [0.513, -0.379, 0.613, -0.467]# <-xr1 chucan2
 
     # DEFAULT_LEFT_RESET_POSITION = [0.43019, 0.40167, 0.95295]# <-xr1 fangwan
     # DEFAULT_LEFT_RESET_ORIENTATION = [0.69743, 0.02863, 0.71607, 0.0043522]# <-xr1 fangwan
@@ -299,6 +300,19 @@ class AstrabotRobotController(Node):
             rotation=Rotation.from_quat(relative_teleop_data[3:7]),
             translation=relative_teleop_data[:3]
         )
+
+        # tf_teleop = Transform(
+        #     rotation=Rotation.from_quat([0,0,0,1]),
+        #     translation=[0, 0, 0]
+        # ) 
+
+        # # print(f"tf_teleop: {tf_teleop}")
+        # with open("/home/astrabot/teleop_log.txt", "a") as f:
+        #     f.write(f"tf_teleop: {Rotation.from_quat(relative_teleop_data[3:7]).as_euler('xyz', degrees=True)}, {relative_teleop_data[:3]}\n")
+
+        # with open("/home/astrabot/current_ee_pose_log.txt", "a") as f:
+        #     f.write(f"{self.ee_states[side]['current_ee_pose'].rotation.as_euler('xyz', degrees=True)}, {self.ee_states[side]['current_ee_pose'].translation}\n")
+        
         abs_vr_pose = self.ee_states[side]['origin'] * tf_teleop
         self.ee_states[side]['vr_ee_pose'] = abs_vr_pose
 

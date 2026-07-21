@@ -141,9 +141,9 @@ class OculusTeleopUDPServer:
         }
 
         self.buffer = {
-            "right": deque(maxlen=3),
-            "left": deque(maxlen=3),
-            "head": deque(maxlen=3),
+            "right": deque(maxlen=1),
+            "left": deque(maxlen=1),
+            "head": deque(maxlen=1),
         }
         self.last_sequence_num = {
             "right": -1,

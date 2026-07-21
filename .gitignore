@@ -212,3 +212,5 @@ nohup.out
 
 # Ignore SVO2 files (ZED camera recordings)
 *.svo2
+
+*.whl

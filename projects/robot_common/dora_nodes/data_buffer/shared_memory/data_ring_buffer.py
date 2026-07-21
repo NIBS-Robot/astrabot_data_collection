@@ -139,6 +139,7 @@ class MultiDataRingBuffer:
         # Latency
         data_retrival_latency: float,  # TODO
         flatten_data: bool = False,
+        optional_keys: set | None = None,
         **kwargs,
     ):
         """Shared buffer for observations.
@@ -152,6 +153,8 @@ class MultiDataRingBuffer:
             data_retrival_latency (float, optional): data retrival latency. Defaults to 0.
             flatten_data (bool, optional): whether to flatten the data.
                 This is to save the need of flattening the data before sending it through dora.
+            optional_keys (set, optional): keys that are not required for the buffer to be considered full.
+                When these keys have no data, they will be filled with zeros instead of blocking.
         """
         # ========================= initialize observation buffers =========================
         # Get least frequency
@@ -162,6 +165,7 @@ class MultiDataRingBuffer:
         self.data_retrival_latency: float = data_retrival_latency
         self.redundency_step = redundency_step
         self.flatten_data = flatten_data
+        self.optional_keys: set = optional_keys or set()
 
         if sample_fps == 0:
             assert obs_step == 1, "Observation step must be 1 if sample_fps is 0."
@@ -213,15 +217,21 @@ class MultiDataRingBuffer:
     @property
     def is_buffer_full(self):
         """
-        Check if all buffers are full.
+        Check if all required (non-optional) buffers are full.
+        Optional keys (e.g. chest_camera) are excluded from this check,
+        so the pipeline can proceed even if those sensors are unavailable.
         """
         if self._is_buffer_full is False:
             for key, obs_buffer in self.obs_buffers.items():
+                if key in self.optional_keys:
+                    continue
                 if not obs_buffer.is_buffer_full:
                     print(f"[data_ring_buffer] {key} is not full.")
                     return False
             self._is_buffer_full = all(
-                [obs_buffer.is_buffer_full for obs_buffer in self.obs_buffers.values()]
+                obs_buffer.is_buffer_full
+                for key, obs_buffer in self.obs_buffers.items()
+                if key not in self.optional_keys
             )
         return self._is_buffer_full
     
