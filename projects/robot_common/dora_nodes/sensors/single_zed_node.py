@@ -577,7 +577,18 @@ last_frame_time = time.time()
 # Track previous episode status
 prev_episode_status = False
 
+# import tracemalloc
+
+# tracemalloc.start()
+# snapshot1 = tracemalloc.take_snapshot()
+
+# # 在主循环中，每 100 帧对比一次
+# frame_count = 0
+
 for event in node:
+
+    # frame_count += 1
+
     if event["id"] == "stop":
         # Clean exit
         if VISUALIZE:
@@ -679,12 +690,19 @@ for event in node:
 
         # Send outputs
         node.send_output("left_image", left_data, metadata=left_meta)
-        time.sleep(1e-4)
+        time.sleep(0.001)
         node.send_output("right_image", right_data, metadata=right_meta)
-        time.sleep(1e-4)
+        time.sleep(0.001)
         # node.send_output("raw_left_image", raw_left_data, metadata=raw_left_meta)
         # time.sleep(1e-4)
         # node.send_output("raw_right_image", raw_right_data, metadata=raw_right_meta)
+    # if frame_count % 100 == 0:
+    #     snapshot2 = tracemalloc.take_snapshot()
+    #     top_stats = snapshot2.compare_to(snapshot1, 'lineno')
+    #     print("[tracemalloc] Top 10 memory increases:", flush=True)
+    #     for stat in top_stats[:10]:
+    #         print(stat, flush=True)
+    #     snapshot1 = snapshot2  # 更新基线
 
 # -------------------------------------------------------------------------
 # Cleanup

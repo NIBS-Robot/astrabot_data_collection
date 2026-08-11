@@ -78,18 +78,17 @@ class AstrabotArmConfig(RobotConfig):
         }
     )
     # Desired action input to robot.
+    # Action format: [Δj1, ..., Δj7, gripper] — relative joint angle changes.
     _actions: dict[str, PolicyFeatureMeta] = field(
         default_factory=lambda: {
             f"{ACTION_PREFIX}_{LEFT_SUFFIX}": PolicyFeatureMeta(
-                dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.ROTATION_6D,
-                shape=(10,),
+                dtype=ActionType.JOINT,
+                shape=(8,),  # 7 joint deltas + 1 gripper
                 fps=200,
             ),
             f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
-                dtype=ActionType.POSE_GRIPPER,
-                rep=PoseControlRepr.ROTATION_6D,
-                shape=(10,),
+                dtype=ActionType.JOINT,
+                shape=(8,),  # 7 joint deltas + 1 gripper
                 fps=200,
             ),
             f"{ACTION_PREFIX}_chassis": PolicyFeatureMeta(

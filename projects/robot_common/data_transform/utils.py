@@ -451,6 +451,15 @@ def convert_feature_meta_to_lerobot_features(
                     "rep": feature_meta.rep.value,
                     "names": None,
                 }
+            case ActionType.JOINT:
+                # Joint action: relative joint angle deltas + gripper.
+                # Store "joint" as rep marker for round-trip reconstruction.
+                features[key] = {
+                    "dtype": "float32",
+                    "shape": feature_meta.shape,
+                    "rep": "joint",
+                    "names": None,
+                }
             case _:
                 features[key] = {
                     "dtype": "float32",
@@ -493,6 +502,9 @@ def convert_lerobot_features_to_policy_features(
             # Feature with representation (pose or action)
             if key.startswith(OBS_STATE_POSE):
                 feature_dtype = FeatureType.STATE
+            elif rep == "joint":
+                # Joint action: relative joint angle deltas
+                feature_dtype = ActionType.JOINT
             elif key == ACTION or key.startswith("action"):
                 # Determine if it's POSE or POSE_GRIPPER based on representation
                 feature_dtype = (

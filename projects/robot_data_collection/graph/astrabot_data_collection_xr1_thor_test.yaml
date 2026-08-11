@@ -3,6 +3,7 @@ nodes:
   - id: head_camera
     custom:
       source: ../../robot_common/dora_nodes/sensors/single_zed_node.py
+      # run: python -m memray run -o /tmp/memray_head_camera.bin ../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
         tick: dora/timer/millis/67 # This determines the frequency of the sensor data sent! 30hz
         episode_status: recorder/episode_status
@@ -251,7 +252,7 @@ nodes:
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/astrabot_xr1
         # TODO: change this to the name of the collector.
         COLLECTOR_NAME: pengpeng
-        # RESUME_PATH: /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/graph/data/dataset_2026-02-27_16-20-36
+        RESUME_PATH: /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/graph/data/dataset_2026-08-05_13-59-10
         # RESUME_PATH: lakefs://cn-dataset/dataset_astrabot_evt11_sim_place_box_task_20251223/Astrabot/astrabot_evt11:sim_place_box_task/dataset_2025-12-23_18-10-10/
         VIDEO_ENCODE_METHOD: imageio
         IMAGE_WRITER_THREADS: 8

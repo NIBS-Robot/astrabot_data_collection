@@ -83,6 +83,7 @@ def main():
         assert sample_fps != 0, "Sample FPS must be specified."
         buffer_action = False
         buffer_features = task_setup_config.obs_features
+        record_episode_start = True
     else:
         raise ValueError(f"Invalid data buffer mode: {data_buffer_mode}")
     print("[data_buffer_node] sensor features: ")

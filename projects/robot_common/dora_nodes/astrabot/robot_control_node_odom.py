@@ -1,4 +1,5 @@
 import os
+import time
 import rclpy
 import dora
 import pyarrow as pa
@@ -60,6 +61,14 @@ class AstrabotRobotNode:
         self.reset_count_flag = False
         self.renew_ee_pose_flag = False
         self.renew_ee_pose_count = 0
+        
+        # Track previous joint positions for computing joint angle deltas
+        self.prev_joint_positions = {'left': None, 'right': None}
+        # Time-based accumulation: collect joint deltas over exactly 67 ms
+        # to match the data_buffer recording cadence (15 Hz).
+        self.accumulated_joint_delta = {'left': None, 'right': None}
+        self.last_action_publish_time = time.perf_counter()
+        self.ACTION_PUBLISH_INTERVAL = 0.067  # 67 ms = 15 Hz
 
         # Event handlers
         self.input_handlers: Dict[str, Callable] = {
@@ -109,17 +118,17 @@ class AstrabotRobotNode:
 
             if is_action_valid:
                 if self.config.teleop_mode:
-                    # Get VR data with configurable output options
+                    # Compute target EE pose for robot control (used by step_teleop).
+                    # The raw pose is no longer sent as action_{side} — joint deltas
+                    # are computed and sent from _handle_state_tick instead.
                     abs_vr_data = self.robot.abs_quat_to_rot6d(
                         action, side, 
-                        return_raw=self.config.output_raw_vr, 
+                        return_raw=False,  # raw pose not needed for output
                         return_filtered=self.config.output_filter_vr,
                     )
-                    
 
-                    # Send outputs based on configuration
-                    if self.config.output_raw_vr and 'raw_vr_data' in abs_vr_data:
-                        self.node.send_output(f"action_{side}", pa.array(abs_vr_data["raw_vr_data"]))
+                    # Only send filtered VR data (if enabled) for debugging/monitoring.
+                    # The actual recorded action (joint delta) is published from _handle_state_tick.
                     if self.config.output_filter_vr and 'filter_vr_data' in abs_vr_data:
                         self.node.send_output(f"action_{side}_filter", pa.array(abs_vr_data['filter_vr_data']))
 
@@ -134,17 +143,51 @@ class AstrabotRobotNode:
 
 
     def _handle_state_tick(self, event: Any = None) -> None:
-        """Handle state update"""
+        """Handle state update and publish joint-angle-delta actions.
+
+        Joint deltas are accumulated over a precise 67 ms window using
+        perf_counter, so each published action represents the full joint
+        motion over one data-collection frame (15 Hz), not just a single
+        10 ms state-tick slice.
+        """
         try:
             states = self.robot.get_state()
             if states is None:
                 return
 
+            # Publish observation states (ee_pose, joint_angle, gripper, etc.)
             for key, value in states.items():
                 if isinstance(value, (int, float)):
                     self.node.send_output(key, pa.array([value]))
                 else:
                     self.node.send_output(key, pa.array(value))
+
+            # Accumulate joint angle deltas each state tick (~10 ms).
+            for side in ['left', 'right']:
+                current_joints = np.array(self.robot.joint_positions[side], dtype=np.float32)
+                if self.prev_joint_positions[side] is not None:
+                    tick_delta = current_joints - self.prev_joint_positions[side]
+                    if self.accumulated_joint_delta[side] is None:
+                        self.accumulated_joint_delta[side] = tick_delta.copy()
+                    else:
+                        self.accumulated_joint_delta[side] += tick_delta
+                self.prev_joint_positions[side] = current_joints.copy()
+
+            # Publish accumulated deltas exactly every 67 ms.
+            now = time.perf_counter()
+            if now - self.last_action_publish_time >= self.ACTION_PUBLISH_INTERVAL:
+                self.last_action_publish_time = now
+                for side in ['left', 'right']:
+                    if self.accumulated_joint_delta[side] is not None:
+                        # Action = [Δj1, ..., Δj7, gripper_cmd]
+                        action_data = np.concatenate([
+                            self.accumulated_joint_delta[side],
+                            [self.robot.gripper_state[side]['cmd']]
+                        ]).astype(np.float32)
+                        self.node.send_output(f"action_{side}", pa.array(action_data))
+                # Reset accumulators after publish.
+                self.accumulated_joint_delta = {'left': None, 'right': None}
+
         except Exception as e:
             print(f"[astrabot_robot_node]: Error handling state tick: {e} ...")
 
