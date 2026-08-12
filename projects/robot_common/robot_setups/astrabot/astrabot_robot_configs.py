@@ -98,6 +98,38 @@ class AstrabotArmConfig(RobotConfig):
             ),
         }
     )
+    # Pose-based action representation: xyz(3) + rotation_6d(6) + gripper(1) = 10 dims.
+    # Used for dual-writer mode to simultaneously record actions in pose space.
+    _pose_actions: dict[str, PolicyFeatureMeta] = field(
+        default_factory=lambda: {
+            f"{ACTION_PREFIX}_{LEFT_SUFFIX}": PolicyFeatureMeta(
+                dtype=ActionType.POSE_GRIPPER,
+                rep=PoseControlRepr.ROTATION_6D,
+                shape=(10,),  # xyz(3) + rotation_6d(6) + gripper(1)
+                fps=200,
+            ),
+            f"{ACTION_PREFIX}_{RIGHT_SUFFIX}": PolicyFeatureMeta(
+                dtype=ActionType.POSE_GRIPPER,
+                rep=PoseControlRepr.ROTATION_6D,
+                shape=(10,),  # xyz(3) + rotation_6d(6) + gripper(1)
+                fps=200,
+            ),
+            f"{ACTION_PREFIX}_chassis": PolicyFeatureMeta(
+                dtype=ActionType.VELOCITY,
+                shape=(3,),
+                fps=200,
+            ),
+        }
+    )
+
+    @property
+    def pose_actions(self) -> dict[str, PolicyFeatureMeta]:
+        """Pose-based action features for dual-writer mode.
+        
+        Action format: xyz(3) + rotation_6d(6) + gripper(1) = 10 dims per arm.
+        """
+        return self._pose_actions
+
     # The mapping of the action to the pose to calculate the relative action.
     action_relative_to_pose: dict[str, str] = field(
         default_factory=lambda: {

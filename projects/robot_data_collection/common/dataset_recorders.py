@@ -13,7 +13,7 @@ import os
 import yaml
 import shutil
 import numpy as np
-from typing import Dict, List
+from typing import Dict, List, Any
 from pathlib import Path
 from robot_common.utils.utils_fn import log_say
 from robot_common.robot_setups import RobotSetupConfig
@@ -112,6 +112,7 @@ class LeRobotDatasetRecorder:
         repo_id: str = "dataset/unamed_dataset",
         live_upload: bool = True,
         bucket_name: str = "cn-dataset",
+        dual_write: bool = False,
     ):
         """Manages the recording logics of a LeRobot dataset during data collection.
 
@@ -127,6 +128,9 @@ class LeRobotDatasetRecorder:
             use_logging_say (bool): Whether to use logging say. Defaults to False.
             send_instruction (bool): Whether to send instruction. Defaults to False.
             live_upload (bool): Whether to enable live upload to object storage. Defaults to True.
+            dual_write (bool): If True, simultaneously write two datasets:
+                - Joint-based: action = joint delta (7) + gripper (1) = 8 dims per arm
+                - Pose-based: action = xyz (3) + rotation_6d (6) + gripper (1) = 10 dims per arm
         """
         self.robot_type = robot_type
         self.image_writer_threads = image_writer_threads
@@ -167,6 +171,15 @@ class LeRobotDatasetRecorder:
         self.sensor_preprocessor = (
             self.task_setup_config.data_transform.sensor_preprocessor
         )  # To preprocess the sensor data.
+
+        # Dual-writer mode: simultaneously record joint-based and pose-based actions.
+        self.dual_write = dual_write
+        if self.dual_write:
+            self.raw_features_pose = {
+                **self.task_setup_config.sensor_features,
+                **self.task_setup_config.robot.pose_actions,
+            }  # Pose-based raw features: action = xyz(3) + rotation_6d(6) + gripper(1)
+            self.log("[dataset_recorder] Dual-writer mode enabled: joint + pose actions.")
 
         # Initialize recording state
         self.episode_start = False
@@ -265,6 +278,32 @@ class LeRobotDatasetRecorder:
             # - if episode_count = episode_saved, the dataset is ready to be saved.
             self.episode_saved = 0  # Number of episodes saved.
             self.episode_count = 0  # Number of epsiode started.
+
+            # Create pose-based dataset for dual-writer mode.
+            if self.dual_write:
+                self.root_pose = Path(
+                    str(self.root) + "_pose"
+                )
+                pose_dataset_features = self._build_pose_dataset_features()
+                self.log(f"[dataset_recorder] pose_dataset_features: {pose_dataset_features}")
+                self.dataset_pose = LeRobotDatasetManager.create(
+                    repo_id=repo_id + "_pose",
+                    fps=fps,
+                    root=self.root_pose,
+                    use_videos=use_videos,
+                    robot_type=robot_type,
+                    features=pose_dataset_features,
+                    use_depth=self.use_depth,
+                    image_writer_threads=self.image_writer_threads,
+                    video_encode_method=self.video_encode_method,
+                    skill_sequence=self.skill_ids,
+                    skill_library_path=self.skill_library_path,
+                    dora_graph_path=self.dora_graph_path,
+                    task_id=self.task_id,
+                    live_upload=live_upload,
+                    bucket_name=bucket_name,
+                )
+                self.log("[dataset_recorder] Pose-based dataset created successfully.")
         # Initialize audio recorder if needed
         if self.use_audio:
             from robot_common.dora_nodes.sensors.microphone.mic_usb_node import (
@@ -291,31 +330,93 @@ class LeRobotDatasetRecorder:
         else:
             return False
 
+    def _build_pose_dataset_features(self) -> Dict[str, Dict[str, Any]]:
+        """Build LeRobot dataset features for the pose-based action dataset.
+        
+        The pose dataset uses the same observation features as the joint dataset,
+        but replaces action features with pose-based ones (xyz + rotation_6d + gripper).
+        """
+        from robot_common.data_transform.utils import (
+            transform_feature_meta,
+        )
+        # Build sensor_features with pose actions instead of joint actions.
+        pose_sensor_features = {
+            **{k: v for k, v in self.task_setup_config.sensor_features.items()
+               if not k.startswith("action")},
+            **self.task_setup_config.robot.pose_actions,
+        }
+        # Apply the same sensor_preprocessor transform to get dataset features.
+        pose_dataset_features = transform_feature_meta(
+            pose_sensor_features,
+            self.task_setup_config.data_transform.sensor_preprocessor,
+            is_tensor=False,
+        )
+        return convert_feature_meta_to_lerobot_features(pose_dataset_features)
+
+    def _build_pose_action_obs_dict(self, obs_dict: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+        """Build an obs_dict for the pose-based dataset.
+        
+        Constructs pose actions from ee_pose + gripper observations:
+        - action_left  = concat(observation_states_ee_pose_left,  observation_states_gripper_left)  → (10,)
+        - action_right = concat(observation_states_ee_pose_right, observation_states_gripper_right) → (10,)
+        - action_chassis is kept as-is.
+        """
+        from robot_common.constants import (
+            ACTION_PREFIX, LEFT_SUFFIX, RIGHT_SUFFIX,
+            OBS_STATE_POSE, OBS_STATE_PREFIX,
+        )
+        pose_obs_dict = obs_dict.copy()
+
+        for side, suffix in [("left", LEFT_SUFFIX), ("right", RIGHT_SUFFIX)]:
+            action_key = f"{ACTION_PREFIX}_{suffix}"
+            ee_pose_key = f"{OBS_STATE_POSE}_{suffix}"
+            gripper_key = f"{OBS_STATE_PREFIX}_gripper_{suffix}"
+
+            if ee_pose_key in obs_dict and gripper_key in obs_dict:
+                pose_action = np.concatenate([
+                    obs_dict[ee_pose_key].flatten(),
+                    obs_dict[gripper_key].flatten(),
+                ]).astype(np.float32)
+                pose_obs_dict[action_key] = pose_action
+
+        return pose_obs_dict
+
     def toggle_human_interference_mode(self):
         self.human_interference_mode = not self.human_interference_mode
 
     def add_frame(self, obs_dict: Dict[str, np.ndarray]):
-        """Add a frame to the current episode."""
+        """Add a frame to the current episode. Writes to both datasets in dual-write mode."""
         if not self.episode_start:
             return
-        # print("[dataset_recorder] Adding frame: ", obs_dict.keys())
-        for key in obs_dict.keys():
-            # Recover to original shape.
-            obs_dict[key] = obs_dict[key].reshape(self.raw_features[key].shape)
-            # self.log(f"[lerobotdataset_recorder] reshape {key} to {self.sensor_features[key].shape}")
-        obs_dict = self.sensor_preprocessor(obs_dict)
-        # for key, value in obs_dict.items():
-        #     self.log(f"[dataset_recorder] Saved {key}: {value.shape}")
-        obs_dict["task_id"] = str(self.task_id)
+
+        # --- Write to joint-based dataset (original behavior) ---
+        joint_obs_dict = obs_dict.copy()
+        for key in joint_obs_dict.keys():
+            if key in self.raw_features:
+                joint_obs_dict[key] = joint_obs_dict[key].reshape(self.raw_features[key].shape)
+        joint_obs_dict = self.sensor_preprocessor(joint_obs_dict)
+        joint_obs_dict["task_id"] = str(self.task_id)
         assert self.current_skill_id is not None
         if self.human_interference_mode:
-            obs_dict["skill_id"] = str(self.current_skill_id) + "_recover"
+            joint_obs_dict["skill_id"] = str(self.current_skill_id) + "_recover"
         else:
-            obs_dict["skill_id"] = str(self.current_skill_id)
-        # obs_dict["skill_instruction"] = str(self.current_skill_instruction)
-        # for key in obs_dict.keys():
-        #     print(f"[dataset_recorder] Adding frame: {key}: {obs_dict[key].shape}")
-        self.dataset.add_frame(obs_dict)
+            joint_obs_dict["skill_id"] = str(self.current_skill_id)
+        self.dataset.add_frame(joint_obs_dict)
+
+        # --- Write to pose-based dataset (dual-write mode) ---
+        if self.dual_write:
+            pose_obs_dict = self._build_pose_action_obs_dict(obs_dict)
+            for key in pose_obs_dict.keys():
+                if key in self.raw_features_pose:
+                    pose_obs_dict[key] = pose_obs_dict[key].reshape(self.raw_features_pose[key].shape)
+            pose_obs_dict = self.sensor_preprocessor(pose_obs_dict)
+            pose_obs_dict["task_id"] = str(self.task_id)
+            if self.human_interference_mode:
+                pose_obs_dict["skill_id"] = str(self.current_skill_id) + "_recover"
+            else:
+                pose_obs_dict["skill_id"] = str(self.current_skill_id)
+            self.dataset_pose.add_frame(pose_obs_dict)
+
         self.episode_frame_count += 1
 
     def add_skill_breakpoint(self, quality: str = "smooth"):
@@ -411,6 +512,9 @@ class LeRobotDatasetRecorder:
         assert self.pending_save_episode, "No episode to abort, should not happen."
         self.dataset._wait_image_writer()
         self.dataset.clear_episode_buffer()
+        if self.dual_write:
+            self.dataset_pose._wait_image_writer()
+            self.dataset_pose.clear_episode_buffer()
         chunk = self.dataset.meta.get_episode_chunk(self.episode_count)
         if self.use_audio:
             # TODO: Move this inside of the dataset_manager!
@@ -489,6 +593,18 @@ class LeRobotDatasetRecorder:
                     encode_videos=False,
                     additional_metadata=additional_metadata,
                 )
+
+                # Save to pose dataset in dual-write mode.
+                if self.dual_write:
+                    pose_save_status = self.dataset_pose.save_episode(
+                        self.task_id,
+                        encode_videos=False,
+                        additional_metadata=additional_metadata,
+                    )
+                    if not pose_save_status:
+                        self.log(
+                            f"Episode {self.episode_count - 1} failed to save to pose dataset."
+                        )
 
                 # If the episode is not saved, clear the episode buffer and decrement the episode count.
                 if not save_status:
@@ -581,6 +697,10 @@ class LeRobotDatasetRecorder:
             # Remove the depth caching folder.
             for _, svo2_dir in SVO2_DIR_MAP.items():
                 shutil.rmtree(svo2_dir)
+        # Clean up pose dataset in dual-write mode.
+        if self.dual_write:
+            self.dataset_pose._wait_image_writer()
+            self.log(f"[{self.robot_type}_recorder] Pose dataset cleaned up.")
         self.log(f"Total Episodes saved: {self.episode_saved}")
 
     # def log(self, message: str):

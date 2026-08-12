@@ -41,8 +41,12 @@ class RobotConfig(draccus.ChoiceRegistry, SensorFeaturesConfig):
     name: str = field(default_factory=str)
     # The control class path of the robot. Should be set in the config.
     control_class: str | None = None
-    # The action keys of the robot.
+    # The action keys of the robot (joint-based by default).
     _actions: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
+    # Pose-based action features for dual-writer mode.
+    # When set, the recorder can simultaneously write a second dataset
+    # with actions in pose space (xyz + rotation_6d + gripper).
+    _pose_actions: Dict[str, PolicyFeatureMeta] = field(default_factory=dict)
     # The mapping of the action to the pose to calculate the relative action.
     # When calling relative action conversion during training and inference,
     # these actions will be converted with respect to the specified pose.
@@ -58,6 +62,16 @@ class RobotConfig(draccus.ChoiceRegistry, SensorFeaturesConfig):
 
     @property
     def actions(self) -> Dict[str, PolicyFeatureMeta]:
+        return self._actions
+
+    @property
+    def pose_actions(self) -> Dict[str, PolicyFeatureMeta]:
+        """Pose-based action features (xyz + rotation_6d + gripper).
+        
+        Returns the _pose_actions if defined, otherwise falls back to _actions.
+        """
+        if self._pose_actions:
+            return self._pose_actions
         return self._actions
 
     @property

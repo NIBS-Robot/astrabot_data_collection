@@ -252,7 +252,7 @@ nodes:
         SKILL_LIBRARY_PATH: ../../robot_planning/skill/skill_library/astrabot_xr1
         # TODO: change this to the name of the collector.
         COLLECTOR_NAME: pengpeng
-        RESUME_PATH: /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/graph/data/dataset_2026-08-05_13-59-10
+        # RESUME_PATH: /home/astrabot/workspace/connor_ws/robot_packages/projects/robot_data_collection/graph/data/dataset_2026-08-05_13-59-10
         # RESUME_PATH: lakefs://cn-dataset/dataset_astrabot_evt11_sim_place_box_task_20251223/Astrabot/astrabot_evt11:sim_place_box_task/dataset_2025-12-23_18-10-10/
         VIDEO_ENCODE_METHOD: imageio
         IMAGE_WRITER_THREADS: 8
@@ -261,6 +261,7 @@ nodes:
         USE_DEPTH: 0
         TASK_ID: astrabot_xr1:restaurant_robot_3_task
         FPS: 15
+        DUAL_WRITE: 1
         # LAKEFS_ACCESS_KEY_ID: AKIAJ3ZKAQPOEIUZSRBQ
         # LAKEFS_SECRET_ACCESS_KEY: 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
         # LAKEFS_ENDPOINT_URL: https://lakefs-bj.astrabot.com
