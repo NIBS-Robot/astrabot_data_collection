@@ -171,7 +171,7 @@ nodes:
         # 任务指令
         TASK_PROMPT: "pick the blue 24-well plate from the table and place it into the brown box"
         # 显式屏蔽的相机, 逗号分隔 (head/left_wrist/right_wrist), 留空表示不屏蔽
-        DISABLED_CAMERAS: "left_wrist"
+        DISABLED_CAMERAS: ""
         # 推理超时 (秒)
         INFER_TIMEOUT: "120"
         # 每轮推理执行的动作步数 (动作块用完后重新推理)
@@ -181,7 +181,7 @@ nodes:
         # 连续执行模式下相邻两步之间的间隔 (秒)
         STEP_INTERVAL: "0.1"
         # 活跃手臂: left / right / both
-        ACTIVE_ARMS: "right"
+        ACTIVE_ARMS: "both"
         # 动作格式: rotation_6d (每臂10维) 或 euler (每臂7维)
         ACTION_FORMAT: "rotation_6d"
 
