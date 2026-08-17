@@ -1,7 +1,7 @@
 # ============================================================================
 # PI05 策略部署图 (Astrabot EVT 1.1)
 #
-# 基于 astrabot_deploy_evt11.yaml，将本地模型推理替换为远程 PI05 WebSocket 推理。
+# 基于 astrabot_deploy_evt11.yaml，将本地模型推理替换为远程 PI05 HTTP 推理。
 # 其他节点（摄像头、控制、键盘、action_buffer、recorder）保持不变。
 #
 # 架构:
@@ -122,7 +122,7 @@ nodes:
         FPS: 15
         VISUALIZE: 1
 
-  # ================PI05 模型推理 (WebSocket 远程推理)===============
+  # ================PI05 模型推理 (HTTP 远程推理)===============
 
   # ================Data recorder===============
   - id: data_buffer
@@ -156,9 +156,9 @@ nodes:
         
   - id: policy
     custom:
-      source: ../../node/policy/pi05_astrabot_deploy_node.py
+      source: ../../node/policy/http_infer_astrabot_deploy_node.py
       inputs:
-        # 空格键触发单步推理 (按下触发, 松开忽略)
+        # 空格键: 切换连续执行 (按一次开始, 再按一次停止; 松开触发)
         space: keyboard/space
         obs_dict: data_buffer/obs_dict
         # 控制信号
@@ -166,9 +166,20 @@ nodes:
       outputs:
         - action_pred
       envs:
-        # PI05 策略服务器地址
-        POLICY_SERVER_HOST: "0.0.0.0"
-        POLICY_SERVER_PORT: "8000"
+        # PI05 HTTP 推理服务器地址 (POST {url}/infer)
+        INFER_SERVER_URL: "http://192.168.123.246:4320"
+        # 任务指令
+        TASK_PROMPT: "pick the blue 24-well plate from the table and place it into the brown box"
+        # 显式屏蔽的相机, 逗号分隔 (head/left_wrist/right_wrist), 留空表示不屏蔽
+        DISABLED_CAMERAS: "left_wrist"
+        # 推理超时 (秒)
+        INFER_TIMEOUT: "120"
+        # 每轮推理执行的动作步数 (动作块用完后重新推理)
+        ACTIONS_PER_INFER: "16"
+        # 每次运行开始先回到初始位姿 (1=开启, 0=关闭)
+        RESET_ON_START: "1"
+        # 连续执行模式下相邻两步之间的间隔 (秒)
+        STEP_INTERVAL: "0.1"
         # 活跃手臂: left / right / both
         ACTIVE_ARMS: "right"
         # 动作格式: rotation_6d (每臂10维) 或 euler (每臂7维)

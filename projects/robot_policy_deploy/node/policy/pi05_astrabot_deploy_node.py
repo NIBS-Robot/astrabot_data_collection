@@ -431,10 +431,10 @@ class Pi05AstrabotDeployNode:
 
     @staticmethod
     def _rot6d_to_quat(rot6d: np.ndarray) -> np.ndarray:
-        """将 rotation_6d (旋转矩阵前两列) 转换为四元数 [x, y, z, w]。
+        """将 rotation_6d (旋转矩阵前两行) 转换为四元数 [x, y, z, w]。
 
-        rotation_6d = [r1..r6] 是 3×3 旋转矩阵的前两列。
-        通过 Gram-Schmidt 正交化补全第三列，再转为四元数。
+        rotation_6d = [r1..r6] 是 3×3 旋转矩阵的前两行。
+        通过 Gram-Schmidt 正交化补全第三行，再转为四元数。
         """
         a1 = rot6d[:3].astype(np.float64)
         a2 = rot6d[3:6].astype(np.float64)
@@ -442,19 +442,19 @@ class Pi05AstrabotDeployNode:
         b2 = a2 - np.dot(b1, a2) * b1
         b2 = b2 / np.linalg.norm(b2)
         b3 = np.cross(b1, b2)
-        rot_mat = np.column_stack([b1, b2, b3])
+        rot_mat = np.vstack([b1, b2, b3])
         return R.from_matrix(rot_mat).as_quat()  # [x, y, z, w]
 
     @staticmethod
     def _rot6d_to_euler(rot6d: np.ndarray) -> np.ndarray:
-        """将 rotation_6d 转换为 RPY 欧拉角 (度). [roll, pitch, yaw]"""
+        """将 rotation_6d (旋转矩阵前两行) 转换为 RPY 欧拉角 (度). [roll, pitch, yaw]"""
         a1 = rot6d[:3].astype(np.float64)
         a2 = rot6d[3:6].astype(np.float64)
         b1 = a1 / np.linalg.norm(a1)
         b2 = a2 - np.dot(b1, a2) * b1
         b2 = b2 / np.linalg.norm(b2)
         b3 = np.cross(b1, b2)
-        rot_mat = np.column_stack([b1, b2, b3])
+        rot_mat = np.vstack([b1, b2, b3])
         return R.from_matrix(rot_mat).as_euler("xyz", degrees=True)
 
     def _print_action_rpy(self, action: np.ndarray) -> None:
