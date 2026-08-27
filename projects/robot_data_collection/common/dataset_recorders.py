@@ -249,6 +249,57 @@ class LeRobotDatasetRecorder:
             self.log(
                 f"[{self.robot_type}_recorder] Resuming from: {self.root} with {self.episode_saved} episodes saved."
             )
+
+            # Create/resume the pose-based dataset for dual-writer mode.
+            if self.dual_write:
+                pose_root = str(self.root) + "_pose"
+                self.root_pose = (
+                    pose_root if is_lakefs_path(str(self.root)) else Path(pose_root)
+                )
+                pose_exists = is_lakefs_path(pose_root) or os.path.exists(pose_root)
+                if pose_exists:
+                    # Resume an existing pose-based dataset.
+                    self.dataset_pose = LeRobotDatasetManager(
+                        repo_id + "_pose",
+                        self.root_pose,
+                        local_files_only=local_files_only,
+                        tolerance_s=1e-3,
+                        debug_sampling=True,
+                        video_encode_method=self.video_encode_method,
+                        skill_sequence=self.skill_ids,
+                        skill_library_path=self.skill_library_path,
+                        task_id=self.task_id,
+                        live_upload=live_upload,
+                    )
+                    self.dataset_pose.start_image_writer(
+                        num_threads=self.image_writer_threads
+                    )
+                    self.log(
+                        f"[{self.robot_type}_recorder] Resuming pose dataset from: {self.root_pose}."
+                    )
+                else:
+                    # The pose dataset does not exist yet: create a new one.
+                    pose_dataset_features = self._build_pose_dataset_features()
+                    self.dataset_pose = LeRobotDatasetManager.create(
+                        repo_id=repo_id + "_pose",
+                        fps=fps,
+                        root=self.root_pose,
+                        use_videos=use_videos,
+                        robot_type=robot_type,
+                        features=pose_dataset_features,
+                        use_depth=self.use_depth,
+                        image_writer_threads=self.image_writer_threads,
+                        video_encode_method=self.video_encode_method,
+                        skill_sequence=self.skill_ids,
+                        skill_library_path=self.skill_library_path,
+                        dora_graph_path=self.dora_graph_path,
+                        task_id=self.task_id,
+                        live_upload=live_upload,
+                        bucket_name=bucket_name,
+                    )
+                    self.log(
+                        "[dataset_recorder] Pose-based dataset created for the resumed session."
+                    )
         else:
             self.root = Path(
                 DEFAULT_DATASET_ROOT.format(time.strftime("%Y-%m-%d_%H-%M-%S"))

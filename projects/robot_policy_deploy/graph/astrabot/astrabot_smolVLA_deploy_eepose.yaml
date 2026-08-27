@@ -76,7 +76,7 @@ nodes:
     custom:
       source: ../../../robot_common/dora_nodes/sensors/single_zed_node.py
       inputs:
-        tick: dora/timer/millis/67
+        tick: dora/timer/millis/10
         stop: keyboard/esc
       outputs:
         - right_image
@@ -96,7 +96,7 @@ nodes:
     custom:
       source: ../../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
-        tick: dora/timer/millis/67
+        tick: dora/timer/millis/10
         stop: keyboard/esc
       outputs:
         - image
@@ -111,7 +111,7 @@ nodes:
     custom:
       source: ../../../robot_common/dora_nodes/sensors/webcam_node.py
       inputs:
-        tick: dora/timer/millis/67
+        tick: dora/timer/millis/10
         stop: keyboard/esc
       outputs:
         - image
@@ -129,7 +129,7 @@ nodes:
     custom:
       source: ../../../robot_common/dora_nodes/data_buffer/data_buffer_node.py
       inputs:
-        tick: dora/timer/millis/67 # Determines the frequency of the sensor data sent when recording - do not add this in deployment.
+        tick: dora/timer/millis/10
         observation_images_head: head_camera/right_image
         observation_images_left_wrist: left_wrist_camera/image
         observation_images_right_wrist: right_wrist_camera/image
@@ -175,7 +175,7 @@ nodes:
         # 推理超时 (秒)
         INFER_TIMEOUT: "120"
         # 每轮推理执行的动作步数 (动作块用完后重新推理)
-        ACTIONS_PER_INFER: "16"
+        ACTIONS_PER_INFER: "25"
         # 每次运行开始先回到初始位姿 (1=开启, 0=关闭)
         RESET_ON_START: "1"
         # 连续执行模式下相邻两步之间的间隔 (秒)

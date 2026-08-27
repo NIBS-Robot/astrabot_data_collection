@@ -427,10 +427,15 @@ class HttpInferAstrabotDeployNode:
     # ------------------------------------------------------------------
     # ROS2 发布 (MPC + 夹爪)
     # ------------------------------------------------------------------
-    DEFAULT_LEFT_RESET_POSITION = [0.22677, 0.43133, 0.91769]  # <-xr1 chucan2(ng/fg)
-    DEFAULT_LEFT_RESET_ORIENTATION = [-0.12058, 0.74318, -0.64789, 0.1157]  # <-xr1 chucan2
-    DEFAULT_RIGHT_RESET_POSITION = [0.172, -0.377, 0.875]  # <-xr1 chucan2
-    DEFAULT_RIGHT_RESET_ORIENTATION = [0.513, -0.379, 0.613, -0.467]  # <-xr1 chucan2
+    # DEFAULT_LEFT_RESET_POSITION = [0.22677, 0.43133, 0.91769]  # <-xr1 chucan2(ng/fg)
+    # DEFAULT_LEFT_RESET_ORIENTATION = [-0.12058, 0.74318, -0.64789, 0.1157]  # <-xr1 chucan2
+    # DEFAULT_RIGHT_RESET_POSITION = [0.172, -0.377, 0.875]  # <-xr1 chucan2
+    # DEFAULT_RIGHT_RESET_ORIENTATION = [0.513, -0.379, 0.613, -0.467]  # <-xr1 chucan2
+    DEFAULT_LEFT_RESET_POSITION = [0.271, 0.454, 0.923]
+    DEFAULT_LEFT_RESET_ORIENTATION = [-0.308, 0.698, -0.577, 0.291]
+    DEFAULT_RIGHT_RESET_POSITION = [0.302, -0.280, 0.900]
+    DEFAULT_RIGHT_RESET_ORIENTATION = [-0.668, 0.251, -0.355, 0.604]
+
 
     def _publish_to_mpc(
         self,
@@ -476,11 +481,13 @@ class HttpInferAstrabotDeployNode:
         # 发布夹爪指令
         if left_pose_quat is not None:
             gripper_msg = Float64()
+            # gripper_msg.data = float(1.0 if left_pose_quat[7] >= 0.4 else 0.0)
             gripper_msg.data = float(left_pose_quat[7])
             self._ros_publishers["left_gripper"].publish(gripper_msg)
 
         if right_pose_quat is not None:
             gripper_msg = Float64()
+            # gripper_msg.data = float(1.0 if right_pose_quat[7] >= 0.4 else 0.0)
             gripper_msg.data = float(right_pose_quat[7])
             self._ros_publishers["right_gripper"].publish(gripper_msg)
 
