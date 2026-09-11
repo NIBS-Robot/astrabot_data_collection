@@ -86,7 +86,10 @@ robot_data_collection = [
     "imageio[ffmpeg]>=2.34.0",
     "ffmpeg-python>=0.2.0",
     "rerun-sdk>=0.21.0",
-    "yamale[ruamel]>=6.0.0"
+    "yamale[ruamel]>=6.0.0",
+    "torch",
+    "torchvision",
+    "lakefs",
 ]
 robot_planning = [
     "accelerate>=1.7.0",
